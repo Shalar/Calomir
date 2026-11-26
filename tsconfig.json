@@ -1,0 +1,37 @@
+// Type-checks everything (server, frontend, tests, config). Used by `npm run typecheck`, the editor
+// and typescript-eslint. Server emission uses tsconfig.build.json; the frontend is bundled by Vite.
+// experimentalDecorators: NestJS 12 still uses legacy decorators. MikroORM entities use EntitySchema,
+// so no decorator metadata is needed anywhere (every injection names its token with @Inject).
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "useDefineForClassFields": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": false
+  },
+  "include": ["src/**/*.ts", "frontend/**/*.ts", "frontend/**/*.tsx", "test/**/*.ts", "*.config.ts"],
+  "exclude": ["dist", "node_modules"]
+}

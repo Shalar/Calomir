@@ -1,0 +1,69 @@
+{
+  "name": "calomir",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Self-hosted dashboard with IdP-first identity, DAG permissions, a real-time menu and group-aware widgets.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "scripts": {
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "build": "npm run build:server && npm run build:web",
+    "build:server": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/themes/builtin', 'dist/server/themes/builtin', { recursive: true })\"",
+    "build:web": "vite build",
+    "start": "node dist/server/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:matrix": "node scripts/test-matrix.mjs",
+    "db:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "db:down": "docker compose -f docker-compose.test.yml down -v",
+    "migrations:generate": "npm run build:server && diadem-db-generate --entities dist/server/db/entities/index.js --path migrations",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "test:e2e": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@diademwom/db": "0.1.0",
+    "@diademwom/theme-engine": "0.2.0",
+    "@mikro-orm/core": "7.2.8",
+    "@mikro-orm/mariadb": "7.2.8",
+    "@mikro-orm/migrations": "7.2.8",
+    "@mikro-orm/postgresql": "7.2.8",
+    "@mikro-orm/sql": "7.2.8",
+    "@mikro-orm/sqlite": "7.2.8",
+    "@nestjs/common": "12.4.2",
+    "@nestjs/core": "12.4.2",
+    "@nestjs/platform-express": "12.4.2",
+    "argon2": "0.45.2",
+    "cookie-parser": "1.4.7",
+    "express": "5.3.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@nestjs/testing": "12.4.2",
+    "@playwright/test": "1.65.0",
+    "@types/cookie-parser": "1.4.10",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/supertest": "7.2.1",
+    "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.14.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "allowScripts": {
+    "argon2@0.45.2": true
+  }
+}

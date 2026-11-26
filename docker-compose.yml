@@ -1,0 +1,21 @@
+# Example deployment: one container with SQLite on a named volume.
+# The setup token is printed in `docker compose logs dashboard` on first start.
+services:
+  dashboard:
+    image: calomir:local
+    build:
+      context: .
+      secrets:
+        - npmrc
+    ports:
+      - "8080:8080"
+    volumes:
+      - calomir-data:/data
+    restart: unless-stopped
+
+secrets:
+  npmrc:
+    file: ${HOME}/.npmrc
+
+volumes:
+  calomir-data:

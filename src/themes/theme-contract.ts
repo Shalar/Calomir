@@ -1,0 +1,56 @@
+/**
+ * Purpose: The allowlist of theme tokens the dashboard reads, shared by server and browser.
+ * Responsibilities: Declare every token, its type, the contrast pairs a theme must pass, and the color scheme token.
+ * Public APIs: themeContract, DashboardTokens, THEME_MODES, ThemeMode
+ * Dependencies: @diademwom/theme-engine/runtime (no parser, safe for the browser bundle)
+ * Notes: Token names come from the V2 light and dark palettes (kebab-case, as the engine requires). Adding a token makes every installed
+ *        theme provide it, so add tokens deliberately.
+ */
+import { defineContract, token, type ContractTokens } from "@diademwom/theme-engine/runtime";
+
+export const THEME_MODES = ["dark", "light"] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+export const themeContract = defineContract(
+  {
+    "color.background": token.color(),
+    "color.surface": token.color(),
+    "color.surface-strong": token.color(),
+    "color.surface-raised": token.color(),
+    "color.border-subtle": token.color(),
+    "color.border-strong": token.color(),
+    "color.text-primary": token.color(),
+    "color.text-secondary": token.color(),
+    "color.text-muted": token.color(),
+    "color.accent": token.color(),
+    "color.accent-soft": token.color(),
+    "color.on-accent": token.color(),
+    "color.focus": token.color(),
+    "color.overlay": token.color(),
+    "color.danger": token.color(),
+    "color.danger-soft": token.color(),
+    "color.warning": token.color(),
+    "color.warning-soft": token.color(),
+    "color.success": token.color(),
+    "color.success-soft": token.color(),
+    "color.info": token.color(),
+    "color.info-soft": token.color(),
+    "shadow.raised": token.shadow(),
+    "radius.card": token.dimension(),
+    "radius.control": token.dimension(),
+    scheme: token.id(["light", "dark"]),
+    "brand.logo": token.id(["color", "light", "dark"]),
+  },
+  {
+    contrastPairs: [
+      { foreground: "color.text-primary", background: "color.background" },
+      { foreground: "color.text-primary", background: "color.surface" },
+      { foreground: "color.text-secondary", background: "color.surface" },
+      { foreground: "color.text-muted", background: "color.surface" },
+      { foreground: "color.on-accent", background: "color.accent" },
+    ],
+    colorScheme: "scheme",
+  },
+);
+
+export type DashboardTokens = ContractTokens<typeof themeContract>;

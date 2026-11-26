@@ -1,0 +1,40 @@
+# Test databases for the integration suite only (`npm run db:up`).
+# Versions are the minimums @diademwom/db supports. Ports differ from @diademwom/db's own test stack
+# so both can run at once. Data lives in tmpfs and disappears on `npm run db:down`.
+name: calomir-test
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: calomir
+      POSTGRES_PASSWORD: calomir_test_pw
+      POSTGRES_DB: calomir
+    ports:
+      - "127.0.0.1:55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calomir -d calomir"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: calomir_root_pw
+      MARIADB_DATABASE: calomir
+      MARIADB_USER: calomir
+      MARIADB_PASSWORD: calomir_test_pw
+    ports:
+      - "127.0.0.1:53307:3306"
+    volumes:
+      - ./test/docker/mariadb-init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql

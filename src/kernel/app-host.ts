@@ -1,0 +1,100 @@
+/**
+ * Purpose: Owns the HTTP server and the NestJS app currently serving API requests.
+ * Responsibilities: Route /api and /health to the active app, serve the built frontend (themed by
+ *                   PageRenderer) for everything else, and swap the active app (setup mode to normal mode) without a restart.
+ * Public APIs: AppHost
+ * Dependencies: node:http, express, cookie-parser, ./nest-app-factory, ../http/request-safety
+ * Notes: The new app is fully initialized before the swap, then the old one is closed.
+ */
+import { createServer, type Server } from "node:http";
+import { resolve } from "node:path";
+import cookieParser from "cookie-parser";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import type { PageRenderer } from "../http/page-renderer.js";
+import { crossSiteProtection, securityHeaders } from "../http/request-safety.js";
+import type { MountedApp } from "./nest-app-factory.js";
+
+export class AppHost {
+  private readonly outer: Express;
+  private readonly server: Server;
+  private active: MountedApp | undefined;
+  private retiring: Promise<void> = Promise.resolve();
+
+  public constructor(trustProxy: readonly string[], webRoot: string, pages: PageRenderer) {
+    this.outer = express();
+    this.outer.set("trust proxy", trustProxy.length > 0 ? [...trustProxy] : false);
+    this.outer.disable("x-powered-by");
+    this.outer.use(securityHeaders);
+    this.outer.use(cookieParser());
+    this.outer.use(crossSiteProtection);
+    this.outer.use((request: Request, response: Response, next: NextFunction) => {
+      this.dispatch(request, response, next);
+    });
+    AppHost.serveFrontend(this.outer, resolve(webRoot), pages);
+    this.server = createServer(this.outer);
+  }
+
+  /** The request listener, for tests that drive the host without a port. */
+  public get requestListener(): Express {
+    return this.outer;
+  }
+
+  /**
+   * Makes `next` the active app. The previous app is closed shortly afterwards rather than at once,
+   * because the request that triggered the swap (e.g. the last setup step) is still running inside it.
+   */
+  public swap(next: MountedApp): void {
+    const previous = this.active;
+    this.active = next;
+    if (previous !== undefined) {
+      this.retiring = this.retiring.then(() => AppHost.closeLater(previous));
+    }
+  }
+
+  public async listen(port: number, host: string): Promise<void> {
+    await new Promise<void>((resolveListen) => this.server.listen(port, host, resolveListen));
+  }
+
+  public async close(): Promise<void> {
+    if (this.server.listening) {
+      await new Promise<void>((resolveClose) => this.server.close(() => { resolveClose(); }));
+    }
+    await this.retiring;
+    await this.active?.close();
+    this.active = undefined;
+  }
+
+  private static async closeLater(app: MountedApp): Promise<void> {
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
+    try {
+      await app.close();
+    } catch {
+      // The retired app has no port and no shared resources; a failed close is harmless.
+    }
+  }
+
+  private dispatch(request: Request, response: Response, next: NextFunction): void {
+    const isApi = request.path === "/health" || request.path.startsWith("/api/");
+    if (!isApi) {
+      next();
+      return;
+    }
+    if (this.active === undefined) {
+      response.status(503).json({ error: { code: "starting", message: "The server is starting." } });
+      return;
+    }
+    this.active.handler(request, response, next);
+  }
+
+  private static serveFrontend(app: Express, webRoot: string, pages: PageRenderer): void {
+    app.use(express.static(webRoot, { index: false, maxAge: "1h" }));
+    app.get(/.*/, (request: Request, response: Response) => {
+      if (request.path.startsWith("/api/") || !pages.available) {
+        response.status(404).json({ error: { code: "not_found", message: "Not found." } });
+        return;
+      }
+      response.setHeader("Cache-Control", "no-store");
+      response.type("html").send(pages.render(undefined, undefined));
+    });
+  }
+}

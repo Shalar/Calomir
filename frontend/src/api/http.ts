@@ -1,0 +1,59 @@
+/**
+ * Purpose: Small JSON client for the dashboard API.
+ * Responsibilities: Send JSON with the right headers, parse responses, and turn error bodies into ApiError.
+ * Public APIs: ApiError, getJson, postJson, putJson
+ * Dependencies: fetch
+ * Notes: Writes always send Content-Type: application/json; the server rejects anything else.
+ */
+export class ApiError extends Error {
+  public constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly issues: readonly string[],
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+interface ErrorBody {
+  readonly error?: { readonly code?: unknown; readonly message?: unknown; readonly issues?: unknown };
+}
+
+async function request<T>(method: string, path: string, body: unknown, headers: Record<string, string>): Promise<T> {
+  const allHeaders: Record<string, string> = { Accept: "application/json", ...headers };
+  const init: RequestInit = { method, headers: allHeaders, credentials: "same-origin" };
+  if (method !== "GET") {
+    allHeaders["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body ?? {});
+  }
+  const response = await fetch(path, init);
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  const parsed: unknown = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = (parsed as ErrorBody).error;
+    const issues = Array.isArray(error?.issues) ? error.issues.filter((issue): issue is string => typeof issue === "string") : [];
+    throw new ApiError(
+      response.status,
+      typeof error?.code === "string" ? error.code : "http_error",
+      typeof error?.message === "string" ? error.message : `Request failed (${String(response.status)}).`,
+      issues,
+    );
+  }
+  return parsed as T;
+}
+
+export function getJson<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
+  return request<T>("GET", path, undefined, headers);
+}
+
+export function postJson<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+  return request<T>("POST", path, body, headers);
+}
+
+export function putJson<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+  return request<T>("PUT", path, body, headers);
+}
