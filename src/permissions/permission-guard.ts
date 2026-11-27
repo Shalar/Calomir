@@ -1,7 +1,7 @@
 /**
  * Purpose: The global NestJS guard for normal mode: every route is denied unless it declares access.
  * Responsibilities: Read the route's declaration, resolve the principal from the session, and check
- *                   effective permissions. Guests get 401, signed-in users without the permission 403.
+ *                   sign-in or effective permissions. Guests get 401, signed-in users without the permission 403.
  * Public APIs: PermissionGuard
  * Dependencies: @nestjs/common, ./route-access, ./permission-resolver, ../auth/principal-resolver
  * Notes: Setup-token routes don't exist in normal mode, so a setupToken declaration is denied here.
@@ -31,6 +31,12 @@ export class PermissionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const principal = await this.principals.resolve(request);
     if (access.kind === "public") {
+      return true;
+    }
+    if (access.kind === "signedIn") {
+      if (principal.kind === "guest") {
+        throw new UnauthenticatedError("Sign in to continue.");
+      }
       return true;
     }
     const effective = await this.permissions.effectiveFor(principal);

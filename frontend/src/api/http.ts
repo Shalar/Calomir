@@ -1,7 +1,7 @@
 /**
  * Purpose: Small JSON client for the dashboard API.
  * Responsibilities: Send JSON with the right headers, parse responses, and turn error bodies into ApiError.
- * Public APIs: ApiError, getJson, postJson, putJson
+ * Public APIs: ApiError, getJson, postJson, putJson, patchJson, deleteJson, errorText
  * Dependencies: fetch
  * Notes: Writes always send Content-Type: application/json; the server rejects anything else.
  */
@@ -56,4 +56,21 @@ export function postJson<T>(path: string, body: unknown, headers: Record<string,
 
 export function putJson<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
   return request<T>("PUT", path, body, headers);
+}
+
+export function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>("PATCH", path, body, {});
+}
+
+/** DELETE still sends a JSON body ({} by default): the server's cross-site rule requires the content type. */
+export function deleteJson<T>(path: string, body: unknown = {}): Promise<T> {
+  return request<T>("DELETE", path, body, {});
+}
+
+/** A user-facing message for a caught error. */
+export function errorText(caught: unknown): string {
+  if (caught instanceof ApiError) {
+    return [caught.message, ...caught.issues].join(" ");
+  }
+  return "Something went wrong.";
 }

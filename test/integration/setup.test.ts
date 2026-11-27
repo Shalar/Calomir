@@ -118,7 +118,7 @@ describe(`setup on ${testDialect}`, () => {
     const handle = await opener.openAndMigrate(database.url);
     try {
       const creator = new FirstAdminCreator(new PasswordHasher());
-      await expect(creator.create(handle, { username: "intruder", displayName: "x", email: undefined, password: "another long password" }))
+      await expect(creator.create(handle, { username: "intruder", displayName: "x", email: undefined, password: "another long password" }, false))
         .rejects.toBeInstanceOf(ConflictError);
     } finally {
       await handle.close();

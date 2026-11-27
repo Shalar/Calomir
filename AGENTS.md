@@ -4,7 +4,7 @@ Calomir is a self-hosted dashboard. This guide is the rulebook for changes: foll
 
 ## Rules that apply everywhere
 
-- **The server enforces; the UI reflects.** Every route goes through a global guard and must declare `@Public()`, `@RequirePermission(...)` or (setup mode only) `@RequireSetupToken()`. `test/unit/route-declarations.test.ts` fails on an undeclared route. Hiding something in React is never protection.
+- **The server enforces; the UI reflects.** Every route goes through a global guard and must declare `@Public()`, `@RequireSignIn()`, `@RequirePermission(...)` or (setup mode only) `@RequireSetupToken()`. `test/unit/route-declarations.test.ts` fails on an undeclared route. Hiding something in React is never protection.
 - **Identity comes from the session only.** Never read a user ID or group from a request body, query or header.
 - **Validate all external input at runtime** with zod (`src/validation/parse-input.ts`): request bodies, queries, config files, stored JSON, OIDC claims and widget manifests.
 - **Errors** are custom classes in `src/errors/app-errors.ts`, narrowed from `unknown` with `instanceof`. Unknown errors are logged and answered with a generic 500.
@@ -27,24 +27,28 @@ Calomir is a self-hosted dashboard. This guide is the rulebook for changes: foll
 | `src/setup/` | Setup logic with no HTTP (token, database step, first admin, flow). Screens are in `frontend/src/setup` |
 | `src/setup-http/` | Setup-mode NestJS module, controller and token guard |
 | `src/app/` | Normal-mode root module |
-| `src/auth/` | Sessions, cookies, local sign-in, password policy, principal resolution |
-| `src/permissions/` | Permission catalog, route decorators, global guard, effective-permission resolver |
+| `src/auth/` | Sessions, cookies, local sign-in, TOTP, password policy, identity modes, single-user mode, recovery, user admin, principal resolution |
+| `src/auth/oidc/` | OIDC providers, sign-in flow with browser binding, account sync, session revalidation, back-channel logout, openid-client adapter |
+| `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain |
+| `src/secrets/` | Secret vault (AES-256-GCM, master key in `DATA_DIR/master.key`) |
+| `src/cli.ts`, `src/cli/` | Host-side CLI (`node dist/server/cli.js recover`) |
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
 | `src/system/` | Key/value system state, built-in groups |
 | `src/http/` | Express middleware (security headers, cross-site protection), error filter, client info, themed index.html renderer |
 | `src/themes/` | Theme token contract, catalog on `@diademwom/theme-engine`, and the built-in `calomir` theme (V2's dark and light palettes as its two modes) |
 | `migrations/` | Generated per dialect by `npm run migrations:generate -- --name <label>`; never edit by hand |
-| `frontend/` | React app (Vite), built to `dist/web` |
-| `test/unit`, `test/integration`, `test/e2e` | Vitest unit, Vitest DB-matrix integration, Playwright browser tests |
+| `frontend/` | React app (Vite), built to `dist/web`. `src/app` is the shell, sign-in and account pages; `src/admin` holds the admin pages |
+| `test/unit`, `test/integration`, `test/e2e` | Vitest unit, Vitest DB-matrix integration (with an in-process fake IdP in `test/support`), Playwright browser tests (`@oidc` ones use `docker-compose.oidc.yml`) |
 
 ## Commands
 
 ```sh
 npm run check                     # typecheck, lint, unit tests, build
 npm run db:up && npm run test:matrix   # integration suite on SQLite, Postgres 15 and MariaDB 10.11
-npm run test:e2e                  # build, then Playwright browser tests
+npm run test:e2e                  # build, then Playwright browser tests (without @oidc)
+npm run oidc:up && npm run test:e2e:oidc   # browser tests against real Keycloak and Authentik
 npm run migrations:generate -- --name add_something
 ```
 
-Integration tests pick the database from `CALOMIR_TEST_DB` (`sqlite`, `postgres`, `mariadb`).
+Integration tests pick the database from `CALOMIR_TEST_DB` (`sqlite`, `postgres`, `mariadb`). Set `CALOMIR_TEST_LOG=1` to see server warnings. API writes need `Content-Type: application/json` even when there is no body, so send `{}`.

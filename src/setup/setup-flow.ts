@@ -20,6 +20,8 @@ export interface SetupStatus {
   readonly defaultDatabaseUrl: string;
   readonly usesEnvironmentUrl: boolean;
   readonly passwordPolicy: PasswordPolicy | undefined;
+  /** True when single-user mode is enabled, so the first admin may have no password. */
+  readonly passwordOptional: boolean;
 }
 
 export interface SetupFlowOptions {
@@ -28,6 +30,7 @@ export interface SetupFlowOptions {
   readonly firstAdmin: FirstAdminCreator;
   readonly defaultDatabaseUrl: string;
   readonly usesEnvironmentUrl: boolean;
+  readonly allowPasswordlessAdmin: boolean;
   /** An already-configured database whose first admin is missing (setup interrupted earlier). */
   readonly existingDatabase: DatabaseHandle | undefined;
   readonly onComplete: (database: DatabaseHandle) => Promise<void>;
@@ -60,6 +63,7 @@ export class SetupFlow {
       defaultDatabaseUrl: this.options.defaultDatabaseUrl,
       usesEnvironmentUrl: this.options.usesEnvironmentUrl,
       passwordPolicy: this.database === undefined ? undefined : await this.policies.load(this.database.fork()),
+      passwordOptional: this.options.allowPasswordlessAdmin,
     };
   }
 
@@ -90,7 +94,7 @@ export class SetupFlow {
       if (database === undefined) {
         throw new ConflictError("Choose a database first.");
       }
-      await this.options.firstAdmin.create(database, input);
+      await this.options.firstAdmin.create(database, input, this.options.allowPasswordlessAdmin);
       await this.finish(database);
     });
   }

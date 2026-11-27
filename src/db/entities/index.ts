@@ -6,13 +6,26 @@
  * Notes: Every table is prefixed calomir_; anything else in the database is not ours.
  */
 import { AuditEvent } from "./audit-event.entity.js";
+import { GroupEdge } from "./group-edge.entity.js";
 import { GroupMember } from "./group-member.entity.js";
 import { GroupPermission } from "./group-permission.entity.js";
 import { Group } from "./group.entity.js";
+import { IdpGroupMapping } from "./idp-group-mapping.entity.js";
+import { LoginChallenge } from "./login-challenge.entity.js";
+import { OidcLoginState } from "./oidc-login-state.entity.js";
+import { OidcProvider } from "./oidc-provider.entity.js";
 import { Session } from "./session.entity.js";
 import { SystemState } from "./system-state.entity.js";
+import { UserIdentity } from "./user-identity.entity.js";
+import { UserMfa } from "./user-mfa.entity.js";
 import { User } from "./user.entity.js";
 
-export { AuditEvent, Group, GroupMember, GroupPermission, Session, SystemState, User };
+export {
+  AuditEvent, Group, GroupEdge, GroupMember, GroupPermission, IdpGroupMapping, LoginChallenge,
+  OidcLoginState, OidcProvider, Session, SystemState, User, UserIdentity, UserMfa,
+};
 
-export const entities = [User, Group, GroupPermission, GroupMember, Session, AuditEvent, SystemState];
+export const entities = [
+  User, Group, GroupEdge, GroupPermission, GroupMember, Session, AuditEvent, SystemState,
+  OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
+];

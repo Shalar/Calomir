@@ -4,12 +4,15 @@
  *                   API calls: JSON content type required, and Origin (when sent) must match the host.
  * Public APIs: securityHeaders, crossSiteProtection
  * Dependencies: express types
- * Notes: SameSite=Lax cookies plus a required JSON content type means a cross-site form can't make
+ * Notes: OIDC back-channel logout is exempt: the IdP posts a signed logout token as a form, without cookies.
+ *        SameSite=Lax cookies plus a required JSON content type means a cross-site form can't make
  *        an authenticated write: browsers can't send application/json cross-origin without CORS approval.
  */
 import type { NextFunction, Request, Response } from "express";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+/** Server-to-server endpoints called by an IdP with a form body and no cookies. */
+const SERVER_TO_SERVER = /^\/api\/auth\/oidc\/[a-z0-9-]+\/backchannel-logout$/;
 
 export function securityHeaders(_request: Request, response: Response, next: NextFunction): void {
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -19,7 +22,7 @@ export function securityHeaders(_request: Request, response: Response, next: Nex
 }
 
 export function crossSiteProtection(request: Request, response: Response, next: NextFunction): void {
-  if (SAFE_METHODS.has(request.method) || !request.path.startsWith("/api/")) {
+  if (SAFE_METHODS.has(request.method) || !request.path.startsWith("/api/") || SERVER_TO_SERVER.test(request.path)) {
     next();
     return;
   }

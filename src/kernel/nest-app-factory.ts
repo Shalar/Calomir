@@ -31,6 +31,8 @@ export class NestAppFactory {
       bodyParser: false,
     });
     app.useBodyParser("json", { limit: "256kb" });
+    // Only the OIDC back-channel logout endpoint receives form posts (from the IdP, server to server).
+    app.useBodyParser("urlencoded", { limit: "32kb", extended: false });
     await app.init();
     return { handler: instance, close: () => app.close() };
   }

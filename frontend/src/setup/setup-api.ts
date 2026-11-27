@@ -16,6 +16,7 @@ export interface SetupStatus {
   readonly defaultDatabaseUrl: string;
   readonly usesEnvironmentUrl: boolean;
   readonly passwordPolicy?: PasswordPolicy;
+  readonly passwordOptional: boolean;
 }
 
 export interface VerifyCheck {
@@ -34,7 +35,7 @@ export interface AdminInput {
   readonly username: string;
   readonly displayName?: string;
   readonly email?: string;
-  readonly password: string;
+  readonly password?: string;
 }
 
 export class SetupApi {

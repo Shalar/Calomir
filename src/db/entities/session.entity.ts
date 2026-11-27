@@ -1,12 +1,16 @@
 /**
  * Purpose: MikroORM entity for a server-side sign-in session.
  * Responsibilities: Define calomir_session. The browser holds a random token; only its SHA-256 is stored.
- * Public APIs: Session, SessionSchema
+ * Public APIs: Session, SessionSchema, SessionMethod
  * Dependencies: @mikro-orm/core defineEntity, ./user.entity
- * Notes: OIDC refresh state is added in stage 2.
+ * Notes: OIDC sessions also keep the provider, encrypted refresh token, IdP session id (for back-channel
+ *        logout) and when the IdP last confirmed the account.
  */
 import { defineEntity, p } from "@mikro-orm/core";
+import { OidcProvider } from "./oidc-provider.entity.js";
 import { User } from "./user.entity.js";
+
+export type SessionMethod = "local" | "oidc" | "recovery" | "single-user";
 
 export const SessionSchema = defineEntity({
   name: "Session",
@@ -19,6 +23,12 @@ export const SessionSchema = defineEntity({
     lastSeenAt: p.datetime(),
     ipAddress: p.string().length(64).nullable(),
     userAgent: p.string().length(512).nullable(),
+    method: p.string().length(16).$type<SessionMethod>().default("local"),
+    provider: () => p.manyToOne(OidcProvider).mapToPk().deleteRule("cascade").nullable(),
+    refreshTokenCiphertext: p.text().nullable(),
+    idpSessionId: p.string().length(255).nullable().index(),
+    idpSubject: p.string().length(255).nullable(),
+    lastValidatedAt: p.datetime().nullable(),
   },
 });
 

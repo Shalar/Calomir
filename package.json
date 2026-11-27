@@ -20,9 +20,12 @@
     "test:matrix": "node scripts/test-matrix.mjs",
     "db:up": "docker compose -f docker-compose.test.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.test.yml down -v",
+    "oidc:up": "docker compose -f docker-compose.oidc.yml up -d --wait && docker compose -f docker-compose.oidc.yml exec -T authentik-worker ak apply_blueprint /blueprints/custom/calomir-test.yaml > /dev/null 2>&1",
+    "oidc:down": "docker compose -f docker-compose.oidc.yml down -v",
     "migrations:generate": "npm run build:server && diadem-db-generate --entities dist/server/db/entities/index.js --path migrations",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test --grep-invert @oidc",
+    "test:e2e:oidc": "npm run build && playwright test --grep @oidc"
   },
   "dependencies": {
     "@diademwom/db": "0.1.0",
@@ -39,6 +42,9 @@
     "argon2": "0.45.2",
     "cookie-parser": "1.4.7",
     "express": "5.3.0",
+    "jose": "6.2.17",
+    "openid-client": "6.8.9",
+    "otplib": "13.6.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "zod": "4.6.7"
@@ -64,6 +70,7 @@
     "vitest": "5.1.0"
   },
   "allowScripts": {
-    "argon2@0.45.2": true
+    "argon2@0.45.2": true,
+    "better-sqlite3@13.0.3": true
   }
 }

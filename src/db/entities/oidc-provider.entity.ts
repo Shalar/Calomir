@@ -1,0 +1,33 @@
+/**
+ * Purpose: MikroORM entity for an OpenID Connect provider, stored as data so it can change without a redeploy.
+ * Responsibilities: Define calomir_oidc_provider: issuer, client credentials (secret encrypted), scopes and claim names.
+ * Public APIs: OidcProvider, OidcProviderSchema
+ * Dependencies: @mikro-orm/core defineEntity
+ * Notes: clientSecretCiphertext is SecretVault output; the plain secret never reaches the browser.
+ */
+import { randomUUID } from "node:crypto";
+import { defineEntity, p } from "@mikro-orm/core";
+
+export const OidcProviderSchema = defineEntity({
+  name: "OidcProvider",
+  tableName: "calomir_oidc_provider",
+  properties: {
+    id: p.uuid().primary().onCreate(() => randomUUID()),
+    slug: p.string().length(64).unique(),
+    displayName: p.string().length(128),
+    issuer: p.string().length(512),
+    clientId: p.string().length(256),
+    clientSecretCiphertext: p.text().nullable(),
+    scopes: p.string().length(512).default("openid profile email"),
+    groupsClaim: p.string().length(128).default("groups"),
+    usernameClaim: p.string().length(128).default("preferred_username"),
+    enabled: p.boolean().default(true),
+    /** Allows an http:// issuer. Off by default; meant for IdPs on a trusted LAN or for tests. */
+    allowInsecureHttp: p.boolean().default(false),
+    createdAt: p.datetime().onCreate(() => new Date()),
+    updatedAt: p.datetime().onCreate(() => new Date()).onUpdate(() => new Date()),
+  },
+});
+
+export class OidcProvider extends OidcProviderSchema.class {}
+OidcProviderSchema.setClass(OidcProvider);

@@ -1,6 +1,7 @@
 /**
  * Purpose: Setup screen that creates the first administrator.
- * Responsibilities: Collect username, optional name and email, and a password that meets the policy.
+ * Responsibilities: Collect username, optional name and email, and a password that meets the policy
+ *                   (optional when single-user mode is enabled in the config file).
  * Public APIs: AdminStep
  * Dependencies: ./setup-api, ../api/http
  * Notes: The server enforces the policy; this screen only shows the rules it returns.
@@ -27,7 +28,7 @@ export function AdminStep(props: { readonly api: SetupApi; readonly status: Setu
     try {
       await props.api.createAdmin({
         username: username.trim(),
-        password,
+        ...(password === "" ? {} : { password }),
         ...(displayName.trim() === "" ? {} : { displayName: displayName.trim() }),
         ...(email.trim() === "" ? {} : { email: email.trim() }),
       });
@@ -40,6 +41,7 @@ export function AdminStep(props: { readonly api: SetupApi; readonly status: Setu
   };
 
   const minLength = props.status.passwordPolicy?.minLength ?? 12;
+  const optional = props.status.passwordOptional;
   return (
     <main className="center">
       <form className="card" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
@@ -51,12 +53,12 @@ export function AdminStep(props: { readonly api: SetupApi; readonly status: Setu
         <input id="displayName" type="text" value={displayName} onChange={(event) => { setDisplayName(event.target.value); }} />
         <label htmlFor="email">Email (optional)</label>
         <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); }} />
-        <label htmlFor="password">Password (at least {minLength} characters)</label>
+        <label htmlFor="password">Password (at least {minLength} characters{optional ? "; optional in single-user mode" : ""})</label>
         <input id="password" type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); }} />
         <label htmlFor="confirm">Confirm password</label>
         <input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(event) => { setConfirm(event.target.value); }} />
         {issues.length === 0 ? null : <ul className="error" role="alert">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-        <button type="submit" disabled={busy || username.trim() === "" || password === ""}>Create administrator</button>
+        <button type="submit" disabled={busy || username.trim() === "" || (password === "" && !optional)}>Create administrator</button>
       </form>
     </main>
   );

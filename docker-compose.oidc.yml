@@ -1,0 +1,76 @@
+# Real identity providers for the OIDC browser tests only (`npm run oidc:up`, then `npm run test:e2e:oidc`).
+# Keycloak imports test/docker/oidc/keycloak-realm.json; Authentik applies test/docker/oidc/authentik-blueprint.yaml.
+# Both are reached as 127.0.0.1 by the browser and by the dashboard, so issuers match. The dashboard under test
+# listens on 127.0.0.1:18480 (the redirect URIs below expect that). Test-only credentials; data lives in tmpfs.
+# Authentik is pinned to 2026.8.5: 2026.8.6 and .7 were less than 14 days old when this was written.
+name: calomir-oidc
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm", "--http-port=18180", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: keycloak_admin_pw
+    ports:
+      - "127.0.0.1:18180:18180"
+    volumes:
+      - ./test/docker/oidc/keycloak-realm.json:/opt/keycloak/data/import/calomir-realm.json:ro
+    healthcheck:
+      # The image has no curl; bash's /dev/tcp is enough to wait for the management port.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  authentik-postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: authentik_test_pw
+      POSTGRES_DB: authentik
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik -d authentik"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  authentik-server: &authentik
+    image: ghcr.io/goauthentik/server:2026.8.5
+    command: server
+    environment: &authentik-env
+      AUTHENTIK_SECRET_KEY: calomir-test-only-secret-key-0123456789abcdef0123456789
+      AUTHENTIK_POSTGRESQL__HOST: authentik-postgres
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: authentik_test_pw
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_BOOTSTRAP_PASSWORD: authentik_admin_pw
+      AUTHENTIK_BOOTSTRAP_TOKEN: calomir-test-authentik-api-token
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+      AUTHENTIK_LISTEN__HTTP: 0.0.0.0:18190
+    ports:
+      - "127.0.0.1:18190:18190"
+    volumes:
+      - ./test/docker/oidc/authentik-blueprint.yaml:/blueprints/custom/calomir-test.yaml:ro
+    depends_on:
+      authentik-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+
+  authentik-worker:
+    <<: *authentik
+    command: worker
+    ports: []
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 5s
+      timeout: 10s
+      retries: 60

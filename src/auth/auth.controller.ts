@@ -1,59 +1,90 @@
 /**
- * Purpose: HTTP routes for local sign-in, sign-out and "who am I".
- * Responsibilities: Validate input, call LocalLoginService, manage the cookie, and audit each outcome.
- * Public APIs: AuthController (POST /api/auth/login, POST /api/auth/logout, GET /api/me)
- * Dependencies: @nestjs/common, zod, ./local-login.service, ./principal-resolver, ../audit/audit-log
- * Notes: All three are public: guests must be able to sign in and to ask who they are.
+ * Purpose: HTTP routes for signing in and out: local password (+ TOTP), recovery links, and "who am I".
+ * Responsibilities: Validate input, call the sign-in services, manage the cookie, report sign-in options and
+ *                   notices to the UI, and audit each outcome.
+ * Public APIs: AuthController (POST /api/auth/login, /api/auth/login/mfa, /api/auth/recover, /api/auth/logout;
+ *              GET /api/auth/options, /api/me)
+ * Dependencies: @nestjs/common, zod, ./local-login.service, ./recovery.service, ./principal-resolver, ../audit
+ * Notes: All routes are public: guests must be able to sign in and to ask who they are.
  */
 import { Body, Controller, Get, HttpCode, Inject, Post, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
+import { DatabaseHandle } from "../db/database-handle.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
+import type { Principal } from "../permissions/principal.js";
 import { Public } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
+import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
 import { LocalLoginService } from "./local-login.service.js";
+import { OidcProviderService } from "./oidc/oidc-provider.service.js";
 import { PrincipalResolver } from "./principal-resolver.js";
+import { RecoveryService } from "./recovery.service.js";
 import { clearSessionCookie, writeSessionCookie } from "./session-cookie.js";
 import { SessionService } from "./session-service.js";
+import { SingleUserAccess } from "./single-user-access.js";
 
-const loginSchema = z.object({
-  username: z.string().trim().min(1).max(128),
-  password: z.string().min(1).max(1024),
-}).strict();
+const loginSchema = z.object({ username: z.string().trim().min(1).max(128), password: z.string().min(1).max(1024) }).strict();
+const mfaSchema = z.object({ challenge: z.string().min(1).max(128), code: z.string().trim().min(1).max(32) }).strict();
+const recoverSchema = z.object({ token: z.string().min(1).max(128) }).strict();
+
+export type Notice = "singleUserAutoLogin" | "recoverySession";
 
 export interface MeResponse {
   readonly principal:
     | { readonly kind: "guest" }
-    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string };
+    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
   readonly permissions: readonly string[];
+  readonly notices: readonly Notice[];
+}
+
+export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly challenge: string };
+
+export interface SignInOptions {
+  readonly mode: IdentityMode;
+  readonly localLogin: boolean;
+  readonly providers: readonly { readonly slug: string; readonly displayName: string }[];
 }
 
 @Controller("api")
 export class AuthController {
+  private readonly modes = new IdentityModeStore();
+
   public constructor(
+    @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
     @Inject(LocalLoginService) private readonly localLogin: LocalLoginService,
+    @Inject(RecoveryService) private readonly recovery: RecoveryService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
+    @Inject(OidcProviderService) private readonly providers: OidcProviderService,
+    @Inject(SingleUserAccess) private readonly singleUser: SingleUserAccess,
     @Inject(AuditLog) private readonly audit: AuditLog,
   ) {}
 
   @Public()
+  @Get("auth/options")
+  public async options(): Promise<SignInOptions> {
+    const mode = await this.modes.read(this.database.fork());
+    return { mode, localLogin: mode !== "idp", providers: mode === "local" ? [] : await this.providers.publicList() };
+  }
+
+  @Public()
   @Post("auth/login")
   @HttpCode(200)
-  public async login(@Body() body: unknown, @CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<MeResponse> {
+  public async login(@Body() body: unknown, @CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<LoginResponse> {
     const input = parseInput(loginSchema, body);
     const client = clientInfoOf(request);
     try {
       const result = await this.localLogin.login(input.username, input.password, client);
-      writeSessionCookie(request, response, result.token);
-      const principal = { kind: "user", userId: result.user.id, username: result.user.username, displayName: result.user.displayName, sessionId: "" } as const;
-      await this.audit.record({ actor: principal, action: "auth.login", target: result.user.id, details: { method: "local" }, ...AuthController.ip(client.ipAddress) });
-      return await this.describe(principal);
+      if (result.kind === "mfa") {
+        return { mfaRequired: true, challenge: result.challenge };
+      }
+      return await this.opened(request, response, result.token, result.user.id, "local");
     } catch (error: unknown) {
       if (error instanceof UnauthenticatedError) {
         await this.audit.record({ actor: { kind: "guest" }, action: "auth.login.failed", target: input.username, details: { method: "local" }, ...AuthController.ip(client.ipAddress) });
@@ -63,11 +94,37 @@ export class AuthController {
   }
 
   @Public()
+  @Post("auth/login/mfa")
+  @HttpCode(200)
+  public async loginMfa(@Body() body: unknown, @CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<MeResponse> {
+    const input = parseInput(mfaSchema, body);
+    const client = clientInfoOf(request);
+    try {
+      const result = await this.localLogin.completeMfa(input.challenge, input.code, client);
+      return await this.opened(request, response, result.token, result.user.id, "local+totp");
+    } catch (error: unknown) {
+      if (error instanceof UnauthenticatedError) {
+        await this.audit.record({ actor: { kind: "guest" }, action: "auth.login.failed", details: { method: "totp" }, ...AuthController.ip(client.ipAddress) });
+      }
+      throw error;
+    }
+  }
+
+  @Public()
+  @Post("auth/recover")
+  @HttpCode(200)
+  public async recover(@Body() body: unknown, @CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<MeResponse> {
+    const input = parseInput(recoverSchema, body);
+    const result = await this.recovery.redeem(input.token, clientInfoOf(request));
+    return this.opened(request, response, result.token, result.userId, "recovery");
+  }
+
+  @Public()
   @Post("auth/logout")
   @HttpCode(204)
   public async logout(@CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<void> {
     const principal = await this.principals.resolve(request);
-    if (principal.kind === "user") {
+    if (principal.kind === "user" && principal.sessionId !== "") {
       await this.sessions.revoke(principal.sessionId);
       await this.audit.record({ actor: principal, action: "auth.logout", ...AuthController.ip(request.ip) });
     }
@@ -80,13 +137,32 @@ export class AuthController {
     return this.describe(await this.principals.resolve(request));
   }
 
-  private async describe(principal: Awaited<ReturnType<PrincipalResolver["resolve"]>>): Promise<MeResponse> {
+  private async opened(request: Request, response: Response, token: string, userId: string, method: string): Promise<MeResponse> {
+    writeSessionCookie(request, response, token);
+    const active = await this.sessions.resolve(token);
+    if (active === undefined) {
+      throw new UnauthenticatedError("The session could not be opened.");
+    }
+    const principal: Principal = { kind: "user", userId, username: active.user.username, displayName: active.user.displayName, sessionId: active.sessionId, sessionMethod: active.session.method };
+    await this.audit.record({ actor: principal, action: "auth.login", target: userId, details: { method }, ...AuthController.ip(request.ip) });
+    return this.describe(principal);
+  }
+
+  private async describe(principal: Principal): Promise<MeResponse> {
     const effective = await this.permissions.effectiveFor(principal);
+    const notices: Notice[] = [];
+    if (principal.kind === "user" && principal.sessionMethod === "single-user" && this.singleUser.warningRequired) {
+      notices.push("singleUserAutoLogin");
+    }
+    if (principal.kind === "user" && principal.sessionMethod === "recovery") {
+      notices.push("recoverySession");
+    }
     return {
       principal: principal.kind === "guest"
         ? { kind: "guest" }
-        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName },
+        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod },
       permissions: effective.list(),
+      notices,
     };
   }
 

@@ -1,0 +1,113 @@
+/**
+ * Purpose: Admin routes for user accounts.
+ * Responsibilities: Validate input, call UserAdminService, and audit every change.
+ * Public APIs: UsersController (under /api/admin/users)
+ * Dependencies: @nestjs/common, zod, ./user-admin.service, ../audit
+ * Notes: All routes need users.manage. Passwords are never returned or logged.
+ */
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put } from "@nestjs/common";
+import type { Request } from "express";
+import { z } from "zod";
+import { AuditLog } from "../audit/audit-log.js";
+import { CurrentRequest } from "../permissions/current-request.js";
+import { Permissions } from "../permissions/permission-catalog.js";
+import type { UserPrincipal } from "../permissions/principal.js";
+import { RequirePermission } from "../permissions/route-access.js";
+import { parseInput } from "../validation/parse-input.js";
+import { PrincipalResolver } from "./principal-resolver.js";
+import { UserAdminService, type UserView } from "./user-admin.service.js";
+
+const id = z.uuid();
+const createSchema = z.object({
+  username: z.string().trim().min(1).max(128).regex(/^[\p{L}\p{N}._@-]+$/u, "Use letters, digits and . _ @ - only."),
+  displayName: z.string().trim().min(1).max(256).optional(),
+  email: z.email().max(320).optional(),
+  password: z.string().min(1).max(1024),
+}).strict();
+const updateSchema = z.object({
+  displayName: z.string().trim().min(1).max(256).optional(),
+  email: z.email().max(320).nullable().optional(),
+  disabled: z.boolean().optional(),
+}).strict();
+const passwordSchema = z.object({ password: z.string().min(1).max(1024) }).strict();
+const linkSchema = z.object({ providerId: z.uuid(), subject: z.string().min(1).max(255) }).strict();
+
+@Controller("api/admin/users")
+@RequirePermission(Permissions.usersManage)
+export class UsersController {
+  public constructor(
+    @Inject(UserAdminService) private readonly users: UserAdminService,
+    @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
+    @Inject(AuditLog) private readonly audit: AuditLog,
+  ) {}
+
+  @Get()
+  public async list(): Promise<UserView[]> {
+    return this.users.list();
+  }
+
+  @Post()
+  public async create(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ id: string }> {
+    const input = parseInput(createSchema, body);
+    const created = await this.users.createLocal({ username: input.username, displayName: input.displayName ?? input.username, email: input.email, password: input.password });
+    await this.record(request, "users.create", created, { username: input.username });
+    return { id: created };
+  }
+
+  @Patch(":id")
+  @HttpCode(204)
+  public async update(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(updateSchema, body);
+    const actor = await this.actor(request);
+    await this.users.update(parseInput(id, userId), input, actor.userId);
+    await this.record(request, "users.update", userId, { ...input });
+  }
+
+  @Put(":id/password")
+  @HttpCode(204)
+  public async setPassword(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    await this.users.setPassword(parseInput(id, userId), parseInput(passwordSchema, body).password);
+    await this.record(request, "users.password.reset", userId);
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  public async remove(@Param("id") userId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.users.delete(parseInput(id, userId), (await this.actor(request)).userId);
+    await this.record(request, "users.delete", userId);
+  }
+
+  @Delete(":id/mfa")
+  @HttpCode(204)
+  public async resetMfa(@Param("id") userId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.users.resetMfa(parseInput(id, userId));
+    await this.record(request, "users.mfa.reset", userId);
+  }
+
+  @Post(":id/identities")
+  @HttpCode(204)
+  public async link(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(linkSchema, body);
+    await this.users.linkIdentity(parseInput(id, userId), input.providerId, input.subject);
+    await this.record(request, "users.identity.link", userId, { providerId: input.providerId });
+  }
+
+  @Delete(":id/identities/:identityId")
+  @HttpCode(204)
+  public async unlink(@Param("id") userId: string, @Param("identityId") identityId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.users.unlinkIdentity(parseInput(id, userId), parseInput(id, identityId));
+    await this.record(request, "users.identity.unlink", userId);
+  }
+
+  private async actor(request: Request): Promise<UserPrincipal> {
+    const principal = await this.principals.resolve(request);
+    if (principal.kind !== "user") {
+      throw new Error("Guard let a guest through to a users.manage route.");
+    }
+    return principal;
+  }
+
+  private async record(request: Request, action: string, target: string, details?: Record<string, unknown>): Promise<void> {
+    await this.audit.record({ actor: await this.principals.resolve(request), action, target, ...(details === undefined ? {} : { details }) });
+  }
+}

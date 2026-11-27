@@ -8,12 +8,22 @@ import { Controller, Get, Module } from "@nestjs/common";
 import type { DatabaseConnector } from "@diademwom/db";
 import { describe, expect, it } from "vitest";
 import { NormalModeModule } from "../../src/app/normal-mode.module.js";
+import type { OidcClientFactory } from "../../src/auth/oidc/oidc-client.js";
 import type { DatabaseHandle } from "../../src/db/database-handle.js";
+import { SecretVault } from "../../src/secrets/secret-vault.js";
 import { SetupModeModule } from "../../src/setup-http/setup-mode.module.js";
 import type { SetupFlow } from "../../src/setup/setup-flow.js";
 import { listRoutes } from "../support/route-inventory.js";
 
-const normalRoutes = listRoutes(NormalModeModule.forRoot({ database: {} as DatabaseHandle, connector: {} as DatabaseConnector }));
+const normalRoutes = listRoutes(
+  NormalModeModule.forRoot({
+    database: {} as DatabaseHandle,
+    connector: {} as DatabaseConnector,
+    vault: SecretVault.withKey(Buffer.alloc(32)),
+    config: { version: 1, trustedProxies: [] },
+    oidcClients: {} as OidcClientFactory,
+  }),
+);
 const setupRoutes = listRoutes(SetupModeModule.forRoot({} as SetupFlow));
 
 describe("route access declarations", () => {
@@ -23,9 +33,9 @@ describe("route access declarations", () => {
   });
 
   it.each(normalRoutes.map((route) => [`${route.controller}.${route.handler} ${route.path}`, route] as const))(
-    "normal mode: %s declares public or a permission",
+    "normal mode: %s declares public, sign-in or a permission",
     (_label, route) => {
-      expect(route.access, "missing @Public() or @RequirePermission()").toBeDefined();
+      expect(route.access, "missing @Public(), @RequireSignIn() or @RequirePermission()").toBeDefined();
       expect(route.access?.kind, "setup-token routes don't belong in normal mode").not.toBe("setupToken");
     },
   );
@@ -34,7 +44,7 @@ describe("route access declarations", () => {
     "setup mode: %s declares public or the setup token",
     (_label, route) => {
       expect(route.access, "missing @Public() or @RequireSetupToken()").toBeDefined();
-      expect(route.access?.kind).not.toBe("permission");
+      expect(["public", "setupToken"], "normal-mode declarations don't belong in setup mode").toContain(route.access?.kind);
     },
   );
 

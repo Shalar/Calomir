@@ -1,6 +1,7 @@
 /**
  * Purpose: Creates the built-in groups every instance needs.
- * Responsibilities: Ensure `guest` and `administrators` exist, and that administrators hold system.admin.
+ * Responsibilities: Ensure `guest` and `administrators` exist, administrators hold system.admin, and
+ *                   the authz version row exists.
  * Public APIs: BuiltinGroups, BUILTIN_GROUP_KEYS
  * Dependencies: @mikro-orm/core, ../db/entities, ../permissions/permission-catalog
  * Notes: Idempotent and safe to run at every start; a concurrent insert by another instance is ignored.
@@ -9,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { UniqueConstraintViolationException, type EntityManager } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Group, GroupPermission } from "../db/entities/index.js";
+import { AuthzVersion } from "../permissions/authz-version.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 
 export const BUILTIN_GROUP_KEYS = { guest: "guest", administrators: "administrators" } as const;
@@ -37,6 +39,7 @@ const DEFINITIONS: readonly BuiltinGroupDefinition[] = [
 
 export class BuiltinGroups {
   public async ensure(em: EntityManager<AbstractSqlDriver>): Promise<void> {
+    await new AuthzVersion().ensure(em);
     for (const definition of DEFINITIONS) {
       const group = await this.ensureGroup(em, definition);
       for (const permission of definition.permissions) {

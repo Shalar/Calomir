@@ -24,8 +24,9 @@ export class ServerProcess {
     child.stderr?.on("data", (chunk: Buffer) => { this.output += chunk.toString("utf8"); });
   }
 
-  public static async start(environment: Record<string, string> = {}): Promise<ServerProcess> {
-    const port = await ServerProcess.freePort();
+  /** `port` defaults to a free one; OIDC tests pin it because IdP redirect URIs are registered in advance. */
+  public static async start(environment: Record<string, string> = {}, port?: number): Promise<ServerProcess> {
+    port ??= await ServerProcess.freePort();
     const dataDir = mkdtempSync(join(tmpdir(), "calomir-e2e-"));
     const child = spawn(process.execPath, ["dist/server/main.js"], {
       env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir, NO_COLOR: "1", ...environment },

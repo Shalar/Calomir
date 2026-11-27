@@ -15,7 +15,9 @@ export interface UserPrincipal {
   readonly userId: string;
   readonly username: string;
   readonly displayName: string;
+  /** Empty for single-user auto-login, which has no session row. */
   readonly sessionId: string;
+  readonly sessionMethod: "local" | "oidc" | "recovery" | "single-user";
 }
 
 export type Principal = GuestPrincipal | UserPrincipal;

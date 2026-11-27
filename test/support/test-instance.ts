@@ -3,14 +3,20 @@
  * Responsibilities: Create a temp data directory, start Boot with a known setup token, expose a
  *                   supertest agent, and clean up.
  * Public APIs: TestInstance, TEST_SETUP_TOKEN, jsonHeaders
- * Dependencies: supertest, ../../src/kernel/boot
+ * Dependencies: supertest, ../../src/kernel/boot, ../../src/config/*
+ * Notes on options: `config` is written to config.json before boot (e.g. single-user settings); setup later
+ *        adds the database URL to it. `oidcClients` swaps in a fake IdP client factory.
  * Notes: Uses the same request listener as production (AppHost), so setup-to-normal swaps are real.
  */
 import "reflect-metadata";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import supertest from "supertest";
+import type { OidcClientFactory } from "../../src/auth/oidc/oidc-client.js";
+import type { InstanceConfig } from "../../src/config/config-schema.js";
+import { DataPaths } from "../../src/config/data-paths.js";
+import type { RuntimeSettings } from "../../src/config/runtime-settings.js";
 import { Boot, type RunningServer } from "../../src/kernel/boot.js";
 import { SetupToken } from "../../src/setup/setup-token.js";
 
@@ -21,30 +27,42 @@ export interface TestInstanceOptions {
   readonly dataDir?: string;
   /** Sets DATABASE_URL. */
   readonly environmentDatabaseUrl?: string;
+  /** Written to config.json before boot. */
+  readonly config?: Omit<InstanceConfig, "version">;
+  readonly oidcClients?: OidcClientFactory;
 }
 
 export class TestInstance {
   private constructor(
     public readonly server: RunningServer,
     public readonly dataDir: string,
+    /** The settings the server booted with (the recovery command takes the same). */
+    public readonly settings: RuntimeSettings,
     private readonly ownsDataDir: boolean,
   ) {}
 
   public static async start(options: TestInstanceOptions = {}): Promise<TestInstance> {
     const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "calomir-data-"));
+    const settings: RuntimeSettings = {
+      port: 0,
+      host: "127.0.0.1",
+      dataDir,
+      databaseUrl: options.environmentDatabaseUrl,
+      webRoot: join(dataDir, "no-web"),
+      migrationsDir: "migrations",
+    };
+    if (options.config !== undefined) {
+      const paths = new DataPaths(dataDir);
+      paths.ensureExists();
+      writeFileSync(paths.configFile, JSON.stringify({ version: 1, ...options.config }), { mode: 0o600 });
+    }
     const server = await new Boot({
-      settings: {
-        port: 0,
-        host: "127.0.0.1",
-        dataDir,
-        databaseUrl: options.environmentDatabaseUrl,
-        webRoot: join(dataDir, "no-web"),
-        migrationsDir: "migrations",
-      },
-      nestLogger: false,
+      settings,
+      nestLogger: process.env["CALOMIR_TEST_LOG"] === "1" ? ["warn", "error"] : false,
       setupToken: SetupToken.fromValue(TEST_SETUP_TOKEN),
+      ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
     }).start();
-    return new TestInstance(server, dataDir, options.dataDir === undefined);
+    return new TestInstance(server, dataDir, settings, options.dataDir === undefined);
   }
 
   /** A cookie-keeping client, like one browser. */
@@ -53,7 +71,7 @@ export class TestInstance {
   }
 
   /** Completes setup on the given database and returns once the server is in normal mode. */
-  public async completeSetup(url: string, admin = { username: "admin", password: "correct horse battery" }): Promise<void> {
+  public async completeSetup(url: string, admin: { username: string; password?: string } = { username: "admin", password: "correct horse battery" }): Promise<void> {
     const client = this.agent().set("x-setup-token", TEST_SETUP_TOKEN);
     const database = await client.post("/api/setup/database").send({ url, acknowledgeForeignTables: true });
     if (database.status !== 200) {

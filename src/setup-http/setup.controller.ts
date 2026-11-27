@@ -21,7 +21,7 @@ const adminSchema = z.object({
   username: z.string().trim().min(1).max(128).regex(/^[\p{L}\p{N}._@-]+$/u, "Use letters, digits and . _ @ - only."),
   displayName: z.string().trim().min(1).max(256).optional(),
   email: z.email().max(320).optional(),
-  password: z.string().min(1).max(1024),
+  password: z.string().max(1024).optional(),
 }).strict();
 
 @Controller("api/setup")
@@ -55,7 +55,7 @@ export class SetupController {
       username: input.username,
       displayName: input.displayName ?? input.username,
       email: input.email,
-      password: input.password,
+      password: input.password === undefined || input.password === "" ? undefined : input.password,
     });
     return { step: "complete" };
   }

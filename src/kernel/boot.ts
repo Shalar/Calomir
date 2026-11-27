@@ -1,6 +1,6 @@
 /**
  * Purpose: Starts the server in the right mode and switches from setup to normal mode in-process.
- * Responsibilities: Ensure the instance key pair, load themes, load config, open and migrate the saved database (if any), decide setup vs normal
+ * Responsibilities: Ensure the instance key pair and secret vault, load themes, load config, open and migrate the saved database (if any), decide setup vs normal
  *                   mode from the database's setup record, print the setup token, and build each mode's app.
  * Public APIs: Boot, RunningServer
  * Dependencies: @diademwom/db, ../config/*, ../db/*, ../setup/*, ../setup-http/*, ../app/*, ./app-host
@@ -24,6 +24,10 @@ import { SetupToken } from "../setup/setup-token.js";
 import { SetupModeModule } from "../setup-http/setup-mode.module.js";
 import { BuiltinGroups } from "../system/builtin-groups.js";
 import { InstanceKeys } from "../system/instance-keys.js";
+import type { OidcClientFactory } from "../auth/oidc/oidc-client.js";
+import { OpenIdClientFactory } from "../auth/oidc/openid-client-adapter.js";
+import type { InstanceConfig } from "../config/config-schema.js";
+import { SecretVault } from "../secrets/secret-vault.js";
 import { AppHost } from "./app-host.js";
 import { NestAppFactory } from "./nest-app-factory.js";
 import { PageRenderer } from "../http/page-renderer.js";
@@ -42,6 +46,8 @@ export interface BootOptions {
   readonly nestLogger?: LoggerService | LogLevel[] | false;
   /** Overrides the generated setup token (tests only). */
   readonly setupToken?: SetupToken;
+  /** Replaces the OIDC client factory (tests use a fake IdP). Defaults to openid-client. */
+  readonly oidcClients?: OidcClientFactory;
 }
 
 export class Boot {
@@ -58,6 +64,7 @@ export class Boot {
     const paths = new DataPaths(settings.dataDir);
     paths.ensureExists();
     InstanceKeys.ensure(paths);
+    const vault = SecretVault.openOrCreate(paths);
     const configStore = new ConfigStore(paths, settings.databaseUrl);
     const config = configStore.load();
     const opener = new DatabaseOpener(this.connector, settings.migrationsDir);
@@ -72,7 +79,7 @@ export class Boot {
       existing = await opener.openAndMigrate(url, { attempts: 30, delayMs: 2_000 });
       await this.groups.ensure(existing.fork());
       if (await firstAdmin.isSetupComplete(existing)) {
-        await this.enterNormalMode(host, factory, existing);
+        await this.enterNormalMode(host, factory, existing, vault, config);
         return this.running(host, undefined);
       }
     }
@@ -84,10 +91,11 @@ export class Boot {
       firstAdmin,
       defaultDatabaseUrl: `sqlite:${paths.defaultSqliteFile}`,
       usesEnvironmentUrl: configStore.hasEnvironmentOverride,
+      allowPasswordlessAdmin: config.singleUser?.enabled === true,
       existingDatabase: existing,
       onComplete: async (database): Promise<void> => {
         await this.groups.ensure(database.fork());
-        await this.enterNormalMode(host, factory, database);
+        await this.enterNormalMode(host, factory, database, vault, configStore.load());
         this.logger.log("Setup complete. The setup token no longer works; switched to normal mode.");
       },
     });
@@ -96,8 +104,15 @@ export class Boot {
     return this.running(host, token);
   }
 
-  private async enterNormalMode(host: AppHost, factory: NestAppFactory, database: DatabaseHandle): Promise<void> {
-    const app = await factory.create(NormalModeModule.forRoot({ database, connector: this.connector }));
+  private async enterNormalMode(
+    host: AppHost,
+    factory: NestAppFactory,
+    database: DatabaseHandle,
+    vault: SecretVault,
+    config: InstanceConfig,
+  ): Promise<void> {
+    const oidcClients = this.options.oidcClients ?? new OpenIdClientFactory();
+    const app = await factory.create(NormalModeModule.forRoot({ database, connector: this.connector, vault, config, oidcClients }));
     host.swap({
       handler: app.handler,
       close: async (): Promise<void> => {
