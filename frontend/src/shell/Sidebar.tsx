@@ -1,6 +1,7 @@
 /**
  * Purpose: The left navigation menu.
- * Responsibilities: A narrow strip of glyphs that widens on hover or when pinned (pin state remembered);
+ * Responsibilities: A narrow strip of glyphs that widens over the page on hover (devices with a real pointer
+ *                   only) or beside it when pinned (the pin state lives in AppShell); a drawer on phone widths;
  *                   pinned shell links (Home or Sign in, Settings) on top; then the user's menu with folders
  *                   that open and close (remembered per folder). Marks the active entry and open frames.
  * Public APIs: Sidebar, ShellLink
@@ -8,9 +9,11 @@
  * Notes: Items set to open in a new tab are plain links with target=_blank; frame items route to /app/:id.
  */
 import { useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MenuFolderView, MenuItemView, UserMenu } from "../app/types.js";
 import { EntryGlyph } from "./EntryGlyph.js";
+import { HOVER_QUERY, NARROW_QUERY, useMediaQuery } from "./use-media-query.js";
 
 export interface ShellLink {
   readonly key: string;
@@ -22,18 +25,15 @@ export interface ShellLink {
 
 interface SidebarProps {
   readonly menu: UserMenu | undefined;
+  /** Pinned open: the header and canvas make room. Otherwise hovering overlays them. */
+  readonly pinned: boolean;
+  readonly onPinnedChange: (pinned: boolean) => void;
+  /** Phone widths: the drawer is showing. */
+  readonly drawerOpen: boolean;
   readonly links: readonly ShellLink[];
   /** "item:<id>" for a frame, or a shell link key. */
   readonly activeKey: string;
   readonly openIds: readonly string[];
-}
-
-function readFlag(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
 }
 
 function readFolders(): Record<string, boolean> {
@@ -54,12 +54,18 @@ function save(key: string, value: string): void {
 }
 
 export function Sidebar(props: SidebarProps): JSX.Element {
-  const [pinned, setPinned] = useState(() => readFlag("calomir.navPinned"));
+  const { t } = useTranslation();
+  const { pinned } = props;
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const canHover = useMediaQuery(HOVER_QUERY);
   const [hovered, setHovered] = useState(false);
+  // Set when an entry is chosen from the hover overlay; cleared when the pointer leaves the sidebar.
+  const [folded, setFolded] = useState(false);
   const [folders, setFolders] = useState<Record<string, boolean>>(readFolders);
-  const expanded = pinned || hovered;
+  // On phones the drawer always shows labels; elsewhere pinning or hovering (with a real pointer) widens it.
+  const overlaying = !narrow && !pinned && hovered && !folded && canHover;
+  const expanded = narrow || pinned || overlaying;
 
-  useEffect(() => { save("calomir.navPinned", pinned ? "1" : "0"); }, [pinned]);
   useEffect(() => { save("calomir.openFolders", JSON.stringify(folders)); }, [folders]);
 
   const toggleFolder = (id: string): void => {
@@ -67,14 +73,18 @@ export function Sidebar(props: SidebarProps): JSX.Element {
   };
 
   return (
-    <nav className={`sidebar${expanded ? " expanded" : ""}`} aria-label="Navigation"
-      onMouseEnter={() => { setHovered(true); }} onMouseLeave={() => { setHovered(false); }}>
+    <nav className={`sidebar${expanded ? " expanded" : ""}${overlaying ? " overlaying" : ""}${props.drawerOpen ? " open" : ""}`} aria-label={t("shell.navigation")}
+      inert={narrow && !props.drawerOpen} onMouseEnter={() => { setHovered(true); }} onMouseLeave={() => { setHovered(false); setFolded(false); }}
+      // Choosing an entry folds the hover overlay away until the pointer leaves, so it doesn't cover what just opened.
+      onClick={(event) => { if (!pinned && !narrow && (event.target as Element).closest("a") !== null) { setFolded(true); } }}>
       <div className="sidebar-head">
-        <button type="button" className={`hamburger${pinned ? " pinned" : ""}`} aria-pressed={pinned}
-          aria-label={pinned ? "Unpin navigation" : "Pin navigation"} onClick={() => { setPinned(!pinned); }}>
-          <span /><span /><span />
-        </button>
-        {expanded ? <span className="sidebar-title">Navigation</span> : null}
+        {narrow ? null : (
+          <button type="button" className={`hamburger${pinned ? " pinned" : ""}`} aria-pressed={pinned}
+            aria-label={pinned ? t("shell.unpinNavigation") : t("shell.pinNavigation")} onClick={() => { props.onPinnedChange(!pinned); }}>
+            <span /><span /><span />
+          </button>
+        )}
+        {expanded ? <span className="sidebar-title">{t("shell.navigation")}</span> : null}
       </div>
       <div className="sidebar-scroll">
         <ul className="nav-list">
@@ -90,9 +100,9 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         </ul>
         <div className="nav-separator" />
         {props.menu?.entries.length === 0 ? (
-          expanded ? <p className="nav-empty muted">Nothing here yet. Items appear when an admin allows them for your groups.</p> : null
+          expanded ? <p className="nav-empty muted">{t("shell.menuEmpty")}</p> : null
         ) : (
-          <ul className="nav-list" aria-label="Menu">
+          <ul className="nav-list" aria-label={t("shell.menu")}>
             {(props.menu?.entries ?? []).map((entry) => (
               <li key={entry.id}>
                 {entry.kind === "folder"
@@ -127,6 +137,7 @@ function Folder(props: SidebarProps & { readonly folder: MenuFolderView; readonl
 
 function Item(props: SidebarProps & { readonly item: MenuItemView; readonly nested: boolean }): JSX.Element {
   const { item } = props;
+  const { t } = useTranslation();
   const active = props.activeKey === `item:${item.id}`;
   const open = !active && props.openIds.includes(item.id);
   const className = `nav-entry${props.nested ? " nested" : ""}${active ? " active" : ""}${open ? " open-frame" : ""}`;
@@ -137,7 +148,7 @@ function Item(props: SidebarProps & { readonly item: MenuItemView; readonly nest
     </>
   );
   if (item.openMode === "tab") {
-    return <a href={item.url} target="_blank" rel="noopener noreferrer" className={className} title={`${item.label} (opens in a new tab)`}>{body}</a>;
+    return <a href={item.url} target="_blank" rel="noopener noreferrer" className={className} title={t("shell.opensInNewTab", { label: item.label })}>{body}</a>;
   }
   return <Link to={`/app/${item.id}`} className={className} title={item.label} aria-current={active ? "page" : undefined}>{body}</Link>;
 }

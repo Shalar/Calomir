@@ -2,18 +2,26 @@
  * Purpose: Builds a NestJS application on its own Express instance without listening on a port.
  * Responsibilities: Create and init the app with shared settings (body limits, trust proxy) and
  *                   return its request handler, so the AppHost can swap apps at runtime.
- * Public APIs: NestAppFactory, MountedApp
+ * Public APIs: NestAppFactory, MountedApp, CreatedApp
  * Dependencies: @nestjs/core, @nestjs/platform-express, express
  * Notes: The outer server (AppHost) owns the port; inner apps only handle requests passed to them.
  */
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter, type NestExpressApplication } from "@nestjs/platform-express";
 import type { DynamicModule, LoggerService, LogLevel } from "@nestjs/common";
-import express, { type Express } from "express";
+import express, { type Express, type Request } from "express";
+import type { PageContext } from "../http/page-renderer.js";
 
 export interface MountedApp {
   readonly handler: Express;
   close(): Promise<void>;
+  /** The theme, mode and title for a page request (normal mode only; setup pages use the defaults). */
+  readonly pageContext?: (request: Request) => Promise<PageContext>;
+}
+
+/** A NestJS app before it's handed to the host, with access to its providers. */
+export interface CreatedApp extends MountedApp {
+  get<T>(token: abstract new (...args: never[]) => T): T;
 }
 
 export class NestAppFactory {
@@ -22,7 +30,7 @@ export class NestAppFactory {
     private readonly logger: LoggerService | LogLevel[] | false,
   ) {}
 
-  public async create(module: DynamicModule): Promise<MountedApp> {
+  public async create(module: DynamicModule): Promise<CreatedApp> {
     const instance = express();
     instance.set("trust proxy", this.trustProxy.length > 0 ? [...this.trustProxy] : false);
     instance.disable("x-powered-by");
@@ -34,6 +42,6 @@ export class NestAppFactory {
     // Only the OIDC back-channel logout endpoint receives form posts (from the IdP, server to server).
     app.useBodyParser("urlencoded", { limit: "32kb", extended: false });
     await app.init();
-    return { handler: instance, close: () => app.close() };
+    return { handler: instance, close: () => app.close(), get: <T>(token: abstract new (...args: never[]) => T): T => app.get<T>(token) };
   }
 }

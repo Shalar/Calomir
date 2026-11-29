@@ -40,6 +40,8 @@ export interface TestInstanceOptions {
   readonly iconFetcher?: IconFetcher;
   /** Session lengths, as SESSION_* environment variables would set them. Defaults otherwise. */
   readonly sessionLifetime?: SessionLifetime;
+  /** A directory with an index.html, to test the rendered page (no frontend is served otherwise). */
+  readonly webRoot?: string;
 }
 
 export class TestInstance {
@@ -58,7 +60,7 @@ export class TestInstance {
       host: "127.0.0.1",
       dataDir,
       databaseUrl: options.environmentDatabaseUrl,
-      webRoot: join(dataDir, "no-web"),
+      webRoot: options.webRoot ?? join(dataDir, "no-web"),
       migrationsDir: "migrations",
       sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
     };

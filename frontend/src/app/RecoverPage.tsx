@@ -7,10 +7,12 @@
  * Notes: The token is in the fragment so it never reaches server logs or Referer headers.
  */
 import { useEffect, useRef, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { ApiError, postJson } from "../api/http.js";
 import type { Me } from "./MainApp.js";
 
 export function RecoverPage(props: { readonly onSignedIn: (me: Me) => void }): JSX.Element {
+  const { t } = useTranslation();
   const [error, setError] = useState<string | undefined>(undefined);
   const started = useRef(false);
 
@@ -22,19 +24,19 @@ export function RecoverPage(props: { readonly onSignedIn: (me: Me) => void }): J
     const token = window.location.hash.replace(/^#/, "");
     window.history.replaceState(null, "", "/");
     if (token === "") {
-      setError("This recovery link is incomplete.");
+      setError(t("recover.incomplete"));
       return;
     }
     postJson<Me>("/api/auth/recover", { token }).then(props.onSignedIn, (caught: unknown) => {
-      setError(caught instanceof ApiError ? caught.message : "Something went wrong.");
+      setError(caught instanceof ApiError ? caught.message : t("recover.unknownError"));
     });
-  }, [props.onSignedIn]);
+  }, [props.onSignedIn, t]);
 
   return (
     <main className="center">
       {error === undefined
-        ? <p aria-busy="true">Signing in with the recovery link…</p>
-        : <div className="card"><h1>Recovery failed</h1><p className="error" role="alert">{error}</p><a href="/">Back to sign-in</a></div>}
+        ? <p aria-busy="true">{t("recover.busy")}</p>
+        : <div className="card"><h1>{t("recover.failed")}</h1><p className="error" role="alert">{error}</p><a href="/">{t("recover.back")}</a></div>}
     </main>
   );
 }

@@ -7,16 +7,19 @@
  * Notes: The server decides which methods are allowed; this only shows what /api/auth/options returns.
  */
 import { useEffect, useState, type JSX } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { errorText, getJson, postJson } from "../api/http.js";
 import type { LoginResult, Me, SignInOptions } from "./types.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
+import { BrandMark } from "../shell/BrandMark.js";
 
-const SIGNIN_ERRORS: Record<string, string> = {
-  forbidden: "That sign-in method is turned off.",
-  unauthenticated: "The sign-in attempt expired or was started in another browser. Try again.",
+const SIGNIN_ERRORS: Record<string, "signin.errorForbidden" | "signin.errorExpired"> = {
+  forbidden: "signin.errorForbidden",
+  unauthenticated: "signin.errorExpired",
 };
 
-function takeSignInError(): string | undefined {
+function takeSignInError(t: TFunction): string | undefined {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("signin_error");
   if (code === null) {
@@ -25,16 +28,18 @@ function takeSignInError(): string | undefined {
   params.delete("signin_error");
   const rest = params.toString();
   window.history.replaceState(null, "", `${window.location.pathname}${rest === "" ? "" : `?${rest}`}`);
-  return SIGNIN_ERRORS[code] ?? "Single sign-on failed. Try again, or ask an administrator to check the provider settings.";
+  const key = SIGNIN_ERRORS[code];
+  return t(key ?? "signin.errorSso");
 }
 
 export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX.Element {
+  const { t } = useTranslation();
   const [options, setOptions] = useState<SignInOptions | undefined>(undefined);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<string | undefined>(undefined);
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | undefined>(takeSignInError);
+  const [error, setError] = useState<string | undefined>(() => takeSignInError(t));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -75,14 +80,14 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
     return (
       <div className="center">
         <form className="card" onSubmit={(event) => { event.preventDefault(); void verify(); }}>
-          <h1>Two-factor code</h1>
-          <p className="muted">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
-          <label htmlFor="code">Code</label>
+          <h1>{t("signin.mfaTitle")}</h1>
+          <p className="muted">{t("signin.mfaHint")}</p>
+          <label htmlFor="code">{t("signin.code")}</label>
           <input id="code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => { setCode(event.target.value); }} />
           {alert}
           <div className="row">
-            <button type="submit" disabled={busy || code.trim() === ""}>Verify</button>
-            <button type="button" className="secondary" onClick={() => { setChallenge(undefined); setCode(""); }}>Back</button>
+            <button type="submit" disabled={busy || code.trim() === ""}>{t("signin.verify")}</button>
+            <button type="button" className="secondary" onClick={() => { setChallenge(undefined); setCode(""); }}>{t("signin.back")}</button>
           </div>
         </form>
       </div>
@@ -92,25 +97,26 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
   return (
     <div className="center">
       <div className="card">
-        <h1>Sign in</h1>
+        <div className="signin-brand"><BrandMark size="large" /></div>
+        <h1>{t("signin.title")}</h1>
         {options.providers.length === 0 ? null : (
-          <div className="stack" aria-label="Single sign-on">
+          <div className="stack" aria-label={t("signin.singleSignOn")}>
             {options.providers.map((provider) => (
               <a key={provider.slug} className="button" href={`/api/auth/oidc/${encodeURIComponent(provider.slug)}/start?returnTo=${encodeURIComponent(window.location.pathname)}`}>
-                Sign in with {provider.displayName}
+                {t("signin.withProvider", { provider: provider.displayName })}
               </a>
             ))}
           </div>
         )}
         {!options.localLogin ? alert : (
           <form onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
-            {options.providers.length === 0 ? null : <p className="muted divider">or with a local account</p>}
-            <label htmlFor="username">Username</label>
+            {options.providers.length === 0 ? null : <p className="muted divider">{t("signin.orLocal")}</p>}
+            <label htmlFor="username">{t("signin.username")}</label>
             <input id="username" type="text" autoComplete="username" value={username} onChange={(event) => { setUsername(event.target.value); }} />
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t("signin.password")}</label>
             <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
             {alert}
-            <button type="submit" disabled={busy || username === "" || password === ""}>Sign in</button>
+            <button type="submit" disabled={busy || username === "" || password === ""}>{t("signin.submit")}</button>
           </form>
         )}
       </div>

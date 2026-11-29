@@ -10,6 +10,7 @@
  *        other sessions. Accounts from an identity provider change their password there instead.
  */
 import { useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { errorText, getJson, postJson } from "../api/http.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { describePolicy } from "../ui/PolicyFields.js";
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function ChangePasswordCard(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const [policy, setPolicy] = useState<EffectivePasswordPolicy | undefined>(undefined);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -37,34 +39,34 @@ export function ChangePasswordCard(props: Props): JSX.Element {
 
   const mismatch = confirm !== "" && confirm !== next;
   return (
-    <form className="card wide" aria-label="Change password" onSubmit={(event) => {
+    <form className="card wide" aria-label={t("security.changePassword")} onSubmit={(event) => {
       event.preventDefault();
       setResult(undefined);
       postJson("/api/me/password", { currentPassword: current, newPassword: next }).then(() => {
         setCurrent(""); setNext(""); setConfirm("");
-        setResult({ ok: true, text: "Password changed. Your other sessions were signed out." });
+        setResult({ ok: true, text: t("security.changed") });
         props.onChanged?.();
       }, (caught: unknown) => { setResult({ ok: false, text: errorText(caught) }); });
     }}>
-      <h2>Password</h2>
+      <h2>{t("security.password")}</h2>
       {policy === undefined ? null : (
         <p className="muted">
           {describePolicy(policy.policy)}
-          {policy.fromGroups.length === 0 ? "" : ` Stricter rules come from: ${policy.fromGroups.join(", ")}.`}
+          {policy.fromGroups.length === 0 ? "" : ` ${t("security.strictFrom", { groups: policy.fromGroups.join(", ") })}`}
         </p>
       )}
-      <label htmlFor="current-password">Current password</label>
+      <label htmlFor="current-password">{t("security.currentPassword")}</label>
       <PasswordInput id="current-password" autoComplete="current-password" value={current} onChange={setCurrent} />
-      <label htmlFor="new-password">New password</label>
+      <label htmlFor="new-password">{t("security.newPassword")}</label>
       <PasswordInput id="new-password" autoComplete="new-password" value={next} onChange={setNext} />
       {policy === undefined
         ? <StrengthMeter password={next} userInputs={props.userInputs ?? []} />
         : <PasswordRequirements policy={policy.policy} password={next} username={props.userInputs?.[0] ?? ""} userInputs={props.userInputs?.slice(1) ?? []} />}
-      <label htmlFor="confirm-password">Confirm new password</label>
+      <label htmlFor="confirm-password">{t("security.confirmPassword")}</label>
       <PasswordInput id="confirm-password" autoComplete="new-password" value={confirm} onChange={setConfirm} />
-      {mismatch ? <p className="error">The new passwords don't match.</p> : null}
+      {mismatch ? <p className="error">{t("security.mismatch")}</p> : null}
       {result === undefined ? null : <p className={result.ok ? "muted" : "error"} role={result.ok ? "status" : "alert"}>{result.text}</p>}
-      <button type="submit" disabled={current === "" || next === "" || next !== confirm}>Change password</button>
+      <button type="submit" disabled={current === "" || next === "" || next !== confirm}>{t("security.changePassword")}</button>
     </form>
   );
 }

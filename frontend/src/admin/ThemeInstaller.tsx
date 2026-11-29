@@ -1,0 +1,149 @@
+/**
+ * Purpose: The "Install a theme" panel in Settings → Appearance.
+ * Responsibilities: Take a theme file (or pasted JSON) and a name, have the server check it, show every problem it
+ *                   found or a preview in each of its modes, then install it (replacing a theme of the same name).
+ * Public APIs: ThemeInstaller
+ * Dependencies: react, ../api/http, ../app/appearance
+ * Notes: The browser only parses the JSON to send it; the server's theme engine does every check again on install.
+ *        Preview CSS comes from the server and is scoped to [data-theme-preview]; it's set as text, never as HTML.
+ */
+import { useState, type JSX } from "react";
+import { ApiError, errorText, postJson } from "../api/http.js";
+import type { ThemeSummary } from "../app/appearance.js";
+
+interface ThemeProblem {
+  readonly message: string;
+  readonly pointer?: string;
+  readonly variant?: string;
+}
+
+interface ThemeCheck {
+  readonly ok: boolean;
+  readonly errors: readonly ThemeProblem[];
+  readonly warnings: readonly ThemeProblem[];
+  readonly displayName: string;
+  readonly modes: readonly string[];
+  readonly previewCss: string;
+}
+
+const MAX_FILE_BYTES = 200 * 1024;
+const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** A theme name from a file name or display name: "Harbor Night.theme.json" → "harbor-night". */
+function suggestName(text: string): string {
+  return text.toLowerCase().replace(/\.theme\.json$|\.json$/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+}
+
+function describe(problem: ThemeProblem): string {
+  return [problem.pointer, problem.variant === undefined ? undefined : `(${problem.variant})`, problem.message].filter((part) => part !== undefined && part !== "").join(" ");
+}
+
+export function ThemeInstaller(props: { readonly installed: readonly ThemeSummary[]; readonly onInstalled: () => Promise<void> }): JSX.Element {
+  const [name, setName] = useState("");
+  const [source, setSource] = useState("");
+  const [check, setCheck] = useState<ThemeCheck | undefined>(undefined);
+  const [checkedFor, setCheckedFor] = useState("");
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [done, setDone] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const existing = props.installed.find((theme) => theme.name === name);
+
+  const parsed = (): unknown => {
+    try {
+      return JSON.parse(source) as unknown;
+    } catch {
+      throw new Error("That isn't valid JSON.");
+    }
+  };
+  const run = async (work: () => Promise<void>): Promise<void> => {
+    setBusy(true);
+    setError(undefined);
+    setDone(undefined);
+    try {
+      await work();
+    } catch (caught: unknown) {
+      setError(caught instanceof Error && !(caught instanceof ApiError) ? caught.message : errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const runCheck = (): Promise<void> => run(async () => {
+    const document = parsed();
+    const own = typeof document === "object" && document !== null && "name" in document && typeof document.name === "string" ? suggestName(document.name) : "";
+    const chosen = name !== "" ? name : own !== "" ? own : "theme";
+    setName(chosen);
+    const result = await postJson<ThemeCheck>("/api/admin/themes/check", { name: chosen, document });
+    setCheck(result);
+    setCheckedFor(`${chosen}\n${source}`);
+  });
+  const install = (): Promise<void> => run(async () => {
+    const result = await postJson<ThemeCheck>("/api/admin/themes", { name, document: parsed() });
+    setDone(`${existing === undefined ? "Installed" : "Replaced"} ${result.displayName}. Users can pick it under Appearance.`);
+    setCheck(undefined);
+    setSource("");
+    setName("");
+    await props.onInstalled();
+  });
+  const readFile = (file: File | undefined): void => {
+    if (file === undefined) {
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setError("That file is too big for a theme (200 KB at most).");
+      return;
+    }
+    void file.text().then((text) => {
+      setSource(text);
+      setCheck(undefined);
+      if (name === "") {
+        setName(suggestName(file.name));
+      }
+    });
+  };
+  const current = check !== undefined && checkedFor === `${name}\n${source}`;
+  const previewName = checkedFor.split("\n")[0] ?? name;
+
+  return (
+    <form className="card" aria-label="Install a theme" onSubmit={(event) => { event.preventDefault(); void install(); }}>
+      <h2>Install a theme</h2>
+      <p className="muted">A theme is a JSON design-token file (see docs/themes.md). Calomir checks every value and refuses unreadable contrast; themes can't run scripts or load anything.</p>
+      <label htmlFor="themeFile">Theme file</label>
+      <input id="themeFile" type="file" accept=".json,application/json" onChange={(event) => { readFile(event.target.files?.[0]); }} />
+      <label htmlFor="themeSource">Or paste it</label>
+      <textarea id="themeSource" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />
+      <label htmlFor="themeName">Name</label>
+      <input id="themeName" type="text" autoCapitalize="none" spellCheck={false} placeholder="for example harbor" value={name} onChange={(event) => { setName(event.target.value.trim()); }} />
+      {name !== "" && !NAME.test(name) ? <p className="error">Use lowercase letters, digits, - and _ (up to 64), starting with a letter or digit.</p> : null}
+      {existing === undefined ? null : existing.builtin
+        ? <p className="error">{existing.displayName} is built in and can't be replaced. Choose another name.</p>
+        : <p className="muted">This replaces the installed theme {existing.displayName}; users who chose it keep it.</p>}
+      <div className="row">
+        <button type="button" className="secondary" disabled={busy || source.trim() === ""} onClick={() => { void runCheck(); }}>Check</button>
+        <button type="submit" disabled={busy || !current || !check.ok || !NAME.test(name) || existing?.builtin === true}>{existing === undefined ? "Install" : "Replace"}</button>
+      </div>
+      {error === undefined ? null : <p className="error" role="alert">{error}</p>}
+      {done === undefined ? null : <p className="muted" role="status">{done}</p>}
+      {check === undefined ? null : check.ok ? (
+        <div className="theme-check" aria-label="Check result">
+          <p><i className="fa-solid fa-circle-check" aria-hidden="true" /> {check.displayName} passed every check{check.modes.length === 0 ? "." : ` (modes: ${check.modes.join(", ")}).`}</p>
+          <style>{check.previewCss}</style>
+          <div className="theme-previews">
+            {(check.modes.length === 0 ? [undefined] : check.modes).map((mode) => (
+              <div key={mode ?? "default"} className="theme-preview" data-theme-preview={previewName} data-mode={mode}>
+                <span className="preview-title">{mode ?? check.displayName}</span>
+                <span className="preview-text">Primary text</span>
+                <span className="preview-muted">Secondary and muted text</span>
+                <span className="preview-button">Button</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="theme-check" role="alert">
+          <p className="error">It didn't pass, so it can't be installed:</p>
+          <ul>{check.errors.map((problem, index) => <li key={index}>{describe(problem)}</li>)}</ul>
+        </div>
+      )}
+    </form>
+  );
+}

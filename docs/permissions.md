@@ -12,11 +12,12 @@ Calomir decides what people can do with **groups**. A group holds **permissions*
 | `groups.manage` | Manage groups | Create, rename and delete groups; set what they inherit from; grant and revoke permissions; add and remove local members; check why a user has a permission. Limited to permissions the person holds (see below). |
 | `settings.manage` | Manage sign-in settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies. |
 | `menu.manage` | Manage the menu | Add, edit, reorder and delete menu folders and items, and choose which groups see each item. |
+| `appearance.manage` | Manage appearance | Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Everyone still picks their own theme and mode (no permission needed). |
 | `audit.read` | Read the audit log | See who changed what and when, including failed sign-ins. |
 
 **Refinements.** Some permissions refine another one: they're shown indented under it on the Groups screen, only work together with it, and are removed with it. Granting the parent grants its default refinements too, which you can then untick. Reset passwords and two-factor sign-in refines Manage users this way: whoever can reset someone's password can sign in as them, so you may want helpdesk staff to manage accounts without it.
 
-Everything a signed-in user does for their own account (changing their password, setting up two-factor sign-in) needs no permission.
+Everything a signed-in user does for their own account (changing their password, setting up two-factor sign-in, choosing their theme) needs no permission.
 
 ## You can only give what you hold
 

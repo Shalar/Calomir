@@ -56,10 +56,16 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .mfa-manual summary { cursor: pointer; }
 
 /* ---- Shell: sidebar | header + canvas (layout follows V2) ---- */
-.shell { display: grid; grid-template-columns: auto 1fr; height: 100vh; overflow: hidden; background: var(--color-background); }
+/* The sidebar's column stays 64px unless pinned: hovering widens the sidebar over the header and canvas. */
+.shell { display: grid; grid-template-columns: 64px minmax(0, 1fr); height: 100vh; overflow: hidden; background: var(--color-background); transition: grid-template-columns 180ms ease; }
+.shell.nav-pinned { grid-template-columns: 260px minmax(0, 1fr); }
 .shell-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .shell-main > .headerbar, .shell-main > .notices { flex: none; }
-.sidebar { width: 64px; display: flex; flex-direction: column; background: var(--color-surface); border-right: 1px solid var(--color-border-subtle); transition: width 180ms ease; overflow: hidden; }
+.sidebar { position: relative; z-index: 30; width: 64px; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: var(--color-surface); border-right: 1px solid var(--color-border-subtle); transition: width 180ms ease, box-shadow 180ms ease; overflow: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .sidebar.overlaying { box-shadow: var(--shadow-raised); }
+}
+.headerbar .drawer-toggle, .drawer-backdrop { display: none; }
 .sidebar.expanded { width: 260px; }
 .sidebar-head { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px; flex: none; }
 .sidebar-title { color: var(--color-text-secondary); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
@@ -103,7 +109,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .frame-blocked { flex: 1; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; }
 .frame-blocked a.button { justify-self: center; }
 /* ---- Settings tabs ---- */
-.admin-area { padding-top: 12px; }
+.tabbed-area { padding-top: 12px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--color-border-subtle); max-width: 1100px; margin: 0 auto; }
 .tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border-subtle); color: var(--color-text-primary); text-decoration: none; }
 .tab.active { background: var(--color-accent-soft); border-color: var(--color-accent); }
@@ -223,3 +229,66 @@ dl.review { display: grid; gap: 8px; margin: 16px 0; }
 dl.review > div { display: grid; grid-template-columns: minmax(120px, 11em) 1fr; gap: 12px; }
 dl.review dt { color: var(--color-text-secondary); }
 dl.review dd { margin: 0; word-break: break-word; }
+
+/* Branding (BrandMark) */
+.brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-logo { flex: none; display: inline-grid; place-items: center; }
+.brand-name { font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand.large { gap: 14px; font-size: 1.4rem; }
+.headerbar-brand { color: var(--color-text-primary); text-decoration: none; display: inline-flex; min-width: 0; max-width: 16rem; padding-right: 12px; border-right: 1px solid var(--color-border-subtle); }
+.signin-brand { display: flex; justify-content: center; margin-bottom: 8px; }
+.logo-preview { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); }
+
+/* Theme choices (AppearancePage) and swatches */
+input[type="radio"], input[type="checkbox"] { accent-color: var(--color-accent); }
+.choice-group { width: min(720px, 100%); margin: 16px 0; }
+.choice-heading { margin: 0 0 12px; font-size: 1.05rem; }
+.choice-row { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
+.choice-row input, .theme-choice input { width: auto; margin: 0; flex: none; }
+.choice-group > .choice-row { margin-bottom: 12px; }
+.theme-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 10px; }
+.theme-choice { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; margin: 0; min-width: 0; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); cursor: pointer; }
+.theme-choice-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mode-choices { display: flex; flex-wrap: nowrap; gap: 8px 24px; }
+.mode-choices .choice-row { white-space: nowrap; }
+.theme-choice:has(input:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); background: var(--color-surface-strong); }
+.theme-swatch { flex: none; display: inline-flex; gap: 4px; align-items: stretch; width: 56px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: var(--radius-control); background: var(--color-background); border: 1px solid var(--color-border-strong); }
+.swatch-surface { flex: 1; display: grid; align-content: center; gap: 4px; padding: 0 4px; border-radius: 3px; background: var(--color-surface); }
+.swatch-line { height: 3px; border-radius: 2px; background: var(--color-text-primary); }
+.swatch-line.short { width: 60%; background: var(--color-text-muted); }
+.swatch-accent { width: 10px; border-radius: 3px; background: var(--color-accent); }
+.theme-cell { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Theme install preview (ThemeInstaller) */
+.theme-check { margin-top: 12px; }
+.theme-previews { display: flex; flex-wrap: wrap; gap: 12px; }
+.theme-preview { display: grid; gap: 6px; min-width: 12rem; padding: 12px; color: var(--color-text-primary); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
+.preview-title { font-weight: 700; text-transform: capitalize; }
+.preview-muted { color: var(--color-text-muted); }
+.preview-button { justify-self: start; padding: 4px 12px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-on-accent); }
+textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font-family: ui-monospace, monospace; font-size: 12px; }
+.appearance-admin .card { width: min(880px, 100%); }
+
+/* Phone widths: the sidebar is a drawer opened from the header (keep in step with NARROW_QUERY). */
+@media (max-width: 760px) {
+  .shell, .shell.nav-pinned { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .sidebar.expanded { position: fixed; top: 0; bottom: 0; left: 0; z-index: 50; width: min(280px, 85vw); transform: translateX(-100%); transition: transform 180ms ease; }
+  .sidebar.open { transform: none; box-shadow: var(--shadow-raised); }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: var(--color-overlay); }
+  .headerbar .drawer-toggle { display: inline-grid; flex: none; }
+  .headerbar { padding: 0 8px; gap: 8px; }
+  .headerbar-brand { padding-right: 8px; max-width: none; flex: none; }
+  .headerbar-brand .brand-name { display: none; }
+  .account-button { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page { padding: 12px; }
+  .card { padding: 16px; }
+  .tabs { padding: 0 12px 12px; }
+  .theme-choices { grid-template-columns: 1fr; }
+  .mode-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-choices .choice-row { white-space: normal; }
+}
+
+/* Account → Profile */
+dl.details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0 0 12px; }
+dl.details dt { font-weight: 600; color: var(--color-text-secondary); }
+dl.details dd { margin: 0; overflow-wrap: anywhere; }

@@ -16,6 +16,7 @@ import type { SetupFlow } from "../../src/setup/setup-flow.js";
 import { listRoutes } from "../support/route-inventory.js";
 import { DEFAULT_SESSION_LIFETIME } from "../../src/config/session-lifetime.js";
 import { IconFetcher, MemoryIconStore } from "@diademwom/icon-resolver/server";
+import type { ThemeCatalog } from "../../src/themes/theme-catalog.js";
 
 const normalRoutes = listRoutes(
   NormalModeModule.forRoot({
@@ -26,6 +27,7 @@ const normalRoutes = listRoutes(
     oidcClients: {} as OidcClientFactory,
     sessionLifetime: DEFAULT_SESSION_LIFETIME,
     iconFetcher: new IconFetcher({ store: new MemoryIconStore() }),
+    themes: {} as ThemeCatalog,
   }),
 );
 const setupRoutes = listRoutes(SetupModeModule.forRoot({} as SetupFlow));

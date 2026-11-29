@@ -10,7 +10,7 @@ import { createServer, type Server } from "node:http";
 import { resolve } from "node:path";
 import cookieParser from "cookie-parser";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import type { PageRenderer } from "../http/page-renderer.js";
+import type { PageContext, PageRenderer } from "../http/page-renderer.js";
 import { crossSiteProtection, securityHeaders } from "../http/request-safety.js";
 import type { MountedApp } from "./nest-app-factory.js";
 
@@ -30,7 +30,7 @@ export class AppHost {
     this.outer.use((request: Request, response: Response, next: NextFunction) => {
       this.dispatch(request, response, next);
     });
-    AppHost.serveFrontend(this.outer, resolve(webRoot), pages);
+    this.serveFrontend(this.outer, resolve(webRoot), pages);
     this.server = createServer(this.outer);
   }
 
@@ -89,9 +89,23 @@ export class AppHost {
     this.active.handler(request, response, next);
   }
 
-  private static serveFrontend(app: Express, webRoot: string, pages: PageRenderer): void {
+  /** The active app's view of who's asking (theme, mode, title); the defaults if it has none or it fails. */
+  private async pageContext(request: Request): Promise<PageContext | undefined> {
+    const resolve = this.active?.pageContext;
+    if (resolve === undefined) {
+      return undefined;
+    }
+    try {
+      return await resolve(request);
+    } catch {
+      // The page still loads with the default look; the app's own API calls will surface the real problem.
+      return undefined;
+    }
+  }
+
+  private serveFrontend(app: Express, webRoot: string, pages: PageRenderer): void {
     app.use(express.static(webRoot, { index: false, maxAge: "1h" }));
-    app.get(/.*/, (request: Request, response: Response) => {
+    app.get(/.*/, (request: Request, response: Response, next: NextFunction) => {
       // A missing built file (e.g. a page from before a rebuild asking for an old script) is a plain 404:
       // answering with the page would leave the browser with an HTML "script" it refuses to run, and a blank screen.
       if (request.path.startsWith("/api/") || request.path.startsWith("/assets/") || !pages.available) {
@@ -99,7 +113,9 @@ export class AppHost {
         return;
       }
       response.setHeader("Cache-Control", "no-store");
-      response.type("html").send(pages.render(undefined, undefined));
+      void this.pageContext(request)
+        .then((context) => { response.type("html").send(pages.render(context)); })
+        .catch((error: unknown) => { next(error); });
     });
   }
 }

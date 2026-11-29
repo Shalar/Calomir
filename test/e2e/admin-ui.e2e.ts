@@ -38,7 +38,10 @@ test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ 
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.getByRole("button", { name: "admin", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Security" }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Account sections" }).getByRole("link", { name: "Security" }).click();
+  await expect(page).toHaveURL(/\/account\/security$/);
   await page.getByRole("button", { name: "Set up an authenticator app" }).click();
   await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   await page.getByText("Can't scan it? Show the secret").click();

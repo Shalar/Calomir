@@ -18,7 +18,7 @@
 //        so stop the demo before running `npm run test:e2e:oidc`, which needs the same port.
 //        Passwords here are demo values; never reuse them.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 
@@ -234,6 +234,8 @@ async function seed(token) {
   await item("Blocked site", "/blocked", ["staff", "administrators"], { icon: "sh-home-assistant" });
   await item("Docs (new tab)", "/docs", ["staff", "administrators"], { openMode: "tab", icon: "fa-book" });
   await item("Admin console", "/admin", ["administrators"], { icon: "generative" });
+  // A second theme to pick under Appearance (the example from examples/themes).
+  await admin.call("POST", "/api/admin/themes", { name: "harbor", document: JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) });
 
   const providers = [];
   const idps = [

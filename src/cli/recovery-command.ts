@@ -9,6 +9,7 @@
  */
 import { ConnectionUrlParser, DatabaseConnector } from "@diademwom/db";
 import { NestFactory } from "@nestjs/core";
+import { ThemeCatalog } from "../themes/theme-catalog.js";
 import { NormalModeModule } from "../app/normal-mode.module.js";
 import { AuditLog } from "../audit/audit-log.js";
 import { CHALLENGE_LIMITS } from "../auth/login-challenge.service.js";
@@ -56,7 +57,7 @@ export class RecoveryCommand {
         throw new RecoveryCommandError("Setup isn't complete. Finish setup with the setup token first.");
       }
       const app = await NestFactory.createApplicationContext(
-        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime }),
+        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime, themes: await ThemeCatalog.create() }),
         { logger: false, abortOnError: false },
       );
       try {

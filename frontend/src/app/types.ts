@@ -15,6 +15,10 @@ export interface Me {
   readonly notices: readonly Notice[];
   /** What the user must do before anything else; the server refuses other requests until then. */
   readonly requiredActions: { readonly actions: readonly ("changePassword" | "setUpMfa")[]; readonly fromGroups: readonly string[] };
+  /** The user's own interface language; null means automatic (and for guests). */
+  readonly language: string | null;
+  /** The instance default language: used when the device's language isn't supported. */
+  readonly defaultLanguage: string;
 }
 
 export type IdentityMode = "local" | "combined" | "idp";

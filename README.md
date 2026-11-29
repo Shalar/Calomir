@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** MVP stage 3: everything from stages 1 and 2 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image), plus the real-time navigation menu: drag-and-drop editing, per-group visibility, live updates and apps opened in frames.
+**Status:** MVP stage 4: everything from stages 1 to 3 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image, and the real-time navigation menu with drag-and-drop editing, per-group visibility, live updates and apps opened in frames), plus themes and branding: each user picks a theme and light, dark or follow-the-device mode, rendered by the server before first paint; administrators set the instance name, logo and defaults and install checked, contrast-enforced themes.
 
 ## Run with Docker
 
@@ -70,7 +70,8 @@ See [docs/permissions.md](docs/permissions.md) for every permission you can gran
 ## Icons and themes
 
 - [docs/icons.md](docs/icons.md): the icon strings you can use for menu entries (`mdi-`, `si-`, `hl-`, `sh-`, `fa-`, emoji, `favicon`, `generative`), where icons are fetched from, and their licences.
-- [docs/themes.md](docs/themes.md): how theming works today (the built-in Calomir theme and its tokens) and what stage 4 adds.
+- [docs/themes.md](docs/themes.md): choosing your theme, branding and defaults, installing themes safely, and writing a theme (with every token). An example theme is in [examples/themes](examples/themes).
+- [docs/translations.md](docs/translations.md): choosing your language (English and German so far, preliminary) and adding a language.
 
 ## Menu
 

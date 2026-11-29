@@ -17,6 +17,7 @@ export const Permissions = {
   auditRead: "audit.read",
   settingsManage: "settings.manage",
   menuManage: "menu.manage",
+  appearanceManage: "appearance.manage",
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
@@ -66,6 +67,11 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
     name: Permissions.menuManage,
     title: "Manage the menu",
     description: "Add, edit, reorder and delete menu folders and items, and choose which groups see each item.",
+  },
+  {
+    name: Permissions.appearanceManage,
+    title: "Manage appearance",
+    description: "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Users still pick their own theme.",
   },
   {
     name: Permissions.auditRead,

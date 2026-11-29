@@ -1,20 +1,51 @@
 /**
- * Purpose: Unit tests for the built-in theme and ThemeCatalog fallbacks.
+ * Purpose: Unit tests for ThemeCatalog and its CSS: fallbacks, install and remove, system mode, previews.
+ * Dependencies: vitest, src/themes/theme-catalog, examples/themes/harbor.theme.json
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ThemeCatalog } from "../../src/themes/theme-catalog.js";
 
+const HARBOR: unknown = JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8"));
+
 describe("theme catalog", () => {
-  it("loads the built-in theme with both modes, passing contrast checks", async () => {
-    const css = (await ThemeCatalog.create()).select("calomir", "dark").css;
-    expect(css).toContain('[data-theme="calomir"][data-mode="light"]');
-    expect(css).toContain('[data-theme="calomir"][data-mode="dark"]');
-    expect(css).toContain("color-scheme: dark");
-    expect(css).toContain("--color-accent:");
+  it("falls back from unknown themes and modes", async () => {
+    const catalog = await ThemeCatalog.create();
+    expect(catalog.select("missing", "sepia")).toMatchObject({ theme: "calomir", mode: "dark" });
+    expect(catalog.select(null, "light")).toMatchObject({ theme: "calomir", mode: "light" });
+    expect(catalog.select("missing", "system", "also-missing")).toMatchObject({ theme: "calomir", mode: "system" });
   });
 
-  it("falls back to the default theme and mode for unknown values", async () => {
-    const selection = (await ThemeCatalog.create()).select("no-such-theme", "sepia");
-    expect(selection).toMatchObject({ theme: "calomir", mode: "dark" });
+  it("installs a theme, lists it with its modes and logo variants, and removes it", async () => {
+    const catalog = await ThemeCatalog.create();
+    const result = await catalog.install("harbor", HARBOR);
+    expect(result).toMatchObject({ ok: true, displayName: "Harbor", modes: ["dark", "light"] });
+    expect(catalog.summaries()).toEqual([
+      { name: "calomir", displayName: "Calomir", builtin: true, modes: ["dark", "light"], logos: { dark: "color", light: "light" } },
+      { name: "harbor", displayName: "Harbor", builtin: false, modes: ["dark", "light"], logos: { dark: "color", light: "light" } },
+    ]);
+    // No choice → the default; a choice that isn't installed (e.g. removed) → the built-in theme, not the default.
+    expect(catalog.select(null, "light", "harbor").theme).toBe("harbor");
+    expect(catalog.select("missing", "light", "harbor").theme).toBe("calomir");
+    expect(catalog.remove("harbor")).toBe(true);
+    expect(catalog.remove("calomir")).toBe(false);
+    expect(catalog.has("harbor")).toBe(false);
+  });
+
+  it("writes system mode as media queries holding only that mode's values", async () => {
+    const catalog = await ThemeCatalog.create();
+    const css = catalog.cssFor("calomir");
+    const light = /@media \(prefers-color-scheme: light\) \{\n([^{}]+\{[^{}]*\})\n?\}/.exec(css)?.[1] ?? "";
+    expect(light).toContain('[data-theme="calomir"][data-mode="system"]');
+    expect(light).toContain("color-scheme: light");
+    expect(light).not.toContain("color-scheme: dark");
+    expect(css).not.toContain("<");
+    expect(css).not.toContain("data-calomir-unused");
+  });
+
+  it("refuses names outside the lowercase pattern", () => {
+    expect(ThemeCatalog.isValidName("harbor-2_x")).toBe(true);
+    expect(ThemeCatalog.isValidName("Harbor")).toBe(false);
+    expect(ThemeCatalog.isValidName("../x")).toBe(false);
   });
 });

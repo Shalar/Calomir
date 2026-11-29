@@ -12,6 +12,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { DatabaseHandle } from "../db/database-handle.js";
+import { PreferenceService } from "../preferences/preference.service.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
@@ -43,6 +44,10 @@ export interface MeResponse {
   readonly notices: readonly Notice[];
   /** What the user must do before anything else (change password, set up two-factor sign-in). */
   readonly requiredActions: RequiredActions;
+  /** The user's own interface language; null for guests and for "automatic" (device language, else the default). */
+  readonly language: string | null;
+  /** The instance default language (Guest's preference): used when the device's language isn't supported. */
+  readonly defaultLanguage: string;
 }
 
 export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly challenge: string };
@@ -69,6 +74,7 @@ export class AuthController {
     @Inject(SingleUserAccess) private readonly singleUser: SingleUserAccess,
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
+    @Inject(PreferenceService) private readonly preferences: PreferenceService,
   ) {}
 
   @Public()
@@ -169,6 +175,8 @@ export class AuthController {
       permissions: effective.list(),
       notices,
       requiredActions: await this.requiredActions.for(principal),
+      language: principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language ?? null : null,
+      defaultLanguage: (await this.preferences.defaults()).language,
     };
   }
 

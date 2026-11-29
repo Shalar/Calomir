@@ -3,7 +3,8 @@
  * Responsibilities: Define the calomir_user table.
  * Public APIs: User, UserSchema, UserSource
  * Dependencies: @mikro-orm/core defineEntity
- * Notes: passwordHash is null for passwordless accounts (OIDC users, or the single-user admin).
+ * Notes: Preferences (theme, mode, language) live in calomir_preference, not here.
+ *        passwordHash is null for passwordless accounts (OIDC users, or the single-user admin).
  */
 import { randomUUID } from "node:crypto";
 import { defineEntity, p } from "@mikro-orm/core";

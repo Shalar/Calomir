@@ -29,6 +29,7 @@ import { OidcProviderService } from "../auth/oidc/oidc-provider.service.js";
 import { OidcController } from "../auth/oidc/oidc.controller.js";
 import { SessionRevalidator } from "../auth/oidc/session-revalidator.js";
 import { PasswordHasher } from "../auth/password-hasher.js";
+import { ProfileController } from "../auth/profile.controller.js";
 import { PasswordPolicyController } from "../auth/password-policy.controller.js";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
 import { RecoveryService } from "../auth/recovery.service.js";
@@ -58,6 +59,11 @@ import { MenuStore } from "../menu/menu-store.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { SESSION_LIFETIME, type SessionLifetime } from "../config/session-lifetime.js";
+import { AppearanceAdminController } from "../themes/appearance-admin.controller.js";
+import { AppearanceController } from "../themes/appearance.controller.js";
+import { AppearanceService } from "../themes/appearance.service.js";
+import { PreferenceService } from "../preferences/preference.service.js";
+import { ThemeCatalog } from "../themes/theme-catalog.js";
 
 export interface NormalModeOptions {
   readonly database: DatabaseHandle;
@@ -71,6 +77,8 @@ export interface NormalModeOptions {
   readonly iconFetcher: IconFetcher;
   /** Session lengths, from the environment or the defaults. */
   readonly sessionLifetime: SessionLifetime;
+  /** The theme catalog shared with the page renderer; installed themes are loaded into it at startup. */
+  readonly themes: ThemeCatalog;
 }
 
 @Module({})
@@ -85,7 +93,7 @@ export class NormalModeModule {
       controllers: [
         HealthController, AuthController, AccountController, OidcController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
-        MenuAdminController, IconsController,
+        MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -96,10 +104,11 @@ export class NormalModeModule {
         { provide: FRAME_PROBE, useValue: options.frameProbe ?? new HttpFrameProbe() },
         { provide: ICON_FETCHER, useValue: options.iconFetcher },
         { provide: SESSION_LIFETIME, useValue: options.sessionLifetime },
+        { provide: ThemeCatalog, useValue: options.themes },
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic): LiveTopic[] => [menu], inject: [MenuTopic] },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AuditLog, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
+        AppearanceService, AuditLog, PreferenceService, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,
         SessionRevalidator, SessionService, SingleUserAccess, UserAdminService,

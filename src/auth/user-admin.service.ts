@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { DatabaseHandle } from "../db/database-handle.js";
-import { GroupMember, OidcProvider, User, UserIdentity, UserMfa } from "../db/entities/index.js";
+import { GroupMember, OidcProvider, Preference, User, UserIdentity, UserMfa } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError, NotFoundError, VerificationFailedError } from "../errors/app-errors.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
 import { IdentityModeStore } from "./identity-mode.js";
@@ -161,6 +161,7 @@ export class UserAdminService {
     await this.requireUser(userId);
     await this.database.fork().transactional(async (em) => {
       await this.version.bumpLocked(em);
+      await em.nativeDelete(Preference, { owner: userId });
       await em.nativeDelete(User, { id: userId });
     });
   }

@@ -17,19 +17,21 @@ import { MenuItemGroup } from "./menu-item-group.entity.js";
 import { MenuItem } from "./menu-item.entity.js";
 import { OidcLoginState } from "./oidc-login-state.entity.js";
 import { OidcProvider } from "./oidc-provider.entity.js";
+import { Preference } from "./preference.entity.js";
 import { Session } from "./session.entity.js";
 import { SystemState } from "./system-state.entity.js";
+import { InstalledTheme } from "./theme.entity.js";
 import { UserIdentity } from "./user-identity.entity.js";
 import { UserMfa } from "./user-mfa.entity.js";
 import { User } from "./user.entity.js";
 
 export {
-  AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, LoginChallenge,
-  MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Session, SystemState, User, UserIdentity, UserMfa,
+  AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, LoginChallenge,
+  MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Preference, Session, SystemState, User, UserIdentity, UserMfa,
 };
 
 export const entities = [
   User, Group, GroupEdge, GroupPermission, GroupMember, Session, AuditEvent, SystemState,
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
-  MenuItem, MenuItemGroup, GroupPasswordPolicy,
+  MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
 ];

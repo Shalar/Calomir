@@ -34,6 +34,7 @@ import { AppHost } from "./app-host.js";
 import { NestAppFactory } from "./nest-app-factory.js";
 import { PageRenderer } from "../http/page-renderer.js";
 import { ThemeCatalog } from "../themes/theme-catalog.js";
+import { AppearanceService } from "../themes/appearance.service.js";
 
 export interface RunningServer {
   readonly host: AppHost;
@@ -75,7 +76,8 @@ export class Boot {
     const config = configStore.load();
     const opener = new DatabaseOpener(this.connector, settings.migrationsDir);
     const factory = new NestAppFactory(config.trustedProxies, this.options.nestLogger ?? ["log", "warn", "error"]);
-    const pages = new PageRenderer(join(settings.webRoot, "index.html"), await ThemeCatalog.create());
+    const themes = await ThemeCatalog.create();
+    const pages = new PageRenderer(join(settings.webRoot, "index.html"), themes);
     const host = new AppHost(config.trustedProxies, settings.webRoot, pages);
     const firstAdmin = new FirstAdminCreator(new PasswordHasher(), vault);
 
@@ -85,7 +87,7 @@ export class Boot {
       existing = await opener.openAndMigrate(url, { attempts: 30, delayMs: 2_000 });
       await this.groups.ensure(existing.fork());
       if (await firstAdmin.isSetupComplete(existing)) {
-        await this.enterNormalMode(host, factory, existing, vault, config);
+        await this.enterNormalMode(host, factory, existing, vault, config, themes);
         return this.running(host, undefined);
       }
     }
@@ -101,7 +103,7 @@ export class Boot {
       existingDatabase: existing,
       onComplete: async (database): Promise<void> => {
         await this.groups.ensure(database.fork());
-        await this.enterNormalMode(host, factory, database, vault, configStore.load());
+        await this.enterNormalMode(host, factory, database, vault, configStore.load(), themes);
         this.logger.log("Setup complete. The setup token no longer works; switched to normal mode.");
       },
     });
@@ -116,15 +118,18 @@ export class Boot {
     database: DatabaseHandle,
     vault: SecretVault,
     config: InstanceConfig,
+    themes: ThemeCatalog,
   ): Promise<void> {
     const oidcClients = this.options.oidcClients ?? new OpenIdClientFactory();
     const iconFetcher = this.options.iconFetcher ?? new IconFetcher({ store: new FileSystemIconStore(new DataPaths(this.options.settings.dataDir).iconCacheDir) });
     const app = await factory.create(NormalModeModule.forRoot({
-      database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime,
+      database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, themes,
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
     }));
+    const appearance = app.get(AppearanceService);
     host.swap({
       handler: app.handler,
+      pageContext: (request) => appearance.pageContext(request),
       close: async (): Promise<void> => {
         await app.close();
         await database.close();

@@ -7,6 +7,7 @@
  * Notes: To hide the single-user warning for good, set singleUser.acknowledgeRisk in config.json.
  */
 import { useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { Notice } from "./types.js";
 
 const DISMISS_KEY = "calomir.dismissedNotices";
@@ -20,18 +21,13 @@ function readDismissed(): readonly string[] {
   }
 }
 
-const TEXT: Record<Notice, { readonly text: string; readonly dismissable: boolean }> = {
-  singleUserAutoLogin: {
-    text: "Single-user mode is on: anyone who can reach this dashboard from an allowed network is signed in as the administrator. Set singleUser.acknowledgeRisk to true in config.json to stop showing this.",
-    dismissable: true,
-  },
-  recoverySession: {
-    text: "You're signed in with a recovery link. This is a short session that won't be extended; fix the sign-in settings, then sign out.",
-    dismissable: false,
-  },
+const TEXT: Record<Notice, { readonly key: "notices.singleUserAutoLogin" | "notices.recoverySession"; readonly dismissable: boolean }> = {
+  singleUserAutoLogin: { key: "notices.singleUserAutoLogin", dismissable: true },
+  recoverySession: { key: "notices.recoverySession", dismissable: false },
 };
 
 export function NoticesBanner(props: { readonly notices: readonly Notice[] }): JSX.Element | null {
+  const { t } = useTranslation();
   const [dismissed, setDismissed] = useState<readonly string[]>(readDismissed);
   const visible = props.notices.filter((notice) => !dismissed.includes(notice));
   if (visible.length === 0) {
@@ -50,8 +46,8 @@ export function NoticesBanner(props: { readonly notices: readonly Notice[] }): J
     <div className="notices">
       {visible.map((notice) => (
         <div key={notice} className="warning row" role="status">
-          <span>{TEXT[notice].text}</span>
-          {TEXT[notice].dismissable ? <button type="button" className="secondary" onClick={() => { dismiss(notice); }}>Dismiss</button> : null}
+          <span>{t(TEXT[notice].key)}</span>
+          {TEXT[notice].dismissable ? <button type="button" className="secondary" onClick={() => { dismiss(notice); }}>{t("notices.dismiss")}</button> : null}
         </div>
       ))}
     </div>

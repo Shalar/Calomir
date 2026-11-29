@@ -9,6 +9,7 @@
  *        IdP accounts get a conflict from the server: they use the IdP's own MFA.
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { deleteJson, errorText, getJson, postJson } from "../api/http.js";
 import { QrCode } from "./QrCode.js";
 
@@ -19,6 +20,7 @@ interface MfaStatus {
 }
 
 export function MfaPage(): JSX.Element {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<MfaStatus | undefined>(undefined);
   const [enrollment, setEnrollment] = useState<{ secret: string; otpauthUri: string } | undefined>(undefined);
   const [recoveryCodes, setRecoveryCodes] = useState<readonly string[]>([]);
@@ -46,39 +48,39 @@ export function MfaPage(): JSX.Element {
   }
   const codeInput = (
     <>
-      <label htmlFor="mfa-code">Code from your authenticator app</label>
+      <label htmlFor="mfa-code">{t("security.mfaCode")}</label>
       <input id="mfa-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => { setCode(event.target.value); }} />
     </>
   );
   return (
     <section className="page">
-      <h1>Two-factor sign-in</h1>
+      <h1>{t("security.mfaTitle")}</h1>
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       {recoveryCodes.length === 0 ? null : (
         <div className="warning">
-          <p><strong>Save these recovery codes now.</strong> Each works once if you lose your device. They won't be shown again.</p>
+          <p><strong>{t("security.saveCodesTitle")}</strong> {t("security.saveCodesText")}</p>
           <ul className="codes">{recoveryCodes.map((value) => <li key={value}><code>{value}</code></li>)}</ul>
         </div>
       )}
       {status.enabled ? (
         <>
-          <p>Two-factor sign-in is on. Recovery codes left: {status.recoveryCodesLeft}.</p>
+          <p>{t("security.mfaOn", { count: status.recoveryCodesLeft })}</p>
           {codeInput}
-          <button type="button" className="secondary" disabled={code.trim() === ""} onClick={() => { void act(async () => { await deleteJson("/api/me/mfa", { code }); setRecoveryCodes([]); }); }}>Turn off</button>
+          <button type="button" className="secondary" disabled={code.trim() === ""} onClick={() => { void act(async () => { await deleteJson("/api/me/mfa", { code }); setRecoveryCodes([]); }); }}>{t("security.turnOff")}</button>
         </>
       ) : enrollment === undefined ? (
         <>
-          <p className="muted">Two-factor sign-in is off.</p>
-          <button type="button" onClick={() => { void act(async () => { setEnrollment(await postJson("/api/me/mfa/enrollment", {})); }); }}>Set up an authenticator app</button>
+          <p className="muted">{t("security.mfaOff")}</p>
+          <button type="button" onClick={() => { void act(async () => { setEnrollment(await postJson("/api/me/mfa/enrollment", {})); }); }}>{t("security.setUp")}</button>
         </>
       ) : (
         <>
-          <p>Scan this code with your authenticator app, then enter the code it shows.</p>
-          <QrCode value={enrollment.otpauthUri} label="QR code for your authenticator app" />
+          <p>{t("security.scan")}</p>
+          <QrCode value={enrollment.otpauthUri} label={t("security.qrLabel")} />
           <details className="mfa-manual">
-            <summary>Can't scan it? Show the secret</summary>
-            <p>Secret to type into the app: <code>{enrollment.secret}</code></p>
-            <label htmlFor="otpauth">Setup link (otpauth URI)</label>
+            <summary>{t("security.showSecret")}</summary>
+            <p>{t("security.secret")} <code>{enrollment.secret}</code></p>
+            <label htmlFor="otpauth">{t("security.setupLink")}</label>
             <input id="otpauth" type="text" readOnly value={enrollment.otpauthUri} />
           </details>
           {codeInput}
@@ -88,7 +90,7 @@ export function MfaPage(): JSX.Element {
               setRecoveryCodes(result.recoveryCodes);
               setEnrollment(undefined);
             });
-          }}>Confirm</button>
+          }}>{t("security.confirm")}</button>
         </>
       )}
     </section>

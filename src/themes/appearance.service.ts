@@ -1,0 +1,186 @@
+/**
+ * Purpose: Everything about how the dashboard looks: installed themes, instance branding, and the theme, mode and
+ *          language each visitor gets.
+ * Responsibilities: Load stored themes into the catalog at startup (skipping any that no longer pass), install and
+ *                   remove themes, read and save branding and the defaults, save a user's theme and mode, and work
+ *                   out the effective theme, mode, title and language for a request (the server-rendered first paint).
+ * Public APIs: AppearanceService, AppearanceView, PageContext, InstalledThemeView
+ * Dependencies: @nestjs/common, ../db, ../system/system-state-store, ../auth/principal-resolver, ../icons/icon-cache,
+ *               ../preferences/preference.service, ../i18n/languages, ./theme-catalog, ./appearance-settings
+ * Notes: The defaults are Guest's preferences: a user without their own value gets Guest's. Branding is cached in
+ *        memory and refreshed on write (single process). A removed or missing theme falls back to the built-in
+ *        theme: removing one switches everyone using it (the default too) to the built-in theme.
+ */
+import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
+import type { Request } from "express";
+import { PrincipalResolver } from "../auth/principal-resolver.js";
+import { DatabaseHandle } from "../db/database-handle.js";
+import { InstalledTheme, User } from "../db/entities/index.js";
+import { GUEST_PREFERENCE_OWNER } from "../db/entities/preference.entity.js";
+import { ConflictError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
+import { IconCache } from "../icons/icon-cache.js";
+import { parseAcceptLanguage, pickLanguage, type LanguageCode } from "../i18n/languages.js";
+import type { Principal } from "../permissions/principal.js";
+import { PreferenceService } from "../preferences/preference.service.js";
+import { SystemStateStore } from "../system/system-state-store.js";
+import { BRANDING_KEY, brandingSchema, DEFAULT_BRANDING, type AppearanceSettings, type Branding } from "./appearance-settings.js";
+import { DEFAULT_THEME, ThemeCatalog, type ModeChoice, type ThemeCheck, type ThemeSummary } from "./theme-catalog.js";
+
+export interface PageContext {
+  readonly theme: string;
+  readonly mode: ModeChoice;
+  readonly title: string;
+  /** The page's language (<html lang>): the user's choice, else the browser's if supported, else the default. */
+  readonly language: LanguageCode;
+}
+
+/** What every visitor's browser needs to draw the shell. Nothing here is secret. */
+export interface AppearanceView {
+  readonly instanceName: string;
+  readonly logo: string | null;
+  readonly defaultTheme: string;
+  readonly defaultMode: ModeChoice;
+  readonly themes: readonly ThemeSummary[];
+  /** The signed-in user's own choice; null for guests. */
+  readonly preference: { readonly theme: string | null; readonly mode: ModeChoice | null } | null;
+  /** What this visitor gets: their choice where valid, else the defaults. */
+  readonly effective: { readonly theme: string; readonly mode: ModeChoice };
+}
+
+export interface InstalledThemeView extends ThemeSummary {
+  readonly installedAt: string | null;
+  readonly installedBy: string | null;
+  /** How many users chose this theme themselves. */
+  readonly users: number;
+}
+
+@Injectable()
+export class AppearanceService implements OnModuleInit {
+  private readonly logger = new Logger(AppearanceService.name);
+  private readonly state = new SystemStateStore();
+  private cached: Branding | undefined;
+
+  public constructor(
+    @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
+    @Inject(ThemeCatalog) private readonly catalog: ThemeCatalog,
+    @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
+    @Inject(IconCache) private readonly icons: IconCache,
+    @Inject(PreferenceService) private readonly preferences: PreferenceService,
+  ) {}
+
+  public async onModuleInit(): Promise<void> {
+    const rows = await this.database.fork().find(InstalledTheme, {}, { orderBy: { name: "asc" } });
+    for (const row of rows) {
+      const result = await this.catalog.install(row.name, row.document);
+      if (!result.ok) {
+        this.logger.warn(`Installed theme "${row.name}" no longer passes the checks and was skipped: ${result.errors.map((error) => error.message).join("; ")}`);
+      }
+    }
+  }
+
+  public async branding(): Promise<Branding> {
+    this.cached ??= (await this.state.read(this.database.fork(), BRANDING_KEY, brandingSchema)) ?? DEFAULT_BRANDING;
+    return this.cached;
+  }
+
+  /** Branding plus the defaults, as Settings → Appearance edits them. */
+  public async settings(): Promise<AppearanceSettings> {
+    const defaults = await this.preferences.defaults();
+    return { ...(await this.branding()), defaultTheme: defaults.theme, defaultMode: defaults.mode, defaultLanguage: defaults.language };
+  }
+
+  /** Saves branding, and the defaults as Guest's preferences. */
+  public async updateSettings(input: AppearanceSettings): Promise<AppearanceSettings> {
+    if (!this.catalog.has(input.defaultTheme)) {
+      throw new InvalidInputError(`There's no theme called "${input.defaultTheme}".`);
+    }
+    const branding: Branding = { instanceName: input.instanceName, logo: input.logo };
+    await this.state.write(this.database.fork(), BRANDING_KEY, branding);
+    this.cached = branding;
+    await this.preferences.set(GUEST_PREFERENCE_OWNER, { theme: input.defaultTheme, mode: input.defaultMode, language: input.defaultLanguage });
+    await this.icons.warm(input.logo, null);
+    return this.settings();
+  }
+
+  public async viewFor(principal: Principal): Promise<AppearanceView> {
+    const branding = await this.branding();
+    const defaults = await this.preferences.defaults();
+    const own = principal.kind === "user" ? await this.preferences.stored(principal.userId) : undefined;
+    const selection = this.catalog.select(own?.theme, own?.mode ?? defaults.mode, defaults.theme);
+    return {
+      instanceName: branding.instanceName,
+      logo: branding.logo,
+      defaultTheme: this.catalog.select(null, undefined, defaults.theme).theme,
+      defaultMode: defaults.mode,
+      themes: this.catalog.summaries(),
+      preference: own === undefined ? null : { theme: own.theme ?? null, mode: own.mode ?? null },
+      effective: { theme: selection.theme, mode: selection.mode },
+    };
+  }
+
+  /** The theme, mode, title and language the server writes into the page for this request. */
+  public async pageContext(request: Request): Promise<PageContext> {
+    const principal = await this.principals.resolve(request);
+    const view = await this.viewFor(principal);
+    const own = principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language : undefined;
+    const language = own ?? pickLanguage(parseAcceptLanguage(request.get("accept-language")), (await this.preferences.defaults()).language);
+    return { theme: view.effective.theme, mode: view.effective.mode, title: view.instanceName, language };
+  }
+
+  public async setPreference(userId: string, theme: string | null, mode: ModeChoice | null): Promise<void> {
+    if (theme !== null && !this.catalog.has(theme)) {
+      throw new InvalidInputError(`There's no theme called "${theme}".`);
+    }
+    await this.preferences.set(userId, { theme, mode });
+  }
+
+  public async installedThemes(): Promise<InstalledThemeView[]> {
+    const em = this.database.fork();
+    const rows = new Map((await em.find(InstalledTheme, {})).map((row) => [row.name, row]));
+    const views: InstalledThemeView[] = [];
+    for (const summary of this.catalog.summaries()) {
+      const row = rows.get(summary.name);
+      const installer = row?.installedBy ?? null;
+      views.push({
+        ...summary,
+        installedAt: row?.installedAt.toISOString() ?? null,
+        installedBy: installer === null ? null : (await em.findOne(User, { id: installer }))?.username ?? null,
+        users: (await this.preferences.usersWith("theme", summary.name)).length,
+      });
+    }
+    return views;
+  }
+
+  public async checkTheme(name: string, document: unknown): Promise<ThemeCheck> {
+    this.assertReplaceable(name);
+    return this.catalog.check(name, document);
+  }
+
+  /** Installs or replaces a theme. Returns the check; nothing is stored unless it passed. */
+  public async installTheme(name: string, document: unknown, installedBy: string): Promise<ThemeCheck & { readonly replaced: boolean }> {
+    this.assertReplaceable(name);
+    const replaced = this.catalog.has(name);
+    const result = await this.catalog.install(name, document);
+    if (result.ok) {
+      await this.database.fork().upsert(InstalledTheme, { name, displayName: result.displayName, document, installedBy, installedAt: new Date() });
+    }
+    return { ...result, replaced };
+  }
+
+  public async removeTheme(name: string): Promise<void> {
+    this.assertReplaceable(name);
+    if (!this.catalog.has(name)) {
+      throw new NotFoundError(`There's no theme called "${name}".`);
+    }
+    await this.database.fork().nativeDelete(InstalledTheme, { name });
+    // Everyone who used it, the instance default (Guest) included, moves to the built-in theme.
+    await this.preferences.replaceValue("theme", name, DEFAULT_THEME);
+    this.catalog.remove(name);
+  }
+
+  private assertReplaceable(name: string): void {
+    if (this.catalog.isBuiltin(name)) {
+      throw new ConflictError(`"${name}" is a built-in theme; it can't be replaced or removed. Choose another name.`);
+    }
+  }
+}

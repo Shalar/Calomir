@@ -1,0 +1,119 @@
+/**
+ * Purpose: Browser tests of themes and branding.
+ * Responsibilities: An admin checks, previews and installs a theme file and renames the instance in Settings →
+ *                   Appearance; a user switches theme and mode from the account menu and the page follows at once;
+ *                   after a reload the server has already rendered their choice; "Follow my device" follows the
+ *                   browser's colour scheme.
+ * Dependencies: @playwright/test, ./server-process, examples/themes/harbor.theme.json
+ */
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { ServerProcess } from "./server-process.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+const VIEWER = { username: "viewer", password: "staple horse battery" };
+let server: ServerProcess;
+let admin: APIRequestContext;
+
+// Later tests use the theme the first one installs.
+test.describe.configure({ mode: "serial" });
+
+async function signIn(browser: Browser, user: { username: string; password: string }, colorScheme: "dark" | "light" = "dark"): Promise<Page> {
+  const page = await (await browser.newContext({ colorScheme })).newPage();
+  await page.goto(server.baseUrl);
+  await page.getByLabel("Username").fill(user.username);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: user.username, exact: true })).toBeVisible();
+  return page;
+}
+
+/** The page background's red, green and blue, rounded (the engine writes fractional channels). */
+const background = (page: Page): Promise<string> => page.evaluate(() => {
+  const channels = /rgba?\(([^)]+)\)/.exec(getComputedStyle(document.querySelector(".shell") ?? document.body).backgroundColor)?.[1] ?? "";
+  return channels.split(/[\s,/]+/).slice(0, 3).map((channel) => String(Math.round(Number(channel)))).join(" ");
+});
+
+test.beforeAll(async () => {
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  expect((await admin.post("/api/admin/users", { data: VIEWER })).status()).toBe(201);
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+});
+
+test("an admin installs a theme after a preview and renames the instance", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/appearance`);
+  const installer = page.getByRole("form", { name: "Install a theme" });
+  await installer.getByLabel("Theme file").setInputFiles("examples/themes/harbor.theme.json");
+  await expect(installer.getByLabel("Name")).toHaveValue("harbor");
+  await installer.getByRole("button", { name: "Check" }).click();
+  await expect(installer.getByText("Harbor passed every check (modes: dark, light).")).toBeVisible();
+  await expect(installer.locator('[data-theme-preview="harbor"][data-mode="light"]')).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await installer.getByRole("button", { name: "Install" }).click();
+  await expect(installer.getByText("Installed Harbor.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Harbor harbor/ })).toBeVisible();
+
+  const branding = page.getByRole("form", { name: "Branding and defaults" });
+  await branding.getByLabel("Name").fill("Home Lab");
+  await branding.getByRole("button", { name: "Save" }).click();
+  await expect(branding.getByText("Saved.")).toBeVisible();
+  await expect(page.locator(".headerbar-brand")).toHaveText("Home Lab");
+  await expect(page).toHaveTitle("Home Lab");
+});
+
+test("a user switches theme and mode, and the server renders the choice on reload", async ({ browser }) => {
+  const page = await signIn(browser, VIEWER);
+  const calomirDark = await background(page);
+  await page.getByRole("button", { name: VIEWER.username, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await page.getByRole("navigation", { name: "Account sections" }).getByRole("link", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Harbor" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "harbor");
+  await expect.poll(() => background(page)).not.toBe(calomirDark);
+  await page.getByRole("radio", { name: "Light" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  await expect.poll(() => background(page)).toBe("238 243 245");
+
+  const response = await page.reload();
+  expect(await response?.text()).toContain('data-theme="harbor" data-mode="light"');
+  await expect(page.getByRole("radio", { name: "Harbor" })).toBeChecked();
+  expect(await background(page)).toBe("238 243 245");
+});
+
+test("a user switches to German without a reload, and the server renders it next time", async ({ browser }) => {
+  const page = await signIn(browser, VIEWER);
+  await page.goto(`${server.baseUrl}/account/profile`);
+  await page.getByLabel("Language").selectOption("de");
+  await expect(page.getByRole("status")).toHaveText("Gespeichert.");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await page.getByRole("button", { name: VIEWER.username, exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Konto" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Abmelden" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const response = await page.reload();
+  expect(await response?.text()).toContain('<html lang="de"');
+  await expect(page.getByRole("link", { name: "Darstellung" })).toBeVisible();
+  await page.getByLabel("Sprache").selectOption("");
+  await expect(page.getByRole("link", { name: "Appearance" })).toBeVisible();
+});
+
+test("Follow my device uses the browser's colour scheme", async ({ browser }) => {
+  const page = await signIn(browser, VIEWER, "light");
+  await page.goto(`${server.baseUrl}/account/appearance`);
+  await page.getByRole("radio", { name: "Follow my device" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "system");
+  await expect.poll(() => background(page)).toBe("238 243 245");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => background(page)).toBe("15 28 36");
+});

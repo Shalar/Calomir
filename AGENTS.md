@@ -34,15 +34,17 @@ Calomir is a self-hosted dashboard. This guide is the rulebook for changes: foll
 | `src/events/` | Change feed (polls version counters) and the per-connection SSE hub shared by menu and, later, widgets |
 | `src/secrets/` | Secret vault (AES-256-GCM, master key in `DATA_DIR/master.key`) |
 | `src/cli.ts`, `src/cli/` | Host-side CLI (`node dist/server/cli.js recover`) |
+| `src/preferences/` | Per-owner preferences (theme, mode, language; `preference-catalog.ts` lists them). Owners are users and Guest: Guest's preferences are the instance defaults, so a user's missing value falls back to Guest's, then to the built-in value. Guests can't change their own; admins change them as "defaults" |
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
+| `src/i18n/` | Supported interface languages and Accept-Language matching (dependency-free, shared with the frontend). Catalogs are in `frontend/src/i18n/locales`; `en.json` is the reference and `test/unit/i18n-catalogs.test.ts` keeps the others in step |
 | `src/icons/` | Icon resolver configuration shared with the frontend, grab-and-cache of remote icons, the public icon route |
 | `src/system/` | Key/value system state, version counters, built-in groups |
 | `src/http/` | Express middleware (security headers, cross-site protection), error filter, client info, themed index.html renderer |
-| `src/themes/` | Theme token contract, catalog on `@diademwom/theme-engine`, and the built-in `calomir` theme (V2's dark and light palettes as its two modes) |
+| `src/themes/` | Theme token contract, catalog on `@diademwom/theme-engine` (install, CSS incl. system mode), the built-in `calomir` theme (V2's dark and light palettes as its two modes), instance branding and per-user appearance (service and routes). Example themes are in `examples/themes/`; the Calomir logo variants in `frontend/public/brand/` |
 | `migrations/` | Generated per dialect by `npm run migrations:generate -- --name <label>`; never edit by hand |
 | `docs/` | User-facing guides (permissions, icons, themes, demo); `docs/permissions.md` must match `src/permissions/permission-catalog.ts`, `docs/icons.md` the providers in `src/icons/icon-config.ts`, `docs/themes.md` the tokens in `src/themes/theme-contract.ts`, `docs/environment-variables.md` every `process.env` read (`src/config/runtime-settings.ts`, `src/config/session-lifetime.ts`, the test support files) |
-| `frontend/` | React app (Vite, React Router), built to `dist/web`. `src/shell` is the layout (sidebar, header, frames, live menu); `src/app` holds sign-in and account pages; `src/admin` the Settings tabs, with the menu editor in `src/admin/menu` |
+| `frontend/` | React app (Vite, React Router), built to `dist/web`. `src/shell` is the layout (sidebar that overlays on hover and pushes when pinned, phone drawer, header, frames, live menu); `src/app` holds sign-in and the Account screen (Profile, Security, Appearance); `src/ui/TabbedArea` is shared by Settings and Account; `src/i18n` is the translation setup; `src/admin` the Settings tabs, with the menu editor in `src/admin/menu` |
 | `test/unit`, `test/integration`, `test/e2e` | Vitest unit, Vitest DB-matrix integration (with an in-process fake IdP in `test/support`), Playwright browser tests (`@oidc` ones use `docker-compose.oidc.yml`) |
 
 ## Commands

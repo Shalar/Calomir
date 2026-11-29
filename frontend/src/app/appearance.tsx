@@ -1,0 +1,130 @@
+/**
+ * Purpose: The dashboard's look in the browser: instance branding, the theme list, and the visitor's theme.
+ * Responsibilities: Load /api/appearance, apply the effective theme and mode to <html> (fetching another theme's
+ *                   CSS from /api/themes/:name/css when needed), save the user's choice, and pick the logo.
+ * Public APIs: AppearanceProvider, useAppearance, applyTheme, logoFor, resolvedMode, AppearanceView, ThemeSummary,
+ *              ModeChoice
+ * Dependencies: react, ../api/http
+ * Notes: The server already rendered the right theme into the page for the first paint; this only follows changes.
+ *        Theme CSS is built by the server's theme engine; the browser never sees a theme document.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
+import { getJson, putJson } from "../api/http.js";
+
+export type ModeChoice = "dark" | "light" | "system";
+export type LogoVariant = "color" | "light" | "dark";
+
+export interface ThemeSummary {
+  readonly name: string;
+  readonly displayName: string;
+  readonly builtin: boolean;
+  readonly modes: readonly string[];
+  readonly logos: Readonly<Record<string, LogoVariant>>;
+}
+
+export interface AppearanceView {
+  readonly instanceName: string;
+  readonly logo: string | null;
+  readonly defaultTheme: string;
+  readonly defaultMode: ModeChoice;
+  readonly themes: readonly ThemeSummary[];
+  readonly preference: { readonly theme: string | null; readonly mode: ModeChoice | null } | null;
+  readonly effective: { readonly theme: string; readonly mode: ModeChoice };
+}
+
+const FALLBACK: AppearanceView = {
+  instanceName: "Calomir",
+  logo: null,
+  defaultTheme: "calomir",
+  defaultMode: "dark",
+  themes: [],
+  preference: null,
+  effective: { theme: "calomir", mode: "dark" },
+};
+
+const LINK_ID = "calomir-theme-link";
+
+/** Sets data-theme/data-mode, loading the theme's CSS unless the server already inlined it. */
+export function applyTheme(theme: string, mode: ModeChoice): void {
+  const root = document.documentElement;
+  const inlined = document.getElementById("calomir-theme")?.textContent.includes(`[data-theme="${theme}"]`) ?? false;
+  if (!inlined) {
+    const existing = document.getElementById(LINK_ID);
+    const link = existing instanceof HTMLLinkElement
+      ? existing
+      : document.head.appendChild(Object.assign(document.createElement("link"), { id: LINK_ID, rel: "stylesheet" }));
+    const href = `/api/themes/${encodeURIComponent(theme)}/css`;
+    if (link.getAttribute("href") !== href) {
+      link.href = href;
+    }
+  }
+  root.dataset["theme"] = theme;
+  root.dataset["mode"] = mode;
+}
+
+/** The mode actually showing: "system" becomes the device's light or dark. */
+export function resolvedMode(mode: ModeChoice): "dark" | "light" {
+  if (mode !== "system") {
+    return mode;
+  }
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+/** Which built-in logo file suits the theme in this mode. */
+export function logoFor(view: AppearanceView, theme: string, mode: ModeChoice): string {
+  const summary = view.themes.find((candidate) => candidate.name === theme);
+  const variant = summary?.logos[resolvedMode(mode)] ?? summary?.logos["default"] ?? "color";
+  return `/brand/calomir-logo-${variant}.svg`;
+}
+
+interface AppearanceContextValue {
+  readonly view: AppearanceView;
+  /** Whether the device prefers light; changes re-render consumers so "system" logos follow. */
+  readonly deviceLight: boolean;
+  readonly reload: () => Promise<void>;
+  /** Saves the signed-in user's choice (null = instance default) and applies it at once. */
+  readonly choose: (theme: string | null, mode: ModeChoice | null) => Promise<void>;
+}
+
+const AppearanceContext = createContext<AppearanceContextValue>({
+  view: FALLBACK,
+  deviceLight: false,
+  reload: () => Promise.resolve(),
+  choose: () => Promise.resolve(),
+});
+
+export function useAppearance(): AppearanceContextValue {
+  return useContext(AppearanceContext);
+}
+
+/** Loads appearance for `identity` (reloaded when the visitor signs in or out) and keeps <html> in step. */
+export function AppearanceProvider(props: { readonly identity: string; readonly children: ReactNode }): JSX.Element {
+  const [view, setView] = useState<AppearanceView>(FALLBACK);
+  const reload = useCallback(async (): Promise<void> => {
+    try {
+      setView(await getJson<AppearanceView>("/api/appearance"));
+    } catch {
+      // Keep what's showing; the server-rendered theme is still correct.
+    }
+  }, []);
+  useEffect(() => { void reload(); }, [reload, props.identity]);
+  useEffect(() => {
+    if (view !== FALLBACK) {
+      applyTheme(view.effective.theme, view.effective.mode);
+    }
+    document.title = view.instanceName;
+  }, [view]);
+  // Follow the device when it switches between light and dark (only matters for the logo; CSS follows by itself).
+  const [deviceLight, setDeviceLight] = useState(() => window.matchMedia("(prefers-color-scheme: light)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: light)");
+    const changed = (): void => { setDeviceLight(query.matches); };
+    query.addEventListener("change", changed);
+    return (): void => { query.removeEventListener("change", changed); };
+  }, []);
+  const choose = useCallback(async (theme: string | null, mode: ModeChoice | null): Promise<void> => {
+    setView(await putJson<AppearanceView>("/api/me/appearance", { theme, mode }));
+  }, []);
+  const value = useMemo(() => ({ view, reload, choose, deviceLight }), [view, reload, choose, deviceLight]);
+  return <AppearanceContext.Provider value={value}>{props.children}</AppearanceContext.Provider>;
+}
