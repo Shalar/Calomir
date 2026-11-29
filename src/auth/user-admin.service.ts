@@ -5,17 +5,20 @@
  * Public APIs: UserAdminService, UserView, NewLocalUser
  * Dependencies: ../db, ./password-hasher, ./password-policy, ./session-service, ./identity-mode, ../permissions/authz-version
  * Notes: Disabling or deleting ends the user's sessions. Admins can't disable or delete themselves.
+ *        Local users' emails are unique; an IdP user's name and email come from the IdP and can't be edited here.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { GroupMember, OidcProvider, User, UserIdentity, UserMfa } from "../db/entities/index.js";
-import { ConflictError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
+import { ConflictError, InvalidInputError, NotFoundError, VerificationFailedError } from "../errors/app-errors.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
 import { IdentityModeStore } from "./identity-mode.js";
+import { sameEmail } from "./email-address.js";
 import { PasswordHasher } from "./password-hasher.js";
-import { PasswordPolicyService } from "./password-policy.js";
+import { PermissionResolver } from "../permissions/permission-resolver.js";
+import { PasswordPolicyService, type EffectivePasswordPolicy, type PasswordOwner } from "./password-policy.js";
 import { SessionService } from "./session-service.js";
 
 export interface UserView {
@@ -48,6 +51,7 @@ export class UserAdminService {
     @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
     @Inject(PasswordHasher) private readonly hasher: PasswordHasher,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
   ) {}
 
   public async list(): Promise<UserView[]> {
@@ -77,7 +81,8 @@ export class UserAdminService {
     if ((await this.modes.read(em)) === "idp") {
       throw new ConflictError("In IdP-only mode, users are created when they first sign in.");
     }
-    await this.checkPassword(input.password, input.username);
+    await this.checkPassword(input.password, { username: input.username, displayName: input.displayName }, undefined);
+    await this.assertEmailFree(input.email, undefined);
     const id = randomUUID();
     const now = new Date();
     try {
@@ -95,9 +100,15 @@ export class UserAdminService {
   }
 
   public async update(userId: string, changes: { readonly displayName?: string | undefined; readonly email?: string | null | undefined; readonly disabled?: boolean | undefined }, actorId: string): Promise<void> {
-    await this.requireUser(userId);
+    const user = await this.requireUser(userId);
     if (changes.disabled === true && userId === actorId) {
       throw new ConflictError("You can't disable your own account.");
+    }
+    if (user.source !== "local" && (changes.displayName !== undefined || changes.email !== undefined)) {
+      throw new ConflictError("This user's name and email come from their identity provider.");
+    }
+    if (changes.email != null) {
+      await this.assertEmailFree(changes.email, userId);
     }
     await this.database.fork().nativeUpdate(User, { id: userId }, {
       ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
@@ -115,9 +126,32 @@ export class UserAdminService {
     if (user.source !== "local") {
       throw new ConflictError("Passwords for identity-provider accounts are managed by the provider.");
     }
-    await this.checkPassword(password, user.username);
-    await this.database.fork().nativeUpdate(User, { id: userId }, { passwordHash: await this.hasher.hash(password), updatedAt: new Date() });
+    await this.checkPassword(password, user, userId);
+    await this.database.fork().nativeUpdate(User, { id: userId }, { passwordHash: await this.hasher.hash(password), passwordChangeRequired: false, updatedAt: new Date() });
     await this.sessions.revokeAllFor(userId);
+  }
+
+  /** A user changing their own password: checks the current one, applies their policy, ends their other sessions. */
+  public async changeOwnPassword(userId: string, keepSessionId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const em = this.database.fork();
+    const user = await em.findOne(User, { id: userId }, { populate: ["passwordHash"] });
+    if (user?.source !== "local" || (user.passwordHash ?? null) === null) {
+      throw new ConflictError("This account has no password to change: it signs in through an identity provider or without a password.");
+    }
+    if (!(await this.hasher.verify(user.passwordHash ?? "", currentPassword))) {
+      throw new VerificationFailedError("Your current password is wrong.");
+    }
+    await this.checkPassword(newPassword, user, userId);
+    await em.nativeUpdate(User, { id: userId }, { passwordHash: await this.hasher.hash(newPassword), passwordChangeRequired: false, updatedAt: new Date() });
+    await this.sessions.revokeOthers(userId, keepSessionId);
+  }
+
+  /** The password policy for a user (default + their groups' policies), or the default one for a new user. */
+  public async policyFor(userId: string | undefined): Promise<EffectivePasswordPolicy> {
+    const groups = userId === undefined
+      ? new Set<string>()
+      : await this.permissions.groupsOf({ kind: "user", userId, username: "", displayName: "", sessionId: "", sessionMethod: "local" });
+    return this.policies.effective(this.database.fork(), groups);
   }
 
   public async delete(userId: string, actorId: string): Promise<void> {
@@ -156,10 +190,34 @@ export class UserAdminService {
     await this.database.fork().nativeDelete(UserIdentity, { id: identityId, user: userId });
   }
 
-  private async checkPassword(password: string, username: string): Promise<void> {
-    const issues = PasswordPolicyService.check(await this.policies.load(this.database.fork()), password, username);
+  /**
+   * Re-checks a password the user just signed in with against their current policy, and records whether they
+   * must change it. Returns true when a change is required.
+   */
+  public async recheckAtSignIn(userId: string, password: string, owner: PasswordOwner): Promise<boolean> {
+    const required = PasswordPolicyService.check((await this.policyFor(userId)).policy, password, owner).length > 0;
+    await this.database.fork().nativeUpdate(User, { id: userId }, { passwordChangeRequired: required });
+    return required;
+  }
+
+  private async checkPassword(password: string, owner: PasswordOwner, userId: string | undefined): Promise<void> {
+    const issues = PasswordPolicyService.check((await this.policyFor(userId)).policy, password, owner);
     if (issues.length > 0) {
       throw new InvalidInputError("The password doesn't meet the password policy.", issues);
+    }
+  }
+
+  /**
+   * Local users' emails are unique (ignoring case), so an email identifies at most one local account
+   * (linking at single sign-on relies on that). IdP users may share an address with anyone.
+   */
+  private async assertEmailFree(email: string | undefined, exceptUserId: string | undefined): Promise<void> {
+    if (email === undefined) {
+      return;
+    }
+    const locals = await this.database.fork().find(User, { source: "local", email: { $ne: null } });
+    if (locals.some((user) => user.id !== exceptUserId && sameEmail(user.email, email))) {
+      throw new ConflictError("Another local user already has that email address.");
     }
   }
 

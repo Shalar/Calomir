@@ -14,6 +14,8 @@ import { SecretVault } from "../../src/secrets/secret-vault.js";
 import { SetupModeModule } from "../../src/setup-http/setup-mode.module.js";
 import type { SetupFlow } from "../../src/setup/setup-flow.js";
 import { listRoutes } from "../support/route-inventory.js";
+import { DEFAULT_SESSION_LIFETIME } from "../../src/config/session-lifetime.js";
+import { IconFetcher, MemoryIconStore } from "@diademwom/icon-resolver/server";
 
 const normalRoutes = listRoutes(
   NormalModeModule.forRoot({
@@ -22,6 +24,8 @@ const normalRoutes = listRoutes(
     vault: SecretVault.withKey(Buffer.alloc(32)),
     config: { version: 1, trustedProxies: [] },
     oidcClients: {} as OidcClientFactory,
+    sessionLifetime: DEFAULT_SESSION_LIFETIME,
+    iconFetcher: new IconFetcher({ store: new MemoryIconStore() }),
   }),
 );
 const setupRoutes = listRoutes(SetupModeModule.forRoot({} as SetupFlow));

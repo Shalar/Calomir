@@ -52,6 +52,13 @@ export default defineConfig(
   {
     files: ["eslint.config.js", "scripts/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
-    languageOptions: { globals: { process: "readonly", console: "readonly" } },
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly", fetch: "readonly", AbortSignal: "readonly", setTimeout: "readonly" },
+    },
+    // Plain JavaScript can't carry type annotations or accessibility modifiers.
+    rules: {
+      "@typescript-eslint/explicit-function-return-type": "off",
+      "@typescript-eslint/explicit-member-accessibility": "off",
+    },
   },
 );

@@ -5,7 +5,8 @@
  * Public APIs: GroupAdminService, GroupSummary
  * Dependencies: @nestjs/common, @mikro-orm/core, ../db, ./authz-version, ./permission-catalog
  * Notes: Granting system.admin is allowed only to groups an admin chooses; it is never implied by
- *        membership in a built-in group other than administrators.
+ *        membership in a built-in group other than administrators. Granting, revoking, adding members and
+ *        deleting are limited to permissions the acting user holds (see permission-delegation.ts).
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -14,7 +15,9 @@ import { DatabaseHandle, type Em } from "../db/database-handle.js";
 import { Group, GroupEdge, GroupMember, GroupPermission, User } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import { AuthzVersion } from "./authz-version.js";
-import { isKnownPermission } from "./permission-catalog.js";
+import type { EffectivePermissions } from "./effective-permissions.js";
+import { grantedWith, isKnownPermission, parentOf, refinementsOf } from "./permission-catalog.js";
+import { assertActorHolds, permissionsCarriedBy } from "./permission-delegation.js";
 
 export interface GroupSummary {
   readonly id: string;
@@ -75,40 +78,53 @@ export class GroupAdminService {
     });
   }
 
-  public async delete(groupId: string): Promise<void> {
+  public async delete(groupId: string, actor: EffectivePermissions): Promise<void> {
     await this.inTransaction(async (em) => {
       const group = await this.requireGroup(em, groupId);
       if (group.builtin) {
         throw new ConflictError("Built-in groups can't be deleted.");
       }
+      assertActorHolds(actor, await permissionsCarriedBy(em, groupId), "delete groups carrying");
       await em.nativeDelete(Group, { id: groupId });
     });
   }
 
-  public async grant(groupId: string, permission: string): Promise<void> {
+  public async grant(groupId: string, permission: string, actor: EffectivePermissions): Promise<void> {
     if (!isKnownPermission(permission)) {
       throw new InvalidInputError(`Unknown permission "${permission}".`);
     }
+    assertActorHolds(actor, [permission], "grant");
     await this.inTransaction(async (em) => {
       await this.requireGroup(em, groupId);
-      if ((await em.count(GroupPermission, { group: groupId, permission })) === 0) {
-        await em.insert(GroupPermission, { id: randomUUID(), group: groupId, permission });
+      const parent = parentOf(permission);
+      if (parent !== undefined && !(await permissionsCarriedBy(em, groupId)).has(parent)) {
+        throw new ConflictError("This permission only works together with the one it refines: grant that first.");
+      }
+      // Refinements that come with this permission by default, as far as the actor may hand them out.
+      const withIt = [permission, ...grantedWith(permission).filter((refinement) => actor.has(refinement))];
+      for (const name of withIt) {
+        if ((await em.count(GroupPermission, { group: groupId, permission: name })) === 0) {
+          await em.insert(GroupPermission, { id: randomUUID(), group: groupId, permission: name });
+        }
       }
     });
   }
 
-  public async revoke(groupId: string, permission: string): Promise<void> {
+  public async revoke(groupId: string, permission: string, actor: EffectivePermissions): Promise<void> {
+    assertActorHolds(actor, [permission], "revoke");
     await this.inTransaction(async (em) => {
-      await em.nativeDelete(GroupPermission, { group: groupId, permission });
+      // Refinements mean nothing without the permission they refine, so they go with it.
+      await em.nativeDelete(GroupPermission, { group: groupId, permission: { $in: [permission, ...refinementsOf(permission)] } });
     });
   }
 
-  public async addMember(groupId: string, userId: string): Promise<void> {
+  public async addMember(groupId: string, userId: string, actor: EffectivePermissions): Promise<void> {
     await this.inTransaction(async (em) => {
       const group = await this.requireGroup(em, groupId);
       if (group.key === "guest") {
-        throw new ConflictError("Everyone is in Guest already.");
+        throw new ConflictError("Guest has no members: it applies only to signed-out visitors.");
       }
+      assertActorHolds(actor, await permissionsCarriedBy(em, groupId), "add members to groups carrying");
       if ((await em.count(User, { id: userId })) === 0) {
         throw new NotFoundError("User not found.");
       }

@@ -1,20 +1,21 @@
 /**
- * Purpose: Unit tests for EffectivePermissions.
+ * Purpose: Unit tests for effective permissions with refinements.
+ * Responsibilities: A refinement counts only with its parent; system.admin implies everything; list() leaves
+ *                   out refinements without their parent.
  */
 import { describe, expect, it } from "vitest";
 import { EffectivePermissions } from "../../src/permissions/effective-permissions.js";
-import { Permissions } from "../../src/permissions/permission-catalog.js";
 
 describe("effective permissions", () => {
-  it("grants only what is listed", () => {
-    const effective = new EffectivePermissions([Permissions.auditRead]);
-    expect(effective.has(Permissions.auditRead)).toBe(true);
-    expect(effective.has(Permissions.usersManage)).toBe(false);
+  it("counts a refinement only together with the permission it refines", () => {
+    expect(new EffectivePermissions(["users.manage", "users.manage.passwords"]).has("users.manage.passwords")).toBe(true);
+    expect(new EffectivePermissions(["users.manage.passwords"]).has("users.manage.passwords")).toBe(false);
+    expect(new EffectivePermissions(["users.manage"]).has("users.manage.passwords")).toBe(false);
+    expect(new EffectivePermissions(["system.admin"]).has("users.manage.passwords")).toBe(true);
   });
 
-  it("treats system.admin as every permission", () => {
-    const effective = new EffectivePermissions([Permissions.systemAdmin]);
-    expect(effective.has(Permissions.settingsManage)).toBe(true);
-    expect(effective.isAdmin).toBe(true);
+  it("lists only permissions that count", () => {
+    expect(new EffectivePermissions(["users.manage.passwords", "audit.read"]).list()).toEqual(["audit.read"]);
+    expect(new EffectivePermissions(["users.manage", "users.manage.passwords"]).list()).toEqual(["users.manage", "users.manage.passwords"]);
   });
 });

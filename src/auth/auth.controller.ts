@@ -17,7 +17,7 @@ import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
 import type { Principal } from "../permissions/principal.js";
-import { Public } from "../permissions/route-access.js";
+import { AllowWhileActionsPending, Public } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
 import { LocalLoginService } from "./local-login.service.js";
@@ -27,6 +27,7 @@ import { RecoveryService } from "./recovery.service.js";
 import { clearSessionCookie, writeSessionCookie } from "./session-cookie.js";
 import { SessionService } from "./session-service.js";
 import { SingleUserAccess } from "./single-user-access.js";
+import { RequiredActionsService, type RequiredActions } from "./required-actions.js";
 
 const loginSchema = z.object({ username: z.string().trim().min(1).max(128), password: z.string().min(1).max(1024) }).strict();
 const mfaSchema = z.object({ challenge: z.string().min(1).max(128), code: z.string().trim().min(1).max(32) }).strict();
@@ -40,6 +41,8 @@ export interface MeResponse {
     | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
+  /** What the user must do before anything else (change password, set up two-factor sign-in). */
+  readonly requiredActions: RequiredActions;
 }
 
 export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly challenge: string };
@@ -51,6 +54,7 @@ export interface SignInOptions {
 }
 
 @Controller("api")
+@AllowWhileActionsPending()
 export class AuthController {
   private readonly modes = new IdentityModeStore();
 
@@ -64,6 +68,7 @@ export class AuthController {
     @Inject(OidcProviderService) private readonly providers: OidcProviderService,
     @Inject(SingleUserAccess) private readonly singleUser: SingleUserAccess,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
   ) {}
 
   @Public()
@@ -138,11 +143,11 @@ export class AuthController {
   }
 
   private async opened(request: Request, response: Response, token: string, userId: string, method: string): Promise<MeResponse> {
-    writeSessionCookie(request, response, token);
     const active = await this.sessions.resolve(token);
     if (active === undefined) {
       throw new UnauthenticatedError("The session could not be opened.");
     }
+    writeSessionCookie(request, response, token, this.sessions.cookieMaxAgeMs(active.session.method));
     const principal: Principal = { kind: "user", userId, username: active.user.username, displayName: active.user.displayName, sessionId: active.sessionId, sessionMethod: active.session.method };
     await this.audit.record({ actor: principal, action: "auth.login", target: userId, details: { method }, ...AuthController.ip(request.ip) });
     return this.describe(principal);
@@ -163,6 +168,7 @@ export class AuthController {
         : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod },
       permissions: effective.list(),
       notices,
+      requiredActions: await this.requiredActions.for(principal),
     };
   }
 

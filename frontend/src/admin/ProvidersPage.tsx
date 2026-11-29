@@ -4,12 +4,13 @@
  *                   mappings. Shows the callback and back-channel logout URLs to register at the IdP.
  * Public APIs: ProvidersPage
  * Dependencies: ../api/http, ./use-resource, ../app/types
- * Notes: The client secret is write-only: the server only says whether one is stored. Leaving the field
+ * Notes: Linking by verified email is opt-in per provider (see IdpAccountSync). The client secret is write-only: the server only says whether one is stored. Leaving the field
  *        empty on edit keeps the stored secret.
  */
 import { useCallback, useState, type JSX } from "react";
 import { deleteJson, getJson, postJson, putJson } from "../api/http.js";
 import type { GroupSummary, OidcProviderView } from "../app/types.js";
+import { PasswordInput } from "../ui/PasswordInput.js";
 import { useResource } from "./use-resource.js";
 
 interface ProviderForm {
@@ -23,12 +24,22 @@ interface ProviderForm {
   usernameClaim: string;
   enabled: boolean;
   allowInsecureHttp: boolean;
+  linkByVerifiedEmail: boolean;
 }
 
 const EMPTY: ProviderForm = {
   slug: "", displayName: "", issuer: "", clientId: "", clientSecret: "", scopes: "openid profile email",
   groupsClaim: "groups", usernameClaim: "preferred_username", enabled: true, allowInsecureHttp: false,
+  linkByVerifiedEmail: false,
 };
+
+function formFor(provider: OidcProviderView): ProviderForm {
+  return {
+    slug: provider.slug, displayName: provider.displayName, issuer: provider.issuer, clientId: provider.clientId, clientSecret: "",
+    scopes: provider.scopes, groupsClaim: provider.groupsClaim, usernameClaim: provider.usernameClaim, enabled: provider.enabled,
+    allowInsecureHttp: provider.allowInsecureHttp, linkByVerifiedEmail: provider.linkByVerifiedEmail,
+  };
+}
 
 async function loadAll(): Promise<{ providers: OidcProviderView[]; groups: GroupSummary[] }> {
   const [providers, groups] = await Promise.all([getJson<OidcProviderView[]>("/api/admin/oidc-providers"), getJson<GroupSummary[]>("/api/admin/groups").catch(() => [])]);
@@ -62,13 +73,13 @@ export function ProvidersPage(): JSX.Element {
       {(data?.providers ?? []).map((provider) => (
         <article key={provider.id} className="card wide" aria-label={`Provider ${provider.displayName}`}>
           <h2>{provider.displayName} <span className="muted">({provider.slug}{provider.enabled ? "" : ", off"})</span></h2>
-          <p className="muted">Issuer {provider.issuer} · client {provider.clientId} · {provider.hasClientSecret ? "secret stored" : "public client"}{provider.allowInsecureHttp ? " · insecure HTTP allowed" : ""}</p>
+          <p className="muted">Issuer {provider.issuer} · client {provider.clientId} · {provider.hasClientSecret ? "secret stored" : "public client"}{provider.allowInsecureHttp ? " · insecure HTTP allowed" : ""}{provider.linkByVerifiedEmail ? " · links local users by verified email" : ""}</p>
           <p>Redirect URI: <code>{`${window.location.origin}/api/auth/oidc/${provider.slug}/callback`}</code><br />
             Back-channel logout URI: <code>{`${window.location.origin}/api/auth/oidc/${provider.slug}/backchannel-logout`}</code></p>
           <Mappings provider={provider} groups={data?.groups ?? []} act={resource.act} />
           <div className="row">
             <button type="button" className="secondary" onClick={() => {
-              setEditing({ id: provider.id, form: { ...provider, clientSecret: "" } });
+              setEditing({ id: provider.id, form: formFor(provider) });
             }}>Edit</button>
             <button type="button" className="secondary" onClick={() => { void resource.act(() => deleteJson(`/api/admin/oidc-providers/${provider.id}`)); }}>Delete</button>
           </div>
@@ -80,10 +91,10 @@ export function ProvidersPage(): JSX.Element {
 
 function ProviderEditor(props: { readonly form: ProviderForm; readonly isNew: boolean; readonly onChange: (form: ProviderForm) => void; readonly onSave: () => void; readonly onCancel: () => void }): JSX.Element {
   const { form, onChange } = props;
-  const text = (field: keyof ProviderForm, label: string, type = "text"): JSX.Element => (
+  const text = (field: keyof ProviderForm, label: string): JSX.Element => (
     <>
       <label htmlFor={`provider-${field}`}>{label}</label>
-      <input id={`provider-${field}`} type={type} value={String(form[field])} onChange={(event) => { onChange({ ...form, [field]: event.target.value }); }} />
+      <input id={`provider-${field}`} type="text" value={String(form[field])} onChange={(event) => { onChange({ ...form, [field]: event.target.value }); }} />
     </>
   );
   return (
@@ -92,12 +103,15 @@ function ProviderEditor(props: { readonly form: ProviderForm; readonly isNew: bo
       {text("displayName", "Button label")}
       {text("issuer", "Issuer URL")}
       {text("clientId", "Client ID")}
-      {text("clientSecret", props.isNew ? "Client secret (leave empty for a public client)" : "Client secret (leave empty to keep the stored one)", "password")}
+      <label htmlFor="provider-clientSecret">{props.isNew ? "Client secret (leave empty for a public client)" : "Client secret (leave empty to keep the stored one)"}</label>
+      <PasswordInput id="provider-clientSecret" autoComplete="off" value={form.clientSecret} onChange={(clientSecret) => { onChange({ ...form, clientSecret }); }} />
       {text("scopes", "Scopes")}
       {text("groupsClaim", "Groups claim")}
       {text("usernameClaim", "Username claim")}
       <label className="inline"><input type="checkbox" checked={form.enabled} onChange={(event) => { onChange({ ...form, enabled: event.target.checked }); }} /> Enabled</label>
       <label className="inline"><input type="checkbox" checked={form.allowInsecureHttp} onChange={(event) => { onChange({ ...form, allowInsecureHttp: event.target.checked }); }} /> Allow plain HTTP (trusted networks only: tokens travel unencrypted)</label>
+      <label className="inline"><input type="checkbox" checked={form.linkByVerifiedEmail} onChange={(event) => { onChange({ ...form, linkByVerifiedEmail: event.target.checked }); }} /> Link to an existing local user with the same verified email</label>
+      <p className="muted">At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses.</p>
       <div className="row">
         <button type="submit">Save</button>
         <button type="button" className="secondary" onClick={props.onCancel}>Cancel</button>

@@ -1,23 +1,30 @@
 /**
  * Purpose: Applies what an IdP says about a person to the dashboard: their user record and IdP-owned groups.
- * Responsibilities: Find the user by (provider, subject) or create one at first sign-in, keep name and
- *                   email current, and replace the user's IdP memberships from mapped group claims.
+ * Responsibilities: Find the user by (provider, subject); at first sign-in, link to a local user with the same
+ *                   verified email (only if the provider allows it) or create a new user; keep name and email
+ *                   current, and replace the user's IdP memberships from mapped group claims.
  * Public APIs: IdpAccountSync, SyncedAccount
  * Dependencies: ../../db, ../../permissions/authz-version, ./oidc-claims
- * Notes: Never matches by email or username, so an IdP account can't take over an existing local account.
- *        Linking a local user to an IdP identity is a separate, explicit admin action.
+ * Notes: Never matches by username. Matching by email happens only when the provider has
+ *        linkByVerifiedEmail on and says the email is verified, and only to exactly one enabled local user
+ *        with no account at that provider yet. Linking hands the account to the IdP: the local password and
+ *        local two-factor sign-in are removed and existing sessions end, so the IdP decides who gets in.
+ *        Admins can also link explicitly (UserAdminService.linkIdentity).
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
-import { GroupMember, IdpGroupMapping, User, UserIdentity, type OidcProvider } from "../../db/entities/index.js";
+import { GroupMember, IdpGroupMapping, LoginChallenge, Session, User, UserIdentity, UserMfa, type OidcProvider } from "../../db/entities/index.js";
 import { ForbiddenError } from "../../errors/app-errors.js";
 import { AuthzVersion } from "../../permissions/authz-version.js";
+import { sameEmail } from "../email-address.js";
 import type { IdentityClaims } from "./oidc-claims.js";
 
 export interface SyncedAccount {
   readonly user: User;
   readonly created: boolean;
+  /** An existing local user was linked by email at this sign-in (their old sessions were ended). */
+  readonly linkedByEmail: boolean;
 }
 
 @Injectable()
@@ -31,11 +38,22 @@ export class IdpAccountSync {
       await this.version.bumpLocked(em);
       const identity = await em.findOne(UserIdentity, { provider: provider.id, subject: claims.subject });
       let created = false;
+      let linkedByEmail = false;
       let userId: string;
       if (identity === null) {
-        userId = await this.createUser(em, claims);
+        const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider.id, claims) : undefined;
+        if (match === undefined) {
+          userId = await this.createUser(em, claims);
+          created = true;
+        } else {
+          if (match.disabled) {
+            throw new ForbiddenError("This account is disabled.");
+          }
+          userId = match.id;
+          await this.handOverToIdp(em, userId, claims);
+          linkedByEmail = true;
+        }
         await em.insert(UserIdentity, { id: randomUUID(), user: userId, provider: provider.id, subject: claims.subject, lastLoginAt: new Date() });
-        created = true;
       } else {
         userId = identity.user;
         await em.nativeUpdate(UserIdentity, { id: identity.id }, { lastLoginAt: new Date() });
@@ -46,7 +64,7 @@ export class IdpAccountSync {
         throw new ForbiddenError("This account is disabled.");
       }
       await this.replaceIdpMemberships(em, provider.id, userId, claims.groups);
-      return { user, created };
+      return { user, created, linkedByEmail };
     });
   }
 
@@ -80,6 +98,42 @@ export class IdpAccountSync {
     }
     const mappings = await em.find(IdpGroupMapping, { provider: providerId, externalGroup: { $in: [...groups] } });
     return new Set(mappings.map((mapping) => mapping.group));
+  }
+
+  /**
+   * The one local user whose email matches the verified email in the claims and who has no account at this
+   * provider yet. Several matches (possible in data from before emails were unique) link nobody.
+   */
+  private async localUserWithEmail(em: Em, providerId: string, claims: IdentityClaims): Promise<User | undefined> {
+    if (claims.email === undefined || !claims.emailVerified) {
+      return undefined;
+    }
+    // Compared in JS: collations differ between databases, and local users are few.
+    const candidates = (await em.find(User, { source: "local", email: { $ne: null } }))
+      .filter((user) => sameEmail(user.email, claims.email));
+    if (candidates.length !== 1) {
+      return undefined;
+    }
+    const [candidate] = candidates;
+    if (candidate === undefined || (await em.count(UserIdentity, { user: candidate.id, provider: providerId })) > 0) {
+      return undefined;
+    }
+    return candidate;
+  }
+
+  /** Makes a local user an IdP account: no local password or two-factor, sessions ended, details from the IdP. */
+  private async handOverToIdp(em: Em, userId: string, claims: IdentityClaims): Promise<void> {
+    await em.nativeUpdate(User, { id: userId }, {
+      source: "oidc",
+      passwordHash: null,
+      passwordChangeRequired: false,
+      displayName: claims.displayName,
+      email: claims.email ?? null,
+      updatedAt: new Date(),
+    });
+    await em.nativeDelete(UserMfa, { user: userId });
+    await em.nativeDelete(LoginChallenge, { user: userId });
+    await em.nativeDelete(Session, { user: userId });
   }
 
   private async createUser(em: Em, claims: IdentityClaims): Promise<string> {

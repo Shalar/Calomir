@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser tests of OIDC sign-in against real Keycloak and Authentik (tagged @oidc).
  * Responsibilities: For each provider: first sign-in creates the user with mapped groups; group changes at
- *                   the IdP apply on revalidation; IdP-only mode works; the recovery command restores admin
+ *                   the IdP apply on revalidation; linking a local user by verified email (Keycloak links,
+ *                   Authentik's default mapping never marks emails verified); IdP-only mode works; the recovery command restores admin
  *                   access while the IdP is down.
  * Dependencies: @playwright/test, ./server-process, ./idp-drivers, src/db (to force revalidation)
  * Notes: Needs `npm run oidc:up` first and is run by `npm run test:e2e:oidc`. The dashboard runs on the fixed
@@ -36,6 +37,7 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
     let server: ServerProcess;
     let databaseUrl: string;
     let admin: APIRequestContext;
+    let providerId: string;
 
     test.beforeAll(async () => {
       await waitUntilReady(idp.readyUrl);
@@ -43,7 +45,7 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
       databaseUrl = await completeSetup(server);
       admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
       expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
-      await configureProvider(admin, idp);
+      providerId = await configureProvider(admin, idp);
     });
 
     test.afterAll(async () => {
@@ -74,6 +76,20 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
       }
     });
 
+    test("links a local user by verified email when the provider allows it", async ({ browser }) => {
+      const local = await admin.post("/api/admin/users", { data: { username: "chief", email: "Boss@example.test", password: "Quiet-kettle-orbit-42" } });
+      expect(local.status(), await local.text()).toBe(201);
+      const updated = await admin.put(`/api/admin/oidc-providers/${providerId}`, {
+        data: { slug: idp.slug, displayName: idp.displayName, issuer: idp.issuer, clientId: idp.clientId, scopes: idp.scopes, allowInsecureHttp: true, linkByVerifiedEmail: true },
+      });
+      expect(updated.status(), await updated.text()).toBe(204);
+      const boss = await signIn(browser, server, idp, IDP_USERS.boss);
+      // Keycloak sends email_verified from the user's switch (on in the test realm); Authentik's default mapping sends false.
+      expect(boss.me.principal).toMatchObject({ username: idp === KEYCLOAK ? "chief" : "boss", sessionMethod: "oidc" });
+      expect(boss.me.permissions).toEqual(["system.admin"]);
+      await boss.close();
+    });
+
     test("IdP-only mode works", async ({ browser }) => {
       const boss = await signIn(browser, server, idp, IDP_USERS.boss);
       expect(boss.me.permissions).toEqual(["system.admin"]);
@@ -98,7 +114,7 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
         const context = await browser.newContext();
         const page = await context.newPage();
         await page.goto(link);
-        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "admin", exact: true })).toBeVisible();
         const me = (await (await page.request.get(`${server.baseUrl}/api/me`)).json()) as Me;
         expect(me.principal).toMatchObject({ username: "admin", sessionMethod: "recovery" });
         const back = await page.request.put(`${server.baseUrl}/api/admin/identity-mode`, { data: { mode: "local" } });
@@ -125,7 +141,7 @@ async function completeSetup(server: ServerProcess): Promise<string> {
   }
 }
 
-async function configureProvider(admin: APIRequestContext, idp: IdpDriver): Promise<void> {
+async function configureProvider(admin: APIRequestContext, idp: IdpDriver): Promise<string> {
   const ops = (await (await admin.post("/api/admin/groups", { data: { key: "ops", name: "Ops" } })).json()) as { id: string };
   expect((await admin.put(`/api/admin/groups/${ops.id}/permissions/audit.read`, { data: {} })).status()).toBe(204);
   const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
@@ -143,6 +159,7 @@ async function configureProvider(admin: APIRequestContext, idp: IdpDriver): Prom
   });
   expect(mapped.status(), await mapped.text()).toBe(204);
   expect((await admin.put("/api/admin/identity-mode", { data: { mode: "combined" } })).status()).toBe(204);
+  return providerId;
 }
 
 async function signIn(browser: Browser, server: ServerProcess, idp: IdpDriver, user: { readonly username: string; readonly password: string }): Promise<SignedIn> {

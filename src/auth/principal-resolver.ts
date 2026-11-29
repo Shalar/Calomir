@@ -2,7 +2,7 @@
  * Purpose: Works out which principal a request acts as.
  * Responsibilities: Turn the session cookie into a UserPrincipal (revalidating OIDC sessions with the IdP
  *                   when due), apply single-user auto-login when every condition holds, or fall back to
- *                   Guest. Memoized per request.
+ *                   Guest. Memoized per request; resolveFresh re-checks for long-lived streams.
  * Public APIs: PrincipalResolver
  * Dependencies: express types, ./session-cookie, ./session-service, ./oidc/session-revalidator,
  *               ./single-user-access, ../audit/audit-log
@@ -38,6 +38,11 @@ export class PrincipalResolver {
       this.resolved.set(request, pending);
     }
     return pending;
+  }
+
+  /** Resolves again, ignoring the per-request memo: for long-lived requests such as event streams. */
+  public async resolveFresh(request: Request): Promise<Principal> {
+    return this.lookup(request);
   }
 
   private async lookup(request: Request): Promise<Principal> {

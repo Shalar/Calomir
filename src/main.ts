@@ -9,6 +9,7 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { readRuntimeSettings } from "./config/runtime-settings.js";
+import { InvalidEnvironmentError } from "./errors/app-errors.js";
 import { Boot } from "./kernel/boot.js";
 
 const logger = new Logger("Main");
@@ -36,6 +37,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  logger.error(error instanceof Error ? (error.stack ?? error.message) : "Startup failed.");
+  // A bad environment variable is the operator's to fix: the message says which and how, a stack trace wouldn't help.
+  logger.error(error instanceof InvalidEnvironmentError ? error.message : error instanceof Error ? (error.stack ?? error.message) : "Startup failed.");
   process.exit(1);
 });

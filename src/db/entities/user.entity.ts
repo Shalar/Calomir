@@ -21,6 +21,8 @@ export const UserSchema = defineEntity({
     passwordHash: p.text().nullable().lazy(),
     source: p.string().length(16).$type<UserSource>().default("local"),
     disabled: p.boolean().default(false),
+    /** Set at sign-in when the password no longer meets the user's policy; cleared when it's changed. */
+    passwordChangeRequired: p.boolean().default(false),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()).onUpdate(() => new Date()),
   },

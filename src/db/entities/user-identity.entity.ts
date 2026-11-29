@@ -3,7 +3,8 @@
  * Responsibilities: Define calomir_user_identity, unique per (provider, subject).
  * Public APIs: UserIdentity, UserIdentitySchema
  * Dependencies: @mikro-orm/core defineEntity, ./user.entity, ./oidc-provider.entity
- * Notes: Users are matched by provider and `sub` only, never by email, so an IdP account can't take over a local one.
+ * Notes: Once linked, users are matched by provider and `sub` only. Linking by email at first sign-in is opt-in
+ *        per provider and needs a verified email (see IdpAccountSync).
  */
 import { randomUUID } from "node:crypto";
 import { defineEntity, p } from "@mikro-orm/core";

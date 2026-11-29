@@ -1,9 +1,10 @@
 /**
  * Purpose: Computes effective permissions through the group graph, with a cache.
- * Responsibilities: Collect a principal's direct groups (memberships plus the implicit guest group),
+ * Responsibilities: Collect a principal's direct groups (a user's memberships, or only the guest group
+ *                   for a signed-out visitor),
  *                   expand them through inheritance edges, union the grants, and cache the result until
  *                   the authz version changes. Also explains why a permission applies.
- * Public APIs: PermissionResolver, PermissionExplanation, ExplanationPath
+ * Public APIs: PermissionResolver (effectiveFor, groupsOf, explain), PermissionExplanation, ExplanationPath
  * Dependencies: @nestjs/common, ../db, ./group-graph, ./authz-version, ./effective-permissions
  * Notes: One small read (the version) per check keeps every instance's cache correct after any change.
  */
@@ -23,7 +24,7 @@ export interface ExplanationPath {
   /** The permission actually granted there: the one asked about, or system.admin. */
   readonly grantedAs: string;
   /** How the user is in the first group of the path. */
-  readonly membership: "local" | "idp" | "everyone";
+  readonly membership: "local" | "idp" | "guest";
 }
 
 export interface PermissionExplanation {
@@ -35,6 +36,8 @@ export interface PermissionExplanation {
 interface CachedEntry {
   readonly version: number;
   readonly permissions: EffectivePermissions;
+  /** Direct groups plus every group they inherit from. */
+  readonly groups: ReadonlySet<string>;
 }
 
 @Injectable()
@@ -45,22 +48,32 @@ export class PermissionResolver {
   public constructor(@Inject(DatabaseHandle) private readonly database: DatabaseHandle) {}
 
   public async effectiveFor(principal: Principal): Promise<EffectivePermissions> {
+    return (await this.resolve(principal)).permissions;
+  }
+
+  /** The principal's groups including inherited ones (Guest's is just the guest group). */
+  public async groupsOf(principal: Principal): Promise<ReadonlySet<string>> {
+    return (await this.resolve(principal)).groups;
+  }
+
+  private async resolve(principal: Principal): Promise<CachedEntry> {
     const em = this.database.fork();
     const key = principal.kind === "guest" ? "guest" : principal.userId;
     const current = await this.version.read(em);
     const cached = this.cache.get(key);
     if (cached?.version === current) {
-      return cached.permissions;
+      return cached;
     }
     const direct = await this.directGroups(em, principal);
     const graph = new GroupGraph(await em.find(GroupEdge, {}));
-    const grants = await em.find(GroupPermission, { group: { $in: [...graph.inheritedBy(direct.keys())] } });
-    const permissions = new EffectivePermissions(grants.map((grant) => grant.permission));
+    const groups = graph.inheritedBy(direct.keys());
+    const grants = await em.find(GroupPermission, { group: { $in: [...groups] } });
+    const entry: CachedEntry = { version: current, permissions: new EffectivePermissions(grants.map((grant) => grant.permission)), groups };
     if (this.cache.size > 10_000) {
       this.cache.clear();
     }
-    this.cache.set(key, { version: current, permissions });
-    return permissions;
+    this.cache.set(key, entry);
+    return entry;
   }
 
   public async explain(principal: Principal, permission: PermissionName): Promise<PermissionExplanation> {
@@ -81,7 +94,7 @@ export class PermissionResolver {
       paths.push({
         groups: path.map((id) => ({ id, name: names.get(id) ?? id })),
         grantedAs: grant.permission,
-        membership: direct.get(first) ?? "everyone",
+        membership: direct.get(first) ?? "guest",
       });
     }
     paths.sort((a, b) => a.groups.length - b.groups.length);
@@ -89,14 +102,17 @@ export class PermissionResolver {
   }
 
   /** Direct groups mapped to how the principal belongs to them. */
-  private async directGroups(em: Em, principal: Principal): Promise<Map<string, "local" | "idp" | "everyone">> {
-    const guest = await em.findOneOrFail(Group, { key: BUILTIN_GROUP_KEYS.guest });
-    const direct = new Map<string, "local" | "idp" | "everyone">([[guest.id, "everyone"]]);
-    if (principal.kind === "user") {
-      for (const membership of await em.find(GroupMember, { user: principal.userId })) {
-        if (!direct.has(membership.group) || membership.source === "local") {
-          direct.set(membership.group, membership.source);
-        }
+  private async directGroups(em: Em, principal: Principal): Promise<Map<string, "local" | "idp" | "guest">> {
+    const direct = new Map<string, "local" | "idp" | "guest">();
+    if (principal.kind === "guest") {
+      // Guest is for signed-out visitors only; signed-in users never get its grants.
+      const guest = await em.findOneOrFail(Group, { key: BUILTIN_GROUP_KEYS.guest });
+      direct.set(guest.id, "guest");
+      return direct;
+    }
+    for (const membership of await em.find(GroupMember, { user: principal.userId })) {
+      if (!direct.has(membership.group) || membership.source === "local") {
+        direct.set(membership.group, membership.source);
       }
     }
     return direct;

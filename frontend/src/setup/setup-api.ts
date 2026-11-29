@@ -1,21 +1,21 @@
 /**
  * Purpose: Typed calls to the setup routes, adding the setup token header to each.
- * Responsibilities: Status, database check/apply, and admin creation.
+ * Responsibilities: Status, database check/apply, two-factor start/verify and the wizard's finish.
  * Public APIs: SetupApi, SetupStatus, DatabaseCheck, VerifyCheck
  * Dependencies: ../api/http
  * Notes: Types mirror the server's responses; the server is the source of truth.
  */
 import { getJson, postJson } from "../api/http.js";
+import type { PasswordPolicy } from "../app/types.js";
 
-export interface PasswordPolicy {
-  readonly minLength: number;
-}
+export type { PasswordPolicy } from "../app/types.js";
 
 export interface SetupStatus {
   readonly step: "database" | "admin" | "complete";
   readonly defaultDatabaseUrl: string;
   readonly usesEnvironmentUrl: boolean;
   readonly passwordPolicy?: PasswordPolicy;
+  readonly recommendedPolicy: PasswordPolicy;
   readonly passwordOptional: boolean;
 }
 
@@ -28,7 +28,20 @@ export interface VerifyCheck {
 export interface DatabaseCheck {
   readonly report: { readonly ok: boolean; readonly target?: string; readonly orderedChecks: readonly VerifyCheck[] };
   readonly foreignTables: readonly string[];
+  readonly existingInstallation: boolean;
   readonly usesEnvironmentUrl: boolean;
+}
+
+export interface FinishInput {
+  readonly database?: { readonly url: string; readonly acknowledgeForeignTables: boolean };
+  readonly policy: PasswordPolicy;
+  readonly admin: AdminInput;
+  readonly mfa: boolean;
+}
+
+export interface FinishResult {
+  readonly alreadySetUp: boolean;
+  readonly recoveryCodes: readonly string[];
 }
 
 export interface AdminInput {
@@ -53,8 +66,16 @@ export class SetupApi {
     return postJson("/api/setup/database", { url, acknowledgeForeignTables }, this.headers());
   }
 
-  public createAdmin(input: AdminInput): Promise<{ step: SetupStatus["step"] }> {
-    return postJson("/api/setup/admin", input, this.headers());
+  public startMfa(username: string): Promise<{ secret: string; otpauthUri: string }> {
+    return postJson("/api/setup/mfa/start", { username }, this.headers());
+  }
+
+  public verifyMfa(code: string): Promise<void> {
+    return postJson("/api/setup/mfa/verify", { code }, this.headers());
+  }
+
+  public finish(input: FinishInput): Promise<FinishResult> {
+    return postJson("/api/setup/finish", input, this.headers());
   }
 
   private headers(): Record<string, string> {

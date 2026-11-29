@@ -8,10 +8,12 @@
  */
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
 import type { Response } from "express";
-import { AppError, InvalidInputError } from "../errors/app-errors.js";
+import { AppError, InvalidInputError, StaleWriteError } from "../errors/app-errors.js";
 
 export interface ErrorResponseBody {
   readonly error: { readonly code: string; readonly message: string; readonly issues?: readonly string[] };
+  /** Present on stale writes: the current state the client should switch to. */
+  readonly current?: unknown;
 }
 
 @Catch()
@@ -22,7 +24,8 @@ export class AppErrorFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     if (exception instanceof AppError) {
       const issues = exception instanceof InvalidInputError && exception.issues.length > 0 ? { issues: exception.issues } : {};
-      response.status(exception.httpStatus).json({ error: { code: exception.code, message: exception.message, ...issues } } satisfies ErrorResponseBody);
+      const current = exception instanceof StaleWriteError ? { current: exception.current } : {};
+      response.status(exception.httpStatus).json({ error: { code: exception.code, message: exception.message, ...issues }, ...current } satisfies ErrorResponseBody);
       return;
     }
     if (exception instanceof HttpException) {

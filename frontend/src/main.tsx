@@ -1,15 +1,19 @@
 /**
  * Purpose: Frontend entry point.
- * Responsibilities: Ask the server which mode it's in and render the setup wizard or the dashboard.
+ * Responsibilities: Ask the server which mode it's in and render the setup wizard or the dashboard, inside
+ *                   the icon resolver provider (same configuration as the server: src/icons/icon-config.ts).
  * Public APIs: none
- * Dependencies: react-dom, ./setup/SetupApp, ./app/MainApp
+ * Dependencies: react-dom, ./setup/SetupApp, ./app/MainApp, Font Awesome Free CSS (UI icons and fa- menu icons)
  * Notes: The server decides the mode; this only reflects it.
  */
 import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
+import { IconResolverProvider } from "@diademwom/react-icon-resolver";
+import { createIconResolver } from "../../src/icons/icon-config.js";
 import { getJson } from "./api/http.js";
 import { MainApp } from "./app/MainApp.js";
 import { SetupApp } from "./setup/SetupApp.js";
+import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./styles.css";
 
 type Mode = "setup" | "normal";
@@ -33,5 +37,6 @@ function Root(): JSX.Element {
 
 const container = document.getElementById("root");
 if (container !== null) {
-  createRoot(container).render(<StrictMode><Root /></StrictMode>);
+  const icons = createIconResolver();
+  createRoot(container).render(<StrictMode><IconResolverProvider resolver={icons}><Root /></IconResolverProvider></StrictMode>);
 }

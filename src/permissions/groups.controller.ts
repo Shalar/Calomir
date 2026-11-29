@@ -3,7 +3,8 @@
  * Responsibilities: Validate input, call GroupAdminService/GroupGraphService/PermissionResolver, and audit changes.
  * Public APIs: GroupsController (under /api/admin)
  * Dependencies: @nestjs/common, zod, ./group-admin.service, ./group-graph.service, ./permission-resolver, ../audit
- * Notes: All routes need groups.manage.
+ * Notes: All routes need groups.manage. Below Full administrator, users can only grant, revoke and pass on
+ *        (through members and inheritance) permissions they hold themselves.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import type { Request } from "express";
@@ -16,8 +17,9 @@ import { NotFoundError } from "../errors/app-errors.js";
 import { parseInput } from "../validation/parse-input.js";
 import { CurrentRequest } from "./current-request.js";
 import { GroupAdminService, type GroupSummary } from "./group-admin.service.js";
+import type { EffectivePermissions } from "./effective-permissions.js";
 import { GroupGraphService } from "./group-graph.service.js";
-import { Permissions, type PermissionName } from "./permission-catalog.js";
+import { PERMISSION_CATALOG, Permissions, type PermissionInfo, type PermissionName } from "./permission-catalog.js";
 import { PermissionResolver, type PermissionExplanation } from "./permission-resolver.js";
 import { RequirePermission } from "./route-access.js";
 
@@ -42,9 +44,10 @@ export class GroupsController {
     @Inject(AuditLog) private readonly audit: AuditLog,
   ) {}
 
+  /** Every permission with a title and description, in display order. */
   @Get("permissions")
-  public catalog(): string[] {
-    return Object.values(Permissions).sort();
+  public catalog(): readonly PermissionInfo[] {
+    return PERMISSION_CATALOG;
   }
 
   @Get("groups")
@@ -71,14 +74,14 @@ export class GroupsController {
   @Delete("groups/:id")
   @HttpCode(204)
   public async remove(@Param("id") groupId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.groups.delete(parseInput(id, groupId));
+    await this.groups.delete(parseInput(id, groupId), await this.actor(request));
     await this.record(request, "groups.delete", groupId);
   }
 
   @Put("groups/:id/parents/:parentId")
   @HttpCode(204)
   public async addParent(@Param("id") child: string, @Param("parentId") parent: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.graph.addEdge(parseInput(id, child), parseInput(id, parent));
+    await this.graph.addEdge(parseInput(id, child), parseInput(id, parent), await this.actor(request));
     await this.record(request, "groups.inherit.add", child, { parent });
   }
 
@@ -92,21 +95,21 @@ export class GroupsController {
   @Put("groups/:id/permissions/:permission")
   @HttpCode(204)
   public async grant(@Param("id") groupId: string, @Param("permission") permission: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.groups.grant(parseInput(id, groupId), parseInput(permissionName, permission));
+    await this.groups.grant(parseInput(id, groupId), parseInput(permissionName, permission), await this.actor(request));
     await this.record(request, "groups.grant", groupId, { permission });
   }
 
   @Delete("groups/:id/permissions/:permission")
   @HttpCode(204)
   public async revoke(@Param("id") groupId: string, @Param("permission") permission: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.groups.revoke(parseInput(id, groupId), parseInput(permissionName, permission));
+    await this.groups.revoke(parseInput(id, groupId), parseInput(permissionName, permission), await this.actor(request));
     await this.record(request, "groups.revoke", groupId, { permission });
   }
 
   @Put("groups/:id/members/:userId")
   @HttpCode(204)
   public async addMember(@Param("id") groupId: string, @Param("userId") userId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.groups.addMember(parseInput(id, groupId), parseInput(id, userId));
+    await this.groups.addMember(parseInput(id, groupId), parseInput(id, userId), await this.actor(request));
     await this.record(request, "groups.member.add", groupId, { userId });
   }
 
@@ -125,6 +128,11 @@ export class GroupsController {
       throw new NotFoundError("User not found.");
     }
     return this.permissions.explain({ kind: "user", userId: user.id, username: user.username, displayName: user.displayName, sessionId: "", sessionMethod: "local" }, permission);
+  }
+
+  /** What the acting user holds: they can only hand out (or revoke) these. */
+  private async actor(request: Request): Promise<EffectivePermissions> {
+    return this.permissions.effectiveFor(await this.principals.resolve(request));
   }
 
   private async record(request: Request, action: string, target: string, details?: Record<string, unknown>): Promise<void> {

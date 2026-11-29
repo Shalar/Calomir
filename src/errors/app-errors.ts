@@ -37,6 +37,12 @@ export class ForbiddenError extends AppError {
   public readonly code = "forbidden";
 }
 
+/** A signed-in user must change their password or set up two-factor sign-in before doing anything else. */
+export class ActionRequiredError extends AppError {
+  public readonly httpStatus = 403;
+  public readonly code = "action_required";
+}
+
 export class NotFoundError extends AppError {
   public readonly httpStatus = 404;
   public readonly code = "not_found";
@@ -45,6 +51,16 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   public readonly httpStatus = 409;
   public readonly code = "conflict";
+}
+
+/** An optimistic-concurrency check failed; `current` is the up-to-date state to send back. */
+export class StaleWriteError extends AppError {
+  public readonly httpStatus = 409;
+  public readonly code = "stale";
+
+  public constructor(message: string, public readonly current: unknown) {
+    super(message);
+  }
 }
 
 export class VerificationFailedError extends AppError {
@@ -62,5 +78,13 @@ export class ConfigFileError extends Error {
   public constructor(message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "ConfigFileError";
+  }
+}
+
+/** An environment variable has an invalid value. Startup stops and prints only this message. */
+export class InvalidEnvironmentError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "InvalidEnvironmentError";
   }
 }

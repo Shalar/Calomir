@@ -2,7 +2,8 @@
  * Purpose: Decorators that declare who may call a route, read by the global guards.
  * Responsibilities: @Public(), @RequireSignIn(), @RequirePermission(name) and @RequireSetupToken(), plus a reader
  *                   that returns a route's declaration (method first, then controller).
- * Public APIs: Public, RequireSignIn, RequirePermission, RequireSetupToken, readRouteAccess, RouteAccess
+ * Public APIs: Public, RequireSignIn, RequirePermission, RequireSetupToken, readRouteAccess, RouteAccess,
+ *              AllowWhileActionsPending, allowsWhileActionsPending
  * Dependencies: @nestjs/common SetMetadata, node Reflect metadata (reflect-metadata)
  * Notes: A route with no declaration is denied, and test/unit/route-declarations.test.ts fails.
  */
@@ -29,6 +30,18 @@ export const RequirePermission = (permission: PermissionName): MethodDecorator &
 
 export const RequireSetupToken = (): MethodDecorator & ClassDecorator =>
   SetMetadata(ROUTE_ACCESS_KEY, { kind: "setupToken" } satisfies RouteAccess);
+
+const PENDING_KEY = "calomir:allow-while-actions-pending";
+
+/**
+ * Marks routes a signed-in user may still call while they must change their password or set up two-factor
+ * sign-in: signing in and out, "who am I", and the routes that complete those actions.
+ */
+export const AllowWhileActionsPending = (): MethodDecorator & ClassDecorator => SetMetadata(PENDING_KEY, true);
+
+export function allowsWhileActionsPending(handler: object, controller: object): boolean {
+  return Reflect.getMetadata(PENDING_KEY, handler) === true || Reflect.getMetadata(PENDING_KEY, controller) === true;
+}
 
 /** The declaration on the handler, or else on its controller, or undefined if neither has one. */
 export function readRouteAccess(handler: object, controller: object): RouteAccess | undefined {

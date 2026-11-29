@@ -35,6 +35,11 @@ export class DataPaths {
     return join(this.root, "instance-key.pem");
   }
 
+  /** Icons grabbed from other sites (menu icons), served from /api/icons. Safe to delete; it refills. */
+  public get iconCacheDir(): string {
+    return join(this.root, "icon-cache");
+  }
+
   public ensureExists(): void {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
   }

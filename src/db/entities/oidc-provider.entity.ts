@@ -24,6 +24,11 @@ export const OidcProviderSchema = defineEntity({
     enabled: p.boolean().default(true),
     /** Allows an http:// issuer. Off by default; meant for IdPs on a trusted LAN or for tests. */
     allowInsecureHttp: p.boolean().default(false),
+    /**
+     * At first sign-in, link to the one local user with the same email, if the provider says it's verified.
+     * Off by default: only turn it on for a provider whose email addresses you trust.
+     */
+    linkByVerifiedEmail: p.boolean().default(false),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()).onUpdate(() => new Date()),
   },

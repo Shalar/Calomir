@@ -17,6 +17,12 @@ const SECOND = { username: "second", password: "another horse battery" };
 
 const tokenOf = (link: string): string => link.slice(link.indexOf("#") + 1);
 
+/** The Set-Cookie header for the session cookie. */
+function sessionCookieOf(response: supertest.Response): string {
+  const header: unknown = response.headers["set-cookie"];
+  return (Array.isArray(header) ? header.map(String) : []).find((cookie) => cookie.startsWith("calomir_session=")) ?? "";
+}
+
 describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
   let database: FreshDatabase;
   let instance: TestInstance;
@@ -93,6 +99,18 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       expect((await browser.get("/api/me/mfa")).body).toMatchObject({ recoveryCodesLeft: 7 });
     });
 
+    it("lets only one of several simultaneous sign-ins use the same recovery code", async () => {
+      const code = recoveryCodes[1] ?? "";
+      const challenges = await Promise.all(Array.from({ length: 4 }, async () => {
+        const client = instance.agent();
+        const { challenge } = (await client.post("/api/auth/login").send(SECOND)).body as { challenge: string };
+        return { client, challenge };
+      }));
+      const statuses = await Promise.all(challenges.map(async ({ client, challenge }) => (await client.post("/api/auth/login/mfa").send({ challenge, code })).status));
+      expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+      expect((await browser.get("/api/me/mfa")).body).toMatchObject({ recoveryCodesLeft: 6 });
+    });
+
     it("lets an admin reset a user's MFA", async () => {
       const users = (await admin.get("/api/admin/users")).body as { id: string; username: string }[];
       const id = users.find((entry) => entry.username === "second")?.id ?? "";
@@ -116,6 +134,9 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       const redeemed = await client.post("/api/auth/recover").send({ token });
       expect(redeemed.status).toBe(200);
       expect(redeemed.body).toMatchObject({ principal: { username: "admin", sessionMethod: "recovery" }, notices: ["recoverySession"] });
+      // The browser keeps the cookie only as long as the server honours the session: one hour, not 90 days.
+      expect(sessionCookieOf(redeemed)).toContain("Max-Age=3600;");
+      expect(sessionCookieOf(await instance.agent().post("/api/auth/login").send(ADMIN))).toContain(`Max-Age=${String(90 * 24 * 60 * 60)};`);
       expect((await instance.agent().post("/api/auth/recover").send({ token })).status).toBe(401);
 
       const sessions = await withAppDatabase(database.url, async (handle) => handle.fork().find(Session, { method: "recovery" }));

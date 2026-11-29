@@ -1,11 +1,12 @@
 /**
  * Purpose: Signs a user in with a local username and password, then a TOTP code if they enrolled one.
  * Responsibilities: Refuse local sign-in in IdP-only mode, throttle, verify the argon2 hash, refuse
- *                   disabled or non-local accounts with one generic message, and either open the session
- *                   or hand back an MFA challenge.
+ *                   disabled or non-local accounts with one generic message, re-check the password against
+ *                   the user's current policy (flagging a required change), and either open the session or
+ *                   hand back an MFA challenge.
  * Public APIs: LocalLoginService, LocalLoginResult
  * Dependencies: ../db, ./password-hasher, ./login-throttle, ./session-service, ./mfa.service,
- *               ./login-challenge.service, ./identity-mode
+ *               ./login-challenge.service, ./identity-mode, ./user-admin.service
  * Notes: The MFA step reuses the same throttle and counts attempts per challenge.
  */
 import { Inject, Injectable } from "@nestjs/common";
@@ -18,6 +19,7 @@ import { LoginThrottle } from "./login-throttle.js";
 import { MfaService } from "./mfa.service.js";
 import { PasswordHasher } from "./password-hasher.js";
 import { SessionService, type SessionClientInfo } from "./session-service.js";
+import { UserAdminService } from "./user-admin.service.js";
 
 export type LocalLoginResult =
   | { readonly kind: "session"; readonly token: string; readonly user: User }
@@ -36,6 +38,7 @@ export class LocalLoginService {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(MfaService) private readonly mfa: MfaService,
     @Inject(LoginChallengeService) private readonly challenges: LoginChallengeService,
+    @Inject(UserAdminService) private readonly users: UserAdminService,
   ) {}
 
   public async login(username: string, password: string, client: SessionClientInfo): Promise<LocalLoginResult> {
@@ -49,6 +52,8 @@ export class LocalLoginService {
       this.throttle.recordFailure(username, client.ipAddress);
       throw new UnauthenticatedError(WRONG_CREDENTIALS);
     }
+    // The policy may have changed (or the user joined a stricter group) since the password was set.
+    await this.users.recheckAtSignIn(user.id, password, user);
     if (await this.mfa.isEnabled(user.id)) {
       return { kind: "mfa", challenge: await this.challenges.issue("mfa", user.id, CHALLENGE_LIMITS.mfaLifetimeMs), user };
     }

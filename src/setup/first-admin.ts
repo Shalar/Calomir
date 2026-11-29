@@ -1,7 +1,8 @@
 /**
  * Purpose: Creates the first administrator, exactly once per database.
- * Responsibilities: Claim the one-time setup slot, check the password policy, create the user, add it
- *                   to administrators, mark setup complete and audit it, all in one transaction.
+ * Responsibilities: Claim the one-time setup slot, save the default password policy chosen in setup (if any),
+ *                   check the password against it, create the user, store their confirmed TOTP (if set up),
+ *                   add them to administrators, mark setup complete and audit it, all in one transaction.
  * Public APIs: FirstAdminCreator, FirstAdminInput
  * Dependencies: @mikro-orm/core, ../auth/*, ../db, ../system/*
  * Notes: A passwordless admin is allowed only when the config enables single-user mode; that account
@@ -11,12 +12,14 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { PasswordPolicyService } from "../auth/password-policy.js";
+import { PasswordPolicyService, type PasswordPolicy } from "../auth/password-policy.js";
+import { newRecoveryCodes, totpSecretContext } from "../auth/totp.js";
 import type { PasswordHasher } from "../auth/password-hasher.js";
 import type { DatabaseHandle } from "../db/database-handle.js";
-import { AuditEvent, GroupMember, User } from "../db/entities/index.js";
+import { AuditEvent, GroupMember, User, UserMfa } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError } from "../errors/app-errors.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
+import type { SecretVault } from "../secrets/secret-vault.js";
 import { BUILTIN_GROUP_KEYS, BuiltinGroups } from "../system/builtin-groups.js";
 import { SystemStateKeys, SystemStateStore } from "../system/system-state-store.js";
 
@@ -26,6 +29,16 @@ export interface FirstAdminInput {
   readonly email: string | undefined;
   /** Undefined only for a passwordless single-user admin. */
   readonly password: string | undefined;
+  /** Saved as the default policy and checked here. Omitted: the stored (or built-in) default applies. */
+  readonly policy?: PasswordPolicy | undefined;
+  /** A TOTP secret already confirmed with a code during setup, and that code's time step. */
+  readonly totp?: { readonly secret: string; readonly lastUsedStep: number } | undefined;
+}
+
+export interface FirstAdminCreated {
+  readonly userId: string;
+  /** Shown once, when two-factor sign-in was set up. */
+  readonly recoveryCodes: readonly string[];
 }
 
 export class FirstAdminCreator {
@@ -34,14 +47,43 @@ export class FirstAdminCreator {
   private readonly policies = new PasswordPolicyService();
   private readonly authzVersion = new AuthzVersion();
 
-  public constructor(private readonly hasher: PasswordHasher) {}
+  /** `vault` encrypts a TOTP secret from setup; without it, setup can't include two-factor sign-in. */
+  public constructor(private readonly hasher: PasswordHasher, private readonly vault?: SecretVault) {}
 
   public async isSetupComplete(database: DatabaseHandle): Promise<boolean> {
     return (await this.state.read(database.fork(), SystemStateKeys.setupCompletedAt, z.string())) !== undefined;
   }
 
-  public async create(database: DatabaseHandle, input: FirstAdminInput, allowPasswordless: boolean): Promise<string> {
-    const passwordHash = await this.hashPassword(database, input, allowPasswordless);
+  /**
+   * The checks that need no database: password present (unless single-user), meets the policy, and two-factor
+   * sign-in set up if the policy requires it. Needs `input.policy`; create() runs it with the stored one otherwise.
+   */
+  public static precheck(input: FirstAdminInput & { readonly policy: PasswordPolicy }, allowPasswordless: boolean): void {
+    if (input.password === undefined) {
+      if (!allowPasswordless) {
+        throw new InvalidInputError("A password is required.", ["A password is required unless single-user mode is enabled."]);
+      }
+      if (input.totp !== undefined) {
+        throw new InvalidInputError("Two-factor sign-in needs a password.", ["Set a password to use two-factor sign-in."]);
+      }
+      return;
+    }
+    const issues = PasswordPolicyService.check(input.policy, input.password, { username: input.username, displayName: input.displayName });
+    if (issues.length > 0) {
+      throw new InvalidInputError("The password doesn't meet the password policy.", issues);
+    }
+    if (input.policy.requireMfa && input.totp === undefined) {
+      throw new InvalidInputError("The password policy requires two-factor sign-in.", ["Set up two-factor sign-in: the password policy requires it."]);
+    }
+  }
+
+  public async create(database: DatabaseHandle, input: FirstAdminInput, allowPasswordless: boolean): Promise<FirstAdminCreated> {
+    const policy = input.policy ?? await this.policies.load(database.fork());
+    FirstAdminCreator.precheck({ ...input, policy }, allowPasswordless);
+    if (input.totp !== undefined && this.vault === undefined) {
+      throw new ConflictError("Two-factor sign-in can't be set up here.");
+    }
+    const passwordHash = input.password === undefined ? null : await this.hasher.hash(input.password);
     await this.groups.ensure(database.fork());
 
     return database.fork().transactional(async (em) => {
@@ -63,6 +105,21 @@ export class FirstAdminCreator {
         createdAt: now,
         updatedAt: now,
       });
+      if (input.policy !== undefined) {
+        await this.policies.save(em, input.policy);
+      }
+      let recoveryCodes: readonly string[] = [];
+      if (input.totp !== undefined && this.vault !== undefined) {
+        const fresh = newRecoveryCodes();
+        recoveryCodes = fresh.codes;
+        await em.insert(UserMfa, {
+          user: userId,
+          secretCiphertext: this.vault.encrypt(input.totp.secret, totpSecretContext(userId)),
+          confirmedAt: now,
+          recoveryCodeHashes: fresh.hashes,
+          lastUsedStep: input.totp.lastUsedStep,
+        });
+      }
       const administrators = await this.groups.idOf(em, BUILTIN_GROUP_KEYS.administrators);
       await em.insert(GroupMember, { id: randomUUID(), group: administrators, user: userId, source: "local" });
       await this.state.write(em, SystemStateKeys.setupCompletedAt, now.toISOString());
@@ -73,25 +130,10 @@ export class FirstAdminCreator {
         actorLabel: "setup",
         action: "setup.complete",
         target: userId,
-        details: { firstAdmin: input.username },
+        details: { firstAdmin: input.username, passwordPolicySet: input.policy !== undefined, mfa: input.totp !== undefined },
         ipAddress: null,
       });
-      return userId;
+      return { userId, recoveryCodes };
     });
-  }
-
-  private async hashPassword(database: DatabaseHandle, input: FirstAdminInput, allowPasswordless: boolean): Promise<string | null> {
-    if (input.password === undefined) {
-      if (!allowPasswordless) {
-        throw new InvalidInputError("A password is required.", ["A password is required unless single-user mode is enabled."]);
-      }
-      return null;
-    }
-    const policy = await this.policies.load(database.fork());
-    const issues = PasswordPolicyService.check(policy, input.password, input.username);
-    if (issues.length > 0) {
-      throw new InvalidInputError("The password doesn't meet the password policy.", issues);
-    }
-    return this.hasher.hash(input.password);
   }
 }

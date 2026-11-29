@@ -12,7 +12,7 @@ import { AuditLog } from "../audit/audit-log.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import type { UserPrincipal } from "../permissions/principal.js";
-import { RequireSignIn } from "../permissions/route-access.js";
+import { AllowWhileActionsPending, RequireSignIn } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { MfaService, type MfaEnrollment, type MfaStatus } from "./mfa.service.js";
 import { PrincipalResolver } from "./principal-resolver.js";
@@ -20,6 +20,7 @@ import { PrincipalResolver } from "./principal-resolver.js";
 const codeSchema = z.object({ code: z.string().trim().min(1).max(32) }).strict();
 
 @Controller("api/me/mfa")
+@AllowWhileActionsPending()
 @RequireSignIn()
 export class MfaController {
   public constructor(

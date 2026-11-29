@@ -1,6 +1,7 @@
 /**
  * Purpose: The database step of first-run setup.
- * Responsibilities: Verify a URL with @diademwom/db, report tables the dashboard doesn't own, and on
+ * Responsibilities: Verify a URL with @diademwom/db, report tables the dashboard doesn't own and whether it
+ *                   already holds a dashboard install, and on
  *                   apply: re-verify, refuse unacknowledged foreign tables, save settings, then migrate.
  * Public APIs: DatabaseSetup, DatabaseCheckResult
  * Dependencies: @diademwom/db, ../config/config-store, ../db/database-opener, ../db/table-ownership
@@ -12,13 +13,15 @@ import type { ConfigStore } from "../config/config-store.js";
 import type { DatabaseHandle } from "../db/database-handle.js";
 import type { DatabaseOpener } from "../db/database-opener.js";
 import { ConnectionUrlParser } from "@diademwom/db";
-import { TableOwnership } from "../db/table-ownership.js";
+import { MIGRATIONS_TABLE, TableOwnership } from "../db/table-ownership.js";
 import { ConflictError, VerificationFailedError } from "../errors/app-errors.js";
 
 export interface DatabaseCheckResult {
   readonly report: VerificationReport;
   /** Tables in the target database that the dashboard doesn't own. They are never modified. */
   readonly foreignTables: readonly string[];
+  /** The database already holds the dashboard's tables (an earlier install, or a setup that stopped partway). */
+  readonly existingInstallation: boolean;
   readonly usesEnvironmentUrl: boolean;
 }
 
@@ -35,8 +38,8 @@ export class DatabaseSetup {
   public async check(submittedUrl: string): Promise<DatabaseCheckResult> {
     const url = this.effectiveUrl(submittedUrl);
     const report = await this.connector.verify({ url });
-    const foreignTables = report.ok ? await this.listForeignTables(url) : [];
-    return { report, foreignTables, usesEnvironmentUrl: this.environmentUrl !== undefined };
+    const tables = report.ok ? await this.listTables(url) : { own: [], foreign: [] };
+    return { report, foreignTables: tables.foreign, existingInstallation: tables.own.includes(MIGRATIONS_TABLE), usesEnvironmentUrl: this.environmentUrl !== undefined };
   }
 
   /** Verifies again, saves the settings and migrates. Returns the open database for the next step. */
@@ -62,10 +65,10 @@ export class DatabaseSetup {
     return this.environmentUrl ?? submittedUrl;
   }
 
-  private async listForeignTables(url: string): Promise<string[]> {
+  private async listTables(url: string): Promise<{ own: string[]; foreign: string[] }> {
     const orm = await this.opener.connect(url);
     try {
-      return await this.ownership.listForeignTables(orm, new ConnectionUrlParser().parse(url).dialect);
+      return await this.ownership.listTables(orm, new ConnectionUrlParser().parse(url).dialect);
     } finally {
       await orm.close(true);
     }

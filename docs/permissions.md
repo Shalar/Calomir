@@ -1,0 +1,76 @@
+# Groups and permissions
+
+Calomir decides what people can do with **groups**. A group holds **permissions**, **members**, and optionally a stricter **password policy**, and it can **inherit** from other groups. You manage all of this under **Settings → Groups**.
+
+## Permissions you can grant to a group
+
+| Permission | Shown as | What it allows |
+|---|---|---|
+| `system.admin` | Full administrator | Everything below, and any permission added later. The built-in **Administrators** group has it. |
+| `users.manage` | Manage users | List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts. Also needed to add members to a group from the Groups screen. |
+| `users.manage.passwords` | Reset passwords and two-factor sign-in | Set a new password for another user, or turn off their two-factor sign-in. A refinement of Manage users (see below): it comes with it by default and can be removed. |
+| `groups.manage` | Manage groups | Create, rename and delete groups; set what they inherit from; grant and revoke permissions; add and remove local members; check why a user has a permission. Limited to permissions the person holds (see below). |
+| `settings.manage` | Manage sign-in settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies. |
+| `menu.manage` | Manage the menu | Add, edit, reorder and delete menu folders and items, and choose which groups see each item. |
+| `audit.read` | Read the audit log | See who changed what and when, including failed sign-ins. |
+
+**Refinements.** Some permissions refine another one: they're shown indented under it on the Groups screen, only work together with it, and are removed with it. Granting the parent grants its default refinements too, which you can then untick. Reset passwords and two-factor sign-in refines Manage users this way: whoever can reset someone's password can sign in as them, so you may want helpdesk staff to manage accounts without it.
+
+Everything a signed-in user does for their own account (changing their password, setting up two-factor sign-in) needs no permission.
+
+## You can only give what you hold
+
+Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage sign-in settings, for provider mappings), they can't:
+
+- **grant or revoke** a permission they don't hold;
+- **add a member** to a group, or **make a group inherit** from another, when that group carries a permission they don't hold (counting what it inherits);
+- **delete** a group carrying a permission they don't hold;
+- **map a sign-in provider's group** to such a group, or remove such a mapping.
+
+Taking access away by removing a member or an inheritance link is always allowed. Full administrators hold every permission, so none of this limits them. The Groups screen locks the choices you can't make, and the server refuses them anyway.
+
+For example, someone in a group with Manage groups and Manage users can create a "Helpdesk" group with Manage users and add people to it, but can't give anyone Read the audit log, add anyone to Administrators, or make Helpdesk inherit from Administrators.
+
+## How groups combine
+
+- **Membership.** A user has every permission of every group they're a member of.
+- **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop.
+- **Allow only.** Permissions only add up. Nothing takes a permission away; to remove access, take the user out of the group or the grant off the group.
+- **Explain.** *Check a user's access* (in Settings → Groups) shows the path of groups that gives a user a permission, or says that nothing does.
+
+Changes take effect immediately, on every open dashboard.
+
+## Built-in groups
+
+- **Administrators** has Full administrator. The first account created during setup is a member. The host recovery command (`node dist/server/cli.js recover`) issues its one-time link to a member of this group.
+- **Guest** stands for **signed-out visitors**. Whatever you grant Guest (and menu items allowed for Guest) applies only to people who aren't signed in; signed-in users never get it. Guest has no members, can't inherit or be inherited from, can't be mapped from a sign-in provider, and has no password policy. To show something to everyone, allow both Guest and your signed-in groups.
+
+Built-in groups can be renamed but not deleted.
+
+## Members from a sign-in provider
+
+When people sign in with single sign-on, their groups come from the identity provider. Under **Settings → Sign-in providers**, map provider group names (for example `calomir-ops`) to dashboard groups. Those memberships show as "From sign-in provider", are replaced at every sign-in and session check, and can only be changed at the provider. You can still add the same user to other groups by hand.
+
+## Menu visibility is separate
+
+Menu items aren't permissions. Each item has **allowed groups** and **denied groups** (Settings → Menu): a user sees it if they're in an allowed group and in no denied group, inherited groups included. Hiding a menu item doesn't protect the service behind it.
+
+## Password policies
+
+A password policy has these rules:
+
+| Rule | Meaning |
+|---|---|
+| Minimum length | Characters as people see them (an emoji counts as one). |
+| Uppercase letters, lowercase letters, digits, symbols | How many of each the password needs, at least. Anything that isn't a letter or digit is a symbol, spaces included. |
+| Minimum strength | How hard the password is to guess, estimated with zxcvbn: Weak, Fair, Strong or Very strong. Common passwords, dictionary words, names, keyboard patterns, dates and the person's own username and display name all lower the rating. New installs require Fair. |
+| Must not contain the username | |
+| Require two-factor sign-in | Members must set up an authenticator app. |
+
+**Where policies come from.** The **default policy** (Settings → Identity) applies to everyone, like a group every user is in. Any group can have its own policy (Settings → Groups → the group → Password policy). A user's **effective policy** is the **maximum of each rule** across the default policy and every group they belong to, inherited groups included; a yes counts as 1, so if any of their groups requires two-factor sign-in, they need it. For example, with a default of 12 characters and an Administrators policy of 16 characters, 1 symbol and two-factor sign-in, an administrator needs all three while everyone else still needs 12 characters.
+
+**When it's checked.**
+- Whenever a password is set: an admin creating or resetting an account, or the user changing it under *Account → Security*. Users see a strength meter as they type.
+- **At every sign-in.** If the password no longer meets the user's policy (the policy changed, or they joined a stricter group), they must change it before they can do anything else. Likewise, a user whose policy requires two-factor sign-in must set it up first. The server refuses every other request until then; signing out still works.
+
+Accounts from a sign-in provider follow the provider's own password and two-factor rules. Recovery links and single-user mode aren't held back by these checks.

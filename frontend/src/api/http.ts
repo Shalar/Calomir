@@ -11,6 +11,8 @@ export class ApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly issues: readonly string[],
+    /** The whole parsed error response, e.g. `current` on a stale write. */
+    public readonly body?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -41,6 +43,7 @@ async function request<T>(method: string, path: string, body: unknown, headers: 
       typeof error?.code === "string" ? error.code : "http_error",
       typeof error?.message === "string" ? error.message : `Request failed (${String(response.status)}).`,
       issues,
+      parsed,
     );
   }
   return parsed as T;

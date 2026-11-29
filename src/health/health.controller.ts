@@ -6,7 +6,7 @@
  * Notes: Public by design; reports no configuration details.
  */
 import { Controller, Get, Inject, ServiceUnavailableException } from "@nestjs/common";
-import { Public } from "../permissions/route-access.js";
+import { AllowWhileActionsPending, Public } from "../permissions/route-access.js";
 
 export type AppMode = "setup" | "normal";
 
@@ -19,6 +19,7 @@ export interface HealthReporter {
 export const HEALTH_REPORTER = Symbol("HEALTH_REPORTER");
 
 @Controller()
+@AllowWhileActionsPending()
 export class HealthController {
   public constructor(@Inject(HEALTH_REPORTER) private readonly reporter: HealthReporter) {}
 

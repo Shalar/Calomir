@@ -3,7 +3,8 @@
  * Responsibilities: Validate input, call UserAdminService, and audit every change.
  * Public APIs: UsersController (under /api/admin/users)
  * Dependencies: @nestjs/common, zod, ./user-admin.service, ../audit
- * Notes: All routes need users.manage. Passwords are never returned or logged.
+ * Notes: Resetting someone's password or two-factor sign-in also needs users.manage.passwords.
+ *        All routes need users.manage. Passwords are never returned or logged.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put } from "@nestjs/common";
 import type { Request } from "express";
@@ -16,17 +17,18 @@ import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { PrincipalResolver } from "./principal-resolver.js";
 import { UserAdminService, type UserView } from "./user-admin.service.js";
+import { emailAddressSchema } from "./email-address.js";
 
 const id = z.uuid();
 const createSchema = z.object({
   username: z.string().trim().min(1).max(128).regex(/^[\p{L}\p{N}._@-]+$/u, "Use letters, digits and . _ @ - only."),
   displayName: z.string().trim().min(1).max(256).optional(),
-  email: z.email().max(320).optional(),
+  email: emailAddressSchema.optional(),
   password: z.string().min(1).max(1024),
 }).strict();
 const updateSchema = z.object({
   displayName: z.string().trim().min(1).max(256).optional(),
-  email: z.email().max(320).nullable().optional(),
+  email: emailAddressSchema.nullable().optional(),
   disabled: z.boolean().optional(),
 }).strict();
 const passwordSchema = z.object({ password: z.string().min(1).max(1024) }).strict();
@@ -64,6 +66,7 @@ export class UsersController {
   }
 
   @Put(":id/password")
+  @RequirePermission(Permissions.usersManagePasswords)
   @HttpCode(204)
   public async setPassword(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     await this.users.setPassword(parseInput(id, userId), parseInput(passwordSchema, body).password);
@@ -78,6 +81,7 @@ export class UsersController {
   }
 
   @Delete(":id/mfa")
+  @RequirePermission(Permissions.usersManagePasswords)
   @HttpCode(204)
   public async resetMfa(@Param("id") userId: string, @CurrentRequest() request: Request): Promise<void> {
     await this.users.resetMfa(parseInput(id, userId));

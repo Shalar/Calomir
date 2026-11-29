@@ -12,9 +12,12 @@ import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { z } from "zod";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { Group, IdpGroupMapping, OidcProvider } from "../../db/entities/index.js";
-import { ConflictError, NotFoundError } from "../../errors/app-errors.js";
+import { ConflictError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
 import { AuthzVersion } from "../../permissions/authz-version.js";
+import type { EffectivePermissions } from "../../permissions/effective-permissions.js";
+import { assertActorHolds, permissionsCarriedBy } from "../../permissions/permission-delegation.js";
 import { SecretVault } from "../../secrets/secret-vault.js";
+import { BUILTIN_GROUP_KEYS } from "../../system/builtin-groups.js";
 import type { OidcProviderSettings } from "./oidc-client.js";
 
 const claimName = z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_:.\-/]+$/);
@@ -31,6 +34,7 @@ export const providerInputSchema = z.object({
   usernameClaim: claimName.default("preferred_username"),
   enabled: z.boolean().default(true),
   allowInsecureHttp: z.boolean().default(false),
+  linkByVerifiedEmail: z.boolean().default(false),
 }).strict();
 
 export type OidcProviderInput = z.infer<typeof providerInputSchema>;
@@ -47,6 +51,7 @@ export interface OidcProviderView {
   readonly usernameClaim: string;
   readonly enabled: boolean;
   readonly allowInsecureHttp: boolean;
+  readonly linkByVerifiedEmail: boolean;
   readonly mappings: readonly { readonly externalGroup: string; readonly groupId: string }[];
 }
 
@@ -133,17 +138,35 @@ export class OidcProviderService {
     });
   }
 
-  /** Replaces a provider's mappings from IdP group names to dashboard groups. */
-  public async setMappings(providerId: string, mappings: readonly { readonly externalGroup: string; readonly groupId: string }[]): Promise<void> {
+  /**
+   * Replaces a provider's mappings from IdP group names to dashboard groups. A mapping hands out its group's
+   * permissions, so every added or removed mapping needs the actor to hold everything that group carries.
+   */
+  public async setMappings(providerId: string, mappings: readonly { readonly externalGroup: string; readonly groupId: string }[], actor: EffectivePermissions): Promise<void> {
     await this.findById(providerId);
     await this.database.fork().transactional(async (em) => {
       await this.version.bumpLocked(em);
       const groupIds = [...new Set(mappings.map((mapping) => mapping.groupId))];
-      if ((await em.count(Group, { id: { $in: groupIds } })) !== groupIds.length) {
+      const groups = await em.find(Group, { id: { $in: groupIds } });
+      if (groups.length !== groupIds.length) {
         throw new NotFoundError("A mapped group doesn't exist.");
       }
+      if (groups.some((group) => group.key === BUILTIN_GROUP_KEYS.guest)) {
+        throw new InvalidInputError("IdP groups can't map to Guest: Guest is only for signed-out visitors.");
+      }
+      const pair = (externalGroup: string, groupId: string): string => `${externalGroup}\u0000${groupId}`;
+      const before = await em.find(IdpGroupMapping, { provider: providerId });
+      const beforeKeys = new Set(before.map((mapping) => pair(mapping.externalGroup, mapping.group)));
+      const afterKeys = new Set(mappings.map((mapping) => pair(mapping.externalGroup, mapping.groupId)));
+      const touched = new Set([
+        ...mappings.filter((mapping) => !beforeKeys.has(pair(mapping.externalGroup, mapping.groupId))).map((mapping) => mapping.groupId),
+        ...before.filter((mapping) => !afterKeys.has(pair(mapping.externalGroup, mapping.group))).map((mapping) => mapping.group),
+      ]);
+      for (const groupId of touched) {
+        assertActorHolds(actor, await permissionsCarriedBy(em, groupId), "map sign-in provider groups to groups carrying");
+      }
       await em.nativeDelete(IdpGroupMapping, { provider: providerId });
-      const unique = new Map(mappings.map((mapping) => [`${mapping.externalGroup}\u0000${mapping.groupId}`, mapping]));
+      const unique = new Map(mappings.map((mapping) => [pair(mapping.externalGroup, mapping.groupId), mapping]));
       for (const mapping of unique.values()) {
         await em.insert(IdpGroupMapping, { id: randomUUID(), provider: providerId, externalGroup: mapping.externalGroup, group: mapping.groupId });
       }
@@ -167,6 +190,7 @@ export class OidcProviderService {
       usernameClaim: provider.usernameClaim,
       enabled: provider.enabled,
       allowInsecureHttp: provider.allowInsecureHttp,
+      linkByVerifiedEmail: provider.linkByVerifiedEmail,
       mappings: mappings.filter((mapping) => mapping.provider === provider.id).map((mapping) => ({ externalGroup: mapping.externalGroup, groupId: mapping.group })),
     };
   }
@@ -182,6 +206,7 @@ export class OidcProviderService {
       usernameClaim: input.usernameClaim,
       enabled: input.enabled,
       allowInsecureHttp: input.allowInsecureHttp,
+      linkByVerifiedEmail: input.linkByVerifiedEmail,
     };
   }
 

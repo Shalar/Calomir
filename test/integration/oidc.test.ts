@@ -1,7 +1,7 @@
 /**
  * Purpose: Integration tests for OIDC sign-in against a real (local, fake) OpenID Provider.
  * Responsibilities: First sign-in with mapped groups, revalidation picking up IdP group changes and refusals,
- *                   IdP-only mode, and negative cases: wrong or replayed state, a callback finished in another
+ *                   linking to a local user by verified email (opt-in), IdP-only mode, and negative cases: wrong or replayed state, a callback finished in another
  *                   browser, wrong nonce, bad signature, wrong audience, and back-channel logout.
  * Dependencies: node:http, supertest, ../support/fake-idp, ../support/test-instance, ../support/test-databases
  */
@@ -26,6 +26,8 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
   let admin: supertest.Agent;
   let alice: FakeIdpUser;
   let boss: FakeIdpUser;
+  let providerId: string;
+  let opsId: string;
 
   // A fixed port, so the redirect_uri at start and at the callback is the same (supertest would pick a new port per request).
   const browser = (): supertest.Agent => supertest.agent(baseUrl);
@@ -68,7 +70,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     admin = browser();
     expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
     const ops = await admin.post("/api/admin/groups").send({ key: "ops", name: "Ops" });
-    const opsId = (ops.body as { id: string }).id;
+    opsId = (ops.body as { id: string }).id;
     expect((await admin.put(`/api/admin/groups/${opsId}/permissions/audit.read`).send({})).status).toBe(204);
     const groups = (await admin.get("/api/admin/groups")).body as { id: string; key: string }[];
     const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
@@ -77,7 +79,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
       slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, clientSecret: idp.clientSecret, allowInsecureHttp: true,
     });
     expect(provider.status, JSON.stringify(provider.body)).toBe(201);
-    const providerId = (provider.body as { id: string }).id;
+    providerId = (provider.body as { id: string }).id;
     const mapped = await admin.put(`/api/admin/oidc-providers/${providerId}/mappings`).send({
       mappings: [{ externalGroup: "idp-ops", groupId: opsId }, { externalGroup: "idp-admins", groupId: administrators }],
     });
@@ -180,6 +182,76 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     const valid = await supertest(baseUrl).post(`/api/auth/oidc/${SLUG}/backchannel-logout`).type("form").send({ logout_token: await idp.logoutToken({ sid }) });
     expect(valid.status).toBe(200);
     expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
+  });
+
+  const setLinkByEmail = async (on: boolean): Promise<void> => {
+    const updated = await admin.put(`/api/admin/oidc-providers/${providerId}`).send({
+      slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, allowInsecureHttp: true, linkByVerifiedEmail: on,
+    });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(204);
+  };
+
+  const createLocal = async (username: string, email: string): Promise<string> => {
+    const created = await admin.post("/api/admin/users").send({ username, email, password: "Quiet-kettle-orbit-42" });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    return (created.body as { id: string }).id;
+  };
+
+  const userIdOf = async (client: supertest.Agent): Promise<string> =>
+    ((await client.get("/api/me")).body as { principal: { id: string } }).principal.id;
+
+  it("links a local user by verified email only when the provider allows it, and hands the account to the IdP", async () => {
+    const carolId = await createLocal("carol", " Carol@Example.TEST ");
+    const stored = await withAppDatabase(database.url, async (handle) => handle.fork().findOne(User, { id: carolId }));
+    expect(stored?.email).toBe("carol@example.test");
+    const local = browser();
+    expect((await local.post("/api/auth/login").send({ username: "carol", password: "Quiet-kettle-orbit-42" })).status).toBe(200);
+
+    // Off (the default): a new account, even with a verified email.
+    const off = await signIn(idp.addUser({ sub: "sub-carol-1", preferredUsername: "carol-a", email: "carol@example.test", emailVerified: true, groups: [] }));
+    expect(await userIdOf(off.client)).not.toBe(carolId);
+
+    await setLinkByEmail(true);
+    try {
+      // On, but the provider doesn't say the email is verified: a new account.
+      const unverified = await signIn(idp.addUser({ sub: "sub-carol-2", preferredUsername: "carol-b", email: "CAROL@example.test", emailVerified: false, groups: [] }));
+      expect(await userIdOf(unverified.client)).not.toBe(carolId);
+
+      // On and verified: Carol's account, now run by the IdP.
+      const linked = await signIn(idp.addUser({ sub: "sub-carol-3", preferredUsername: "carol-c", email: "Carol@example.test", emailVerified: true, groups: ["idp-ops"] }));
+      expect((await linked.client.get("/api/me")).body).toMatchObject({ principal: { id: carolId, username: "carol", sessionMethod: "oidc" }, permissions: ["audit.read"] });
+      expect((await local.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
+      expect((await browser().post("/api/auth/login").send({ username: "carol", password: "Quiet-kettle-orbit-42" })).status).not.toBe(200);
+      const after = await withAppDatabase(database.url, async (handle) => handle.fork().findOne(User, { id: carolId }, { populate: ["passwordHash"] }));
+      expect(after).toMatchObject({ source: "oidc", email: "carol@example.test" });
+      expect(after?.passwordHash ?? null).toBeNull();
+      const users = (await admin.get("/api/admin/users")).body as { id: string; identities: { subject: string }[] }[];
+      expect(users.find((user) => user.id === carolId)?.identities.map((identity) => identity.subject)).toEqual(["sub-carol-3"]);
+      // Its name and email now come from the IdP.
+      expect((await admin.patch(`/api/admin/users/${carolId}`).send({ email: "other@example.test" })).status).toBe(409);
+    } finally {
+      await setLinkByEmail(false);
+    }
+  });
+
+  it("refuses to link a disabled local user, and keeps local users' emails unique", async () => {
+    const daveId = await createLocal("dave", "dave@example.test");
+    expect((await admin.post("/api/admin/users").send({ username: "dave2", email: "DAVE@example.test", password: "Quiet-kettle-orbit-42" })).status).toBe(409);
+    const ericId = await createLocal("eric", "eric@example.test");
+    expect((await admin.patch(`/api/admin/users/${ericId}`).send({ email: "dave@example.test" })).status).toBe(409);
+    expect((await admin.patch(`/api/admin/users/${daveId}`).send({ disabled: true })).status).toBe(204);
+
+    await setLinkByEmail(true);
+    try {
+      const { location } = await signIn(idp.addUser({ sub: "sub-dave", preferredUsername: "dave-idp", email: "dave@example.test", emailVerified: true, groups: [] }));
+      expect(location).toContain("signin_error=");
+      const linkedOrCreated = await withAppDatabase(database.url, async (handle) => handle.fork().count(User, { username: "dave-idp" }));
+      expect(linkedOrCreated).toBe(0);
+      const users = (await admin.get("/api/admin/users")).body as { id: string; source: string; identities: unknown[] }[];
+      expect(users.find((user) => user.id === daveId)).toMatchObject({ source: "local", identities: [] });
+    } finally {
+      await setLinkByEmail(false);
+    }
   });
 
   it("switches to IdP-only from an IdP admin session and keeps OIDC sign-in working", async () => {

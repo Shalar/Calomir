@@ -2,7 +2,7 @@
  * Purpose: Shapes of the API responses the shell and admin pages read.
  * Responsibilities: Mirror the server's response types (the server is the source of truth).
  * Public APIs: Me, Notice, SignInOptions, LoginResult, GroupSummary, UserView, OidcProviderView, AuditEntry,
- *              PasswordPolicy, IdentityMode
+ *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry
  * Dependencies: none
  */
 export type Notice = "singleUserAutoLogin" | "recoverySession";
@@ -13,6 +13,8 @@ export interface Me {
     | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
+  /** What the user must do before anything else; the server refuses other requests until then. */
+  readonly requiredActions: { readonly actions: readonly ("changePassword" | "setUpMfa")[]; readonly fromGroups: readonly string[] };
 }
 
 export type IdentityMode = "local" | "combined" | "idp";
@@ -60,6 +62,7 @@ export interface OidcProviderView {
   readonly usernameClaim: string;
   readonly enabled: boolean;
   readonly allowInsecureHttp: boolean;
+  readonly linkByVerifiedEmail: boolean;
   readonly mappings: readonly { readonly externalGroup: string; readonly groupId: string }[];
 }
 
@@ -75,11 +78,78 @@ export interface AuditEntry {
 
 export interface PasswordPolicy {
   readonly minLength: number;
-  readonly requireUppercase: boolean;
-  readonly requireLowercase: boolean;
-  readonly requireDigit: boolean;
-  readonly requireSymbol: boolean;
+  readonly minUppercase: number;
+  readonly minLowercase: number;
+  readonly minDigits: number;
+  readonly minSymbols: number;
+  /** Minimum strength score 0–4 (0 = no requirement). */
+  readonly minStrength: number;
   readonly disallowUsername: boolean;
+  readonly requireMfa: boolean;
+}
+
+/** The policy that applies to one user, and the groups whose policies made it stricter than the default. */
+export interface EffectivePasswordPolicy {
+  readonly policy: PasswordPolicy;
+  readonly fromGroups: readonly string[];
+}
+
+/** One permission from the server's catalog. */
+export interface PermissionInfo {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  /** Set for a refinement: the permission it refines (shown under it, needed for it to work). */
+  readonly parent?: string;
+  readonly grantedWithParent?: boolean;
 }
 
 export const hasPermission = (me: Me, permission: string): boolean => me.permissions.includes("system.admin") || me.permissions.includes(permission);
+
+export type MenuOpenMode = "frame" | "tab";
+export type FrameStatus = "allowed" | "blocked" | "unknown";
+
+export interface MenuItemView {
+  readonly kind: "item";
+  readonly id: string;
+  readonly label: string;
+  readonly url: string;
+  readonly openMode: MenuOpenMode;
+  readonly icon: string | null;
+  readonly frameStatus: FrameStatus | null;
+}
+
+export interface MenuFolderView {
+  readonly kind: "folder";
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string | null;
+  readonly items: readonly MenuItemView[];
+}
+
+/** The signed-in user's (or guest's) menu, already filtered by the server. */
+export interface UserMenu {
+  readonly entries: readonly (MenuFolderView | MenuItemView)[];
+}
+
+/** One entry of the full menu as admins edit it. */
+export interface AdminMenuEntry {
+  readonly id: string;
+  readonly kind: "folder" | "item";
+  readonly parentId: string | null;
+  readonly label: string;
+  readonly url: string | null;
+  readonly openMode: MenuOpenMode;
+  readonly icon: string | null;
+  readonly enabled: boolean;
+  readonly frameStatus: FrameStatus | null;
+  readonly version: number;
+  readonly allowGroups: readonly string[];
+  readonly denyGroups: readonly string[];
+  readonly children: readonly AdminMenuEntry[];
+}
+
+export interface AdminMenu {
+  readonly menuVersion: number;
+  readonly entries: readonly AdminMenuEntry[];
+}

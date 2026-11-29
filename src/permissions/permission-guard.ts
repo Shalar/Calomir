@@ -5,13 +5,16 @@
  * Public APIs: PermissionGuard
  * Dependencies: @nestjs/common, ./route-access, ./permission-resolver, ../auth/principal-resolver
  * Notes: Setup-token routes don't exist in normal mode, so a setupToken declaration is denied here.
+ *        A user who must change their password or set up two-factor sign-in gets 403 action_required on
+ *        every route not marked @AllowWhileActionsPending().
  */
 import { Inject, Injectable, Logger, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import type { Request } from "express";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
-import { ForbiddenError, UnauthenticatedError } from "../errors/app-errors.js";
+import { RequiredActionsService } from "../auth/required-actions.js";
+import { ActionRequiredError, ForbiddenError, UnauthenticatedError } from "../errors/app-errors.js";
 import { PermissionResolver } from "./permission-resolver.js";
-import { readRouteAccess } from "./route-access.js";
+import { allowsWhileActionsPending, readRouteAccess } from "./route-access.js";
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -20,6 +23,7 @@ export class PermissionGuard implements CanActivate {
   public constructor(
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
+    @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
   ) {}
 
   public async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -30,6 +34,14 @@ export class PermissionGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest<Request>();
     const principal = await this.principals.resolve(request);
+    if (principal.kind === "user" && !allowsWhileActionsPending(context.getHandler(), context.getClass())) {
+      const pending = await this.requiredActions.for(principal);
+      if (pending.actions.length > 0) {
+        throw new ActionRequiredError(pending.actions.includes("changePassword")
+          ? "Change your password before continuing."
+          : "Set up two-factor sign-in before continuing.");
+      }
+    }
     if (access.kind === "public") {
       return true;
     }

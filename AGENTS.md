@@ -29,16 +29,20 @@ Calomir is a self-hosted dashboard. This guide is the rulebook for changes: foll
 | `src/app/` | Normal-mode root module |
 | `src/auth/` | Sessions, cookies, local sign-in, TOTP, password policy, identity modes, single-user mode, recovery, user admin, principal resolution |
 | `src/auth/oidc/` | OIDC providers, sign-in flow with browser binding, account sync, session revalidation, back-channel logout, openid-client adapter |
-| `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain |
+| `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain. Guest applies only to signed-out visitors and takes no part in inheritance |
+| `src/menu/` | Menu entities' service (fractional positions, per-entry versions), visibility filter, framing check, user and admin routes |
+| `src/events/` | Change feed (polls version counters) and the per-connection SSE hub shared by menu and, later, widgets |
 | `src/secrets/` | Secret vault (AES-256-GCM, master key in `DATA_DIR/master.key`) |
 | `src/cli.ts`, `src/cli/` | Host-side CLI (`node dist/server/cli.js recover`) |
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
-| `src/system/` | Key/value system state, built-in groups |
+| `src/icons/` | Icon resolver configuration shared with the frontend, grab-and-cache of remote icons, the public icon route |
+| `src/system/` | Key/value system state, version counters, built-in groups |
 | `src/http/` | Express middleware (security headers, cross-site protection), error filter, client info, themed index.html renderer |
 | `src/themes/` | Theme token contract, catalog on `@diademwom/theme-engine`, and the built-in `calomir` theme (V2's dark and light palettes as its two modes) |
 | `migrations/` | Generated per dialect by `npm run migrations:generate -- --name <label>`; never edit by hand |
-| `frontend/` | React app (Vite), built to `dist/web`. `src/app` is the shell, sign-in and account pages; `src/admin` holds the admin pages |
+| `docs/` | User-facing guides (permissions, icons, themes, demo); `docs/permissions.md` must match `src/permissions/permission-catalog.ts`, `docs/icons.md` the providers in `src/icons/icon-config.ts`, `docs/themes.md` the tokens in `src/themes/theme-contract.ts`, `docs/environment-variables.md` every `process.env` read (`src/config/runtime-settings.ts`, `src/config/session-lifetime.ts`, the test support files) |
+| `frontend/` | React app (Vite, React Router), built to `dist/web`. `src/shell` is the layout (sidebar, header, frames, live menu); `src/app` holds sign-in and account pages; `src/admin` the Settings tabs, with the menu editor in `src/admin/menu` |
 | `test/unit`, `test/integration`, `test/e2e` | Vitest unit, Vitest DB-matrix integration (with an in-process fake IdP in `test/support`), Playwright browser tests (`@oidc` ones use `docker-compose.oidc.yml`) |
 
 ## Commands

@@ -19,6 +19,8 @@ export interface FakeIdpUser {
   readonly sub: string;
   readonly preferredUsername: string;
   readonly email?: string;
+  /** Sent as email_verified when set. */
+  readonly emailVerified?: boolean;
   groups: string[];
 }
 
@@ -214,6 +216,9 @@ export class FakeIdp {
     const tamper = this.nextTamper ?? {};
     this.nextTamper = undefined;
     const claims: Record<string, unknown> = { sid, preferred_username: user.preferredUsername, email: user.email, groups: [...user.groups] };
+    if (user.emailVerified !== undefined) {
+      claims["email_verified"] = user.emailVerified;
+    }
     const effectiveNonce = tamper.nonce ?? nonce;
     if (effectiveNonce !== undefined) {
       claims["nonce"] = effectiveNonce;

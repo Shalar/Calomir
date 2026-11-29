@@ -1,0 +1,130 @@
+# Trying Calomir: the demo
+
+`npm run demo` builds Calomir, starts it at **http://127.0.0.1:18480** with sample users, groups and a menu, and keeps it running until you press Ctrl+C. It's for trying things out on your own machine; never reuse its passwords.
+
+```sh
+npm run demo                          # build, start fresh
+npm run demo -- --no-build            # skip the build
+npm run demo -- --no-build --keep     # also keep the data from last time (./demo-data)
+npm run demo:setup                    # try the setup wizard instead (see below)
+npm run oidc:up && npm run demo       # with Keycloak and Authentik sign-in buttons
+```
+
+Each start wipes `./demo-data` unless you pass `--keep`. Port 18480 is also used by the Keycloak and Authentik browser tests, so stop the demo before running `npm run test:e2e:oidc`; the demo refuses to start if the port is taken.
+
+The demo also starts a few tiny sample apps on port 18490 for the menu to open.
+
+## Trying the setup wizard
+
+```sh
+npm run demo:setup                    # build, start the database containers, start a brand-new instance in setup mode
+npm run demo:setup -- --no-build      # skip the build
+npm run demo:setup -- --no-db         # SQLite only: don't start the Postgres and MariaDB containers
+```
+
+This starts Calomir as a fresh install would, at the same address, with no sample data. It prints the **setup token** to paste into the first screen, then waits until you press Ctrl+C. Its data lives in `./demo-setup-data`, so the normal demo's data is left alone. Each start begins again from nothing; add `--keep` to continue a half-finished setup.
+
+It also starts the Postgres 15 and MariaDB 10.11 containers from `docker-compose.test.yml` (the same ones the integration tests use, so Docker must be running) and makes two fresh databases in each on every start:
+
+- **`calomir_t_setup_demo`**, empty, which goes straight through;
+- **`calomir_t_setup_shared`**, holding another app's table (`other_app_users`), which shows the warning that the database already holds tables Calomir doesn't own, and asks you to confirm.
+
+The containers keep running when the demo stops; `npm run db:down` stops them and deletes their data.
+
+### Connection settings
+
+At the database step, keep **SQLite** (a file in the data directory), or choose PostgreSQL or MariaDB and fill in:
+
+| Field | PostgreSQL | MariaDB |
+|---|---|---|
+| Host | `127.0.0.1` | `127.0.0.1` |
+| Port | `55433` | `53307` |
+| Database name | `calomir_t_setup_demo` or `calomir_t_setup_shared` | `calomir_t_setup_demo` or `calomir_t_setup_shared` |
+| Username | `calomir` | `calomir` |
+| Password | `calomir_test_pw` | `calomir_test_pw` |
+| Options | `sslmode=disable` | `sslmode=disable` |
+
+Or paste a whole URL under *Have a connection URL? Paste it*:
+
+```text
+postgres://calomir:calomir_test_pw@127.0.0.1:55433/calomir_t_setup_demo?sslmode=disable
+mariadb://calomir:calomir_test_pw@127.0.0.1:53307/calomir_t_setup_demo?sslmode=disable
+```
+
+`localhost` works as the host too. The containers only listen on this machine, and these passwords are test values: never reuse them. On MariaDB, the `calomir` user can only use databases whose names start with `calomir_t_` (and `calomir` itself, which the tests use), so other names give a permission error, which is also a fair way to see the wizard's error messages. So do a wrong password or port.
+
+Things to try in the wizard:
+
+- Fill in the PostgreSQL fields and watch the connection URL build itself, with the password hidden; or paste a URL from the list into *Have a connection URL? Paste it*.
+- Go **Back** and **Next** between steps: everything you entered is kept. Reloading the page keeps everything except passwords and the two-factor code.
+- Tick *Require two-factor sign-in* in the password policy: the two-factor step then can't be skipped.
+- Type a password that breaks the policy: the checklist shows which rules fail, and Next stays disabled.
+
+After **Finish setup**, Calomir switches to normal mode in place and you can sign in (with recovery codes shown first if you set up two-factor sign-in). The setup token stops working at that point.
+
+## Users
+
+| Username | Password | Email | Groups | Notes |
+|---|---|---|---|---|
+| `admin` | `correct horse battery` | | Administrators | Sees everything, including Settings. **Asked to choose a new password at first sign-in**, because the Administrators policy needs 16 characters, an uppercase letter, a digit, a symbol and a "Strong" rating. |
+| `dana` | `demo horse battery` | `dana@demo.test` | Staff | An ordinary staff member. |
+| `olly` | `demo horse battery` | `olly@demo.test` | Ops (inherits Staff) | Gets Staff's items through inheritance, plus "Status", and can read the audit log. **Asked to set up two-factor sign-in at first sign-in**, because Ops requires it. |
+| `kim` | `demo horse battery` | `kim@demo.test` | Staff, Kids | Like Dana, but doesn't see "Grown-ups only" because Kids is on its deny list. |
+| *(signed out)* | | | Guest | Sees "Welcome board" and "Lobby". |
+
+### Single sign-on users
+
+These appear only if the test identity providers were running when the demo started (`npm run oidc:up`). Use the "Sign in with Keycloak" or "Sign in with Authentik" button.
+
+| Username | Password | Email (verified at Keycloak) | Provider group | Becomes |
+|---|---|---|---|---|
+| `alice` | `alice-password-123` | `alice@example.test` | `calomir-ops` | Member of Ops |
+| `boss` | `boss-password-123` | `boss@example.test` | `calomir-admins` | Member of Administrators |
+
+Single sign-on users follow the provider's password and two-factor rules, so the demo's policies don't hold them back.
+
+## Groups
+
+| Group | Permissions | Password policy |
+|---|---|---|
+| Administrators (built-in) | Full administrator | 16 characters, 1 uppercase letter, 1 digit, 1 symbol, rated Strong |
+| Staff | none | default |
+| Ops (inherits Staff) | Read the audit log | default, plus two-factor sign-in required |
+| Kids | none | default |
+| Guest (built-in, signed-out visitors) | none | n/a |
+
+The default policy is the one new installs get: 12 characters, rated Fair or better, not containing the username. See [permissions.md](permissions.md) for how groups, permissions and policies combine.
+
+## Menu
+
+| Entry | Allowed groups | Denied | Opens | Icon |
+|---|---|---|---|---|
+| Welcome board | Guest, Staff, Administrators | | in the dashboard | `mdi-home-heart` |
+| Lobby | Guest | | in the dashboard | 🚪 |
+| **Tools** (folder) | | | | `fa-toolbox` |
+| ↳ Notes | Staff, Administrators | | in the dashboard | `mdi-notebook-edit` |
+| ↳ Status | Ops, Administrators | | in the dashboard | `si-grafana` |
+| ↳ Grown-ups only | Staff, Administrators | Kids | in the dashboard | `hl-jellyfin` |
+| **Empty folder** (folder) | | | | `fa-folder-open` |
+| Blocked site | Staff, Administrators | | refuses framing: shows a new-tab button | `sh-home-assistant` |
+| Docs (new tab) | Staff, Administrators | | in a new tab | `fa-book` |
+| Admin console | Administrators | | in the dashboard | `generative` |
+
+The empty folder is hidden from everyone's menu (it has nothing to show) but appears in the editor. Icons with `mdi-`, `si-`, `hl-` and `sh-` are downloaded once by the server and need internet access the first time; without it, the entry shows its first letter.
+
+## Things to try
+
+1. **Live menu.** Sign in as `admin` in one window and as `dana` in a private window. In Settings → Menu, drag entries around or move items in and out of Tools: Dana's menu updates without a reload.
+2. **Permission changes.** In Settings → Groups, remove Dana from Staff: her menu empties at once. Add her back.
+3. **Deny lists.** Compare `dana` and `kim`: only Dana sees "Grown-ups only".
+4. **Frames.** Open Notes and Status, click their counters or type in Notes, then switch between them: each keeps its state until you close it with the ✕ in the header.
+5. **Blocked framing.** Open "Blocked site": the site sends `X-Frame-Options: DENY`, so the dashboard offers a new tab instead.
+6. **Password policies.** Sign in as `admin` to see the "Before you continue" screen and the strength meter. Then edit policies under Settings → Identity (default) and Settings → Groups → a group → Password policy, and sign in again as someone affected.
+7. **Two-factor.** Sign in as `olly` and set up an authenticator app from the QR code.
+8. **Access check.** Settings → Groups → *Check a user's access*: ask why Olly can read the audit log.
+9. **Icons.** Settings → Menu → Edit an item and try icon names like `mdi-rocket`, `si-plex`, `hl-sonarr`, `fa-film` or an emoji.
+10. **Signed out.** Sign out and reload Settings: you get the sign-in form, and only Guest items in the menu. The top right shows **Guest**, with About.
+11. **About and credits.** Open the menu under your name (top right) → About. Only people with an admin permission (here, `admin`) see Settings.
+12. **Reset passwords as a separate permission.** In Settings → Groups → Staff, tick *Manage users*: *Reset passwords and two-factor sign-in* is ticked with it, indented underneath. Untick it, and Dana can manage users but no longer sees *Set password* or *Reset MFA*.
+13. **Emails.** Settings → Users → *Edit* changes a local user's name and email. Two local users can't share an email.
+14. **Linking by email** (needs `npm run oidc:up`, and a fresh demo afterwards). Give Kim the email `alice@example.test`, then in Settings → Sign-in providers edit **Keycloak** and tick *Link to an existing local user with the same verified email*. Sign in with Keycloak as `alice`: you arrive as **Kim**, now a Keycloak account (Ops from Keycloak, Staff and Kids kept). Kim's password no longer works. With Authentik this does nothing, because Authentik never marks emails as verified by default (see the README).

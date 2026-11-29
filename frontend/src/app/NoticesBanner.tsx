@@ -26,7 +26,7 @@ const TEXT: Record<Notice, { readonly text: string; readonly dismissable: boolea
     dismissable: true,
   },
   recoverySession: {
-    text: "You're signed in with a recovery link. This session ends within an hour; fix the sign-in settings, then sign out.",
+    text: "You're signed in with a recovery link. This is a short session that won't be extended; fix the sign-in settings, then sign out.",
     dismissable: false,
   },
 };

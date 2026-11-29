@@ -12,11 +12,15 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { IconFetcher, MemoryIconStore } from "@diademwom/icon-resolver/server";
 import supertest from "supertest";
+import type { FrameStatus } from "../../src/db/entities/menu-item.entity.js";
+import type { FrameProbe } from "../../src/menu/frame-probe.js";
 import type { OidcClientFactory } from "../../src/auth/oidc/oidc-client.js";
 import type { InstanceConfig } from "../../src/config/config-schema.js";
 import { DataPaths } from "../../src/config/data-paths.js";
 import type { RuntimeSettings } from "../../src/config/runtime-settings.js";
+import { DEFAULT_SESSION_LIFETIME, type SessionLifetime } from "../../src/config/session-lifetime.js";
 import { Boot, type RunningServer } from "../../src/kernel/boot.js";
 import { SetupToken } from "../../src/setup/setup-token.js";
 
@@ -30,6 +34,12 @@ export interface TestInstanceOptions {
   /** Written to config.json before boot. */
   readonly config?: Omit<InstanceConfig, "version">;
   readonly oidcClients?: OidcClientFactory;
+  /** Menu framing check; defaults to one that answers "unknown" without network access. */
+  readonly frameProbe?: FrameProbe;
+  /** Icon fetcher; defaults to an in-memory cache whose downloads all fail (no network in tests). */
+  readonly iconFetcher?: IconFetcher;
+  /** Session lengths, as SESSION_* environment variables would set them. Defaults otherwise. */
+  readonly sessionLifetime?: SessionLifetime;
 }
 
 export class TestInstance {
@@ -50,6 +60,7 @@ export class TestInstance {
       databaseUrl: options.environmentDatabaseUrl,
       webRoot: join(dataDir, "no-web"),
       migrationsDir: "migrations",
+      sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
     };
     if (options.config !== undefined) {
       const paths = new DataPaths(dataDir);
@@ -61,6 +72,8 @@ export class TestInstance {
       nestLogger: process.env["CALOMIR_TEST_LOG"] === "1" ? ["warn", "error"] : false,
       setupToken: SetupToken.fromValue(TEST_SETUP_TOKEN),
       ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
+      frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
+      iconFetcher: options.iconFetcher ?? new IconFetcher({ store: new MemoryIconStore(), fetch: async (): Promise<Response> => Promise.reject(new Error("no network in tests")) }),
     }).start();
     return new TestInstance(server, dataDir, settings, options.dataDir === undefined);
   }

@@ -22,10 +22,14 @@ const TABLE_LIST_QUERIES: Record<Dialect, string> = {
 
 export class TableOwnership {
   public async listForeignTables(orm: MikroORM<AbstractSqlDriver>, dialect: Dialect): Promise<string[]> {
+    return (await this.listTables(orm, dialect)).foreign;
+  }
+
+  /** The dashboard's own tables (calomir_*) and everyone else's, each sorted. */
+  public async listTables(orm: MikroORM<AbstractSqlDriver>, dialect: Dialect): Promise<{ own: string[]; foreign: string[] }> {
     const rows: unknown = await orm.em.getConnection().execute(TABLE_LIST_QUERIES[dialect]);
-    return TableOwnership.readNames(rows)
-      .filter((name) => !name.startsWith(OWNED_TABLE_PREFIX))
-      .sort();
+    const names = TableOwnership.readNames(rows).sort();
+    return { own: names.filter((name) => name.startsWith(OWNED_TABLE_PREFIX)), foreign: names.filter((name) => !name.startsWith(OWNED_TABLE_PREFIX)) };
   }
 
   private static readNames(rows: unknown): string[] {

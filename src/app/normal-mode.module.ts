@@ -5,13 +5,14 @@
  * Public APIs: NormalModeModule.forRoot(options), NormalModeOptions
  * Dependencies: @nestjs/common, @nestjs/core, feature modules under src/
  * Notes: Built after the ORM is open, so app routes only exist once a valid configuration exists.
- *        oidcClients can be replaced (tests use a fake IdP); production uses openid-client.
+ *        oidcClients and frameProbe can be replaced (tests use fakes); production uses real network calls.
  */
 import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import type { DatabaseConnector } from "@diademwom/db";
 import { AuditController } from "../audit/audit.controller.js";
 import { AuditLog } from "../audit/audit-log.js";
+import { AccountController } from "../auth/account.controller.js";
 import { AuthController } from "../auth/auth.controller.js";
 import { IdentityAdminController } from "../auth/identity-admin.controller.js";
 import { IdentitySettingsService } from "../auth/identity-settings.service.js";
@@ -31,6 +32,7 @@ import { PasswordHasher } from "../auth/password-hasher.js";
 import { PasswordPolicyController } from "../auth/password-policy.controller.js";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
 import { RecoveryService } from "../auth/recovery.service.js";
+import { RequiredActionsService } from "../auth/required-actions.js";
 import { SessionService } from "../auth/session-service.js";
 import { INSTANCE_CONFIG, SingleUserAccess } from "../auth/single-user-access.js";
 import { UserAdminService } from "../auth/user-admin.service.js";
@@ -44,7 +46,18 @@ import { GroupGraphService } from "../permissions/group-graph.service.js";
 import { GroupsController } from "../permissions/groups.controller.js";
 import { PermissionGuard } from "../permissions/permission-guard.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
+import { ChangeFeed } from "../events/change-feed.js";
+import { EventHub, LIVE_TOPICS, type LiveTopic } from "../events/event-hub.js";
+import type { IconFetcher } from "@diademwom/icon-resolver/server";
+import { ICON_FETCHER, IconCache } from "../icons/icon-cache.js";
+import { IconsController } from "../icons/icons.controller.js";
+import { FRAME_PROBE, HttpFrameProbe, type FrameProbe } from "../menu/frame-probe.js";
+import { MenuAdminController } from "../menu/menu-admin.controller.js";
+import { MenuAdminService } from "../menu/menu-admin.service.js";
+import { MenuStore } from "../menu/menu-store.js";
+import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
+import { SESSION_LIFETIME, type SessionLifetime } from "../config/session-lifetime.js";
 
 export interface NormalModeOptions {
   readonly database: DatabaseHandle;
@@ -52,6 +65,12 @@ export interface NormalModeOptions {
   readonly vault: SecretVault;
   readonly config: InstanceConfig;
   readonly oidcClients: OidcClientFactory;
+  /** Checks whether menu item sites allow framing; tests pass a fake. Defaults to real HTTP requests. */
+  readonly frameProbe?: FrameProbe;
+  /** Grabs and stores remote menu icons (file cache under DATA_DIR in production). */
+  readonly iconFetcher: IconFetcher;
+  /** Session lengths, from the environment or the defaults. */
+  readonly sessionLifetime: SessionLifetime;
 }
 
 @Module({})
@@ -64,8 +83,9 @@ export class NormalModeModule {
     return {
       module: NormalModeModule,
       controllers: [
-        HealthController, AuthController, OidcController, MfaController, PasswordPolicyController,
-        AuditController, GroupsController, UsersController, IdentityAdminController,
+        HealthController, AuthController, AccountController, OidcController, MfaController, PasswordPolicyController,
+        AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
+        MenuAdminController, IconsController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -73,11 +93,15 @@ export class NormalModeModule {
         { provide: INSTANCE_CONFIG, useValue: options.config },
         { provide: OIDC_CLIENT_FACTORY, useValue: options.oidcClients },
         { provide: HEALTH_REPORTER, useValue: reporter },
+        { provide: FRAME_PROBE, useValue: options.frameProbe ?? new HttpFrameProbe() },
+        { provide: ICON_FETCHER, useValue: options.iconFetcher },
+        { provide: SESSION_LIFETIME, useValue: options.sessionLifetime },
+        { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic): LiveTopic[] => [menu], inject: [MenuTopic] },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AuditLog, BackchannelLogoutService, GroupAdminService, GroupGraphService, IdentitySettingsService,
+        AuditLog, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService,
-        OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService,
+        OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,
         SessionRevalidator, SessionService, SingleUserAccess, UserAdminService,
       ],
     };

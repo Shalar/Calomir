@@ -27,6 +27,7 @@ export interface OidcCallbackResult {
   readonly userId: string;
   readonly username: string;
   readonly created: boolean;
+  readonly linkedByEmail: boolean;
   readonly providerSlug: string;
   readonly returnTo: string;
 }
@@ -92,12 +93,16 @@ export class OidcLoginService {
     const userInfo = await oidc.userInfo(tokens.accessToken, subject).catch(() => ({}));
     const claims = readIdentityClaims({ ...userInfo, ...tokens.idTokenClaims }, provider.usernameClaim, provider.groupsClaim);
     const synced = await this.accounts.signIn(provider, claims);
+    if (synced.linkedByEmail) {
+      // The sessions were deleted with the link; this tells open event streams at once.
+      await this.sessions.revokeAllFor(synced.user.id);
+    }
     const sid = tokens.idTokenClaims["sid"];
     const token = await this.sessions.create(synced.user.id, client, {
       method: "oidc",
       oidc: { providerId: provider.id, subject: claims.subject, idpSessionId: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken },
     });
-    return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, providerSlug: slug, returnTo: pending.returnTo };
+    return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail, providerSlug: slug, returnTo: pending.returnTo };
   }
 
   private async usableProvider(slug: string): Promise<Awaited<ReturnType<OidcProviderService["findBySlug"]>>> {

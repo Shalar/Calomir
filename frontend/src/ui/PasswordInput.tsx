@@ -1,0 +1,32 @@
+/**
+ * Purpose: A password field with a show/hide button.
+ * Responsibilities: Render the input plus an eye toggle that switches it between hidden and visible text.
+ * Public APIs: PasswordInput
+ * Dependencies: react, Font Awesome Free CSS (loaded in main.tsx)
+ * Notes: The toggle is a real button with aria-pressed, reachable by keyboard. It never submits the form.
+ */
+import { useState, type JSX } from "react";
+
+interface PasswordInputProps {
+  readonly id?: string;
+  readonly label?: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly autoComplete?: string;
+  readonly placeholder?: string;
+}
+
+export function PasswordInput(props: PasswordInputProps): JSX.Element {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="password-field">
+      <input id={props.id} aria-label={props.label} type={visible ? "text" : "password"} autoComplete={props.autoComplete ?? "off"}
+        placeholder={props.placeholder} value={props.value} spellCheck={false} autoCapitalize="off"
+        onChange={(event) => { props.onChange(event.target.value); }} />
+      <button type="button" className="reveal" aria-pressed={visible} aria-label={visible ? "Hide password" : "Show password"}
+        title={visible ? "Hide password" : "Show password"} onClick={() => { setVisible(!visible); }}>
+        <i className={`fa-solid ${visible ? "fa-eye-slash" : "fa-eye"}`} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}

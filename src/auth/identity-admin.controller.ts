@@ -17,6 +17,7 @@ import { IDENTITY_MODES, type IdentityMode } from "./identity-mode.js";
 import { IdentitySettingsService } from "./identity-settings.service.js";
 import { OidcProviderService, providerInputSchema, type OidcProviderView } from "./oidc/oidc-provider.service.js";
 import { PrincipalResolver } from "./principal-resolver.js";
+import { PermissionResolver } from "../permissions/permission-resolver.js";
 
 const id = z.uuid();
 const modeSchema = z.object({ mode: z.enum(IDENTITY_MODES) }).strict();
@@ -31,6 +32,7 @@ export class IdentityAdminController {
     @Inject(IdentitySettingsService) private readonly identity: IdentitySettingsService,
     @Inject(OidcProviderService) private readonly providers: OidcProviderService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
+    @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
   ) {}
 
@@ -83,7 +85,7 @@ export class IdentityAdminController {
   @HttpCode(204)
   public async setMappings(@Param("id") providerId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(mappingsSchema, body);
-    await this.providers.setMappings(parseInput(id, providerId), input.mappings);
+    await this.providers.setMappings(parseInput(id, providerId), input.mappings, await this.permissions.effectiveFor(await this.principals.resolve(request)));
     await this.record(request, "settings.oidcProvider.mappings", providerId, { count: input.mappings.length });
   }
 

@@ -1,21 +1,95 @@
 /**
- * Purpose: Lists every permission the dashboard core checks.
- * Responsibilities: Give permission strings one name each, so routes and grants can't drift apart.
- * Public APIs: Permissions, PermissionName, isKnownPermission
+ * Purpose: Lists every permission the dashboard core checks, with a plain-language description.
+ * Responsibilities: Give permission strings one name each, so routes and grants can't drift apart, and
+ *                   describe what each one allows (shown in the Groups screen and docs/permissions.md).
+ * Public APIs: Permissions, PermissionName, PERMISSION_CATALOG, PermissionInfo, isKnownPermission, parentOf,
+ *              grantedWith, refinementsOf
  * Dependencies: none
- * Notes: `system.admin` implies every other permission. Widgets add their own names in stage 5.
+ * Notes: `system.admin` implies every other permission. A refinement (e.g. users.manage.passwords) only counts
+ *        together with its parent (users.manage). Widgets add their own names in stage 5.
+ *        Keep docs/permissions.md in step with this list.
  */
 export const Permissions = {
   systemAdmin: "system.admin",
   usersManage: "users.manage",
+  usersManagePasswords: "users.manage.passwords",
   groupsManage: "groups.manage",
   auditRead: "audit.read",
   settingsManage: "settings.manage",
+  menuManage: "menu.manage",
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
 
+export interface PermissionInfo {
+  readonly name: PermissionName;
+  readonly title: string;
+  readonly description: string;
+  /**
+   * A refinement of another permission: it only counts together with its parent, is shown under it, and is
+   * revoked with it.
+   */
+  readonly parent?: PermissionName;
+  /** Granted automatically when its parent is granted (it can then be removed on its own). */
+  readonly grantedWithParent?: boolean;
+}
+
+export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
+  {
+    name: Permissions.systemAdmin,
+    title: "Full administrator",
+    description: "Everything below, and anything added later. Members of the built-in Administrators group have it.",
+  },
+  {
+    name: Permissions.usersManage,
+    title: "Manage users",
+    description: "List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts.",
+  },
+  {
+    name: Permissions.usersManagePasswords,
+    title: "Reset passwords and two-factor sign-in",
+    description: "Set a new password for another user, or turn off their two-factor sign-in. Whoever can do this can sign in as those users, so it comes with Manage users by default but can be removed from it.",
+    parent: Permissions.usersManage,
+    grantedWithParent: true,
+  },
+  {
+    name: Permissions.groupsManage,
+    title: "Manage groups",
+    description: "Create, rename and delete groups; set what they inherit; grant and revoke permissions; add and remove local members; explain a user's access. Only permissions you hold yourself can be handed out or revoked.",
+  },
+  {
+    name: Permissions.settingsManage,
+    title: "Manage sign-in settings",
+    description: "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies.",
+  },
+  {
+    name: Permissions.menuManage,
+    title: "Manage the menu",
+    description: "Add, edit, reorder and delete menu folders and items, and choose which groups see each item.",
+  },
+  {
+    name: Permissions.auditRead,
+    title: "Read the audit log",
+    description: "See who changed what and when, including sign-in failures.",
+  },
+];
+
 const known = new Set<string>(Object.values(Permissions));
+
+/** The parent of a refinement permission, if it is one. */
+export function parentOf(permission: string): PermissionName | undefined {
+  return PERMISSION_CATALOG.find((entry) => entry.name === permission)?.parent;
+}
+
+/** Refinements granted automatically with `permission`. */
+export function grantedWith(permission: string): PermissionName[] {
+  return PERMISSION_CATALOG.filter((entry) => entry.parent === permission && entry.grantedWithParent === true).map((entry) => entry.name);
+}
+
+/** Every refinement of `permission` (removed together with it). */
+export function refinementsOf(permission: string): PermissionName[] {
+  return PERMISSION_CATALOG.filter((entry) => entry.parent === permission).map((entry) => entry.name);
+}
 
 export function isKnownPermission(value: string): value is PermissionName {
   return known.has(value);

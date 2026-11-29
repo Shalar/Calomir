@@ -2,9 +2,10 @@
  * Purpose: Setup screen that asks for the one-time setup token.
  * Responsibilities: Explain where the token is and submit it.
  * Public APIs: TokenStep
- * Dependencies: react
+ * Dependencies: ../ui/PasswordInput, react
  */
 import { useState, type JSX } from "react";
+import { PasswordInput } from "../ui/PasswordInput.js";
 
 export function TokenStep(props: { readonly error: string | undefined; readonly onSubmit: (token: string) => void }): JSX.Element {
   const [value, setValue] = useState("");
@@ -14,7 +15,7 @@ export function TokenStep(props: { readonly error: string | undefined; readonly 
         <h1>Set up your dashboard</h1>
         <p className="muted">Enter the setup token printed in the server logs, for example with <code>docker logs &lt;container&gt;</code>.</p>
         <label htmlFor="token">Setup token</label>
-        <input id="token" type="password" autoComplete="off" value={value} onChange={(event) => { setValue(event.target.value); }} />
+        <PasswordInput id="token" value={value} onChange={setValue} />
         {props.error === undefined ? null : <p className="error" role="alert">{props.error}</p>}
         <button type="submit" disabled={value.trim().length === 0}>Continue</button>
       </form>

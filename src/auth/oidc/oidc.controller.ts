@@ -12,10 +12,11 @@ import { Body, Controller, Get, Header, HttpCode, Inject, Logger, Param, Post, Q
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../../audit/audit-log.js";
+import { SessionService } from "../session-service.js";
 import { AppError } from "../../errors/app-errors.js";
 import { clientInfoOf } from "../../http/client-info.js";
 import { CurrentRequest } from "../../permissions/current-request.js";
-import { Public } from "../../permissions/route-access.js";
+import { AllowWhileActionsPending, Public } from "../../permissions/route-access.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { writeSessionCookie } from "../session-cookie.js";
 import { BackchannelLogoutService } from "./backchannel-logout.service.js";
@@ -27,6 +28,7 @@ const startQuery = z.object({ returnTo: z.string().max(512).optional() });
 const logoutBody = z.object({ logout_token: z.string().min(1).max(16_384) });
 
 @Controller("api/auth/oidc/:slug")
+@AllowWhileActionsPending()
 @Public()
 export class OidcController {
   private readonly logger = new Logger(OidcController.name);
@@ -35,6 +37,7 @@ export class OidcController {
     @Inject(OidcLoginService) private readonly login: OidcLoginService,
     @Inject(BackchannelLogoutService) private readonly backchannel: BackchannelLogoutService,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(SessionService) private readonly sessions: SessionService,
   ) {}
 
   @Get("start")
@@ -61,12 +64,12 @@ export class OidcController {
       const binding = readOidcBinding(request, checkedSlug);
       clearOidcBinding(request, response, checkedSlug);
       const result = await this.login.complete(checkedSlug, url, binding, client);
-      writeSessionCookie(request, response, result.token);
+      writeSessionCookie(request, response, result.token, this.sessions.cookieMaxAgeMs("oidc"));
       await this.audit.record({
         actor: { kind: "system", label: result.username },
         action: "auth.login",
         target: result.userId,
-        details: { method: "oidc", provider: result.providerSlug, firstSignIn: result.created },
+        details: { method: "oidc", provider: result.providerSlug, firstSignIn: result.created, ...(result.linkedByEmail ? { linkedExistingUserByEmail: true } : {}) },
         ...(client.ipAddress === undefined ? {} : { ipAddress: client.ipAddress }),
       });
       response.redirect(302, result.returnTo);

@@ -1,14 +1,16 @@
 /**
  * Purpose: The signed-in user's two-factor (TOTP) settings.
- * Responsibilities: Show status, enrol (secret + otpauth URI as text), confirm with a code and show the recovery
+ * Responsibilities: Show status, enrol (QR code, with the secret and setup link on request), confirm with a code and show the recovery
  *                   codes once, and turn MFA off with a code.
  * Public APIs: MfaPage
- * Dependencies: ../api/http
- * Notes: No QR code yet (that needs a library); the otpauth URI and the secret can be pasted into an app.
+ * Dependencies: ../api/http, ./QrCode
+ * Notes: The QR code is drawn in the browser; the secret never leaves this page apart from the enrolment
+ *        response. People who can't scan can reveal the secret to type it in.
  *        IdP accounts get a conflict from the server: they use the IdP's own MFA.
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { deleteJson, errorText, getJson, postJson } from "../api/http.js";
+import { QrCode } from "./QrCode.js";
 
 interface MfaStatus {
   readonly enabled: boolean;
@@ -71,10 +73,14 @@ export function MfaPage(): JSX.Element {
         </>
       ) : (
         <>
-          <p>Add this account to your authenticator app, then enter the code it shows.</p>
-          <label htmlFor="otpauth">Setup link (otpauth URI)</label>
-          <input id="otpauth" type="text" readOnly value={enrollment.otpauthUri} />
-          <p className="muted">Or enter the secret by hand: <code>{enrollment.secret}</code></p>
+          <p>Scan this code with your authenticator app, then enter the code it shows.</p>
+          <QrCode value={enrollment.otpauthUri} label="QR code for your authenticator app" />
+          <details className="mfa-manual">
+            <summary>Can't scan it? Show the secret</summary>
+            <p>Secret to type into the app: <code>{enrollment.secret}</code></p>
+            <label htmlFor="otpauth">Setup link (otpauth URI)</label>
+            <input id="otpauth" type="text" readOnly value={enrollment.otpauthUri} />
+          </details>
           {codeInput}
           <button type="button" disabled={code.trim() === ""} onClick={() => {
             void act(async () => {

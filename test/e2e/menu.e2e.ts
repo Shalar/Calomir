@@ -1,0 +1,227 @@
+/**
+ * Purpose: Browser tests of the real-time menu with two sessions side by side.
+ * Responsibilities: An admin drags entries in Settings → Menu and a second user's sidebar follows without a
+ *                   reload; a permission change removes items live; Guest items only show signed out;
+ *                   frames stay mounted until closed; a site that refuses framing gets a new-tab message;
+ *                   a stale move in a second editor shows the current menu.
+ * Dependencies: @playwright/test, node:http, ./server-process
+ * Notes: A small local web server plays the apps: /wiki can be framed (and keeps a counter), /blocked sends
+ *        X-Frame-Options: DENY, which the dashboard server detects when the item is saved.
+ */
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { ServerProcess } from "./server-process.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+const VIEWER = { username: "viewer", password: "staple horse battery" };
+let server: ServerProcess;
+let apps: Server;
+let appsBase = "";
+let admin: APIRequestContext;
+const ids: Record<string, string> = {};
+
+const PAGE = (title: string): string => `<!doctype html><title>${title}</title><h1>${title}</h1><button onclick="this.textContent=String(Number(this.textContent)+1)">0</button>`;
+
+async function signIn(browser: Browser, user: { username: string; password: string }): Promise<Page> {
+  // Tall enough that drop targets never sit at the window edge, where dragging auto-scrolls the page.
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+  await page.goto(server.baseUrl);
+  await page.getByLabel("Username").fill(user.username);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: user.username, exact: true })).toBeVisible();
+  return page;
+}
+
+async function created(response: Promise<{ status(): number; json(): Promise<unknown>; text(): Promise<string> }>): Promise<string> {
+  const result = await response;
+  expect(result.status(), await result.text()).toBe(201);
+  return ((await result.json()) as { id: string }).id;
+}
+
+/** Drags with the mouse in small steps, as dnd-kit's pointer sensor needs. */
+async function drag(page: Page, handle: Locator, target: Locator, where: "above" | "middle"): Promise<void> {
+  const from = await handle.boundingBox();
+  const to = await target.boundingBox();
+  if (from === null || to === null) {
+    throw new Error("drag source or target is not visible");
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 8, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, where === "above" ? to.y + 4 : to.y + to.height / 2, { steps: 20 });
+  await page.mouse.move(to.x + to.width / 2 + 1, where === "above" ? to.y + 3 : to.y + to.height / 2 + 1, { steps: 2 });
+  await page.mouse.up();
+}
+
+/** The names of top-level sidebar entries (folders and items), in order. */
+const sidebarLabels = (page: Page): Locator => page.getByRole("list", { name: "Menu" }).locator(":scope > li > a .nav-label, :scope > li > div > button .nav-label");
+
+test.beforeAll(async () => {
+  apps = createServer((request, response) => {
+    if (request.url === "/blocked") {
+      response.writeHead(200, { "content-type": "text/html", "x-frame-options": "DENY" }).end(PAGE("Blocked"));
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html" }).end(PAGE(request.url === "/wiki" ? "Wiki" : "Other"));
+  });
+  await new Promise<void>((resolve) => apps.listen(0, "127.0.0.1", resolve));
+  appsBase = `http://127.0.0.1:${String((apps.address() as AddressInfo).port)}`;
+
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
+  ids["guest"] = groups.find((group) => group.key === "guest")?.id ?? "";
+  ids["staff"] = await created(admin.post("/api/admin/groups", { data: { key: "staff", name: "Staff" } }));
+  ids["viewer"] = await created(admin.post("/api/admin/users", { data: VIEWER }));
+  expect((await admin.put(`/api/admin/groups/${ids["staff"]}/members/${ids["viewer"]}`, { data: {} })).status()).toBe(204);
+  const item = async (label: string, path: string, extra: Record<string, unknown> = {}): Promise<string> =>
+    created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label, url: `${appsBase}${path}`, allowGroups: [ids["staff"]], ...extra } }));
+  ids["wiki"] = await item("Wiki", "/wiki");
+  ids["other"] = await item("Other", "/other");
+  ids["blocked"] = await item("Blocked", "/blocked");
+  ids["tools"] = await created(admin.post("/api/admin/menu/entries", { data: { kind: "folder", label: "Tools" } }));
+  ids["lobby"] = await item("Lobby", "/other", { allowGroups: [ids["guest"]] });
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+  await new Promise<void>((resolve) => apps.close(() => { resolve(); }));
+});
+
+test("an admin's drags show up in another user's menu without a reload", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  await expect(sidebarLabels(viewer)).toHaveText(["Wiki", "Other", "Blocked"]);
+
+  const editor = await signIn(browser, ADMIN);
+  await editor.goto(`${server.baseUrl}/settings/menu`);
+  const tree = editor.getByRole("list", { name: "Menu entries" });
+  await drag(editor, tree.getByRole("button", { name: "Drag Blocked" }), tree.getByRole("listitem", { name: "Menu entry Wiki" }), "above");
+  await expect(editor.getByText("Moved Blocked.")).toBeVisible();
+  await expect(sidebarLabels(viewer)).toHaveText(["Blocked", "Wiki", "Other"]);
+
+  await drag(editor, tree.getByRole("button", { name: "Drag Other" }), editor.getByRole("list", { name: "Items in Tools" }), "middle");
+  await expect(editor.getByRole("list", { name: "Items in Tools" }).getByRole("listitem", { name: "Menu entry Other" })).toBeVisible();
+  await expect(sidebarLabels(viewer)).toHaveText(["Blocked", "Wiki", "Tools"]);
+  await viewer.getByRole("button", { name: "Tools" }).click();
+  await expect(viewer.getByRole("list", { name: "Tools" }).getByRole("link", { name: "Other" })).toBeVisible();
+});
+
+test("a stale move in a second editor shows the current menu instead", async ({ browser }) => {
+  const first = await signIn(browser, ADMIN);
+  const second = await (await first.context().browser()?.newContext({ storageState: await first.context().storageState() }))?.newPage();
+  if (second === undefined) {
+    throw new Error("no second page");
+  }
+  await first.goto(`${server.baseUrl}/settings/menu`);
+  await second.goto(`${server.baseUrl}/settings/menu`);
+  const treeOf = (page: Page): Locator => page.getByRole("list", { name: "Menu entries" });
+  await drag(first, treeOf(first).getByRole("button", { name: "Drag Wiki" }), treeOf(first).getByRole("listitem", { name: "Menu entry Blocked" }), "above");
+  await expect(first.getByText("Moved Wiki.")).toBeVisible();
+  await drag(second, treeOf(second).getByRole("button", { name: "Drag Wiki" }), treeOf(second).getByRole("listitem", { name: "Menu entry Lobby" }), "above");
+  await expect(second.getByText("Someone else changed the menu meanwhile.")).toBeVisible();
+  await expect(treeOf(second).locator(":scope > li").first()).toHaveAccessibleName("Menu entry Wiki");
+});
+
+test("frames stay mounted until closed, and blocked sites get a new-tab message", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  const nav = viewer.getByRole("navigation", { name: "Navigation" });
+  await nav.getByRole("link", { name: "Wiki" }).click();
+  const wiki = viewer.frameLocator('iframe[title="Wiki"]');
+  await wiki.getByRole("button").click();
+  await wiki.getByRole("button").click();
+  await expect(wiki.getByRole("button")).toHaveText("2");
+  // The frame fills the area below the header (the window is 1100px tall, the header 56px).
+  const frameBox = await viewer.locator('iframe[title="Wiki"]').boundingBox();
+  expect(frameBox?.height ?? 0).toBeGreaterThan(1000);
+
+  // "Other" may sit in the Tools folder (moved by the drag test), so open the folder when it's there.
+  const tools = nav.getByRole("button", { name: "Tools" });
+  if ((await tools.count()) > 0) {
+    await tools.click();
+  }
+  await nav.getByRole("link", { name: "Other" }).click();
+  await expect(viewer.frameLocator('iframe[title="Other"]').getByRole("heading", { name: "Other" })).toBeVisible();
+  await expect(viewer.locator('iframe[title="Wiki"]')).toBeHidden();
+  await nav.getByRole("link", { name: "Wiki" }).click();
+  await expect(wiki.getByRole("button")).toHaveText("2");
+
+  await viewer.getByRole("button", { name: "Close Wiki" }).click();
+  await expect(viewer.locator('iframe[title="Wiki"]')).toHaveCount(0);
+  await expect(viewer).toHaveURL(/\/app\//);
+
+  await nav.getByRole("link", { name: "Blocked" }).click();
+  const blocked = viewer.getByRole("region", { name: "Blocked can't be shown here" });
+  await expect(blocked).toBeVisible();
+  await expect(blocked.getByRole("link", { name: "Open Blocked in a new tab" })).toHaveAttribute("href", `${appsBase}/blocked`);
+});
+
+test("permission changes remove items live, and Guest items only show to signed-out visitors", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  await expect(sidebarLabels(viewer)).toHaveCount(3);
+  await expect(viewer.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lobby" })).toHaveCount(0);
+
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(server.baseUrl);
+  await expect(sidebarLabels(guest)).toHaveText(["Lobby"]);
+
+  expect((await admin.delete(`/api/admin/groups/${ids["staff"] ?? ""}/members/${ids["viewer"] ?? ""}`, { data: {} })).status()).toBe(204);
+  await expect(sidebarLabels(viewer)).toHaveCount(0);
+});
+
+test("a user whose password no longer meets their group's policy must change it first", async ({ browser }) => {
+  const strict = await created(admin.post("/api/admin/groups", { data: { key: "strict", name: "Strict" } }));
+  const erin = await created(admin.post("/api/admin/users", { data: { username: "erin", password: "staple horse battery" } }));
+  expect((await admin.put(`/api/admin/groups/${strict}/members/${erin}`, { data: {} })).status()).toBe(204);
+  const policy = { minLength: 24, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 0, disallowUsername: true, requireMfa: false };
+  expect((await admin.put(`/api/admin/password-policy/groups/${strict}`, { data: policy })).status()).toBe(200);
+
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+  await page.goto(server.baseUrl);
+  await page.getByLabel("Username").fill("erin");
+  await page.getByLabel("Password", { exact: true }).fill("staple horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Before you continue" })).toBeVisible();
+  await expect(page.getByText("doesn't meet the password policy of Strict")).toBeVisible();
+  await page.getByLabel("Current password").fill("staple horse battery");
+  // The checklist follows the typing: too short first, then met.
+  const requirements = page.getByRole("list", { name: "Password requirements" });
+  await page.getByLabel("New password", { exact: true }).fill("short one");
+  await expect(requirements.getByText("At least 24 characters (not met yet)")).toBeVisible();
+  const next = "a much longer staple horse battery";
+  await page.getByLabel("New password", { exact: true }).fill(next);
+  await expect(requirements.getByText("At least 24 characters (met)")).toBeVisible();
+  await expect(requirements.getByText("Doesn't contain the username (met)")).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Password strength" })).toBeVisible();
+  await page.getByLabel("Confirm new password").fill(next);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("button", { name: "erin", exact: true })).toBeVisible();
+});
+
+test("About opens from the account menu for users and guests, and only admins get Settings", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  await expect(viewer.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await viewer.getByRole("button", { name: VIEWER.username, exact: true }).click();
+  await viewer.getByRole("menuitem", { name: "About" }).click();
+  const about = viewer.getByRole("dialog", { name: "About Calomir" });
+  await expect(about.getByRole("link", { name: "selfh.st/icons" })).toHaveAttribute("href", "https://selfh.st/icons/");
+  await about.getByRole("button", { name: "Close" }).click();
+  await expect(about).toBeHidden();
+
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(server.baseUrl);
+  await guest.getByRole("button", { name: "Guest", exact: true }).click();
+  await guest.getByRole("menuitem", { name: "About" }).click();
+  await expect(guest.getByRole("dialog", { name: "About Calomir" })).toBeVisible();
+  await guest.keyboard.press("Escape");
+  await expect(guest.getByRole("dialog", { name: "About Calomir" })).toBeHidden();
+});

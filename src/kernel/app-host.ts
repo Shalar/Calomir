@@ -57,7 +57,10 @@ export class AppHost {
 
   public async close(): Promise<void> {
     if (this.server.listening) {
-      await new Promise<void>((resolveClose) => this.server.close(() => { resolveClose(); }));
+      const closed = new Promise<void>((resolveClose) => this.server.close(() => { resolveClose(); }));
+      // Event streams never end on their own; without this, close() would wait for them forever.
+      this.server.closeAllConnections();
+      await closed;
     }
     await this.retiring;
     await this.active?.close();
@@ -89,7 +92,9 @@ export class AppHost {
   private static serveFrontend(app: Express, webRoot: string, pages: PageRenderer): void {
     app.use(express.static(webRoot, { index: false, maxAge: "1h" }));
     app.get(/.*/, (request: Request, response: Response) => {
-      if (request.path.startsWith("/api/") || !pages.available) {
+      // A missing built file (e.g. a page from before a rebuild asking for an old script) is a plain 404:
+      // answering with the page would leave the browser with an HTML "script" it refuses to run, and a blank screen.
+      if (request.path.startsWith("/api/") || request.path.startsWith("/assets/") || !pages.available) {
         response.status(404).json({ error: { code: "not_found", message: "Not found." } });
         return;
       }

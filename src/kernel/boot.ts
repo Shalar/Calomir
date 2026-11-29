@@ -26,6 +26,8 @@ import { BuiltinGroups } from "../system/builtin-groups.js";
 import { InstanceKeys } from "../system/instance-keys.js";
 import type { OidcClientFactory } from "../auth/oidc/oidc-client.js";
 import { OpenIdClientFactory } from "../auth/oidc/openid-client-adapter.js";
+import type { FrameProbe } from "../menu/frame-probe.js";
+import { FileSystemIconStore, IconFetcher } from "@diademwom/icon-resolver/server";
 import type { InstanceConfig } from "../config/config-schema.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { AppHost } from "./app-host.js";
@@ -48,6 +50,10 @@ export interface BootOptions {
   readonly setupToken?: SetupToken;
   /** Replaces the OIDC client factory (tests use a fake IdP). Defaults to openid-client. */
   readonly oidcClients?: OidcClientFactory;
+  /** Replaces the menu framing check (tests). */
+  readonly frameProbe?: FrameProbe;
+  /** Replaces the icon grab-and-cache fetcher (tests). Defaults to a file cache under DATA_DIR. */
+  readonly iconFetcher?: IconFetcher;
 }
 
 export class Boot {
@@ -71,7 +77,7 @@ export class Boot {
     const factory = new NestAppFactory(config.trustedProxies, this.options.nestLogger ?? ["log", "warn", "error"]);
     const pages = new PageRenderer(join(settings.webRoot, "index.html"), await ThemeCatalog.create());
     const host = new AppHost(config.trustedProxies, settings.webRoot, pages);
-    const firstAdmin = new FirstAdminCreator(new PasswordHasher());
+    const firstAdmin = new FirstAdminCreator(new PasswordHasher(), vault);
 
     const url = configStore.resolveDatabaseUrl(config);
     let existing: DatabaseHandle | undefined;
@@ -112,7 +118,11 @@ export class Boot {
     config: InstanceConfig,
   ): Promise<void> {
     const oidcClients = this.options.oidcClients ?? new OpenIdClientFactory();
-    const app = await factory.create(NormalModeModule.forRoot({ database, connector: this.connector, vault, config, oidcClients }));
+    const iconFetcher = this.options.iconFetcher ?? new IconFetcher({ store: new FileSystemIconStore(new DataPaths(this.options.settings.dataDir).iconCacheDir) });
+    const app = await factory.create(NormalModeModule.forRoot({
+      database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime,
+      ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
+    }));
     host.swap({
       handler: app.handler,
       close: async (): Promise<void> => {

@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** MVP stage 2: everything from stage 1 (setup, first admin, local sign-in, the global guard, the Docker image), plus the group permission graph, OIDC single sign-on (tested with Keycloak and Authentik), identity modes, TOTP, single-user mode, host-side recovery and the admin screens.
+**Status:** MVP stage 3: everything from stages 1 and 2 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image), plus the real-time navigation menu: drag-and-drop editing, per-group visibility, live updates and apps opened in frames.
 
 ## Run with Docker
 
@@ -12,7 +12,15 @@ docker run -d --name calomir -p 8080:8080 -v calomir-data:/data calomir:local
 docker logs calomir    # shows the one-time setup token
 ```
 
-Open http://localhost:8080, enter the token, choose a database (SQLite is preselected), and create the first administrator. Setup routes close once setup completes, and later restarts go straight to the dashboard.
+Open http://localhost:8080, enter the token, and follow the setup wizard:
+
+1. **Database:** SQLite (preselected, a file in the data directory), or PostgreSQL 15+ / MariaDB 10.11+ with host, port, database name, username and password fields (or paste a connection URL). Test the connection to continue. A database that already holds Calomir can be reused as it is.
+2. **Password policy:** the default policy for local accounts, starting from NIST SP 800-63B-4: at least 15 characters, no required character types, common and easily guessed passwords refused, not containing the username. Adjust it if you like, including requiring two-factor sign-in.
+3. **Administrator:** the first account, whose password must meet that policy.
+4. **Two-factor sign-in:** set up an authenticator app for the administrator now (required if the policy says so).
+5. **Review**, then **Finish**. Nothing is saved before this: Back and Next keep what you entered, and changing your mind about the database leaves nothing behind. Recovery codes are shown once at the end if you set up two-factor sign-in.
+
+Setup routes close once setup completes, and later restarts go straight to the dashboard.
 
 The `@diademwom` packages come from a private registry, so the build needs an `.npmrc` with its token, passed as a BuildKit secret. It never ends up in an image layer. During development that registry is reachable only on the maintainer's LAN, so `npm install` and image builds work only from there; hosted CI can't build the image yet.
 
@@ -23,6 +31,9 @@ The `@diademwom` packages come from a private registry, so the build needs an `.
 | `DATA_DIR` | `/data` in the image | Holds `config.json`, the SQLite database and keys. Only the app's user can read it |
 | `DATABASE_URL` | unset | Overrides the database saved during setup: `sqlite:/data/x.db`, `postgres://…`, `mariadb://…` |
 | `PORT`, `HOST` | `8080`, `0.0.0.0` | Listen address |
+| `SESSION_IDLE_TIMEOUT`, `SESSION_MAX_LIFETIME`, `SESSION_RECOVERY_LIFETIME` | `14d`, `90d`, `60m` | How long sign-in sessions last without use, at most, and after a recovery link |
+
+**[docs/environment-variables.md](docs/environment-variables.md) lists every variable**, with accepted formats, plus the test variables and demo flags. An invalid value stops startup with a message naming the variable.
 
 Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `config.json`, so client IPs and HTTPS are detected correctly.
 
@@ -36,15 +47,41 @@ Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `confi
 2. Make the provider put the user's groups in a claim, `groups` by default:
    - **Keycloak:** add a "Group Membership" mapper with claim name `groups` and "Full group path" turned off.
    - **Authentik:** the `profile` scope already includes `groups`. Add the `offline_access` scope in the dashboard (scopes `openid profile email offline_access`), because Authentik only issues refresh tokens for that scope. In 2026.8 and later, also enable the authorization_code and refresh_token grant types on the provider.
-3. In the dashboard, open **Sign-in providers**, add the provider, and map IdP group names to dashboard groups. Then choose **Settings → Single sign-on only** or **Local accounts and single sign-on**.
+3. In the dashboard, open **Settings → Sign-in providers**, add the provider, and map IdP group names to dashboard groups. Then, under **Settings → Identity**, choose **Single sign-on only** or **Local accounts and single sign-on**.
 
 How sign-in behaves:
-- Users are created the first time they sign in, matched by provider and subject, never by email.
+- Users are created the first time they sign in, then matched by provider and subject.
+- **Linking by email (optional, per provider).** With "Link to an existing local user with the same verified email" turned on, someone's first sign-in reaches the local user with the same email instead of creating a new one. All of these must hold, or a new user is created as usual:
+  - the provider sends `email_verified: true` with the email,
+  - exactly one local user has that email (local users' emails are unique, ignoring case),
+  - that user has no account at this provider yet.
+  A disabled local user isn't linked: the sign-in is refused. Keycloak sends `email_verified` from each user's "Email verified" switch. Authentik's built-in email mapping always sends `false`, so with Authentik nothing is linked unless you give the provider your own email scope mapping that returns `"email_verified": True` (only if you trust how addresses get into Authentik). Once linked, the account belongs to the provider: its local password and two-factor sign-in are removed, its open sessions end, and its name, email and provider groups come from the provider from then on. Only turn this on for a provider whose email addresses you trust; anyone who can get a verified address there can claim the matching local account.
+- A user's name and email can be edited in **Settings → Users** only for local users.
 - Groups from mapped IdP groups are replaced at every sign-in.
 - Every 5 minutes the session is checked again with the refresh token. If the IdP refuses, the session ends. If the IdP can't be reached, the session continues for up to 1 hour. A session without a refresh token lasts at most 8 hours.
 - Switching to single sign-on only requires you to be signed in through the provider, and it signs out all local sessions.
 
 Plain-HTTP issuers are refused unless the provider is marked "Allow plain HTTP". Use that only on a trusted network.
+
+## Groups and permissions
+
+See [docs/permissions.md](docs/permissions.md) for every permission you can grant, how group inheritance works, the built-in Administrators and Guest groups, and password policies.
+
+## Icons and themes
+
+- [docs/icons.md](docs/icons.md): the icon strings you can use for menu entries (`mdi-`, `si-`, `hl-`, `sh-`, `fa-`, emoji, `favicon`, `generative`), where icons are fetched from, and their licences.
+- [docs/themes.md](docs/themes.md): how theming works today (the built-in Calomir theme and its tokens) and what stage 4 adds.
+
+## Menu
+
+The menu on the left is edited under **Settings → Menu** by anyone with the `menu.manage` permission (administrators have it).
+
+- **Folders and items.** Folders sit at the top level; an item can be at the top level or inside one folder (folders don't nest). Drag entries to reorder them or move items in and out of folders.
+- **Who sees an item.** Each item lists allowed groups and denied groups. A user sees the item if they are in an allowed group (directly or through a group that inherits it) and in no denied group: denied wins. **Guest** means signed-out visitors only; to show an item to everyone, allow Guest and your signed-in groups. A folder shows when it holds an item the user can see.
+- **Opening.** Items open inside the dashboard (default) or in a new tab. Opened apps stay loaded until closed, so switching between them keeps their state. When an item is saved, the server checks whether its site allows being framed; if it refuses, users get a button to open it in a new tab instead.
+- **Live updates.** Changes to the menu, groups and memberships reach every open dashboard within a second, filtered per user on the server.
+
+The menu only decides what people see. Hiding an item doesn't protect the service behind it: give each service its own sign-in.
 
 ## Recovery
 
@@ -55,7 +92,7 @@ docker exec calomir node dist/server/cli.js recover --base-url https://dashboard
 # optionally: --user <admin username>
 ```
 
-The link works once, expires after 15 minutes, and opens a 1-hour session. Only someone with a shell on the host can create one. Each link is recorded in the audit log.
+The link works once, expires after 15 minutes, and opens a short session: 1 hour by default (`SESSION_RECOVERY_LIFETIME`), never extended. Only someone with a shell on the host can create one. Each link is recorded in the audit log.
 
 ## Single-user mode
 
@@ -76,8 +113,11 @@ Adding a second user or a password, or turning on single sign-on, turns it off. 
 
 ## Development
 
+To try everything built so far, run `npm run demo`; [docs/demo.md](docs/demo.md) lists its users and what to try.
+
 ```sh
 npm install
+npm run demo                 # build, start on http://127.0.0.1:18480 with sample users, groups and menu
 npm run build && DATA_DIR=./data npm start
 npx vite                     # frontend dev server on :5173, proxying /api to :8080
 npm run check

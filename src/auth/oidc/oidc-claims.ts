@@ -1,6 +1,7 @@
 /**
  * Purpose: Turns validated ID token (and userinfo) claims into the identity the dashboard stores.
- * Responsibilities: Read subject, username, display name, email and groups with runtime validation;
+ * Responsibilities: Read subject, username, display name, email (lowercased, with whether the provider
+ *                   verified it) and groups with runtime validation;
  *                   invalid or oversized group claims become an empty list instead of a crash.
  * Public APIs: IdentityClaims, readIdentityClaims
  * Dependencies: zod
@@ -13,6 +14,8 @@ export interface IdentityClaims {
   readonly username: string;
   readonly displayName: string;
   readonly email: string | undefined;
+  /** True only if the provider sent email_verified: true (or "true", as some providers do). */
+  readonly emailVerified: boolean;
   readonly groups: readonly string[];
 }
 
@@ -24,13 +27,15 @@ export function readIdentityClaims(claims: Readonly<Record<string, unknown>>, us
   const subject = subjectSchema.parse(claims["sub"]);
   const preferred = optionalText.parse(claims[usernameClaim]);
   const name = optionalText.parse(claims["name"]);
-  const email = z.email().max(320).optional().catch(undefined).parse(claims["email"]);
+  const email = z.email().max(320).optional().catch(undefined).parse(claims["email"])?.toLowerCase();
+  const verified = claims["email_verified"];
   const groups = groupsSchema.safeParse(claims[groupsClaim]);
   return {
     subject,
     username: preferred ?? subject,
     displayName: name ?? preferred ?? subject,
     email,
+    emailVerified: email !== undefined && (verified === true || verified === "true"),
     groups: groups.success ? [...new Set(groups.data)] : [],
   };
 }

@@ -1,15 +1,14 @@
 /**
- * Purpose: The first-run setup wizard.
- * Responsibilities: Collect the setup token, then show the database and admin steps the server reports.
+ * Purpose: The first-run setup screens.
+ * Responsibilities: Collect the setup token, load the server's setup status, then run the setup wizard.
  * Public APIs: SetupApp
- * Dependencies: ./setup-api, ./TokenStep, ./DatabaseStep, ./AdminStep
+ * Dependencies: ./setup-api, ./TokenStep, ./SetupWizard
  * Notes: The token is kept in sessionStorage so a reload doesn't lose it; it's useless once setup ends.
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { ApiError } from "../api/http.js";
-import { AdminStep } from "./AdminStep.js";
-import { DatabaseStep } from "./DatabaseStep.js";
 import { SetupApi, type SetupStatus } from "./setup-api.js";
+import { SetupWizard } from "./SetupWizard.js";
 import { TokenStep } from "./TokenStep.js";
 
 const TOKEN_KEY = "calomir.setupToken";
@@ -58,9 +57,5 @@ export function SetupApp(props: { readonly onComplete: () => void }): JSX.Elemen
   if (token === undefined || status === undefined) {
     return <TokenStep error={error} onSubmit={setToken} />;
   }
-  const api = new SetupApi(token);
-  if (status.step === "database") {
-    return <DatabaseStep api={api} status={status} onDone={(step) => { if (step === "complete") { finish(); } else { void refresh(token); } }} />;
-  }
-  return <AdminStep api={api} status={status} onDone={finish} />;
+  return <SetupWizard api={new SetupApi(token)} status={status} onStatusChanged={() => refresh(token)} onComplete={finish} />;
 }

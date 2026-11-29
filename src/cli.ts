@@ -12,7 +12,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { RecoveryCommand, RecoveryCommandError } from "./cli/recovery-command.js";
 import { readRuntimeSettings } from "./config/runtime-settings.js";
-import { AppError, ConfigFileError } from "./errors/app-errors.js";
+import { AppError, ConfigFileError, InvalidEnvironmentError } from "./errors/app-errors.js";
 
 const USAGE = "Usage: node dist/server/cli.js recover [--user <username>] [--base-url <https://dashboard.example>]";
 
@@ -46,8 +46,20 @@ async function recover(args: readonly string[]): Promise<void> {
   });
   process.stdout.write(
     `Recovery link for ${link.username} (single use, expires in ${String(link.expiresInMinutes)} minutes):\n\n  ${link.url}\n\n` +
-      "It signs in for one hour. Fix the identity provider settings, then sign out.\n",
+      `It signs in for ${describeDuration(settings.sessionLifetime.recoveryMs)}. Fix the identity provider settings, then sign out.\n`,
   );
+}
+
+/** "1 hour", "90 minutes", "2 days": for the recovery message. */
+function describeDuration(ms: number): string {
+  const units: readonly [number, string][] = [[86_400_000, "day"], [3_600_000, "hour"], [60_000, "minute"]];
+  for (const [size, name] of units) {
+    if (ms % size === 0) {
+      const count = ms / size;
+      return `${String(count)} ${name}${count === 1 ? "" : "s"}`;
+    }
+  }
+  return `${String(Math.round(ms / 1000))} seconds`;
 }
 
 async function main(argv: readonly string[]): Promise<void> {
@@ -63,7 +75,7 @@ process.umask(0o077);
 main(process.argv.slice(2)).then(
   () => process.exit(0),
   (error: unknown) => {
-    const known = error instanceof UsageError || error instanceof RecoveryCommandError || error instanceof AppError || error instanceof ConfigFileError;
+    const known = error instanceof UsageError || error instanceof RecoveryCommandError || error instanceof AppError || error instanceof ConfigFileError || error instanceof InvalidEnvironmentError;
     process.stderr.write(`${known ? error.message : `The command failed (${error instanceof Error ? error.name : "unknown error"}).`}\n`);
     process.exit(1);
   },

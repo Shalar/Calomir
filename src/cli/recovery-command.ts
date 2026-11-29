@@ -22,6 +22,7 @@ import { DatabaseHandle } from "../db/database-handle.js";
 import { DatabaseOpener } from "../db/database-opener.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { FirstAdminCreator } from "../setup/first-admin.js";
+import { FileSystemIconStore, IconFetcher } from "@diademwom/icon-resolver/server";
 
 export class RecoveryCommandError extends Error {}
 
@@ -55,7 +56,7 @@ export class RecoveryCommand {
         throw new RecoveryCommandError("Setup isn't complete. Finish setup with the setup token first.");
       }
       const app = await NestFactory.createApplicationContext(
-        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory() }),
+        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime }),
         { logger: false, abortOnError: false },
       );
       try {

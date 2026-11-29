@@ -1,7 +1,7 @@
 /**
- * Purpose: Browser test of the stage-2 account and admin screens.
- * Responsibilities: Enrol TOTP on the Security page and sign in with the code step; create a group and grant
- *                   it a permission on the Groups page; open the audit log.
+ * Purpose: Browser test of the account and admin screens.
+ * Responsibilities: Enrol TOTP on the Security page (account menu) and sign in with the code step; create a
+ *                   group and grant it a permission under Settings → Groups; open the audit log tab.
  * Dependencies: @playwright/test, otplib, ./server-process
  */
 import { expect, request as playwrightRequest, test } from "@playwright/test";
@@ -26,12 +26,22 @@ test.afterAll(async () => {
 
 test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ page }) => {
   await page.goto(server.baseUrl);
+  // The form's button is the only "Sign in" control on the sign-in page.
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
   await page.getByLabel("Username").fill(ADMIN.username);
-  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await page.getByRole("link", { name: "Security" }).click();
+  await page.getByRole("button", { name: "admin", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Security" }).click();
   await page.getByRole("button", { name: "Set up an authenticator app" }).click();
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+  await page.getByText("Can't scan it? Show the secret").click();
   await expect(page.getByLabel("Setup link (otpauth URI)")).toHaveValue(/^otpauth:\/\/totp\//);
   const secret = new URL(await page.getByLabel("Setup link (otpauth URI)").inputValue()).searchParams.get("secret") ?? "";
   await page.getByLabel("Code from your authenticator app").fill(await generate({ secret }));
@@ -39,29 +49,43 @@ test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ 
   await expect(page.getByText("Save these recovery codes now.")).toBeVisible();
   await expect(page.getByText("Two-factor sign-in is on.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "admin", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.getByLabel("Username").fill(ADMIN.username);
-  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Two-factor code" })).toBeVisible();
   // The confirmation used the current time step, so use the next one.
   await page.getByLabel("Code").fill(await generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 }));
   await page.getByRole("button", { name: "Verify" }).click();
 
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("link", { name: "Groups" }).click();
-  await page.getByLabel("Group key").fill("ops");
-  await page.getByLabel("Group name").fill("Ops");
-  await page.getByRole("button", { name: "Add group" }).click();
-  const ops = page.getByRole("article", { name: "Group Ops" });
-  // Checkboxes reflect the server: they change once the grant is saved and the list reloads.
-  await ops.getByLabel("audit.read").click();
-  await expect(ops.getByLabel("audit.read")).toBeChecked();
-  await ops.getByLabel("Add parent to Ops").selectOption({ label: "Guest" });
-  await ops.getByRole("button", { name: "Add" }).first().click();
-  await expect(ops.getByRole("button", { name: "Remove parent Guest" })).toBeVisible();
+  for (const name of ["Staff", "Ops"]) {
+    await page.getByRole("button", { name: "New group" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Create group" }).click();
+    await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  }
+  // Ops is selected after creating it. Checkboxes reflect the server: they change once the grant is saved.
+  const permissions = page.getByRole("region", { name: "Permissions" });
+  await permissions.getByLabel("Read the audit log").click();
+  await expect(permissions.getByLabel("Read the audit log")).toBeChecked();
+  const inheritance = page.getByRole("region", { name: "Inheritance" });
+  await inheritance.getByLabel("Add a group for Ops to inherit from").selectOption({ label: "Staff" });
+  await inheritance.getByRole("button", { name: "Add" }).click();
+  await expect(inheritance.getByRole("button", { name: "Stop inheriting from Staff" })).toBeVisible();
+  await inheritance.getByRole("button", { name: "Staff", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Inheritance" }).getByRole("button", { name: "Ops", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("cell", { name: "groups.grant" })).toBeVisible();
+});
+
+test("signed-out visitors opening Settings get the sign-in form, without a second Sign in link", async ({ page }) => {
+  await page.goto(`${server.baseUrl}/settings/groups`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
 });
 
 test("a failed single sign-on shows an error on the sign-in page", async ({ page }) => {

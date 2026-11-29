@@ -3,16 +3,16 @@
  * Responsibilities: Start enrolment (encrypted secret + otpauth URI), confirm it with a code and issue
  *                   one-time recovery codes, verify codes at sign-in with replay protection, and disable.
  * Public APIs: MfaService, MfaEnrollment, MfaStatus
- * Dependencies: otplib, node:crypto, ../db, ../secrets/secret-vault
+ * Dependencies: ./totp, ../db, ../secrets/secret-vault
  * Notes: Recovery codes are shown once and stored as SHA-256 hashes. IdP accounts use the IdP's own MFA.
  */
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { generateSecret, generateURI, verify } from "otplib";
+import { LockMode } from "@mikro-orm/core";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { User, UserMfa } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError } from "../errors/app-errors.js";
 import { SecretVault } from "../secrets/secret-vault.js";
+import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUri, sameHash, totpSecretContext, verifyTotpCode } from "./totp.js";
 
 export interface MfaEnrollment {
   readonly secret: string;
@@ -24,8 +24,6 @@ export interface MfaStatus {
   readonly pending: boolean;
   readonly recoveryCodesLeft: number;
 }
-
-const RECOVERY_CODE_COUNT = 8;
 
 @Injectable()
 export class MfaService {
@@ -56,10 +54,10 @@ export class MfaService {
     if (await this.isEnabled(userId)) {
       throw new ConflictError("MFA is already on. Turn it off first to enrol a new device.");
     }
-    const secret = generateSecret();
+    const secret = newTotpSecret();
     await em.nativeDelete(UserMfa, { user: userId });
-    await em.insert(UserMfa, { user: userId, secretCiphertext: this.vault.encrypt(secret, MfaService.context(userId)), confirmedAt: null, recoveryCodeHashes: [], lastUsedStep: null });
-    return { secret, otpauthUri: generateURI({ issuer: "Calomir", label: user.username, secret }) };
+    await em.insert(UserMfa, { user: userId, secretCiphertext: this.vault.encrypt(secret, totpSecretContext(userId)), confirmedAt: null, recoveryCodeHashes: [], lastUsedStep: null });
+    return { secret, otpauthUri: otpauthUri(user.username, secret) };
   }
 
   /** Confirms enrolment with a current code and returns the recovery codes (shown once). */
@@ -73,8 +71,8 @@ export class MfaService {
     if (step === undefined) {
       throw new InvalidInputError("That code isn't right. Check the time on your device and try again.");
     }
-    const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => MfaService.formatRecoveryCode(randomBytes(5).toString("hex")));
-    await em.nativeUpdate(UserMfa, { user: userId }, { confirmedAt: new Date(), lastUsedStep: step, recoveryCodeHashes: codes.map((value) => MfaService.hashRecoveryCode(value)) });
+    const { codes, hashes } = newRecoveryCodes();
+    await em.nativeUpdate(UserMfa, { user: userId }, { confirmedAt: new Date(), lastUsedStep: step, recoveryCodeHashes: hashes });
     return codes;
   }
 
@@ -91,13 +89,26 @@ export class MfaService {
       const updated = await em.nativeUpdate(UserMfa, { user: userId, $or: [{ lastUsedStep: null }, { lastUsedStep: { $lt: step } }] }, { lastUsedStep: step });
       return updated === 1;
     }
-    const hash = MfaService.hashRecoveryCode(code);
-    const remaining = mfa.recoveryCodeHashes.filter((stored) => !MfaService.sameHash(stored, hash));
-    if (remaining.length === mfa.recoveryCodeHashes.length) {
-      return false;
-    }
-    await em.nativeUpdate(UserMfa, { user: userId }, { recoveryCodeHashes: remaining });
-    return true;
+    return this.consumeRecoveryCode(userId, hashRecoveryCode(code));
+  }
+
+  /**
+   * Removes one recovery code under a row lock, so two sign-ins racing with the same code can't both
+   * succeed. Postgres and MariaDB lock the row (FOR UPDATE); SQLite runs transactions one at a time.
+   */
+  private async consumeRecoveryCode(userId: string, hash: string): Promise<boolean> {
+    return this.database.fork().transactional(async (em) => {
+      const locked = await em.findOne(UserMfa, { user: userId }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+      if (locked?.confirmedAt == null) {
+        return false;
+      }
+      const remaining = locked.recoveryCodeHashes.filter((stored) => !sameHash(stored, hash));
+      if (remaining.length === locked.recoveryCodeHashes.length) {
+        return false;
+      }
+      await em.nativeUpdate(UserMfa, { user: userId }, { recoveryCodeHashes: remaining });
+      return true;
+    });
   }
 
   public async disable(userId: string): Promise<void> {
@@ -105,33 +116,6 @@ export class MfaService {
   }
 
   private async verifyTotp(mfa: UserMfa, code: string): Promise<number | undefined> {
-    const token = code.replace(/\s/g, "");
-    if (!/^\d{6}$/.test(token)) {
-      return undefined;
-    }
-    const secret = this.vault.decrypt(mfa.secretCiphertext, MfaService.context(mfa.user));
-    const result = await verify({
-      secret,
-      token,
-      epochTolerance: 30,
-      ...(mfa.lastUsedStep == null ? {} : { afterTimeStep: mfa.lastUsedStep }),
-    });
-    return result.valid && "timeStep" in result ? result.timeStep : undefined;
-  }
-
-  private static context(userId: string): string {
-    return `user:${userId}:totp-secret`;
-  }
-
-  private static formatRecoveryCode(hex: string): string {
-    return `${hex.slice(0, 5)}-${hex.slice(5)}`;
-  }
-
-  private static hashRecoveryCode(code: string): string {
-    return createHash("sha256").update(code.trim().toLowerCase(), "utf8").digest("hex");
-  }
-
-  private static sameHash(a: string, b: string): boolean {
-    return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+    return verifyTotpCode(this.vault.decrypt(mfa.secretCiphertext, totpSecretContext(mfa.user)), code, mfa.lastUsedStep);
   }
 }

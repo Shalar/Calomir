@@ -3,12 +3,13 @@
  * Responsibilities: Show provider buttons and/or the local form from /api/auth/options, run the TOTP step when
  *                   the server asks for it, and show a sign-in error passed back as ?signin_error=<code>.
  * Public APIs: LoginForm
- * Dependencies: ../api/http, ./types
+ * Dependencies: ../ui/PasswordInput, ../api/http, ./types
  * Notes: The server decides which methods are allowed; this only shows what /api/auth/options returns.
  */
 import { useEffect, useState, type JSX } from "react";
 import { errorText, getJson, postJson } from "../api/http.js";
 import type { LoginResult, Me, SignInOptions } from "./types.js";
+import { PasswordInput } from "../ui/PasswordInput.js";
 
 const SIGNIN_ERRORS: Record<string, string> = {
   forbidden: "That sign-in method is turned off.",
@@ -66,13 +67,13 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
   });
 
   if (options === undefined) {
-    return <main className="center" aria-busy="true" />;
+    return <div className="center" aria-busy="true" />;
   }
   const alert = error === undefined ? null : <p className="error" role="alert">{error}</p>;
 
   if (challenge !== undefined) {
     return (
-      <main className="center">
+      <div className="center">
         <form className="card" onSubmit={(event) => { event.preventDefault(); void verify(); }}>
           <h1>Two-factor code</h1>
           <p className="muted">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
@@ -84,12 +85,12 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
             <button type="button" className="secondary" onClick={() => { setChallenge(undefined); setCode(""); }}>Back</button>
           </div>
         </form>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="center">
+    <div className="center">
       <div className="card">
         <h1>Sign in</h1>
         {options.providers.length === 0 ? null : (
@@ -107,12 +108,12 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
             <label htmlFor="username">Username</label>
             <input id="username" type="text" autoComplete="username" value={username} onChange={(event) => { setUsername(event.target.value); }} />
             <label htmlFor="password">Password</label>
-            <input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => { setPassword(event.target.value); }} />
+            <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
             {alert}
             <button type="submit" disabled={busy || username === "" || password === ""}>Sign in</button>
           </form>
         )}
       </div>
-    </main>
+    </div>
   );
 }

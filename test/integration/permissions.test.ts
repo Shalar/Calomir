@@ -107,15 +107,34 @@ describe(`permission graph on ${testDialect}`, () => {
     expect(explained.body).toEqual({ permission: "settings.manage", granted: false, paths: [] });
   });
 
-  it("applies grants to the guest group to signed-out visitors", async () => {
+  it("applies grants to the guest group to signed-out visitors only", async () => {
     const groups = (await admin.get("/api/admin/groups")).body as { id: string; key: string }[];
     const guest = groups.find((group) => group.key === "guest");
     expect(guest).toBeDefined();
     expect((await instance.agent().get("/api/admin/audit")).status).toBe(401);
     expect((await admin.put(`/api/admin/groups/${guest?.id ?? ""}/permissions/audit.read`).send({})).status).toBe(204);
     expect((await instance.agent().get("/api/admin/audit")).status).toBe(200);
+    // A signed-in user is not a guest, so Guest's grants don't reach them.
+    expect((await member.get("/api/admin/audit")).status).toBe(403);
     expect((await admin.delete(`/api/admin/groups/${guest?.id ?? ""}/permissions/audit.read`).send({})).status).toBe(204);
     expect((await instance.agent().get("/api/admin/audit")).status).toBe(401);
+  });
+
+  it("keeps Guest out of inheritance, memberships and IdP mappings", async () => {
+    const groups = (await admin.get("/api/admin/groups")).body as { id: string; key: string }[];
+    const guestId = groups.find((group) => group.key === "guest")?.id ?? "";
+    const other = await createGroup("guest-neighbour");
+    expect(await link(other, guestId)).toBe(409);
+    expect(await link(guestId, other)).toBe(409);
+    expect((await admin.put(`/api/admin/groups/${guestId}/members/${memberId}`).send({})).status).toBe(409);
+    const provider = await admin.post("/api/admin/oidc-providers").send({
+      slug: "guest-map", displayName: "Guest map", issuer: "https://idp.invalid", clientId: "x",
+      scopes: "openid", groupsClaim: "groups", usernameClaim: "preferred_username", enabled: false, allowInsecureHttp: false,
+    });
+    expect(provider.status, JSON.stringify(provider.body)).toBe(201);
+    const providerId = (provider.body as { id: string }).id;
+    const mapped = await admin.put(`/api/admin/oidc-providers/${providerId}/mappings`).send({ mappings: [{ externalGroup: "everyone", groupId: guestId }] });
+    expect(mapped.status).toBe(400);
   });
 
   it("refuses graph changes to users without groups.manage", async () => {

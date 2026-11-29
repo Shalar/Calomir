@@ -1,0 +1,83 @@
+/**
+ * Purpose: Settings → Groups: the permission graph, one group at a time.
+ * Responsibilities: Load the data, keep the selected group in the URL (?group=<id>, or ?check for the
+ *                   access check), and run every change through the API, then reload.
+ * Public APIs: GroupsPage
+ * Dependencies: react, react-router, ../../api/http, ../use-resource, ./*
+ * Notes: The server rejects cycles, unknown permissions and anything touching Guest; its message is shown.
+ *        Below Full administrator, choices that would hand out permissions the viewer lacks are disabled
+ *        or left out (the server refuses them anyway).
+ *        docs/permissions.md explains every permission and how groups combine.
+ */
+import { useCallback, type JSX } from "react";
+import { useSearchParams } from "react-router";
+import { deleteJson, patchJson, postJson, putJson } from "../../api/http.js";
+import type { PasswordPolicy } from "../../app/types.js";
+import { useResource } from "../use-resource.js";
+import { AccessCheck } from "./AccessCheck.js";
+import { carriedBy, loadGroupsData, viewerHolds } from "./group-data.js";
+import { GroupHeader } from "./GroupHeader.js";
+import { GroupInheritance } from "./GroupInheritance.js";
+import { GroupList } from "./GroupList.js";
+import { GroupMembers } from "./GroupMembers.js";
+import { GroupPermissions } from "./GroupPermissions.js";
+import { GroupPolicy } from "./GroupPolicy.js";
+
+/** `held`: the viewer's own permissions; below Full administrator they can only hand out (or revoke) these. */
+export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Element {
+  const resource = useResource(useCallback(loadGroupsData, []));
+  const [params, setParams] = useSearchParams();
+  const data = resource.data;
+  const checking = params.has("check");
+  const selected = data?.groups.find((group) => group.id === params.get("group")) ?? (checking ? undefined : data?.groups.find((group) => group.key !== "guest") ?? data?.groups[0]);
+  const select = (id: string): void => { setParams({ group: id }); };
+  const base = selected === undefined ? "" : `/api/admin/groups/${selected.id}`;
+
+  return (
+    <section className="page groups-page">
+      <h1>Groups</h1>
+      <p className="muted">Groups hold permissions and people. A group can inherit from other groups and then has their permissions too. Menu items are shown or hidden per group under Settings → Menu.</p>
+      {resource.error === undefined ? null : <p className="error" role="alert">{resource.error}</p>}
+      {data === undefined ? null : (
+        <div className="master-detail">
+          <GroupList data={data} selectedId={checking ? undefined : selected?.id} onSelect={select}
+            onCreate={async (key, name) => {
+              let created: string | undefined;
+              const ok = await resource.act(async () => { created = (await postJson<{ id: string }>("/api/admin/groups", { key, name })).id; });
+              if (ok && created !== undefined) {
+                select(created);
+              }
+              return ok;
+            }}
+            onCheckAccess={data.users === undefined ? undefined : (): void => { setParams({ check: "" }); }} />
+          <div className="detail">
+            {checking ? <AccessCheck data={data} /> : selected === undefined ? null : (
+              <>
+                <GroupHeader group={selected} canDelete={viewerHolds(props.held, carriedBy(data, selected.id))}
+                  onRename={async (name, description) => resource.act(() => patchJson(base, { name, ...(description === "" ? {} : { description }) }))}
+                  onDelete={() => { void resource.act(() => deleteJson(base)).then((ok) => { if (ok) { setParams({}); } }); }} />
+                <GroupPermissions data={data} group={selected} held={props.held}
+                  onToggle={(permission, grant) => { void resource.act(() => (grant ? putJson(`${base}/permissions/${permission}`, {}) : deleteJson(`${base}/permissions/${permission}`))); }} />
+                {selected.key === "guest" ? null : (
+                  <>
+                    <GroupInheritance data={data} group={selected} held={props.held} onSelect={select}
+                      onAddParent={(parent) => { void resource.act(() => putJson(`${base}/parents/${parent}`, {})); }}
+                      onRemoveParent={(parent) => { void resource.act(() => deleteJson(`${base}/parents/${parent}`)); }} />
+                    <GroupMembers data={data} group={selected} canAdd={viewerHolds(props.held, carriedBy(data, selected.id))}
+                      onAdd={(userId) => { void resource.act(() => putJson(`${base}/members/${userId}`, {})); }}
+                      onRemove={(userId) => { void resource.act(() => deleteJson(`${base}/members/${userId}`)); }} />
+                    {data.policies === undefined || data.defaultPolicy === undefined ? null : (
+                      <GroupPolicy group={selected} policy={data.policies.get(selected.id)} defaultPolicy={data.defaultPolicy}
+                        onSave={async (policy: PasswordPolicy) => resource.act(() => putJson(`/api/admin/password-policy/groups/${selected.id}`, policy))}
+                        onRemove={() => { void resource.act(() => deleteJson(`/api/admin/password-policy/groups/${selected.id}`)); }} />
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
