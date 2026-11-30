@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** MVP stage 4: everything from stages 1 to 3 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image, and the real-time navigation menu with drag-and-drop editing, per-group visibility, live updates and apps opened in frames), plus themes and branding: each user picks a theme and light, dark or follow-the-device mode, rendered by the server before first paint; administrators set the instance name, logo and defaults and install checked, contrast-enforced themes.
+**Status:** MVP stage 5: everything from stages 1 to 4 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image, the real-time menu, themes and branding, the Account screen and preliminary translations), plus widgets on Home: sandboxed, untrusted widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only guests, and the built-in Sonarr/Radarr calendar.
 
 ## Run with Docker
 
@@ -72,6 +72,7 @@ See [docs/permissions.md](docs/permissions.md) for every permission you can gran
 - [docs/icons.md](docs/icons.md): the icon strings you can use for menu entries (`mdi-`, `si-`, `hl-`, `sh-`, `fa-`, emoji, `favicon`, `generative`), where icons are fetched from, and their licences.
 - [docs/themes.md](docs/themes.md): choosing your theme, branding and defaults, installing themes safely, and writing a theme (with every token). An example theme is in [examples/themes](examples/themes).
 - [docs/translations.md](docs/translations.md): choosing your language (English and German so far, preliminary) and adding a language.
+- [docs/widgets.md](docs/widgets.md): widgets on Home, secrets, who sees what, the security model, and writing a widget package.
 
 ## Menu
 

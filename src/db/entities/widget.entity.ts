@@ -1,0 +1,30 @@
+/**
+ * Purpose: MikroORM entity for one widget on the Home board.
+ * Responsibilities: Define calomir_widget: its type (manifest id), title, enabled flag, fractional position,
+ *                   settings (validated against the manifest) and an optimistic-concurrency version.
+ * Public APIs: Widget, WidgetSchema
+ * Dependencies: @mikro-orm/core defineEntity
+ * Notes: `position` is a fractional-index key sorted in code (as for menu items). Settings never hold secrets;
+ *        service connections are referenced by id.
+ */
+import { randomUUID } from "node:crypto";
+import { defineEntity, p } from "@mikro-orm/core";
+
+export const WidgetSchema = defineEntity({
+  name: "Widget",
+  tableName: "calomir_widget",
+  properties: {
+    id: p.uuid().primary().onCreate(() => randomUUID()),
+    type: p.string().length(64).index(),
+    title: p.string().length(128),
+    enabled: p.boolean().default(true),
+    position: p.string().length(255),
+    settings: p.json<unknown>(),
+    version: p.integer().default(1),
+    createdAt: p.datetime().onCreate(() => new Date()),
+    updatedAt: p.datetime().onCreate(() => new Date()),
+  },
+});
+
+export class Widget extends WidgetSchema.class {}
+WidgetSchema.setClass(Widget);

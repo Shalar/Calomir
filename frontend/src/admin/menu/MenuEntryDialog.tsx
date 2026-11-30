@@ -8,7 +8,7 @@
  *        accident. Denied groups win over allowed ones. The dialog only collects input; MenuEditor saves.
  */
 import { useState, type JSX } from "react";
-import type { AdminMenuEntry, FrameStatus, GroupSummary, MenuOpenMode } from "../../app/types.js";
+import type { AdminMenuEntry, FrameStatus, GroupName, MenuOpenMode } from "../../app/types.js";
 import { GroupPicker } from "./GroupPicker.js";
 import { IconField } from "./IconField.js";
 
@@ -27,7 +27,7 @@ export interface EntryDraft {
   readonly frameStatus: FrameStatus | null;
 }
 
-export function draftFor(entry: AdminMenuEntry | undefined, kind: "folder" | "item", groups: readonly GroupSummary[]): EntryDraft {
+export function draftFor(entry: AdminMenuEntry | undefined, kind: "folder" | "item", groups: readonly GroupName[]): EntryDraft {
   if (entry !== undefined) {
     return { id: entry.id, kind: entry.kind, version: entry.version, label: entry.label, icon: entry.icon ?? "", url: entry.url ?? "", openMode: entry.openMode, parentId: entry.parentId, enabled: entry.enabled, allowGroups: entry.allowGroups, denyGroups: entry.denyGroups, frameStatus: entry.frameStatus };
   }
@@ -43,7 +43,7 @@ const FRAME_TEXT: Record<FrameStatus, string> = {
 
 interface DialogProps {
   readonly initial: EntryDraft;
-  readonly groups: readonly GroupSummary[];
+  readonly groups: readonly GroupName[];
   readonly folders: readonly AdminMenuEntry[];
   readonly error: string | undefined;
   readonly onSave: (draft: EntryDraft) => void;

@@ -1,0 +1,55 @@
+/**
+ * Purpose: Reads widgets with their group rules.
+ * Responsibilities: Load every widget (sorted by position) or one widget, each with its allowed and denied groups.
+ * Public APIs: WidgetStore, WidgetRecord
+ * Dependencies: @nestjs/common, ../../db
+ * Notes: Positions are fractional-index keys, compared by code unit in code (never ORDER BY), as for the menu.
+ */
+import { Inject, Injectable } from "@nestjs/common";
+import { DatabaseHandle, type Em } from "../../db/database-handle.js";
+import { Widget, WidgetGroup } from "../../db/entities/index.js";
+import { NotFoundError } from "../../errors/app-errors.js";
+
+export interface WidgetRecord {
+  readonly id: string;
+  readonly type: string;
+  readonly title: string;
+  readonly enabled: boolean;
+  readonly position: string;
+  readonly settings: unknown;
+  readonly version: number;
+  /** Groups that may see the widget (read only, or more if also in writeGroups). */
+  readonly allowGroups: readonly string[];
+  /** Allowed groups that may also use its actions that change data. Never Guest. */
+  readonly writeGroups: readonly string[];
+}
+
+@Injectable()
+export class WidgetStore {
+  public constructor(@Inject(DatabaseHandle) private readonly database: DatabaseHandle) {}
+
+  /** Pass `em` to read inside a transaction. */
+  public async all(em: Em = this.database.fork()): Promise<WidgetRecord[]> {
+    const [widgets, rules] = await Promise.all([em.find(Widget, {}), em.find(WidgetGroup, {})]);
+    return widgets
+      .map((widget) => WidgetStore.record(widget, rules.filter((rule) => rule.widget === widget.id)))
+      .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+  }
+
+  public async get(id: string, em: Em = this.database.fork()): Promise<WidgetRecord> {
+    const widget = await em.findOne(Widget, { id });
+    if (widget === null) {
+      throw new NotFoundError("Widget not found.");
+    }
+    return WidgetStore.record(widget, await em.find(WidgetGroup, { widget: id }));
+  }
+
+  private static record(widget: Widget, rules: readonly WidgetGroup[]): WidgetRecord {
+    return {
+      id: widget.id, type: widget.type, title: widget.title, enabled: widget.enabled, position: widget.position,
+      settings: widget.settings, version: widget.version,
+      allowGroups: rules.map((rule) => rule.group),
+      writeGroups: rules.filter((rule) => rule.rule === "write").map((rule) => rule.group),
+    };
+  }
+}

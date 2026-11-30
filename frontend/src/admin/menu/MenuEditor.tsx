@@ -15,7 +15,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, type SortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
-import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupSummary } from "../../app/types.js";
+import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName } from "../../app/types.js";
 import { containerOf, layoutOf, moveEntry, placementOf, samePlacement, TOP, type Layout } from "./menu-layout.js";
 import { draftFor, MenuEntryDialog, type EntryDraft } from "./MenuEntryDialog.js";
 import { EntryRow, FolderBlock, type DropHint, type RowActions } from "./MenuTreeRows.js";
@@ -38,7 +38,7 @@ function staleTree(caught: unknown): AdminMenu | undefined {
 
 export function MenuEditor(): JSX.Element {
   const [tree, setTree] = useState<AdminMenu | undefined>(undefined);
-  const [groups, setGroups] = useState<GroupSummary[]>([]);
+  const [groups, setGroups] = useState<GroupName[]>([]);
   const [layout, setLayout] = useState<Layout>({ containers: { [TOP]: [] } });
   const [message, setMessage] = useState<{ readonly text: string; readonly error: boolean } | undefined>(undefined);
   const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly error: string | undefined } | undefined>(undefined);
@@ -55,7 +55,7 @@ export function MenuEditor(): JSX.Element {
   }, [show]);
   useEffect(() => {
     void reload();
-    getJson<GroupSummary[]>("/api/admin/groups").then(setGroups, () => { setGroups([]); });
+    getJson<GroupName[]>("/api/admin/menu/groups").then(setGroups, () => { setGroups([]); });
   }, [reload]);
 
   const byId = useMemo(() => {

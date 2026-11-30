@@ -11,6 +11,7 @@ import { ExpressAdapter, type NestExpressApplication } from "@nestjs/platform-ex
 import type { DynamicModule, LoggerService, LogLevel } from "@nestjs/common";
 import express, { type Express, type Request } from "express";
 import type { PageContext } from "../http/page-renderer.js";
+import { PACKAGE_UPLOAD_PATH } from "../widgets/host/widget-schemas.js";
 
 export interface MountedApp {
   readonly handler: Express;
@@ -34,6 +35,9 @@ export class NestAppFactory {
     const instance = express();
     instance.set("trust proxy", this.trustProxy.length > 0 ? [...this.trustProxy] : false);
     instance.disable("x-powered-by");
+    // Widget package uploads (a zip as base64 in JSON) need more than the usual limit; this parser runs first for
+    // that path only, and the general one below then skips the already-parsed body.
+    instance.use(PACKAGE_UPLOAD_PATH, express.json({ limit: "4mb" }));
     const app = await NestFactory.create<NestExpressApplication>(module, new ExpressAdapter(instance), {
       logger: this.logger,
       bodyParser: false,

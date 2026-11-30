@@ -1,0 +1,250 @@
+/**
+ * Purpose: Browser tests of widgets: setting one up, per-group data, the sandbox, a broken widget, and guests.
+ * Responsibilities: An admin approves the built-in calendar and configures it in Settings → Widgets (service, secret,
+ *                   test, groups, tag rules); two users see different releases; the widget's frame has no cookies, no
+ *                   network and no access to the page; a widget that never starts shows a fallback while the calendar
+ *                   still works; a guest allowed a widget gets a Home page with Sign in in the header.
+ * Dependencies: @playwright/test, ./server-process, ../support/fake-arr, ../support/widget-packages
+ * Notes: Uses the built calendar (dist/widgets) and an in-process fake Sonarr with releases around today.
+ */
+import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Frame, type Locator, type Page } from "@playwright/test";
+import { FakeArr } from "../support/fake-arr.js";
+import { packageBase64, writerManifest } from "../support/widget-packages.js";
+import { ServerProcess } from "./server-process.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+const KID = { username: "kid", password: "staple kettle orbit" };
+const GROWN = { username: "grown", password: "velvet kettle orbit" };
+const DAY_MS = 24 * 60 * 60 * 1000;
+let server: ServerProcess;
+let sonarr: FakeArr;
+let admin: APIRequestContext;
+const ids: Record<string, string> = {};
+
+test.describe.configure({ mode: "serial" });
+
+const soon = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().replace(/\.\d+Z$/, "Z");
+const episode = (id: number, series: string, tags: number[], days: number): Record<string, unknown> => ({
+  id, seasonNumber: 1, episodeNumber: id, title: `${series} episode`, airDateUtc: soon(days), hasFile: false, series: { title: series, tags },
+});
+
+async function signIn(browser: Browser, user: { username: string; password: string }, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Page> {
+  const page = await (await browser.newContext(options)).newPage();
+  await page.goto(`${server.baseUrl}/signin`);
+  await page.getByLabel("Username").fill(user.username);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: user.username, exact: true })).toBeVisible();
+  return page;
+}
+
+/** The frame running the calendar's UI. */
+async function calendarFrame(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().some((frame) => frame.url().includes("/api/widget-ui/calendar/"))).toBe(true);
+  const frame = page.frames().find((candidate) => candidate.url().includes("/api/widget-ui/calendar/"));
+  if (frame === undefined) {
+    throw new Error("calendar frame missing");
+  }
+  return frame;
+}
+
+test.beforeAll(async () => {
+  sonarr = await FakeArr.start({ kind: "sonarr", apiKey: "e2e-sonarr-key", tags: [{ id: 1, label: "family" }, { id: 2, label: "grown-ups" }], items: [
+    episode(1, "Family Show", [1], 1), episode(2, "Grown Show", [2], 2),
+    { ...episode(3, "Old Family Show", [1], -1), hasFile: true, monitored: true }, { ...episode(4, "Lost Family Show", [1], -2), monitored: true },
+  ] });
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  for (const [key, name] of [["family", "Family"], ["grown", "Grown-ups"]] as const) {
+    ids[key] = ((await (await admin.post("/api/admin/groups", { data: { key, name } })).json()) as { id: string }).id;
+  }
+  ids["teens"] = ((await (await admin.post("/api/admin/groups", { data: { key: "teens", name: "Teens" } })).json()) as { id: string }).id;
+  expect((await admin.put(`/api/admin/groups/${ids["teens"] ?? ""}/parents/${ids["family"] ?? ""}`, { data: {} })).status()).toBe(204);
+  for (const [user, group] of [[KID, "family"], [GROWN, "grown"]] as const) {
+    const created = (await (await admin.post("/api/admin/users", { data: user })).json()) as { id: string };
+    expect((await admin.put(`/api/admin/groups/${ids[group] ?? ""}/members/${created.id}`, { data: {} })).status()).toBe(204);
+  }
+  const secret = await admin.post("/api/admin/secrets", { data: { name: "Sonarr key", value: "e2e-sonarr-key", allowedOrigins: [sonarr.url] } });
+  expect(secret.status()).toBe(201);
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+  await sonarr.stop();
+});
+
+test("an admin approves the calendar and sets it up in Settings → Widgets", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets`);
+  const packages = page.getByRole("region", { name: "Widget packages" }).or(page.locator('[aria-label="Widget packages"]'));
+  await packages.getByRole("row", { name: /Calendar/ }).getByRole("button", { name: "Review…" }).click();
+  await expect(page.getByText("GET /api/v3/calendar")).toHaveCount(2);
+  await page.getByRole("button", { name: "Approve and enable" }).click();
+  await expect(page.getByText("Enabled Calendar 1.1.0.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  const editor = page.getByRole("dialog", { name: "Add a widget" });
+  await editor.getByRole("button", { name: "Add a service" }).click();
+  await editor.getByLabel("Name").fill("Sonarr");
+  await editor.getByLabel("Address").fill(sonarr.url);
+  await editor.getByLabel("Secret").selectOption({ label: "Sonarr key" });
+  await editor.getByRole("button", { name: "Test" }).click();
+  await expect(editor.getByText("It works.")).toBeVisible();
+  // Opening on the list keeps the checks below independent of where today falls in the month grid.
+  await editor.getByLabel("Opens on (month, week, day or list)").selectOption("list");
+  await expect(editor.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
+  await editor.getByRole("tab", { name: "Access" }).click();
+  await editor.getByLabel("Family sees it").check();
+  await editor.getByLabel("Grown-ups sees it").check();
+  await expect(editor.getByLabel("Family can change data")).toHaveCount(0);
+  await editor.getByRole("tab", { name: "Data filters" }).click();
+  await expect(editor.getByText("Save the widget first")).toBeVisible();
+  // Switching tabs keeps what was typed.
+  await editor.getByRole("tab", { name: "Setup" }).click();
+  await expect(editor.getByLabel("Address")).toHaveValue(sonarr.url);
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("listitem", { name: "Widget Calendar" })).toBeVisible();
+
+  // The new widget reopens as a dialog with each service as a filter: add groups and tick the tags they see.
+  const edit = page.getByRole("dialog", { name: "Edit Calendar" });
+  await expect(edit.getByRole("tab", { name: "Data filters" })).toHaveAttribute("aria-selected", "true");
+  await expect(edit.getByText("No group sees anything from Sonarr yet.")).toBeVisible();
+  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Family" });
+  await edit.getByLabel("Family sees family (Sonarr)").check();
+  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Grown-ups" });
+  await edit.getByLabel("Grown-ups sees grown-ups (Sonarr)").check();
+  // Teens already sees the widget through Family, so adding it doesn't tick it directly.
+  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Teens" });
+  await expect(edit.getByLabel("Teens sees family (Sonarr)")).toBeVisible();
+  await edit.getByRole("tab", { name: "Access" }).click();
+  await expect(edit.getByLabel("Teens sees it")).not.toBeChecked();
+  await edit.getByRole("tab", { name: "Data filters" }).click();
+  await edit.getByRole("button", { name: "Remove Teens from Sonarr" }).click();
+  await expect(edit.getByLabel("Teens sees family (Sonarr)")).toHaveCount(0);
+  // Adding a group that can't see the widget yet lets it see it.
+  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Guest" });
+  await edit.getByRole("button", { name: "Remove Guest from Sonarr" }).click();
+  await edit.getByRole("tab", { name: "Access" }).click();
+  await expect(edit.getByLabel("Guest sees it")).toBeChecked();
+  await edit.getByLabel("Guest sees it").uncheck();
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved\.$/ })).toBeVisible();
+});
+
+test("each group sees only its releases, inside a sandboxed frame", async ({ browser }) => {
+  const kid = await signIn(browser, KID);
+  const frame = await calendarFrame(kid);
+  await expect(frame.getByText("Family Show", { exact: true })).toBeVisible();
+  await expect(frame.getByText("Grown Show", { exact: true })).toHaveCount(0);
+  await expect(kid.locator("iframe.widget-frame")).toHaveAttribute("sandbox", "allow-scripts");
+
+  // The widget's code can't use the viewer's session, reach the network, or touch the page around it.
+  expect(await frame.evaluate(() => { try { return `cookies: ${document.cookie}`; } catch { return "blocked"; } })).toBe("blocked");
+  expect(await frame.evaluate(async () => { try { await fetch("/api/me"); return "fetched"; } catch { return "blocked"; } })).toBe("blocked");
+  expect(await frame.evaluate(() => { try { return window.parent.document.title; } catch { return "blocked"; } })).toBe("blocked");
+  expect(await frame.evaluate(() => window.origin)).toBe("null");
+
+  const grown = await signIn(browser, GROWN);
+  const grownFrame = await calendarFrame(grown);
+  await expect(grownFrame.getByText("Grown Show", { exact: true })).toBeVisible();
+  await expect(grownFrame.getByText("Family Show", { exact: true })).toHaveCount(0);
+});
+
+test("a widget that never starts shows a fallback; the others keep working", async ({ browser }) => {
+  const broken = {
+    sdk: 1, id: "broken", version: "1.0.0", title: "Broken", description: "Never says ready.", services: {}, settings: [], actions: [], ui: { entry: "index.html" },
+  };
+  const upload = await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(broken, { "ui/index.html": "<!doctype html><script type=\"module\" src=\"app.js\"></script>", "ui/app.js": "throw new Error('broken on purpose');" }) } });
+  expect(upload.status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/broken", { data: { enabled: true } })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widgets", { data: { type: "broken", title: "Broken", settings: {}, allowGroups: [ids["family"]] } })).status()).toBe(201);
+
+  const kid = await signIn(browser, KID);
+  await expect(kid.getByRole("region", { name: "Broken" }).getByText("This widget didn't start.")).toBeVisible({ timeout: 15_000 });
+  await expect((await calendarFrame(kid)).getByText("Family Show", { exact: true })).toBeVisible();
+});
+
+test("a guest allowed a widget gets a Home page, and can still sign in", async ({ browser }) => {
+  const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
+  const widgets = (await (await admin.get("/api/admin/widgets")).json()) as { id: string; title: string; version: number }[];
+  const calendar = widgets.find((widget) => widget.title === "Calendar");
+  expect((await admin.put(`/api/admin/widgets/${calendar?.id ?? ""}`, { data: { version: calendar?.version, allowGroups: [ids["family"], ids["grown"], groups.find((group) => group.key === "guest")?.id] } })).status()).toBe(204);
+
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(server.baseUrl);
+  await expect(page.getByRole("region", { name: "Calendar" })).toBeVisible();
+  await expect(page.getByLabel("Username")).toHaveCount(0);
+  await expect(page.locator(".headerbar-title")).toHaveText("Home");
+  await page.getByRole("button", { name: "Guest" }).click();
+  await page.getByRole("menuitem", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByLabel("Username")).toBeVisible();
+});
+
+test("widgets that can change data get a write column; visitors can't be given it", async ({ browser }) => {
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(writerManifest()) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/writer", { data: { enabled: true } })).status()).toBe(204);
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets`);
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  const editor = page.getByRole("dialog", { name: "Add a widget" });
+  await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Writer" });
+  await editor.getByRole("tab", { name: "Access" }).click();
+  await expect(editor.getByLabel("Guest can change data")).toBeDisabled();
+  await editor.getByLabel("Family can change data").check();
+  await expect(editor.getByLabel("Family sees it")).toBeChecked();
+  await editor.getByLabel("Family sees it").uncheck();
+  await expect(editor.getByLabel("Family can change data")).not.toBeChecked();
+});
+
+test("the calendar has month, week, day and list views, coloured by status", async ({ browser }) => {
+  const kid = await signIn(browser, KID, { viewport: { width: 1280, height: 1000 } });
+  const frame = await calendarFrame(kid);
+  const entry = (title: string): Locator => frame.locator(".entry, .agenda-row", { has: frame.getByText(title, { exact: true }) });
+  await expect(frame.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  // The list is an agenda: one row per release, its status spelled out.
+  await expect(entry("Family Show")).toHaveClass(/\bagenda-row\b.*\bupcoming\b/);
+  await expect(entry("Family Show")).toContainText("Not out yet");
+  await expect(frame.getByRole("list", { name: "Colours" })).toContainText("Missing");
+  // The week before: one episode downloaded, one missing.
+  await frame.getByRole("button", { name: "Previous" }).click();
+  await expect(entry("Old Family Show")).toHaveClass(/\bdownloaded\b/);
+  await expect(entry("Lost Family Show")).toHaveClass(/\bmissing\b/);
+  await frame.getByRole("button", { name: "Today" }).click();
+  for (const [view, layout] of [["Month", ".month"], ["Week", ".week"], ["Day", ".single-day"], ["List", ".agenda"], ["Week", ".week"]] as const) {
+    await frame.getByRole("button", { name: view, exact: true }).click();
+    await expect(frame.getByRole("button", { name: view, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(frame.locator(layout)).toBeVisible();
+  }
+  await expect(frame.getByRole("heading", { level: 2 })).toContainText(String(new Date().getFullYear()));
+  await frame.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(frame.getByRole("grid")).toBeVisible();
+  await expect(frame.getByRole("columnheader")).toHaveCount(7);
+  // The frame follows the content both ways: a day is shorter than a month.
+  const frameHeight = async (): Promise<number> => (await kid.getByRole("region", { name: "Calendar" }).locator("iframe").boundingBox())?.height ?? 0;
+  await expect.poll(frameHeight).toBeGreaterThan(400);
+  const monthHeight = await frameHeight();
+  await frame.getByRole("button", { name: "Day", exact: true }).click();
+  await expect.poll(frameHeight).toBeLessThan(monthHeight - 100);
+});
+
+test("the board fits a phone screen", async ({ browser }) => {
+  const page = await signIn(browser, KID, { ...devices["Pixel 7"] });
+  const frame = await calendarFrame(page);
+  await expect(frame.getByText("Family Show", { exact: true })).toBeVisible();
+  // On a narrow widget the month shows coloured dots; tapping a day opens it.
+  await frame.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(frame.locator(".cell .entries").first()).toBeHidden();
+  const today = new Date();
+  await frame.locator(".cell.today .date").click();
+  await expect(frame.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(frame.getByRole("heading", { level: 2 })).toContainText(String(today.getDate()));
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".canvas-page")].every((element) => element.scrollWidth <= element.clientWidth + 1))).toBe(true);
+});

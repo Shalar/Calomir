@@ -18,6 +18,8 @@ import type { FrameStatus } from "../../src/db/entities/menu-item.entity.js";
 import type { FrameProbe } from "../../src/menu/frame-probe.js";
 import type { OidcClientFactory } from "../../src/auth/oidc/oidc-client.js";
 import type { InstanceConfig } from "../../src/config/config-schema.js";
+import { inspect } from "node:util";
+import type { LoggerService } from "@nestjs/common";
 import { DataPaths } from "../../src/config/data-paths.js";
 import type { RuntimeSettings } from "../../src/config/runtime-settings.js";
 import { DEFAULT_SESSION_LIFETIME, type SessionLifetime } from "../../src/config/session-lifetime.js";
@@ -42,6 +44,10 @@ export interface TestInstanceOptions {
   readonly sessionLifetime?: SessionLifetime;
   /** A directory with an index.html, to test the rendered page (no frontend is served otherwise). */
   readonly webRoot?: string;
+  /** Built-in widget packages to load (none by default). */
+  readonly widgetsDir?: string;
+  /** Receives every server log line (the key-leak test greps them). */
+  readonly logger?: LoggerService;
 }
 
 export class TestInstance {
@@ -61,6 +67,7 @@ export class TestInstance {
       dataDir,
       databaseUrl: options.environmentDatabaseUrl,
       webRoot: options.webRoot ?? join(dataDir, "no-web"),
+      widgetsDir: options.widgetsDir,
       migrationsDir: "migrations",
       sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
     };
@@ -71,7 +78,7 @@ export class TestInstance {
     }
     const server = await new Boot({
       settings,
-      nestLogger: process.env["CALOMIR_TEST_LOG"] === "1" ? ["warn", "error"] : false,
+      nestLogger: options.logger ?? (process.env["CALOMIR_TEST_LOG"] === "1" ? ["warn", "error"] : false),
       setupToken: SetupToken.fromValue(TEST_SETUP_TOKEN),
       ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
       frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
@@ -104,5 +111,20 @@ export class TestInstance {
     if (this.ownsDataDir && !keepData) {
       rmSync(this.dataDir, { recursive: true, force: true });
     }
+  }
+}
+
+/** A Nest logger that keeps every line, for tests that check what reaches the logs. */
+export class CapturingLogger implements LoggerService {
+  public readonly lines: string[] = [];
+
+  public log(message: unknown, ...rest: unknown[]): void { this.keep(message, rest); }
+  public error(message: unknown, ...rest: unknown[]): void { this.keep(message, rest); }
+  public warn(message: unknown, ...rest: unknown[]): void { this.keep(message, rest); }
+  public debug(message: unknown, ...rest: unknown[]): void { this.keep(message, rest); }
+  public verbose(message: unknown, ...rest: unknown[]): void { this.keep(message, rest); }
+
+  private keep(message: unknown, rest: readonly unknown[]): void {
+    this.lines.push([message, ...rest].map((part) => (typeof part === "string" ? part : inspect(part, { depth: 6 }))).join(" "));
   }
 }

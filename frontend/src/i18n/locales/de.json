@@ -29,6 +29,12 @@
     "welcome": "Willkommen, {{name}}",
     "hint": "Öffne eine App aus dem Menü. Geöffnete Apps bleiben offen, bis du sie schließt."
   },
+  "widgets": {
+    "board": "Widgets",
+    "none": "Hier gibt es noch keine Widgets.",
+    "didntStart": "Dieses Widget ist nicht gestartet.",
+    "tryAgain": "Erneut versuchen"
+  },
   "notices": {
     "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer dieses Dashboard aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
     "recoverySession": "Du bist mit einem Wiederherstellungslink angemeldet. Diese kurze Sitzung wird nicht verlängert; korrigiere die Anmeldeeinstellungen und melde dich dann ab.",

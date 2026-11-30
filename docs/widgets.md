@@ -1,0 +1,158 @@
+# Widgets
+
+Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr and movie releases from Radarr). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
+
+Widgets are treated as **untrusted code**, even the ones you install yourself. They never see API keys, can't reach the network or your session, and can't widen what Calomir lets them see.
+
+## How it fits together
+
+| Part | Who manages it | Where |
+|---|---|---|
+| **Secrets** (API keys) | `secrets.manage` | Settings → Secrets |
+| **Widget packages** (the widgets' code) | `widgets.manage` | Settings → Widgets → Widget packages |
+| **Widgets on Home** (instances: settings, services, groups, data rules) | `widgets.manage` | Settings → Widgets → On Home |
+
+### Secrets
+A secret is a named value, such as "Anime Sonarr key", with a list of **addresses it may be sent to** (`http://sonarr.lan:8989`).
+
+- **Write-only:** values are encrypted at rest and never shown again, not even to administrators, and not through the API. They never appear in logs or the audit log.
+- **Origin-bound:** Calomir sends a secret only in requests to one of its listed addresses. Someone who can configure widgets can point a widget at a secret by name, but can't send that secret anywhere else.
+- **Changing:** typing a new value replaces the old one; leaving the field empty keeps it. A secret that a widget uses can't be deleted.
+
+### Widget packages
+A package is a widget's code: a `manifest.json` that declares everything the widget may do, plus its user interface.
+
+- **Built in:** the Calendar ships with Calomir.
+- **Uploading:** others are uploaded as a `.zip` of at most 2 MB. Calomir checks the package before storing it and records its SHA-256 hash.
+- **Disabled until approved:** an uploaded package is disabled until an administrator opens **Review…**, which shows every service it talks to, every call it can make (method, path, read or write, the fields it keeps), and whether those calls are filtered per group. **Approve and enable** then approves exactly that version.
+- **Updates:** uploading a new version keeps the package enabled, but its widgets stop working until the new version is approved.
+- **Removing:** built-in packages can be disabled but not removed. Others can be removed once no widget uses them.
+
+### Widgets on Home
+Each widget on Home has:
+The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
+- **Title and order.** Use the arrows in Settings → Widgets to reorder.
+- **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, its address and the secret to use. **Test** checks the address and secret and shows only whether it worked.
+- **Access:** a table of groups.
+  - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
+  - Seeing a widget means **read-only** access. For a widget whose package has actions that change data (marked `write`, such as submitting a request), the table has a second column, **Can change data**, for the groups that may also use those. Guest can never be given it.
+- **Data filters:** the widget's data rules, in the same dialog. Each service is a **filter**: add groups to it with **Add a group…**, then tick the tags each group sees (**No tag** for untagged releases). **Remove** takes a group out of that filter.
+  - A release is shown to a viewer only if one of its tags is ticked for one of their groups. A group that isn't in a service's filter sees nothing from that service.
+  - Adding a group to a filter also lets it see the widget (it's ticked under *Sees it*, unless it already sees the widget by inheriting from a ticked group).
+  - For example, to show an anime Sonarr only to an "Anime" group: in the *Anime Sonarr* filter, add **Anime** and tick **anime** (or **No tag**, if that Sonarr doesn't use tags). Other groups aren't in that filter, so they see none of its releases.
+  - The tags come from the services themselves, so a new widget lists them right after its first save; the dialog reopens for this. A new calendar shows no releases until something is ticked.
+  - Calomir stores each rule by the tag's **id**, never its name, and asks the services for their tags each time the dialog opens (Calomir's server keeps the answer for a minute). A renamed tag keeps its rules; a new tag is a new column that no group sees until it's ticked.
+  - **Saving drops rules for tags a service no longer has** (and for services removed from the widget), so deleted tags don't linger. This only happens for a service that just listed its tags: if a service doesn't answer, its filter shows the error, and its rules are kept exactly as they were, so a service that is briefly down loses nothing when you save changes to another one.
+
+### Visitors (Guest)
+- **Visibility:** a widget with **Guest** ticked is shown to signed-out visitors, who then get a Home page. Sign in moves to the account menu.
+- **Read only:** visitors can only look. They can page through a calendar, but anything that would change data in a service (a manifest action marked `write`) is refused for them, even if an admin tries to grant it. Widgets are told `readonly: true` so they hide such controls; signed-in users in groups without write access get the same.
+
+## Security model
+
+1. **The widget runs in a sandbox.** Its interface loads in an `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, from `/api/widget-ui/…`, which is served with a CSP that also sandboxes it if it's opened directly:
+   - The widget has an opaque origin, so it has **no cookies** and **no access to Calomir's page or API**.
+   - It has **no network access** at all (`connect-src 'none'`).
+2. **Data only through Calomir.** The widget asks the page for one of its **declared actions** by name. Calomir then does, in order:
+   1. checks that the package is enabled and approved, that the viewer may see the widget, and, for a `write` action, that the viewer isn't a guest and is in one of the widget's groups allowed to change data;
+   2. checks the action and its parameters against the manifest;
+   3. takes the viewer's groups from their session;
+   4. takes the secret, only for an address it allows;
+   5. calls the service (no redirects, 10-second timeout, 5 MB limit);
+   6. keeps only the declared response fields;
+   7. applies the data rules for this viewer.
+
+   Responses are shared from a short server-side cache, and the viewer's rules are applied on every read.
+3. **Nothing secret reaches the browser.** The widget gets its title, plain settings (numbers, text, choices), its services as names only (no addresses, no secret ids), the language, the theme colours, and the filtered data.
+
+What this doesn't stop: a widget can show, or send elsewhere by navigating its frame, data the viewer is allowed to see. Install only widgets you'd trust with that.
+
+## Writing a widget
+
+A package is a zip containing:
+
+```
+manifest.json
+ui/index.html      (the manifest's ui.entry)
+ui/…               (js, css, json, svg, png, woff2 only; plain file names)
+```
+
+### manifest.json
+```json
+{
+  "sdk": 1,
+  "id": "calendar",
+  "version": "1.0.0",
+  "title": "Calendar",
+  "description": "Upcoming episodes and movie releases.",
+  "services": {
+    "sonarr": { "label": "Sonarr", "secretHeader": "X-Api-Key", "testPath": "/api/v3/system/status" }
+  },
+  "settings": [
+    { "type": "services", "key": "services", "label": "Sonarr", "kinds": ["sonarr"], "min": 1, "max": 10 },
+    { "type": "number", "key": "days", "label": "Days shown", "min": 1, "max": 31, "default": 7 }
+  ],
+  "actions": [
+    {
+      "name": "episodes", "service": "sonarr", "access": "read", "method": "GET", "path": "/api/v3/calendar",
+      "query": { "start": { "type": "datetime" }, "end": { "type": "datetime" }, "includeSeries": { "type": "fixed", "value": "true" } },
+      "fields": ["id", "title", "airDateUtc", "series.title", "series.tags"],
+      "cacheSeconds": 300,
+      "scope": { "kind": "tags", "itemTagsPath": "series.tags", "tagSource": { "action": "tags", "idField": "id", "labelField": "label" }, "untagged": true }
+    },
+    { "name": "tags", "service": "sonarr", "method": "GET", "path": "/api/v3/tag", "fields": ["id", "label"], "cacheSeconds": 60 }
+  ],
+  "ui": { "entry": "index.html", "minHeight": 220, "wide": true }
+}
+```
+
+- **`services`:** the kinds of service the widget talks to, and the header Calomir puts the secret in.
+- **`settings`:** what administrators fill in.
+  - Types are `number`, `boolean`, `text`, `enum`, and one `services` list (entries of the kinds named).
+  - Plain settings are passed to the widget. Service entries are passed as `{ id, name, kind }` only.
+- **`actions`:** the only calls the widget can make, each with:
+  - `access`: `read` (the default) must be a GET. `write` is a POST, PUT, PATCH or DELETE with a typed `body`. A write is allowed only for signed-in viewers in a group the admin gave write access ("Can also change data"); it's never allowed for guests and never cached. `init.readonly` tells the widget whether this viewer may write.
+  - `path`: fixed; there are no path parameters.
+  - `query`: the parameters the widget may pass, each typed as `datetime` (ISO 8601), `boolean`, `integer` (with `min` and `max`), `enum` (with `values`) or `fixed` (always sent, can't be changed). Anything else is refused.
+  - `fields`: the response fields kept, as dot paths; arrays are walked. Only primitive values and lists of them survive.
+  - `cacheSeconds`: how long a read's full response is shared on the server, at most 3600.
+  - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`. It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag".
+- **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
+
+### The SDK (`widget-sdk/`)
+```ts
+import { connect } from "../widget-sdk/index.js";
+
+const host = await connect();                 // waits for Calomir's start-up data
+host.autoResize();                            // keeps the frame as tall as the content
+const { settings, services, locale, readonly } = host.init;
+const episodes = await host.call("episodes", services[0].id, { query: { start: new Date().toISOString() } });
+```
+
+- **Theme:** `connect()` applies the viewer's theme as CSS custom properties (`--color-surface`, `--color-text-primary`, and so on, as in [themes.md](themes.md)) plus `data-mode`.
+- **Language:** the `locale` is the viewer's language (`en`, `de`, …).
+- **Content Security Policy:** under the widget CSP, inline `<script>` doesn't run. With Vite, set `build.modulePreload.polyfill: false`, as in `vite.widgets.config.ts`.
+
+The protocol (`calomir-widget/1`, in `widget-sdk/protocol.ts`) is plain `postMessage`:
+- The widget sends `ready`; Calomir answers with `init`.
+- The widget sends `call`; Calomir answers with `result`.
+- The widget sends `resize`.
+
+Calomir never posts to a widget unprompted; a theme or language change restarts it. If a widget doesn't say `ready` within 10 seconds, Home shows "This widget didn't start" with a retry button. Other widgets aren't affected.
+
+### The built-in calendar
+- **Source:** `widgets/calendar/` (`manifest.json` and `ui/`). It's built by `npm run build:widgets` into `dist/widgets/calendar/`, which Calomir loads at start-up.
+- **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, checked against Sonarr 4.0.20 and Radarr 6.4.4 by `npm run arr:up && npm run test:arr`.
+- **Views:** **Month**, **Week**, **Day** and **List**, with previous/next and **Today**. The admin chooses the view it opens on (*Opens on*, month by default) and how many days the list shows; a viewer's switch lasts until the page reloads. Weeks start on the viewer's locale's first day.
+- **Colours:** each release is coloured by status, with a legend under the calendar:
+  - **Downloaded** (green, the theme's success colour): the episode or movie has a file.
+  - **Missing** (red, the danger colour): it's out (aired or released) and monitored, but there's no file.
+  - **Not out yet** (blue, the info colour): monitored and still to come.
+  - **Unmonitored** (grey): Sonarr or Radarr isn't monitoring it (only listed when *Include unmonitored* is ticked).
+- **Narrow spaces:** the calendar is a wide widget (it takes Home's full width). When it's still narrow, as on a phone, the month shows a coloured dot per release and tapping a day opens that day; the week lists its days one under another.
+
+## Linked accounts
+Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No built-in widget uses this yet; it's there for widgets that will need per-user service accounts.
+
+## Packages from repositories (later)
+Packages record a `sourceRepo` (empty for uploads) and a `sha256`, ready for installing from package repositories after the first full release.

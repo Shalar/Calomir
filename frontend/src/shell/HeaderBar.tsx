@@ -92,7 +92,7 @@ function AccountMenu(props: { readonly me: Me; readonly showSignIn: boolean; rea
       {open ? (
         <div className="account-menu" role="menu" onClick={() => { setOpen(false); }}>
           {guest
-            ? (props.showSignIn ? <Link role="menuitem" to="/">{t("shell.signIn")}</Link> : null)
+            ? (props.showSignIn ? <Link role="menuitem" to="/signin">{t("shell.signIn")}</Link> : null)
             : <Link role="menuitem" to="/account">{t("shell.account")}</Link>}
           <button type="button" role="menuitem" className="link-button" onClick={() => { setAbout(true); }}>{t("shell.about")}</button>
           {guest ? null : <button type="button" role="menuitem" className="link-button" onClick={props.onSignOut}>{t("shell.signOut")}</button>}

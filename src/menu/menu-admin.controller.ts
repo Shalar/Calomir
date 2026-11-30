@@ -12,7 +12,9 @@ import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
 import type { FrameStatus } from "../db/entities/menu-item.entity.js";
+import { DatabaseHandle } from "../db/database-handle.js";
 import { ChangeFeed } from "../events/change-feed.js";
+import { listGroupNames, type GroupName } from "../permissions/group-names.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import { RequirePermission } from "../permissions/route-access.js";
@@ -33,7 +35,14 @@ export class MenuAdminController {
     @Inject(ChangeFeed) private readonly feed: ChangeFeed,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
   ) {}
+
+  /** Group names for the allowed/denied pickers (no group admin permission needed). */
+  @Get("groups")
+  public async groups(): Promise<GroupName[]> {
+    return listGroupNames(this.database.fork());
+  }
 
   @Get()
   public async tree(): Promise<AdminMenu> {

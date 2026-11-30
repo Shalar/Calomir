@@ -6,7 +6,7 @@
  *              grantedWith, refinementsOf
  * Dependencies: none
  * Notes: `system.admin` implies every other permission. A refinement (e.g. users.manage.passwords) only counts
- *        together with its parent (users.manage). Widgets add their own names in stage 5.
+ *        together with its parent (users.manage).
  *        Keep docs/permissions.md in step with this list.
  */
 export const Permissions = {
@@ -18,6 +18,8 @@ export const Permissions = {
   settingsManage: "settings.manage",
   menuManage: "menu.manage",
   appearanceManage: "appearance.manage",
+  widgetsManage: "widgets.manage",
+  secretsManage: "secrets.manage",
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
@@ -72,6 +74,16 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
     name: Permissions.appearanceManage,
     title: "Manage appearance",
     description: "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Users still pick their own theme.",
+  },
+  {
+    name: Permissions.widgetsManage,
+    title: "Manage widgets",
+    description: "Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values).",
+  },
+  {
+    name: Permissions.secretsManage,
+    title: "Manage secrets",
+    description: "Add, replace and delete the secrets (API keys) widgets use, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back.",
   },
   {
     name: Permissions.auditRead,

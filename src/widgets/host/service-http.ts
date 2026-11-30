@@ -1,0 +1,96 @@
+/**
+ * Purpose: Makes the actual HTTP request to an outside service for a widget.
+ * Responsibilities: Send the request with the secret in the header the manifest names, refuse redirects (so the
+ *                   secret never follows one to another host), time out, cap the response size, and parse JSON.
+ * Public APIs: ServiceHttp, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
+ * Dependencies: node fetch, ../../errors/app-errors
+ * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
+ *        path the admin considers private) or the key. Only OutboundCallService and the connection test call this.
+ */
+import { ServiceCallError } from "../../errors/app-errors.js";
+
+export const SERVICE_TIMEOUT_MS = 10_000;
+export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+export interface ServiceRequest {
+  /** Names the service in error messages, e.g. "Anime Sonarr". */
+  readonly service: string;
+  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  readonly baseUrl: string;
+  readonly path: string;
+  readonly query: URLSearchParams;
+  readonly secretHeader: string;
+  readonly secret: string;
+  /** Write actions only. */
+  readonly body?: Readonly<Record<string, unknown>>;
+}
+
+export class ServiceHttp {
+  /** Sends the request and returns the parsed JSON body (null for an empty body). */
+  public async requestJson(request: ServiceRequest): Promise<unknown> {
+    const { service } = request;
+    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: request.method,
+        redirect: "manual",
+        signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+        headers: {
+          [request.secretHeader]: request.secret,
+          Accept: "application/json",
+          ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+      });
+    } catch (error: unknown) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the connection's address.`);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      const hint = response.status === 401 ? " Check the secret it uses." : "";
+      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.${hint}`);
+    }
+    const text = await ServiceHttp.readLimited(service, response);
+    if (text.trim() === "") {
+      return null;
+    }
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new ServiceCallError(`${service} didn't answer with JSON. Check the connection's address.`);
+    }
+  }
+
+  private static async readLimited(service: string, response: Response): Promise<string> {
+    const declared = Number(response.headers.get("content-length") ?? "0");
+    if (declared > MAX_RESPONSE_BYTES) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} sent more data than a widget may use.`);
+    }
+    const reader = response.body?.getReader();
+    if (reader === undefined) {
+      return "";
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new ServiceCallError(`${service} sent more data than a widget may use.`);
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  }
+}

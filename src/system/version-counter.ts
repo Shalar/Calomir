@@ -16,6 +16,7 @@ import { SystemStateStore } from "./system-state-store.js";
 export const VersionKeys = {
   authz: "authz.version",
   menu: "menu.version",
+  widgets: "widgets.version",
 } as const;
 
 export class VersionCounter {

@@ -1,0 +1,84 @@
+/**
+ * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
+ * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth).
+ * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice
+ * Dependencies: none
+ */
+export type SettingField =
+  | { readonly type: "number"; readonly key: string; readonly label: string; readonly min: number; readonly max: number; readonly default: number }
+  | { readonly type: "boolean"; readonly key: string; readonly label: string; readonly default: boolean }
+  | { readonly type: "text"; readonly key: string; readonly label: string; readonly maxLength: number; readonly default: string }
+  | { readonly type: "enum"; readonly key: string; readonly label: string; readonly options: readonly string[]; readonly default: string }
+  | { readonly type: "services"; readonly key: string; readonly label: string; readonly kinds: readonly string[]; readonly min: number; readonly max: number };
+
+export interface ManifestAction {
+  readonly name: string;
+  readonly service: string;
+  readonly access: "read" | "write";
+  readonly method: string;
+  readonly path: string;
+  readonly fields: readonly string[];
+  readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
+}
+
+export interface Manifest {
+  readonly id: string;
+  readonly version: string;
+  readonly title: string;
+  readonly description: string;
+  readonly services: Readonly<Record<string, { readonly label: string; readonly secretHeader: string; readonly testPath?: string }>>;
+  readonly settings: readonly SettingField[];
+  readonly actions: readonly ManifestAction[];
+}
+
+export interface PackageView {
+  readonly manifest: Manifest;
+  readonly builtin: boolean;
+  readonly enabled: boolean;
+  readonly approvedVersion: string | null;
+  readonly needsApproval: boolean;
+  readonly installedAt: string;
+  readonly sha256: string | null;
+  readonly sourceRepo: string | null;
+  readonly widgets: number;
+}
+
+export interface ServiceEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly url: string;
+  readonly secretId: string;
+}
+
+export interface AdminWidget {
+  readonly id: string;
+  readonly type: string;
+  readonly title: string;
+  readonly enabled: boolean;
+  readonly settings: Readonly<Record<string, unknown>>;
+  readonly version: number;
+  readonly allowGroups: readonly string[];
+  /** Allowed groups that may also change data (the rest are read only). */
+  readonly writeGroups: readonly string[];
+  readonly scopeRules: readonly { readonly groupId: string; readonly scope: string }[];
+}
+
+export interface ScopeOption {
+  readonly scope: string;
+  readonly label: string;
+}
+
+/** One service's filter: its tags ("No tag" first), or why they couldn't be listed. */
+export interface ScopeSection {
+  readonly entryId: string;
+  readonly section: string;
+  readonly options: readonly ScopeOption[];
+  readonly error?: string;
+}
+
+export interface SecretChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly allowedOrigins: readonly string[];
+}

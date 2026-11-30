@@ -1,0 +1,141 @@
+/**
+ * Purpose: The only way a widget reaches an outside service.
+ * Responsibilities: Run every call through these steps, in order:
+ *                   (1) permission check: the package is enabled and approved at its version; write actions are
+ *                       refused for guests; configuring needs widgets.manage;
+ *                   (2) look the action up in the manifest's allowlist and check its parameters and service entry;
+ *                   (3) read the user and their groups from the session (viewers must be allowed to see the widget,
+ *                       and a write action needs one of the widget's write groups);
+ *                   (4) take the secret, only for an address on its allowed origins;
+ *                   (5) call the service;
+ *                   (6) keep only the declared response fields;
+ *                   (7) apply the action's declarative scope filter for this viewer, on every read.
+ *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
+ * Public APIs: OutboundCallService, CallPurpose, CallInput
+ * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http,
+ *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
+ *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params
+ * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
+ *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
+ */
+import { Inject, Injectable } from "@nestjs/common";
+import { ForbiddenError, NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
+import { PermissionResolver } from "../../permissions/permission-resolver.js";
+import { Permissions } from "../../permissions/permission-catalog.js";
+import type { Principal } from "../../permissions/principal.js";
+import { SecretStoreService } from "../../secrets/secret-store.service.js";
+import { buildBody, buildQuery } from "./call-params.js";
+import { projectFields } from "./field-projection.js";
+import { ResponseCache } from "./response-cache.js";
+import { applyScopeFilter } from "./scope-filter.js";
+import { ScopeRuleStore } from "./scope-rule-store.js";
+import { ServiceHttp } from "./service-http.js";
+import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
+import { WidgetPackagesService } from "./widget-packages.service.js";
+import type { WidgetRecord } from "./widget-store.js";
+import { canWrite, isWidgetVisible } from "./widget-visibility.js";
+
+/** "view": someone looking at the widget (filtered for them). "configure": an admin setting it up. */
+export type CallPurpose = "view" | "configure";
+
+export interface CallInput {
+  readonly query?: Readonly<Record<string, unknown>>;
+  readonly body?: Readonly<Record<string, unknown>>;
+}
+
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT = 120;
+
+@Injectable()
+export class OutboundCallService {
+  private readonly recent = new Map<string, number[]>();
+
+  public constructor(
+    @Inject(WidgetPackagesService) private readonly packages: WidgetPackagesService,
+    @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
+    @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
+    @Inject(ServiceHttp) private readonly http: ServiceHttp,
+    @Inject(ResponseCache) private readonly cache: ResponseCache,
+    @Inject(ScopeRuleStore) private readonly scopes: ScopeRuleStore,
+  ) {}
+
+  public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
+    // 1. Permission check.
+    const manifest = await this.packages.approvedManifest(widget.type);
+    const action = manifest.actions.find((candidate) => candidate.name === actionName);
+    if (action?.access === "write" && principal.kind === "guest") {
+      throw new ForbiddenError("Sign in to do that: visitors can only look.");
+    }
+    if (purpose === "configure" && !(await this.permissions.effectiveFor(principal)).has(Permissions.widgetsManage)) {
+      throw new ForbiddenError("Configuring widgets needs Manage widgets.");
+    }
+    // 2. The action must be declared; its parameters and service entry must fit it.
+    if (action === undefined) {
+      throw new ForbiddenError(`The ${manifest.title} widget doesn't declare "${actionName}".`);
+    }
+    const entry = OutboundCallService.entry(manifest, widget, entryId);
+    if (entry.kind !== action.service) {
+      throw new ForbiddenError(`"${action.name}" talks to ${manifest.services[action.service]?.label ?? action.service}, but that service entry is ${manifest.services[entry.kind]?.label ?? entry.kind}.`);
+    }
+    const query = buildQuery(action, input.query ?? {});
+    const body = action.access === "write" ? buildBody(action, input.body ?? {}) : undefined;
+    // 3. Who is asking, from the session, and whether they may see this widget.
+    const groups = await this.permissions.groupsOf(principal);
+    if (purpose === "view" && !isWidgetVisible(widget, groups)) {
+      throw new NotFoundError("Widget not found.");
+    }
+    if (action.access === "write" && (purpose !== "view" || !canWrite(widget, groups, principal.kind === "guest"))) {
+      throw new ForbiddenError("You can look at this widget, but not change data through it.");
+    }
+    this.limit(principal, widget.id);
+    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId}`, `${manifest.id}.${action.name}`, Object.fromEntries(query));
+    let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
+    if (full === undefined) {
+      // 4. The secret, only for an address it may go to; 5. the call; 6. only the declared fields.
+      const secret = await this.secrets.valueFor(entry.secretId, entry.url);
+      const kind = manifest.services[entry.kind];
+      full = projectFields(await this.http.requestJson({
+        service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query,
+        secretHeader: kind?.secretHeader ?? "X-Api-Key", secret, ...(body === undefined ? {} : { body }),
+      }), action.fields);
+      if (action.access === "read") {
+        this.cache.set(cacheKey, full, action.cacheSeconds);
+      }
+    }
+    // 7. The per-viewer filter, on every read.
+    if (action.scope === undefined) {
+      return full;
+    }
+    const granted = purpose === "view" ? await this.scopes.scopesFor(widget.id, groups) : new Set<string>();
+    return applyScopeFilter(action.scope, full, entry.id, granted);
+  }
+
+  /** The widget's settings, checked against its package's current manifest. */
+  public static settingsOf(manifest: WidgetManifest, widget: WidgetRecord): WidgetSettings {
+    const parsed = settingsSchemaFor(manifest).safeParse(widget.settings);
+    if (!parsed.success) {
+      throw new ForbiddenError(`"${widget.title}" needs its settings saved again for this version of ${manifest.title}.`);
+    }
+    return parsed.data;
+  }
+
+  private static entry(manifest: WidgetManifest, widget: WidgetRecord, entryId: string): ServiceEntry {
+    const entry = serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).find((candidate) => candidate.id === entryId);
+    if (entry === undefined) {
+      throw new ForbiddenError("That service isn't one of this widget's.");
+    }
+    return entry;
+  }
+
+  private limit(principal: Principal, widgetId: string): void {
+    const who = principal.kind === "guest" ? "guest" : principal.userId;
+    const key = `${who}|${widgetId}`;
+    const now = Date.now();
+    const recent = (this.recent.get(key) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
+    if (recent.length >= RATE_LIMIT) {
+      throw new TooManyRequestsError("This widget is asking too often. Try again in a minute.");
+    }
+    recent.push(now);
+    this.recent.set(key, recent);
+  }
+}

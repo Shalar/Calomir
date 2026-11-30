@@ -11,7 +11,7 @@
  *        Hiding entries here is convenience only; the server filters the menu and guards every route.
  */
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
-import { Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 import { AdminArea, adminSections } from "../admin/AdminArea.js";
 import { postJson } from "../api/http.js";
 import { useTranslation } from "react-i18next";
@@ -23,7 +23,8 @@ import { FrameCanvas } from "./FrameCanvas.js";
 import { HeaderBar } from "./HeaderBar.js";
 import { HomePage } from "./HomePage.js";
 import { Sidebar, type ShellLink } from "./Sidebar.js";
-import { flattenMenu, useLiveMenu } from "./use-live-menu.js";
+import { flattenMenu, useLiveData } from "./use-live-data.js";
+import { WidgetBoard } from "../widgets/WidgetBoard.js";
 import { useOpenFrames } from "./use-open-frames.js";
 
 const PINNED_KEY = "calomir.navPinned";
@@ -37,8 +38,8 @@ function readPinned(): boolean {
 }
 
 /** Pages that show guests the sign-in form, where the header's "Sign in" link would be a duplicate. */
-function showsSignInForm(path: string): boolean {
-  return path === "/" || path === "/settings" || path.startsWith("/settings/") || path === "/account" || path.startsWith("/account/");
+function showsSignInForm(path: string, guestHasHome: boolean): boolean {
+  return (path === "/" && !guestHasHome) || path === "/signin" || path === "/settings" || path.startsWith("/settings/") || path === "/account" || path.startsWith("/account/");
 }
 
 interface AppShellProps {
@@ -54,7 +55,11 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const location = useLocation();
   const appMatch = useMatch("/app/:id");
   const identity = me.principal.kind === "guest" ? "guest" : me.principal.id;
-  const menu = useLiveMenu(identity, props.reloadMe);
+  const live = useLiveData(identity, props.reloadMe);
+  const menu = live.menu;
+  const widgets = live.widgets ?? [];
+  // A guest gets a Home page only when an admin allowed Guest at least one widget; otherwise Home is the sign-in form.
+  const guestHasHome = me.principal.kind === "guest" && widgets.length > 0;
   const items = useMemo(() => flattenMenu(menu ?? { entries: [] }), [menu]);
   const visibleIds = useMemo(() => new Set(items.map((item) => item.id)), [items]);
   const frames = useOpenFrames(visibleIds, menu !== undefined);
@@ -104,7 +109,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const activeKey = activeItem !== undefined ? `item:${activeItem.id}` : location.pathname.startsWith("/settings") ? "settings" : location.pathname === "/" ? "home" : "";
   const guest = me.principal.kind === "guest";
   const title = activeItem?.label ?? (activeKey === "settings" ? t("shell.settings")
-    : guest ? t("shell.signIn")
+    : guest && !(guestHasHome && location.pathname === "/") ? t("shell.signIn")
     : location.pathname === "/account" || location.pathname.startsWith("/account/") ? t("shell.account")
     : t("shell.home"));
 
@@ -128,7 +133,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
       <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen} />
       {drawerOpen ? <div className="drawer-backdrop" aria-hidden="true" onClick={() => { setDrawerOpen(false); }} /> : null}
       <div className="shell-main">
-        <HeaderBar me={me} title={title} activeItem={activeItem} onClose={closeActive} showSignIn={!showsSignInForm(location.pathname)}
+        <HeaderBar me={me} title={title} activeItem={activeItem} onClose={closeActive} showSignIn={!showsSignInForm(location.pathname, guestHasHome)}
           drawerOpen={drawerOpen} onToggleDrawer={() => { setDrawerOpen(!drawerOpen); }}
           onReload={() => { if (activeItem !== undefined) { setReloads({ ...reloads, [activeItem.id]: (reloads[activeItem.id] ?? 0) + 1 }); } }}
           onSignOut={signOut} />
@@ -138,7 +143,10 @@ export function AppShell(props: AppShellProps): JSX.Element {
           {activeItem === undefined ? (
             <div className="canvas-page">
               <Routes>
-                <Route path="/" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <HomePage me={me} />} />
+                <Route path="/" element={me.principal.kind !== "guest" ? <HomePage me={me} widgets={widgets} />
+                  : guestHasHome ? <section className="page"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
+                  : live.widgets === undefined ? null : <LoginForm onSignedIn={props.onMeChanged} />} />
+                <Route path="/signin" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <Navigate to="/" replace />} />
                 <Route path="/settings/:tab?" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <AdminArea me={me} />} />
                 <Route path="/account/:tab?" element={guest ? <LoginForm onSignedIn={props.onMeChanged} /> : <AccountArea me={me} reloadMe={props.reloadMe} />} />
                 <Route path="/app/:id" element={null} />

@@ -1,0 +1,57 @@
+/**
+ * Purpose: The messages between Calomir (the host page) and a widget in its sandboxed iframe: protocol "calomir-widget/1".
+ * Responsibilities: Declare every message and its fields. Shared by the host bridge and the widget SDK.
+ * Public APIs: PROTOCOL, HostMessage, WidgetMessage, WidgetInit, WidgetTheme, WidgetServiceInfo, CallError
+ * Dependencies: none (widgets bundle this file)
+ * Notes: The host answers only messages that come from the widget's own frame, and never posts unprompted: init is
+ *        the answer to "ready", results answer "call". A theme or language change reloads the widget. Messages are
+ *        plain JSON; the host validates everything it receives.
+ */
+export const PROTOCOL = "calomir-widget/1";
+
+export interface WidgetServiceInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+}
+
+export interface WidgetTheme {
+  readonly mode: "dark" | "light";
+  /** CSS custom properties from the viewer's theme, e.g. { "--color-surface": "rgb(36 31 63)" }. */
+  readonly vars: Readonly<Record<string, string>>;
+}
+
+export interface WidgetInit {
+  readonly widget: { readonly id: string; readonly title: string };
+  /** The widget's plain settings (numbers, booleans, text, choices). Never secrets or service addresses. */
+  readonly settings: Readonly<Record<string, string | number | boolean>>;
+  readonly services: readonly WidgetServiceInfo[];
+  /** True for signed-out visitors: hide or disable anything that changes data (the server refuses it anyway). */
+  readonly readonly: boolean;
+  /** The viewer's language, e.g. "en" or "de". */
+  readonly locale: string;
+  readonly theme: WidgetTheme;
+}
+
+export interface CallError {
+  readonly code: string;
+  readonly message: string;
+}
+
+export type HostMessage =
+  | ({ readonly protocol: typeof PROTOCOL; readonly type: "init" } & WidgetInit)
+  | { readonly protocol: typeof PROTOCOL; readonly type: "result"; readonly requestId: string; readonly ok: true; readonly data: unknown }
+  | { readonly protocol: typeof PROTOCOL; readonly type: "result"; readonly requestId: string; readonly ok: false; readonly error: CallError };
+
+export type WidgetMessage =
+  | { readonly protocol: typeof PROTOCOL; readonly type: "ready" }
+  | {
+    readonly protocol: typeof PROTOCOL;
+    readonly type: "call";
+    readonly requestId: string;
+    readonly action: string;
+    readonly service: string;
+    readonly query?: Readonly<Record<string, unknown>>;
+    readonly body?: Readonly<Record<string, unknown>>;
+  }
+  | { readonly protocol: typeof PROTOCOL; readonly type: "resize"; readonly height: number };

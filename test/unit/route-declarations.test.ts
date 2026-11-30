@@ -28,6 +28,7 @@ const normalRoutes = listRoutes(
     sessionLifetime: DEFAULT_SESSION_LIFETIME,
     iconFetcher: new IconFetcher({ store: new MemoryIconStore() }),
     themes: {} as ThemeCatalog,
+    widgetsDir: undefined,
   }),
 );
 const setupRoutes = listRoutes(SetupModeModule.forRoot({} as SetupFlow));

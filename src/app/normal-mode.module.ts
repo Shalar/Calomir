@@ -64,6 +64,22 @@ import { AppearanceController } from "../themes/appearance.controller.js";
 import { AppearanceService } from "../themes/appearance.service.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { ThemeCatalog } from "../themes/theme-catalog.js";
+import { SecretsController } from "../secrets/secrets.controller.js";
+import { SecretStoreService } from "../secrets/secret-store.service.js";
+import { LinkedAccountStore } from "../widgets/host/linked-account-store.js";
+import { LinkedAccountsController } from "../widgets/host/linked-accounts.controller.js";
+import { OutboundCallService } from "../widgets/host/outbound-call.service.js";
+import { ResponseCache } from "../widgets/host/response-cache.js";
+import { ScopeRuleStore } from "../widgets/host/scope-rule-store.js";
+import { ServiceHttp } from "../widgets/host/service-http.js";
+import { WidgetAdminService } from "../widgets/host/widget-admin.service.js";
+import { WidgetPackagesController } from "../widgets/host/widget-packages.controller.js";
+import { WIDGETS_DIR, WidgetPackagesService } from "../widgets/host/widget-packages.service.js";
+import { WidgetStore } from "../widgets/host/widget-store.js";
+import { WidgetUiController } from "../widgets/host/widget-ui.controller.js";
+import { WidgetsAdminController } from "../widgets/host/widgets-admin.controller.js";
+import { WidgetsController, WidgetsTopic } from "../widgets/host/widgets.controller.js";
+import { WidgetsService } from "../widgets/host/widgets.service.js";
 
 export interface NormalModeOptions {
   readonly database: DatabaseHandle;
@@ -79,6 +95,8 @@ export interface NormalModeOptions {
   readonly sessionLifetime: SessionLifetime;
   /** The theme catalog shared with the page renderer; installed themes are loaded into it at startup. */
   readonly themes: ThemeCatalog;
+  /** Built-in widget packages (dist/widgets), if present. */
+  readonly widgetsDir: string | undefined;
 }
 
 @Module({})
@@ -94,6 +112,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
+        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -105,10 +124,15 @@ export class NormalModeModule {
         { provide: ICON_FETCHER, useValue: options.iconFetcher },
         { provide: SESSION_LIFETIME, useValue: options.sessionLifetime },
         { provide: ThemeCatalog, useValue: options.themes },
-        { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic): LiveTopic[] => [menu], inject: [MenuTopic] },
+        { provide: WIDGETS_DIR, useValue: options.widgetsDir },
+        { provide: ServiceHttp, useValue: new ServiceHttp() },
+        { provide: ResponseCache, useValue: new ResponseCache() },
+        { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
+        AppearanceService, AuditLog, PreferenceService,
+        LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
+        WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,
         SessionRevalidator, SessionService, SingleUserAccess, UserAdminService,

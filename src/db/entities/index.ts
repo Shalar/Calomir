@@ -21,17 +21,26 @@ import { Preference } from "./preference.entity.js";
 import { Session } from "./session.entity.js";
 import { SystemState } from "./system-state.entity.js";
 import { InstalledTheme } from "./theme.entity.js";
+import { LinkedAccount } from "./linked-account.entity.js";
+import { ScopeRule } from "./scope-rule.entity.js";
+import { Secret } from "./secret.entity.js";
+import { WidgetGroup } from "./widget-group.entity.js";
+import { WidgetFile } from "./widget-file.entity.js";
+import { WidgetPackage } from "./widget-package.entity.js";
+import { Widget } from "./widget.entity.js";
 import { UserIdentity } from "./user-identity.entity.js";
 import { UserMfa } from "./user-mfa.entity.js";
 import { User } from "./user.entity.js";
 
 export {
   AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, LoginChallenge,
-  MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Preference, Session, SystemState, User, UserIdentity, UserMfa,
+  LinkedAccount, MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Preference, ScopeRule, Secret, Session,
+  SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage,
 };
 
 export const entities = [
   User, Group, GroupEdge, GroupPermission, GroupMember, Session, AuditEvent, SystemState,
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
   MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
+  Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount,
 ];

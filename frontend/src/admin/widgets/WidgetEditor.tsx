@@ -1,0 +1,272 @@
+/**
+ * Purpose: The add/edit dialog for one widget on Home (opens like the menu's item dialog).
+ * Responsibilities: In three tabs (Setup, Access, Data filters): choose the package (new widgets), title and enabled flag; fill in the settings its manifest
+ *                   declares, including service entries (name, kind, address and secret, with a Test button); choose
+ *                   who sees it (read only) and who may also change data; and, once saved, what each of those groups
+ *                   sees (e.g. which Sonarr tags). One Save stores all of it.
+ * Public APIs: WidgetEditor, EditorTab
+ * Dependencies: react, ../../api/http, ./WidgetAccessTable, ./ScopeRulesTable, ./widget-admin-types
+ * Notes: Secrets are chosen by name; their values never reach the browser. A secret can only be used with an address
+ *        it allows, which the form points out before the server refuses it. A new widget's tags can only be listed
+ *        after its services are saved, so the page reopens it right after the first save.
+ */
+import { useEffect, useState, type JSX } from "react";
+import { errorText, postJson, putJson } from "../../api/http.js";
+import type { GroupName } from "../../app/types.js";
+import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
+import { WidgetAccessTable } from "./WidgetAccessTable.js";
+import type { AdminWidget, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
+
+interface Draft {
+  readonly type: string;
+  readonly title: string;
+  readonly enabled: boolean;
+  readonly values: Readonly<Record<string, string | number | boolean>>;
+  readonly services: readonly ServiceEntry[];
+  readonly allowGroups: readonly string[];
+  readonly writeGroups: readonly string[];
+}
+
+function defaults(fields: readonly SettingField[]): Record<string, string | number | boolean> {
+  const values: Record<string, string | number | boolean> = {};
+  for (const field of fields) {
+    if (field.type !== "services") {
+      values[field.key] = field.default;
+    }
+  }
+  return values;
+}
+
+function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined): Draft {
+  const fields = pkg?.manifest.settings ?? [];
+  const servicesKey = fields.find((field) => field.type === "services")?.key;
+  const stored = widget?.settings ?? {};
+  const values = defaults(fields);
+  for (const field of fields) {
+    const value = stored[field.key];
+    if (field.type !== "services" && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+      values[field.key] = value;
+    }
+  }
+  const services = servicesKey === undefined ? [] : stored[servicesKey];
+  return {
+    type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
+    services: Array.isArray(services) ? (services as ServiceEntry[]) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
+  };
+}
+
+/** Groups that see the widget: the ticked ones and every group inheriting from one of them (Guest only if ticked). */
+function groupsThatSee(groups: readonly GroupName[], allowed: readonly string[]): GroupName[] {
+  const seeing = new Set(allowed);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const group of groups) {
+      if (!seeing.has(group.id) && group.key !== "guest" && group.parents.some((parent) => seeing.has(parent))) {
+        seeing.add(group.id);
+        grew = true;
+      }
+    }
+  }
+  return groups.filter((group) => seeing.has(group.id));
+}
+
+function originOf(url: string): string | undefined {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+export type EditorTab = "setup" | "access" | "filters";
+
+interface Props {
+  readonly widget: AdminWidget | undefined;
+  readonly packages: readonly PackageView[];
+  readonly groups: readonly GroupName[];
+  readonly secrets: readonly SecretChoice[];
+  /** After saving; gets the widget's id (new or existing) and whether it was just created. */
+  readonly onSaved: (id: string, created: boolean) => Promise<void>;
+  readonly onCancel: () => void;
+  /** The tab to open on (a new widget reopens on its data filters). */
+  readonly initialTab?: EditorTab;
+}
+
+export function WidgetEditor(props: Props): JSX.Element {
+  const usable = props.packages.filter((pkg) => pkg.enabled || pkg.manifest.id === props.widget?.type);
+  const [draft, setDraft] = useState<Draft>(() => draftFor(props.widget, usable.find((pkg) => pkg.manifest.id === props.widget?.type) ?? usable[0]));
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [tests, setTests] = useState<Readonly<Record<string, string>>>({});
+  const [tab, setTab] = useState<EditorTab>(props.initialTab ?? "setup");
+  const [rules, setRules] = useState<readonly ScopeRule[]>(props.widget?.scopeRules ?? []);
+  // A new widget opened before the package list caught up (e.g. right after enabling one) starts once one is usable.
+  const firstUsable = usable[0];
+  useEffect(() => {
+    if (props.widget === undefined && draft.type === "" && firstUsable !== undefined) {
+      setDraft(draftFor(undefined, firstUsable));
+    }
+  }, [props.widget, draft.type, firstUsable]);
+  const pkg = props.packages.find((candidate) => candidate.manifest.id === draft.type);
+  const fields = pkg?.manifest.settings ?? [];
+  const servicesField = fields.find((field) => field.type === "services");
+
+  const setEntry = (index: number, change: Partial<ServiceEntry>): void => {
+    setDraft({ ...draft, services: draft.services.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) });
+  };
+  const test = (entry: ServiceEntry): void => {
+    setTests({ ...tests, [entry.id]: "Testing…" });
+    postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId }).then(
+      () => { setTests((current) => ({ ...current, [entry.id]: "It works." })); },
+      (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
+    );
+  };
+  const writes = pkg?.manifest.actions.some((action) => action.access === "write") ?? false;
+  const filters = pkg?.manifest.actions.some((action) => action.scope !== undefined) ?? false;
+  /** Groups that may change data: ones that see it, not Guest, and only if the widget can change anything at all. */
+  const writeGroups = (): string[] => (writes ? draft.writeGroups.filter((id) => draft.allowGroups.includes(id) && props.groups.find((group) => group.id === id)?.key !== "guest") : []);
+  const viewers = groupsThatSee(props.groups, draft.allowGroups);
+  const save = async (): Promise<void> => {
+    setError(undefined);
+    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: draft.services }) };
+    try {
+      if (props.widget === undefined) {
+        const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, allowGroups: draft.allowGroups, writeGroups: writeGroups() });
+        await props.onSaved(created.id, true);
+      } else {
+        await putJson(`/api/admin/widgets/${props.widget.id}`, { version: props.widget.version, title: draft.title, enabled: draft.enabled, settings, allowGroups: draft.allowGroups, writeGroups: writeGroups() });
+        if (filters) {
+          // Rules only for groups that still see the widget (ticked, or inheriting from a ticked group).
+          const seeing = new Set(viewers.map((group) => group.id));
+          await putJson(`/api/admin/widgets/${props.widget.id}/scope-rules`, { rules: rules.filter((rule) => seeing.has(rule.groupId)) });
+        }
+        await props.onSaved(props.widget.id, false);
+      }
+    } catch (caught: unknown) {
+      setError(errorText(caught));
+    }
+  };
+
+  const tabs: readonly { key: EditorTab; label: string }[] = [
+    { key: "setup", label: "Setup" }, { key: "access", label: "Access" }, ...(filters ? [{ key: "filters" as const, label: "Data filters" }] : []),
+  ];
+  const heading = props.widget === undefined ? "Add a widget" : `Edit ${props.widget.title}`;
+  return (
+    <div className="overlay" onKeyDown={(event) => { if (event.key === "Escape") { props.onCancel(); } }}>
+    <form className="card dialog widget-dialog" role="dialog" aria-modal="true" aria-labelledby="widget-dialog-title" aria-label={heading} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <h2 id="widget-dialog-title">{heading}</h2>
+      <div className="dialog-tabs" role="tablist" aria-label="Widget sections" onKeyDown={(event) => {
+        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step !== 0) {
+          const next = tabs[(tabs.findIndex((candidate) => candidate.key === tab) + step + tabs.length) % tabs.length];
+          if (next !== undefined) {
+            setTab(next.key);
+            document.getElementById(`widget-tab-${next.key}`)?.focus();
+          }
+        }
+      }}>
+        {tabs.map((candidate) => (
+          <button key={candidate.key} id={`widget-tab-${candidate.key}`} type="button" role="tab" className={`tab${candidate.key === tab ? " active" : ""}`}
+            aria-selected={candidate.key === tab} aria-controls={`widget-panel-${candidate.key}`} tabIndex={candidate.key === tab ? 0 : -1}
+            onClick={() => { setTab(candidate.key); }}>{candidate.label}</button>
+        ))}
+      </div>
+      {/* Every panel stays mounted (just hidden), so nothing typed is lost when switching tabs. */}
+      <section className="dialog-panel" id="widget-panel-setup" role="tabpanel" aria-labelledby="widget-tab-setup" hidden={tab !== "setup"}>
+      <p className="muted">What the widget is called and where its data comes from.</p>
+      {props.widget === undefined ? (
+        <>
+          <label htmlFor="widget-type">Widget</label>
+          <select id="widget-type" value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
+            {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
+          </select>
+          {usable.length === 0 ? <p className="muted">Enable a widget package first.</p> : null}
+        </>
+      ) : null}
+      <label htmlFor="widget-title">Title</label>
+      <input id="widget-title" type="text" maxLength={128} value={draft.title} onChange={(event) => { setDraft({ ...draft, title: event.target.value }); }} />
+      <label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(event) => { setDraft({ ...draft, enabled: event.target.checked }); }} /> Shown on Home</label>
+      {fields.map((field) => {
+        const id = `widget-setting-${field.key}`;
+        const value = draft.values[field.key];
+        const set = (next: string | number | boolean): void => { setDraft({ ...draft, values: { ...draft.values, [field.key]: next } }); };
+        switch (field.type) {
+          case "number":
+            return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="number" min={field.min} max={field.max} value={Number(value ?? field.default)} onChange={(event) => { set(Number(event.target.value)); }} /></div>;
+          case "boolean":
+            return <label key={field.key} className="inline"><input type="checkbox" checked={value === true} onChange={(event) => { set(event.target.checked); }} /> {field.label}</label>;
+          case "text":
+            return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="text" maxLength={field.maxLength} value={String(value ?? "")} onChange={(event) => { set(event.target.value); }} /></div>;
+          case "enum":
+            return <div key={field.key}><label htmlFor={id}>{field.label}</label><select id={id} value={String(value ?? field.default)} onChange={(event) => { set(event.target.value); }}>{field.options.map((option) => <option key={option}>{option}</option>)}</select></div>;
+          case "services":
+            return (
+              <fieldset key={field.key} className="choice service-entries">
+                <legend>{field.label}</legend>
+                {draft.services.map((entry, index) => {
+                  const secret = props.secrets.find((candidate) => candidate.id === entry.secretId);
+                  const origin = originOf(entry.url);
+                  const mismatch = secret !== undefined && origin !== undefined && !secret.allowedOrigins.includes(origin);
+                  return (
+                    <div key={entry.id} className="service-entry" aria-label={`Service ${entry.name === "" ? String(index + 1) : entry.name}`}>
+                      <div className="row">
+                        <input type="text" aria-label="Name" placeholder="Name, e.g. Anime Sonarr" value={entry.name} onChange={(event) => { setEntry(index, { name: event.target.value }); }} />
+                        <select aria-label="Kind" value={entry.kind} onChange={(event) => { setEntry(index, { kind: event.target.value }); }}>
+                          {field.kinds.map((kind) => <option key={kind} value={kind}>{pkg?.manifest.services[kind]?.label ?? kind}</option>)}
+                        </select>
+                      </div>
+                      <div className="row">
+                        <input type="text" aria-label="Address" placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />
+                        <select aria-label="Secret" value={entry.secretId} onChange={(event) => { setEntry(index, { secretId: event.target.value }); }}>
+                          <option value="">Choose a secret…</option>
+                          {props.secrets.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                        </select>
+                      </div>
+                      {mismatch ? <p className="error">“{secret.name}” may only be sent to {secret.allowedOrigins.join(", ")}.</p> : null}
+                      <div className="row">
+                        <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || pkg?.manifest.services[entry.kind]?.testPath === undefined} onClick={() => { test(entry); }}>Test</button>
+                        <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }}>Remove</button>
+                        {tests[entry.id] === undefined ? null : <span className="muted" role="status">{tests[entry.id]}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {draft.services.length < field.max
+                  ? <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: [...draft.services, { id: crypto.randomUUID(), name: "", kind: field.kinds[0] ?? "", url: "", secretId: "" }] }); }}>Add a service</button>
+                  : null}
+                {props.secrets.length === 0 ? <p className="muted">There are no secrets yet. Someone with Manage secrets adds them under Settings → Secrets.</p> : null}
+              </fieldset>
+            );
+        }
+      })}
+      </section>
+      <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
+      <p className="muted">Who sees the widget on Home. Unticked groups don't see this widget. Ticking a group includes the groups that inherit from it. Guest means signed-out visitors, who can only look.{writes ? " Groups that see it can only look unless “Can change data” is ticked." : ""}</p>
+      <WidgetAccessTable groups={props.groups} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
+      </section>
+      {filters ? (
+        <section className="dialog-panel" id="widget-panel-filters" role="tabpanel" aria-labelledby="widget-tab-filters" hidden={tab !== "filters"}>
+          {props.widget === undefined
+            ? <p className="muted">Save the widget first: then its services' tags (for example an anime tag) are listed here, so you can choose which groups see which.</p>
+            : (
+              <>
+                <p className="muted">What each group sees inside the widget. Each service is a filter: add the groups that should see its releases and tick the tags they see (“No tag” for untagged releases). A group not in a service's filter sees nothing from it. Adding a group here also lets it see the widget. After changing services, save to refresh the tags.</p>
+                <ScopeRulesTable widgetId={props.widget.id} groups={props.groups} rules={rules} onChange={setRules} reloadKey={props.widget.version}
+                  onGroupAdded={(groupId) => {
+                    if (!viewers.some((group) => group.id === groupId)) {
+                      setDraft({ ...draft, allowGroups: [...draft.allowGroups, groupId] });
+                    }
+                  }} />
+              </>
+            )}
+        </section>
+      ) : null}
+      {error === undefined ? null : <p className="error" role="alert">{error}</p>}
+      <div className="row dialog-actions">
+        <button type="submit" disabled={draft.type === "" || draft.title.trim() === ""}>Save</button>
+        <button type="button" className="secondary" onClick={props.onCancel}>Cancel</button>
+      </div>
+    </form>
+    </div>
+  );
+}

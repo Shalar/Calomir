@@ -1,0 +1,53 @@
+{
+  "sdk": 1,
+  "id": "calendar",
+  "version": "1.1.0",
+  "title": "Calendar",
+  "description": "Upcoming episodes from Sonarr and movie releases from Radarr. Each group sees only the releases its tag rules allow.",
+  "services": {
+    "sonarr": { "label": "Sonarr", "secretHeader": "X-Api-Key", "testPath": "/api/v3/system/status" },
+    "radarr": { "label": "Radarr", "secretHeader": "X-Api-Key", "testPath": "/api/v3/system/status" }
+  },
+  "settings": [
+    { "type": "services", "key": "services", "label": "Sonarr and Radarr", "kinds": ["sonarr", "radarr"], "min": 1, "max": 10 },
+    { "type": "enum", "key": "view", "label": "Opens on (month, week, day or list)", "options": ["month", "week", "day", "list"], "default": "month" },
+    { "type": "number", "key": "days", "label": "Days in the list view", "min": 1, "max": 31, "default": 7 },
+    { "type": "boolean", "key": "includeUnmonitored", "label": "Include unmonitored", "default": false }
+  ],
+  "actions": [
+    {
+      "name": "episodes",
+      "service": "sonarr",
+      "access": "read",
+      "method": "GET",
+      "path": "/api/v3/calendar",
+      "query": {
+        "start": { "type": "datetime" },
+        "end": { "type": "datetime" },
+        "unmonitored": { "type": "boolean" },
+        "includeSeries": { "type": "fixed", "value": "true" }
+      },
+      "fields": ["id", "seasonNumber", "episodeNumber", "title", "airDateUtc", "hasFile", "monitored", "series.title", "series.tags"],
+      "cacheSeconds": 300,
+      "scope": { "kind": "tags", "itemTagsPath": "series.tags", "tagSource": { "action": "sonarrTags", "idField": "id", "labelField": "label" }, "untagged": true }
+    },
+    {
+      "name": "movies",
+      "service": "radarr",
+      "access": "read",
+      "method": "GET",
+      "path": "/api/v3/calendar",
+      "query": {
+        "start": { "type": "datetime" },
+        "end": { "type": "datetime" },
+        "unmonitored": { "type": "boolean" }
+      },
+      "fields": ["id", "title", "year", "inCinemas", "digitalRelease", "physicalRelease", "hasFile", "monitored", "tags"],
+      "cacheSeconds": 300,
+      "scope": { "kind": "tags", "itemTagsPath": "tags", "tagSource": { "action": "radarrTags", "idField": "id", "labelField": "label" }, "untagged": true }
+    },
+    { "name": "sonarrTags", "service": "sonarr", "access": "read", "method": "GET", "path": "/api/v3/tag", "fields": ["id", "label"], "cacheSeconds": 60 },
+    { "name": "radarrTags", "service": "radarr", "access": "read", "method": "GET", "path": "/api/v3/tag", "fields": ["id", "label"], "cacheSeconds": 60 }
+  ],
+  "ui": { "entry": "index.html", "minHeight": 220, "wide": true }
+}

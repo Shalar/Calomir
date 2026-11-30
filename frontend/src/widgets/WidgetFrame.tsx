@@ -1,0 +1,98 @@
+/**
+ * Purpose: One widget on Home: its sandboxed iframe and the bridge to Calomir's API.
+ * Responsibilities: Load the widget's UI in <iframe sandbox="allow-scripts"> (opaque origin: no cookies, no API
+ *                   access), answer its "ready" with its start-up data, run its calls through the API, size the
+ *                   frame to its content, and show a fallback if it doesn't start or misbehaves.
+ * Public APIs: WidgetFrame
+ * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ../../../widget-sdk/protocol
+ * Notes: Messages are accepted only from this frame's window with origin "null", and only answered: nothing is
+ *        posted to the frame unprompted. A theme or language change remounts the frame (key), which restarts it.
+ */
+import { useEffect, useRef, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
+import { ApiError, getJson, postJson } from "../api/http.js";
+import { useAppearance } from "../app/appearance.js";
+import type { WidgetSummary } from "../app/types.js";
+import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
+import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
+
+const START_TIMEOUT_MS = 10_000;
+const MAX_HEIGHT = 2000;
+
+type Start = Omit<WidgetInit, "locale" | "theme">;
+
+export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Element {
+  const { widget } = props;
+  const { t, i18n } = useTranslation();
+  const { view } = useAppearance();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(widget.minHeight);
+  const [state, setState] = useState<"starting" | "running" | "failed">("starting");
+  const [attempt, setAttempt] = useState(0);
+  const mode = view.effective.mode;
+  const language = i18n.language;
+
+  useEffect(() => {
+    setState("starting");
+    let started = false;
+    const timer = window.setTimeout(() => { if (!started) { setState("failed"); } }, START_TIMEOUT_MS);
+    const reply = (target: Window, message: HostMessage): void => { target.postMessage(message, "*"); };
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      const target = frame.current?.contentWindow;
+      if (target === null || target === undefined || event.source !== target || event.origin !== "null") {
+        return;
+      }
+      const message = parseWidgetMessage(event.data);
+      if (message === undefined) {
+        return;
+      }
+      if (message.type === "ready") {
+        getJson<Start>(`/api/widgets/${widget.id}/start`).then((start) => {
+          started = true;
+          setState("running");
+          reply(target, { protocol: PROTOCOL, type: "init", ...start, locale: language, theme: themeForWidget(mode) });
+        }, () => { setState("failed"); });
+      } else if (message.type === "resize") {
+        setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
+      } else {
+        const { requestId, action, service, query, body } = message;
+        postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(
+          (result) => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: true, data: result.data }); },
+          (caught: unknown) => {
+            const error = caught instanceof ApiError ? { code: caught.code, message: caught.message } : { code: "failed", message: "The request failed." };
+            reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error });
+          },
+        );
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return (): void => {
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [widget.id, widget.minHeight, mode, language, attempt]);
+
+  return (
+    <section className={`widget card${widget.wide ? " wide" : ""}`} aria-label={widget.title}>
+      <h2 className="widget-title">{widget.title}</h2>
+      {state === "failed" ? (
+        <div className="widget-fallback" role="alert">
+          <p>{t("widgets.didntStart")}</p>
+          <button type="button" className="secondary" onClick={() => { setAttempt(attempt + 1); }}>{t("widgets.tryAgain")}</button>
+        </div>
+      ) : (
+        <iframe
+          key={`${mode}|${language}|${String(attempt)}`}
+          ref={frame}
+          className="widget-frame"
+          title={widget.title}
+          src={widget.ui}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          style={{ height: `${String(height)}px` }}
+        />
+      )}
+    </section>
+  );
+}

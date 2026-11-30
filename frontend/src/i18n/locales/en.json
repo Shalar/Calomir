@@ -29,6 +29,12 @@
     "welcome": "Welcome, {{name}}",
     "hint": "Open an app from the menu. Apps you open stay open until you close them."
   },
+  "widgets": {
+    "board": "Widgets",
+    "none": "No widgets here yet.",
+    "didntStart": "This widget didn't start.",
+    "tryAgain": "Try again"
+  },
   "notices": {
     "singleUserAutoLogin": "Single-user mode is on: anyone who can reach this dashboard from an allowed network is signed in as the administrator. Set singleUser.acknowledgeRisk to true in config.json to stop showing this.",
     "recoverySession": "You're signed in with a recovery link. This is a short session that won't be extended; fix the sign-in settings, then sign out.",

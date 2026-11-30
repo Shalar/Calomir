@@ -32,6 +32,6 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": false
   },
-  "include": ["src/**/*.ts", "frontend/**/*.ts", "frontend/**/*.tsx", "test/**/*.ts", "*.config.ts"],
+  "include": ["src/**/*.ts", "frontend/**/*.ts", "frontend/**/*.tsx", "widget-sdk/**/*.ts", "widgets/**/*.ts", "test/**/*.ts", "*.config.ts"],
   "exclude": ["dist", "node_modules"]
 }

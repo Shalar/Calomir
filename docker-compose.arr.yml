@@ -1,0 +1,45 @@
+# Real Sonarr and Radarr for the @arr contract tests (`npm run arr:up`, then `npm run test:arr`).
+# Pinned to releases at least two weeks old when added: Sonarr 4.0.20 (current stable) and Radarr 6.4.4.
+# API keys are fixed test values set through the apps' own environment overrides. Data lives in tmpfs.
+name: calomir-arr
+
+services:
+  sonarr:
+    image: linuxserver/sonarr:4.0.20.3014-ls4
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+      SONARR__AUTH__APIKEY: calomirsonarrtestkey0000000000000
+      SONARR__AUTH__METHOD: External
+      SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    ports:
+      - "127.0.0.1:18989:8989"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8989/ping || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+    tmpfs:
+      - /config
+      - /tv
+
+  radarr:
+    image: linuxserver/radarr:6.4.4.10685-ls326
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+      RADARR__AUTH__APIKEY: calomirradarrtestkey0000000000000
+      RADARR__AUTH__METHOD: External
+      RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    ports:
+      - "127.0.0.1:17878:7878"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:7878/ping || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+    tmpfs:
+      - /config
+      - /movies

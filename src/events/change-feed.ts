@@ -1,6 +1,6 @@
 /**
  * Purpose: Notices when shared data changed, on this instance or any other.
- * Responsibilities: While anyone listens, poll the version counters (authz, menu) and tell listeners when
+ * Responsibilities: While anyone listens, poll the version counters (authz, menu, widgets) and tell listeners when
  *                   one moved. poke() checks at once (called after local writes) so pushes are immediate;
  *                   signal() wakes listeners for changes that have no counter, such as revoked sessions.
  * Public APIs: ChangeFeed (listen, poke, signal), ChangeListener
@@ -16,7 +16,7 @@ import { VersionKeys } from "../system/version-counter.js";
 export type ChangeListener = () => void;
 
 const POLL_MS = 1_000;
-const WATCHED = [VersionKeys.authz, VersionKeys.menu];
+const WATCHED = [VersionKeys.authz, VersionKeys.menu, VersionKeys.widgets];
 
 @Injectable()
 export class ChangeFeed implements OnModuleDestroy {

@@ -57,7 +57,7 @@ export class RecoveryCommand {
         throw new RecoveryCommandError("Setup isn't complete. Finish setup with the setup token first.");
       }
       const app = await NestFactory.createApplicationContext(
-        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime, themes: await ThemeCatalog.create() }),
+        NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime, themes: await ThemeCatalog.create(), widgetsDir: this.settings.widgetsDir }),
         { logger: false, abortOnError: false },
       );
       try {

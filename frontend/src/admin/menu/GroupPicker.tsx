@@ -5,11 +5,11 @@
  * Dependencies: react, ../../app/types
  */
 import { useState, type JSX } from "react";
-import type { GroupSummary } from "../../app/types.js";
+import type { GroupName } from "../../app/types.js";
 
 interface GroupPickerProps {
   readonly label: string;
-  readonly groups: readonly GroupSummary[];
+  readonly groups: readonly GroupName[];
   readonly selected: readonly string[];
   readonly onChange: (selected: string[]) => void;
 }

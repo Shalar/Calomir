@@ -32,9 +32,11 @@ Calomir is a self-hosted dashboard. This guide is the rulebook for changes: foll
 | `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain. Guest applies only to signed-out visitors and takes no part in inheritance |
 | `src/menu/` | Menu entities' service (fractional positions, per-entry versions), visibility filter, framing check, user and admin routes |
 | `src/events/` | Change feed (polls version counters) and the per-connection SSE hub shared by menu and, later, widgets |
-| `src/secrets/` | Secret vault (AES-256-GCM, master key in `DATA_DIR/master.key`) |
 | `src/cli.ts`, `src/cli/` | Host-side CLI (`node dist/server/cli.js recover`) |
 | `src/preferences/` | Per-owner preferences (theme, mode, language; `preference-catalog.ts` lists them). Owners are users and Guest: Guest's preferences are the instance defaults, so a user's missing value falls back to Guest's, then to the built-in value. Guests can't change their own; admins change them as "defaults" |
+| `src/widgets/host/` | Widget host: manifest contract, package reader and packages (built-ins from `dist/widgets`, uploads in the database), `OutboundCallService` (the only path to outside services: approval, read-only guests, declared actions, origin-bound secrets, projection, per-viewer scope filter), widgets on Home, scope rules, linked accounts. No widget code runs on the server |
+| `src/secrets/` | The secret vault (AES-256-GCM) and the named secret store (write-only values, allowed origins) |
+| `widgets/`, `widget-sdk/` | Built-in widget packages (the calendar: `manifest.json` + `ui/`, built by `vite.widgets.config.ts`) and the SDK/postMessage protocol widgets use from their sandboxed iframe |
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
 | `src/i18n/` | Supported interface languages and Accept-Language matching (dependency-free, shared with the frontend). Catalogs are in `frontend/src/i18n/locales`; `en.json` is the reference and `test/unit/i18n-catalogs.test.ts` keeps the others in step |
@@ -54,6 +56,7 @@ npm run check                     # typecheck, lint, unit tests, build
 npm run db:up && npm run test:matrix   # integration suite on SQLite, Postgres 15 and MariaDB 10.11
 npm run test:e2e                  # build, then Playwright browser tests (without @oidc)
 npm run oidc:up && npm run test:e2e:oidc   # browser tests against real Keycloak and Authentik
+npm run arr:up && npm run test:arr          # contract tests against real Sonarr and Radarr
 npm run migrations:generate -- --name add_something
 ```
 

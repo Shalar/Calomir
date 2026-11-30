@@ -1,0 +1,112 @@
+/**
+ * Purpose: The widget SDK: what a widget's UI uses to talk to Calomir from inside its sandboxed iframe.
+ * Responsibilities: Announce the widget is ready and wait for its start-up data, apply the viewer's theme, run the
+ *                   widget's declared actions through the host, and report the content height.
+ * Public APIs: connect, WidgetHost, CallFailed, plus the protocol types
+ * Dependencies: ./protocol
+ * Notes: Widgets never see API keys or service addresses and can't reach the network (CSP connect-src 'none'):
+ *        everything goes through call(), which Calomir checks against the manifest and filters for the viewer.
+ */
+import { PROTOCOL, type CallError, type HostMessage, type WidgetInit, type WidgetMessage } from "./protocol.js";
+
+export * from "./protocol.js";
+
+/** An action the host refused or that the service failed. */
+export class CallFailed extends Error {
+  public constructor(public readonly code: string, message: string) {
+    super(message);
+    this.name = "CallFailed";
+  }
+}
+
+export interface CallOptions {
+  readonly query?: Readonly<Record<string, unknown>>;
+  readonly body?: Readonly<Record<string, unknown>>;
+}
+
+export interface WidgetHost {
+  readonly init: WidgetInit;
+  /** Runs one of the manifest's actions against one of the widget's services. */
+  call<T = unknown>(action: string, service: string, options?: CallOptions): Promise<T>;
+  /** Tells the host how tall the content is (it sizes the frame). */
+  resize(height: number): void;
+  /** Reports the document's height now and whenever it changes. */
+  autoResize(): void;
+}
+
+function post(message: WidgetMessage): void {
+  window.parent.postMessage(message, "*");
+}
+
+function applyTheme(init: WidgetInit): void {
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(init.theme.vars)) {
+    if (name.startsWith("--")) {
+      root.style.setProperty(name, value);
+    }
+  }
+  root.dataset["mode"] = init.theme.mode;
+  root.style.colorScheme = init.theme.mode;
+  root.lang = init.locale;
+}
+
+/** Waits for the host's start-up data. Call once, as early as possible. */
+export function connect(): Promise<WidgetHost> {
+  const pending = new Map<string, { resolve: (data: unknown) => void; reject: (error: CallFailed) => void }>();
+  let counter = 0;
+  return new Promise<WidgetHost>((resolveHost) => {
+    window.addEventListener("message", (event: MessageEvent<unknown>) => {
+      if (event.source !== window.parent || typeof event.data !== "object" || event.data === null) {
+        return;
+      }
+      if ((event.data as { protocol?: unknown }).protocol !== PROTOCOL) {
+        return;
+      }
+      const message = event.data as HostMessage;
+      if (message.type === "init") {
+        applyTheme(message);
+        resolveHost(createHost(message));
+      } else {
+        const waiting = pending.get(message.requestId);
+        pending.delete(message.requestId);
+        if (message.ok) {
+          waiting?.resolve(message.data);
+        } else {
+          const error: CallError = message.error;
+          waiting?.reject(new CallFailed(error.code, error.message));
+        }
+      }
+    });
+    post({ protocol: PROTOCOL, type: "ready" });
+  });
+
+  function createHost(init: WidgetInit): WidgetHost {
+    let lastHeight = 0;
+    const resize = (height: number): void => {
+      const rounded = Math.ceil(height);
+      if (rounded !== lastHeight) {
+        lastHeight = rounded;
+        post({ protocol: PROTOCOL, type: "resize", height: rounded });
+      }
+    };
+    return {
+      init,
+      call: <T>(action: string, service: string, options: CallOptions = {}): Promise<T> => new Promise<T>((resolve, reject) => {
+        counter += 1;
+        const requestId = `r${String(counter)}`;
+        pending.set(requestId, { resolve: (data) => { resolve(data as T); }, reject });
+        post({ protocol: PROTOCOL, type: "call", requestId, action, service, ...(options.query === undefined ? {} : { query: options.query }), ...(options.body === undefined ? {} : { body: options.body }) });
+      }),
+      resize,
+      autoResize: (): void => {
+        // Measure the content, not the document: the document is never shorter than the frame, so it couldn't shrink.
+        const report = (): void => {
+          const style = getComputedStyle(document.body);
+          resize(Math.ceil(document.body.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom)));
+        };
+        new ResizeObserver(report).observe(document.body);
+        report();
+      },
+    };
+  }
+}

@@ -1,0 +1,68 @@
+/**
+ * Purpose: The host side of the widget protocol: checks what a sandboxed widget sends, and what we send back.
+ * Responsibilities: Validate widget messages (shape, sizes, types) without trusting them, and collect the viewer's
+ *                   theme as CSS custom properties for the widget.
+ * Public APIs: parseWidgetMessage, themeForWidget, THEME_VARIABLES
+ * Dependencies: ../../../widget-sdk/protocol, ../app/appearance
+ * Notes: Widget code is untrusted: anything malformed is dropped. Only the theme's own custom properties are sent.
+ */
+import { PROTOCOL, type WidgetMessage, type WidgetTheme } from "../../../widget-sdk/protocol.js";
+import { resolvedMode, type ModeChoice } from "../app/appearance.js";
+
+/** Every theme token as a CSS custom property (src/themes/theme-contract.ts; a unit test keeps them in step). */
+export const THEME_VARIABLES: readonly string[] = [
+  "--color-background", "--color-surface", "--color-surface-strong", "--color-surface-raised", "--color-border-subtle",
+  "--color-border-strong", "--color-text-primary", "--color-text-secondary", "--color-text-muted", "--color-accent",
+  "--color-accent-soft", "--color-on-accent", "--color-focus", "--color-overlay", "--color-danger", "--color-danger-soft",
+  "--color-warning", "--color-warning-soft", "--color-success", "--color-success-soft", "--color-info", "--color-info-soft",
+  "--shadow-raised", "--radius-card", "--radius-control",
+];
+
+const NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
+const MAX_REQUEST_ID = 64;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The message, if it's a well-formed calomir-widget/1 message; otherwise undefined. */
+export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
+  if (!isPlainObject(data) || data["protocol"] !== PROTOCOL) {
+    return undefined;
+  }
+  switch (data["type"]) {
+    case "ready":
+      return { protocol: PROTOCOL, type: "ready" };
+    case "resize": {
+      const height = data["height"];
+      return typeof height === "number" && Number.isFinite(height) ? { protocol: PROTOCOL, type: "resize", height } : undefined;
+    }
+    case "call": {
+      const { requestId, action, service, query, body } = data;
+      if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID || typeof action !== "string" || !NAME.test(action)
+        || typeof service !== "string" || service.length > 64 || (query !== undefined && !isPlainObject(query)) || (body !== undefined && !isPlainObject(body))) {
+        return undefined;
+      }
+      return {
+        protocol: PROTOCOL, type: "call", requestId, action, service,
+        ...(query === undefined ? {} : { query }),
+        ...(body === undefined ? {} : { body }),
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The viewer's current theme, for a widget. */
+export function themeForWidget(mode: ModeChoice): WidgetTheme {
+  const style = getComputedStyle(document.documentElement);
+  const vars: Record<string, string> = {};
+  for (const name of THEME_VARIABLES) {
+    const value = style.getPropertyValue(name).trim();
+    if (value !== "") {
+      vars[name] = value;
+    }
+  }
+  return { mode: resolvedMode(mode), vars };
+}

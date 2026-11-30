@@ -2,7 +2,7 @@
  * Purpose: Shapes of the API responses the shell and admin pages read.
  * Responsibilities: Mirror the server's response types (the server is the source of truth).
  * Public APIs: Me, Notice, SignInOptions, LoginResult, GroupSummary, UserView, OidcProviderView, AuditEntry,
- *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry
+ *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry, WidgetSummary, GroupName
  * Dependencies: none
  */
 export type Notice = "singleUserAutoLogin" | "recoverySession";
@@ -30,6 +30,15 @@ export interface SignInOptions {
 }
 
 export type LoginResult = Me | { readonly mfaRequired: true; readonly challenge: string };
+
+/** A group's id, key and name, for pickers (GET /api/admin/menu/groups, /api/admin/widgets/groups). */
+export interface GroupName {
+  readonly id: string;
+  readonly key: string;
+  readonly name: string;
+  /** Groups this one inherits from directly. */
+  readonly parents: readonly string[];
+}
 
 export interface GroupSummary {
   readonly id: string;
@@ -156,4 +165,16 @@ export interface AdminMenuEntry {
 export interface AdminMenu {
   readonly menuVersion: number;
   readonly entries: readonly AdminMenuEntry[];
+}
+
+/** A widget on Home the viewer may see (GET /api/widgets). */
+export interface WidgetSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly package: string;
+  /** The sandboxed UI's address. */
+  readonly ui: string;
+  readonly minHeight: number;
+  /** Takes the board's full width. */
+  readonly wide: boolean;
 }

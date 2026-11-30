@@ -73,6 +73,12 @@ export class TooManyRequestsError extends AppError {
   public readonly code = "too_many_requests";
 }
 
+/** An outside service (Sonarr, Radarr) couldn't be reached or answered with an error. Never carries keys or URLs. */
+export class ServiceCallError extends AppError {
+  public readonly httpStatus = 502;
+  public readonly code = "service_error";
+}
+
 /** The saved configuration file exists but is unreadable or invalid. */
 export class ConfigFileError extends Error {
   public constructor(message: string, options?: ErrorOptions) {

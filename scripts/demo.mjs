@@ -18,9 +18,11 @@
 //        so stop the demo before running `npm run test:e2e:oidc`, which needs the same port.
 //        Passwords here are demo values; never reuse them.
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
+import { URL } from "node:url";
 
 const PORT = 18480;
 const APPS_PORT = 18490;
@@ -65,6 +67,55 @@ const apps = createServer((request, response) => {
     html(page("Welcome board", "#fdfbe2", `<p>Allowed for Guest and Staff, so everyone sees it.</p>${COUNTER}`));
   }
 });
+
+// ---- Fake Sonarr and Radarr for the calendar widget ---------------------------------------------
+// Small stand-ins following the real /api/v3 contract (X-Api-Key, tag, calendar, system/status), with
+// releases around today, so the calendar has something to show without real services.
+const ARR = {
+  sonarr: { port: 18491, key: "demo-sonarr-key-1234", kind: "sonarr", tags: [{ id: 1, label: "family" }, { id: 2, label: "grown-ups" }] },
+  anime: { port: 18492, key: "demo-anime-key-5678", kind: "sonarr", tags: [{ id: 1, label: "anime" }] },
+  radarr: { port: 18493, key: "demo-radarr-key-9012", kind: "radarr", tags: [{ id: 1, label: "family" }] },
+};
+const day = (offset, hour = 20) => { const date = new Date(); date.setUTCHours(hour, 0, 0, 0); return new Date(date.getTime() + offset * 86400000).toISOString().replace(/\.\d+Z$/, "Z"); };
+const ep = (id, series, tags, offset, hasFile = false, monitored = true) => ({ id, seasonNumber: 1, episodeNumber: id, title: `Episode ${id}`, airDateUtc: day(offset), hasFile, monitored, overview: "", series: { title: series, tags } });
+/** A weekly show: episodes from `first` days ago, downloaded once aired except the ones listed as missing. */
+const weekly = (startId, series, tags, first, count, missing = []) => Array.from({ length: count }, (_, index) => {
+  const offset = first + index * 7;
+  return ep(startId + index, series, tags, offset, offset < 0 && !missing.includes(index));
+});
+const ARR_ITEMS = {
+  sonarr: [
+    ep(1, "The Garden Club", [1], 0, true), ep(2, "Night Shift", [2], 1), ep(3, "The Garden Club", [1], 3), ep(4, "Quiz Hour", [], 2), ep(5, "Night Shift", [2], 5),
+    ...weekly(20, "Harbour Lights", [1], -26, 8, [2]), ...weekly(40, "Cold Case Kitchen", [2], -24, 8, [3]), ...weekly(60, "Quiz Hour", [], -23, 3),
+    ep(80, "Old Reruns", [], -9, false, false), ep(81, "Old Reruns", [], 9, false, false),
+  ],
+  anime: [ep(10, "Star Courier", [1], 1), ep(11, "Star Courier", [1], 4), ...weekly(30, "Moon Bakery", [1], -20, 6, [1])],
+  radarr: [
+    { id: 100, title: "Paper Boats", year: 2026, inCinemas: day(2, 0), hasFile: false, monitored: true, tags: [1] },
+    { id: 101, title: "Midnight Freight", year: 2026, digitalRelease: day(4, 0), hasFile: false, monitored: true, tags: [] },
+    { id: 102, title: "The Lighthouse Year", year: 2026, digitalRelease: day(-12, 0), hasFile: true, monitored: true, tags: [1] },
+    { id: 103, title: "Second Summer", year: 2026, physicalRelease: day(-5, 0), hasFile: false, monitored: true, tags: [] },
+    { id: 104, title: "Long Way North", year: 2026, inCinemas: day(16, 0), hasFile: false, monitored: true, tags: [1] },
+  ],
+};
+const arrServers = SETUP_ONLY ? [] : Object.entries(ARR).map(([name, arr]) => createServer((request, response) => {
+  const url = new URL(request.url ?? "/", "http://demo");
+  const json = (body, status = 200) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+  if (request.headers["x-api-key"] !== arr.key) {
+    json({ error: "Unauthorized" }, 401);
+  } else if (url.pathname === "/api/v3/system/status") {
+    json({ appName: arr.kind === "sonarr" ? "Sonarr" : "Radarr", version: arr.kind === "sonarr" ? "4.0.20.3014" : "6.4.4.10685" });
+  } else if (url.pathname === "/api/v3/tag") {
+    json(arr.tags);
+  } else if (url.pathname === "/api/v3/calendar") {
+    const start = Date.parse(url.searchParams.get("start") ?? "1970-01-01T00:00:00Z");
+    const end = Date.parse(url.searchParams.get("end") ?? "2999-01-01T00:00:00Z");
+    json(ARR_ITEMS[name].filter((item) => [item.airDateUtc, item.inCinemas, item.digitalRelease, item.physicalRelease]
+      .some((date) => typeof date === "string" && Date.parse(date) >= start && Date.parse(date) < end)));
+  } else {
+    json({}, 404);
+  }
+}).listen(arr.port, "127.0.0.1"));
 
 // ---- Small API client --------------------------------------------------------------------------
 class Client {
@@ -234,6 +285,25 @@ async function seed(token) {
   await item("Blocked site", "/blocked", ["staff", "administrators"], { icon: "sh-home-assistant" });
   await item("Docs (new tab)", "/docs", ["staff", "administrators"], { openMode: "tab", icon: "fa-book" });
   await item("Admin console", "/admin", ["administrators"], { icon: "generative" });
+  // A calendar widget on Home, reading the fake Sonarrs and Radarr through secrets Calomir holds.
+  const secret = async (name, arr) => (await admin.call("POST", "/api/admin/secrets", { name, value: arr.key, allowedOrigins: [`http://127.0.0.1:${arr.port}`] })).id;
+  await admin.call("PUT", "/api/admin/widget-packages/calendar", { enabled: true });
+  const entries = {
+    sonarr: { id: randomUUID(), name: "Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.sonarr.port}`, secretId: await secret("Sonarr key", ARR.sonarr) },
+    anime: { id: randomUUID(), name: "Anime Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.anime.port}`, secretId: await secret("Anime Sonarr key", ARR.anime) },
+    radarr: { id: randomUUID(), name: "Radarr", kind: "radarr", url: `http://127.0.0.1:${ARR.radarr.port}`, secretId: await secret("Radarr key", ARR.radarr) },
+  };
+  const { id: calendar } = await admin.call("POST", "/api/admin/widgets", {
+    type: "calendar", title: "Coming up", allowGroups: [group.staff, group.administrators],
+    settings: { days: 7, services: Object.values(entries) },
+  });
+  const scope = (entry, tag) => (tag === undefined ? `${entry.id}:untagged` : `${entry.id}:tag:${tag}`);
+  await admin.call("PUT", `/api/admin/widgets/${calendar}/scope-rules`, { rules: [
+    ...[scope(entries.sonarr, 1), scope(entries.sonarr), scope(entries.radarr, 1), scope(entries.radarr)].map((s) => ({ groupId: group.staff, scope: s })),
+    ...[scope(entries.sonarr, 2), scope(entries.anime, 1)].map((s) => ({ groupId: group.ops, scope: s })),
+    ...[scope(entries.sonarr, 1), scope(entries.sonarr, 2), scope(entries.sonarr), scope(entries.anime, 1), scope(entries.radarr, 1), scope(entries.radarr)].map((s) => ({ groupId: group.administrators, scope: s })),
+  ] });
+
   // A second theme to pick under Appearance (the example from examples/themes).
   await admin.call("POST", "/api/admin/themes", { name: "harbor", document: JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) });
 
@@ -280,9 +350,9 @@ const server = spawn(process.execPath, ["dist/server/main.js"], {
 });
 server.stdout.on("data", (chunk) => { output += chunk; if (args.has("--verbose")) process.stdout.write(chunk); });
 server.stderr.on("data", (chunk) => { output += chunk; process.stderr.write(chunk); });
-const stop = () => { server.kill("SIGTERM"); apps.close(); };
+const stop = () => { server.kill("SIGTERM"); apps.close(); arrServers.forEach((arr) => arr.close()); };
 process.on("SIGINT", () => { console.log("\nStopping the demo."); stop(); process.exit(0); });
-server.on("exit", (code) => { if (code !== null && code !== 0) { console.error(`The server exited (${code}).\n${output.slice(-3000)}`); apps.close(); process.exit(1); } });
+server.on("exit", (code) => { if (code !== null && code !== 0) { console.error(`The server exited (${code}).\n${output.slice(-3000)}`); apps.close(); arrServers.forEach((arr) => arr.close()); process.exit(1); } });
 
 try {
   await waitForHealth();
@@ -324,6 +394,9 @@ Things to try:
   - Settings → Identity and Settings → Groups → a group → Password policy: edit policies.
   - Settings → Groups: the permission list explains each permission; see also docs/permissions.md.
   - Settings → Menu → Edit an item: try icon names like mdi-rocket, si-plex, hl-sonarr, fa-film, 🎬.
+  - Home → "Coming up" calendar (fake Sonarr, Anime Sonarr and Radarr): Dana and Kim (Staff) see family and
+    untagged releases; Olly (Ops) also sees grown-up and anime ones. Settings → Widgets → Edit changes who sees what;
+    Settings → Secrets holds the API keys (write-only).
 
 Data lives in ./demo-data (wiped on each start; add -- --keep to reuse it). Press Ctrl+C to stop.`);
   }
