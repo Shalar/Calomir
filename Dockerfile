@@ -1,15 +1,14 @@
 # syntax=docker/dockerfile:1.7
 # Purpose: Multi-arch (linux/amd64, linux/arm64) production image for the dashboard.
-# Build:   docker buildx build --platform linux/amd64,linux/arm64 --secret id=npmrc,src=$HOME/.npmrc -t calomir .
-# The npmrc secret holds the Verdaccio token for @diademwom packages. It is mounted only for `npm ci`
-# and never stored in a layer. Requires BuildKit (docker buildx).
+# Build:   docker buildx build --platform linux/amd64,linux/arm64 -t calomir .
+# Every dependency comes from the public npm registry; no credentials are needed.
 
 FROM node:24-bookworm-slim AS build
 # better-sqlite3 compiles from source during npm ci; the toolchain stays in this stage only.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY tsconfig.json tsconfig.build.json vite.config.ts vite.widgets.config.ts ./
 COPY src ./src
 COPY frontend ./frontend

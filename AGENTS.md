@@ -60,4 +60,6 @@ npm run arr:up && npm run test:arr          # contract tests against real Sonarr
 npm run migrations:generate -- --name add_something
 ```
 
+CI (`.github/workflows/ci.yml`) runs `npm run check`, the database matrix and the browser tests on every push; the `@oidc` and arr suites stay local. All dependencies, the `@diademwom` packages included, come from the public npm registry.
+
 Integration tests pick the database from `CALOMIR_TEST_DB` (`sqlite`, `postgres`, `mariadb`). Set `CALOMIR_TEST_LOG=1` to see server warnings. API writes need `Content-Type: application/json` even when there is no body, so send `{}`.

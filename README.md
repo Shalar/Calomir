@@ -7,7 +7,7 @@ A self-hosted dashboard where an identity provider can be the single source of t
 ## Run with Docker
 
 ```sh
-docker buildx build --secret id=npmrc,src=$HOME/.npmrc -t calomir:local .
+docker build -t calomir:local .
 docker run -d --name calomir -p 8080:8080 -v calomir-data:/data calomir:local
 docker logs calomir    # shows the one-time setup token
 ```
@@ -21,8 +21,6 @@ Open http://localhost:8080, enter the token, and follow the setup wizard:
 5. **Review**, then **Finish**. Nothing is saved before this: Back and Next keep what you entered, and changing your mind about the database leaves nothing behind. Recovery codes are shown once at the end if you set up two-factor sign-in.
 
 Setup routes close once setup completes, and later restarts go straight to the dashboard.
-
-The `@diademwom` packages come from a private registry, so the build needs an `.npmrc` with its token, passed as a BuildKit secret. It never ends up in an image layer. During development that registry is reachable only on the maintainer's LAN, so `npm install` and image builds work only from there; hosted CI can't build the image yet.
 
 ## Configuration
 

@@ -1,0 +1,61 @@
+# Purpose: Continuous integration for Calomir on every push and pull request.
+# Jobs: checks (typecheck, lint, unit tests, build), the integration suite on SQLite, Postgres 15 and
+# MariaDB 10.11 (docker-compose.test.yml), and the browser tests. The single sign-on suite (Keycloak,
+# Authentik) and the Sonarr/Radarr contract suite need their own containers and stay local.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  databases:
+    name: Integration (SQLite, Postgres, MariaDB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run db:up
+      - run: npm run test:matrix
+      - name: Stop test databases
+        if: always()
+        run: npm run db:down
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Keep the failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
