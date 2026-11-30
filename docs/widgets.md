@@ -47,6 +47,7 @@ The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title,
 ### Visitors (Guest)
 - **Visibility:** a widget with **Guest** ticked is shown to signed-out visitors, who then get a Home page. Sign in moves to the account menu.
 - **Read only:** visitors can only look. They can page through a calendar, but anything that would change data in a service (a manifest action marked `write`) is refused for them, even if an admin tries to grant it. Widgets are told `readonly: true` so they hide such controls; signed-in users in groups without write access get the same.
+- **Rate limit:** each widget allows 120 calls a minute per signed-in user. Signed-out visitors share one allowance per widget, so one busy visitor can use it up for the others for a minute. Calls answered from the server's cache count too, but never reach the service.
 
 ## Security model
 

@@ -152,12 +152,20 @@ export class WidgetPackagesService implements OnModuleInit {
     return manifest;
   }
 
-  /** A UI file of the package's current version. */
+  /** A UI file of the package's current version, served only while the package is enabled and that version approved. */
   public async file(id: string, version: string, path: string): Promise<PackageFile> {
     const loaded = this.require(id);
     const contentType = contentTypeOf(path);
     if (loaded.manifest.version !== version || contentType === undefined || !/^[A-Za-z0-9._/-]{1,200}$/.test(path) || path.split("/").some((segment) => segment === ".." || segment === "")) {
       throw new NotFoundError("Not found.");
+    }
+    try {
+      await this.approvedManifest(id);
+    } catch (error: unknown) {
+      if (error instanceof ForbiddenError) {
+        throw new NotFoundError("Not found.");
+      }
+      throw error;
     }
     if (loaded.builtin && this.builtinDir !== undefined) {
       const root = resolve(this.builtinDir, id, "ui");

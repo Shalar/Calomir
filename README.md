@@ -113,6 +113,12 @@ Visitors are signed in automatically as that administrator, but only while all o
 
 Adding a second user or a password, or turning on single sign-on, turns it off. A warning is shown until you set `acknowledgeRisk` to `true`.
 
+## Security notes
+
+- **Headers.** Every page is sent with a Content-Security-Policy that only lets Calomir's own scripts run and only lets the browser talk to Calomir. Menu items may still frame any http(s) address. Over HTTPS, Calomir also sends `Strict-Transport-Security` (one year, without `includeSubDomains`). Behind a reverse proxy, list the proxy in `trustedProxies` (see [Configuration](#configuration)) so Calomir knows the request came in over HTTPS.
+- **Password guessing** is slowed per username and per address (10 and 50 failures in 15 minutes). The counts are kept in memory, so restarting Calomir resets them.
+- **Widgets** run sandboxed and never see API keys; see [docs/widgets.md](docs/widgets.md#security-model).
+
 ## Development
 
 To try everything built so far, run `npm run demo`; [docs/demo.md](docs/demo.md) lists its users and what to try.

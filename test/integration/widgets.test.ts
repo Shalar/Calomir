@@ -128,7 +128,11 @@ describe(`widgets on ${testDialect}`, () => {
     ids["calendar"] = (created.body as { id: string }).id;
     expect((await kid.get("/api/widgets")).body).toEqual([]);
     expect((await admin.get(`/api/admin/widgets/${ids["calendar"] ?? ""}/scopes`)).status).toBe(403);
+    // Its files aren't served until it's approved, either.
+    const uiFile = (version: string): supertest.Test => instance.agent().get(`/api/widget-ui/calendar/${version}/index.html`);
+    expect((await uiFile("1.1.0")).status).toBe(404);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    expect((await uiFile("1.1.0")).status).toBe(200);
     const scopes = (await admin.get(`/api/admin/widgets/${ids["calendar"] ?? ""}/scopes`)).body as unknown;
     expect(scopes).toEqual([
       { entryId: entries.main, section: "Sonarr", options: [
@@ -233,8 +237,16 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) })).status).toBe(201);
     expect((await run(kid, ids["calendar"] ?? "", "episodes", entries.main)).status).toBe(404);
     expect((await kid.get("/api/widgets")).body as unknown[]).toHaveLength(1);
+    const uiFile = (): supertest.Test => instance.agent().get("/api/widget-ui/calendar/1.1.1/index.html");
+    expect((await uiFile()).status).toBe(404);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
     expect((await run(kid, ids["calendar"] ?? "", "episodes", entries.main)).status).toBe(200);
+    expect((await uiFile()).status).toBe(200);
+    // A disabled package's files aren't served.
+    expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: false })).status).toBe(204);
+    expect((await uiFile()).status).toBe(404);
+    expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    expect((await uiFile()).status).toBe(200);
   });
 
   it("won't delete a secret or package that's in use", async () => {
