@@ -103,7 +103,7 @@ test("an admin's drags show up in another user's menu without a reload", async (
   await expect(sidebarLabels(viewer)).toHaveText(["Wiki", "Other", "Blocked"]);
 
   const editor = await signIn(browser, ADMIN);
-  await editor.goto(`${server.baseUrl}/settings/menu`);
+  await editor.goto(`${server.baseUrl}/settings/menu/editor`);
   const tree = editor.getByRole("list", { name: "Menu entries" });
   await drag(editor, tree.getByRole("button", { name: "Drag Blocked" }), tree.getByRole("listitem", { name: "Menu entry Wiki" }), "above");
   await expect(editor.getByText("Moved Blocked.")).toBeVisible();
@@ -122,8 +122,8 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   if (second === undefined) {
     throw new Error("no second page");
   }
-  await first.goto(`${server.baseUrl}/settings/menu`);
-  await second.goto(`${server.baseUrl}/settings/menu`);
+  await first.goto(`${server.baseUrl}/settings/menu/editor`);
+  await second.goto(`${server.baseUrl}/settings/menu/editor`);
   const treeOf = (page: Page): Locator => page.getByRole("list", { name: "Menu entries" });
   await drag(first, treeOf(first).getByRole("button", { name: "Drag Wiki" }), treeOf(first).getByRole("listitem", { name: "Menu entry Blocked" }), "above");
   await expect(first.getByText("Moved Wiki.")).toBeVisible();

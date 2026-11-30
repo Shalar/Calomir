@@ -1,22 +1,24 @@
 /**
  * Purpose: Setup wizard step for the default password policy.
  * Responsibilities: Start from the recommended policy (NIST SP 800-63B-4), explain it, let the admin adjust it
- *                   with the same editor as Settings → Identity, and put the recommendation back on request.
+ *                   with the same editor as Settings → System → Sign-in, and put the recommendation back on request.
  * Public APIs: PolicyStep
  * Dependencies: ../ui/PolicyFields, ./setup-api
  * Notes: The policy applies to every local account, the first administrator included. Groups can add
- *        stricter rules later; it can be changed any time under Settings → Identity.
+ *        stricter rules later; it can be changed any time under Settings → System → Sign-in.
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { describePolicy, PolicyFields } from "../ui/PolicyFields.js";
 import type { PasswordPolicy } from "./setup-api.js";
 
 export function PolicyStep(props: { readonly policy: PasswordPolicy; readonly recommended: PasswordPolicy; readonly onChange: (policy: PasswordPolicy) => void }): JSX.Element {
+  const { t } = useTranslation();
   const isRecommended = JSON.stringify(props.policy) === JSON.stringify(props.recommended);
   return (
     <>
       <h2>Password policy</h2>
-      <p>This is the default policy for every local account, including the administrator you create next. You can change it later under Settings → Identity, and give groups stricter policies.</p>
+      <p>This is the default policy for every local account, including the administrator you create next. You can change it later under Settings → System → Sign-in, and give groups stricter policies.</p>
       <details className="info">
         <summary>Why these settings? (NIST SP 800-63B-4)</summary>
         <ul>
@@ -28,7 +30,7 @@ export function PolicyStep(props: { readonly policy: PasswordPolicy; readonly re
       </details>
       <PolicyFields idPrefix="setup-policy" policy={props.policy} onChange={props.onChange} />
       <div className="row">
-        <span className="muted">{describePolicy(props.policy)}{isRecommended ? " This is the recommended policy." : ""}</span>
+        <span className="muted">{describePolicy(props.policy, t)}{isRecommended ? " This is the recommended policy." : ""}</span>
         {isRecommended ? null : <button type="button" className="secondary" onClick={() => { props.onChange(props.recommended); }}>Use the recommended policy</button>}
       </div>
     </>

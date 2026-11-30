@@ -104,7 +104,7 @@ export class SecretStoreService {
       throw new NotFoundError("The widget's secret no longer exists.");
     }
     if (!secret.allowedOrigins.includes(originOf(targetUrl))) {
-      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${originOf(targetUrl)}. Add that address to the secret's allowed addresses (Settings → Secrets).`);
+      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${originOf(targetUrl)}. Add that address to the secret's allowed addresses (Settings → Widgets → Secrets).`);
     }
     return this.vault.decrypt(secret.valueCipher, SecretStoreService.context(id));
   }

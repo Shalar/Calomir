@@ -1,0 +1,119 @@
+/**
+ * Purpose: Browser tests of how Settings is organised and how its pages edit things.
+ * Responsibilities: Users are added, edited and given a password in dialogs (with the server's refusal shown inside
+ *                   the dialog); deleting asks through the shared confirmation (Cancel first, Escape closes); older
+ *                   one-level addresses still land on the right page; a user with one permission sees only that
+ *                   section and page; Settings follows a German browser.
+ * Dependencies: @playwright/test, ./server-process
+ */
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { ServerProcess } from "./server-process.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+const AUDITOR = { username: "auditor", password: "violet kettle orbit staple" };
+let server: ServerProcess;
+let admin: APIRequestContext;
+
+async function signIn(browser: Browser, user: { username: string; password: string }, locale = "en-US"): Promise<Page> {
+  const context = await browser.newContext({ locale, viewport: { width: 1280, height: 900 } });
+  expect((await context.request.post(`${server.baseUrl}/api/auth/login`, { data: user })).status()).toBe(200);
+  return context.newPage();
+}
+
+test.beforeAll(async () => {
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  const group = (await (await admin.post("/api/admin/groups", { data: { key: "auditors", name: "Auditors" } })).json()) as { id: string };
+  expect((await admin.put(`/api/admin/groups/${group.id}/permissions/audit.read`, { data: {} })).status()).toBe(204);
+  const user = (await (await admin.post("/api/admin/users", { data: AUDITOR })).json()) as { id: string };
+  expect((await admin.put(`/api/admin/groups/${group.id}/members/${user.id}`, { data: {} })).status()).toBe(204);
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+});
+
+test("users are added, edited and given a password in dialogs, and deleting asks first", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings`);
+  await expect(page).toHaveURL(/\/settings\/people\/users$/);
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Users & Groups" })).toHaveAttribute("aria-current", "page");
+
+  await page.getByRole("button", { name: "Add user" }).click();
+  const add = page.getByRole("dialog", { name: "Add a local user" });
+  await expect(add.getByLabel("Username")).toBeFocused();
+  await add.getByLabel("Username").fill("dana");
+  await add.getByLabel("Display name (optional)").fill("Dana Example");
+  await add.getByLabel("Password", { exact: true }).fill("violet kettle orbit staple");
+  await expect(add.getByRole("meter", { name: "Password strength" })).toBeVisible();
+  await add.getByRole("button", { name: "Add user" }).click();
+  await expect(add).toHaveCount(0);
+  const row = page.getByRole("row", { name: /Dana Example/ });
+  await expect(row).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit dana" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit dana" });
+  await edit.getByLabel("Display name").fill("Dana Renamed");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("row", { name: /Dana Renamed/ })).toBeVisible();
+
+  // A password the policy refuses: the reason shows in the dialog, which stays open.
+  await page.getByRole("button", { name: "Set password for dana" }).click();
+  const password = page.getByRole("dialog", { name: "New password for dana" });
+  await password.getByLabel("New password").fill("short");
+  await password.getByRole("button", { name: "Set password" }).click();
+  await expect(password.getByRole("alert")).toBeVisible();
+  await password.getByLabel("New password").fill("amber lantern meadow quartz");
+  await password.getByRole("button", { name: "Set password" }).click();
+  await expect(password).toHaveCount(0);
+
+  // Deleting asks: Cancel has focus first, and Escape closes the question.
+  await page.getByRole("button", { name: "Delete dana" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete Dana Renamed?" });
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Dana Renamed/ })).toBeVisible();
+  await page.getByRole("button", { name: "Delete dana" }).click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("row", { name: /Dana Renamed/ })).toHaveCount(0);
+});
+
+test("older Settings addresses still land on the right page", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  for (const [old, now] of [["identity", "system/sign-in"], ["appearance", "appearance/branding"], ["widgets", "widgets/configuration"], ["audit", "system/audit-log"], ["menu", "menu/editor"]] as const) {
+    await page.goto(`${server.baseUrl}/settings/${old}`);
+    await expect(page).toHaveURL(new RegExp(`/settings/${now}$`));
+  }
+  // A section on its own opens its first page.
+  await page.goto(`${server.baseUrl}/settings/widgets`);
+  await expect(page).toHaveURL(/\/settings\/widgets\/configuration$/);
+});
+
+test("someone with one permission sees only that section and page", async ({ browser }) => {
+  const page = await signIn(browser, AUDITOR);
+  await page.goto(`${server.baseUrl}/settings/people/users`);
+  await expect(page).toHaveURL(/\/settings\/system\/audit-log$/);
+  await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["System"]);
+  await expect(page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link")).toHaveText(["Audit log"]);
+  await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+});
+
+test("Settings follows a German browser", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN, "de-DE");
+  await page.goto(`${server.baseUrl}/settings/people/users`);
+  await expect(page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: "Benutzer & Gruppen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Benutzer", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Benutzer hinzufügen" }).click();
+  await expect(page.getByRole("dialog", { name: "Lokalen Benutzer hinzufügen" }).getByLabel("Benutzername")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(`${server.baseUrl}/settings/people/groups`);
+  await expect(page.getByText("Prüfprotokoll lesen")).toBeVisible();
+});

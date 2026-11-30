@@ -51,7 +51,7 @@ export function ChangePasswordCard(props: Props): JSX.Element {
       <h2>{t("security.password")}</h2>
       {policy === undefined ? null : (
         <p className="muted">
-          {describePolicy(policy.policy)}
+          {describePolicy(policy.policy, t)}
           {policy.fromGroups.length === 0 ? "" : ` ${t("security.strictFrom", { groups: policy.fromGroups.join(", ") })}`}
         </p>
       )}

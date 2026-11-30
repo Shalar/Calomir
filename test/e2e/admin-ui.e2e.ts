@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser test of the account and admin screens.
  * Responsibilities: Enrol TOTP on the Security page (account menu) and sign in with the code step; create a
- *                   group and grant it a permission under Settings → Groups; open the audit log tab.
+ *                   group and grant it a permission under Settings → Users & Groups → Groups; open the audit log
+ *                   under System.
  * Dependencies: @playwright/test, otplib, ./server-process
  */
 import { expect, request as playwrightRequest, test } from "@playwright/test";
@@ -63,7 +64,8 @@ test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ 
   await page.getByRole("button", { name: "Verify" }).click();
 
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByRole("link", { name: "Groups" }).click();
+  await expect(page).toHaveURL(/\/settings\/people\/users$/);
+  await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Groups" }).click();
   for (const name of ["Staff", "Ops"]) {
     await page.getByRole("button", { name: "New group" }).click();
     await page.getByLabel("Name", { exact: true }).fill(name);
@@ -81,7 +83,8 @@ test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ 
   await inheritance.getByRole("button", { name: "Staff", exact: true }).click();
   await expect(page.getByRole("region", { name: "Inheritance" }).getByRole("button", { name: "Ops", exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Audit log" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "System" }).click();
+  await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("cell", { name: "groups.grant" })).toBeVisible();
 });
 

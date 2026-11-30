@@ -52,7 +52,7 @@ test.afterAll(async () => {
 
 test("an admin installs a theme after a preview and renames the instance", async ({ browser }) => {
   const page = await signIn(browser, ADMIN);
-  await page.goto(`${server.baseUrl}/settings/appearance`);
+  await page.goto(`${server.baseUrl}/settings/appearance/themes`);
   const installer = page.getByRole("form", { name: "Install a theme" });
   await installer.getByLabel("Theme file").setInputFiles("examples/themes/harbor.theme.json");
   await expect(installer.getByLabel("Name")).toHaveValue("harbor");
@@ -63,6 +63,7 @@ test("an admin installs a theme after a preview and renames the instance", async
   await expect(installer.getByText("Installed Harbor.", { exact: false })).toBeVisible();
   await expect(page.getByRole("row", { name: /Harbor harbor/ })).toBeVisible();
 
+  await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Branding and defaults" }).click();
   const branding = page.getByRole("form", { name: "Branding and defaults" });
   await branding.getByLabel("Name").fill("Home Lab");
   await branding.getByRole("button", { name: "Save" }).click();

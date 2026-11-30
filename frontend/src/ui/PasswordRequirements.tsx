@@ -7,7 +7,8 @@
  * Notes: Feedback only; the server checks again when the password is submitted.
  */
 import type { JSX } from "react";
-import { checkPasswordRules } from "../../../src/auth/password-rules.js";
+import { useTranslation } from "react-i18next";
+import { checkPasswordRules, MAX_PASSWORD_LENGTH, type PasswordRuleCheck } from "../../../src/auth/password-rules.js";
 import type { PasswordPolicy } from "../app/types.js";
 import { StrengthMeter } from "./StrengthMeter.js";
 
@@ -22,18 +23,23 @@ interface Props {
 }
 
 export function PasswordRequirements(props: Props): JSX.Element {
+  const { t } = useTranslation();
+  const counts: Readonly<Record<PasswordRuleCheck["id"], number>> = {
+    length: props.policy.minLength, maxLength: MAX_PASSWORD_LENGTH, uppercase: props.policy.minUppercase, lowercase: props.policy.minLowercase,
+    digits: props.policy.minDigits, symbols: props.policy.minSymbols, username: 0,
+  };
   const typed = props.password !== "";
   const rules = checkPasswordRules(props.policy, props.password, props.username);
   return (
     <div className="requirements">
-      <ul aria-label="Password requirements">
+      <ul aria-label={t("password.requirements")}>
         {rules.map((rule) => {
           const state = !typed ? "pending" : rule.met ? "met" : "unmet";
           return (
             <li key={rule.id} className={state}>
               <i className={`fa-solid ${state === "met" ? "fa-circle-check" : state === "unmet" ? "fa-circle-xmark" : "fa-circle"}`} aria-hidden="true" />
-              {" "}{rule.requirement}
-              <span className="sr-only">{state === "met" ? " (met)" : state === "unmet" ? " (not met yet)" : ""}</span>
+              {" "}{t(`password.rules.${rule.id}`, { count: counts[rule.id] })}
+              <span className="sr-only">{state === "met" ? ` ${t("password.met")}` : state === "unmet" ? ` ${t("password.notMet")}` : ""}</span>
             </li>
           );
         })}

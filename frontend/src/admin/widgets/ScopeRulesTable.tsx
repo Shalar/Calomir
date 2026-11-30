@@ -11,6 +11,7 @@
  *        them on save), while the server drops rules for tags a service that did answer no longer has.
  */
 import { useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { errorText, getJson } from "../../api/http.js";
 import type { GroupName } from "../../app/types.js";
 import type { ScopeSection } from "./widget-admin-types.js";
@@ -33,6 +34,9 @@ interface Props {
 }
 
 export function ScopeRulesTable(props: Props): JSX.Element {
+  const { t } = useTranslation();
+  /** "No tag" comes from the server in English; it's recognised by its scope. */
+  const label = (option: { readonly scope: string; readonly label: string }): string => (option.scope.endsWith(":untagged") ? t("settings.widgetEditor.noTag") : option.label);
   const [options, setOptions] = useState<readonly ScopeSection[] | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
   /** Groups added to a filter that have no ticks yet, by service entry. */
@@ -47,13 +51,13 @@ export function ScopeRulesTable(props: Props): JSX.Element {
   }, [props.widgetId, props.reloadKey]);
 
   if (options === undefined) {
-    return <p aria-busy="true">Loading the services' tags…</p>;
+    return <p aria-busy="true">{t("settings.widgetEditor.loadingTags")}</p>;
   }
   if (error !== undefined) {
     return <p className="error" role="alert">{error}</p>;
   }
   if (options.length === 0) {
-    return <p className="muted">This widget shows the same data to everyone who sees it.</p>;
+    return <p className="muted">{t("settings.widgetEditor.noFilters")}</p>;
   }
 
   const has = (groupId: string, scope: string): boolean => props.rules.some((rule) => rule.groupId === groupId && rule.scope === scope);
@@ -67,10 +71,10 @@ export function ScopeRulesTable(props: Props): JSX.Element {
       {options.map(({ entryId, section, options: scopes, error: failed }) => {
         if (failed !== undefined) {
           return (
-            <fieldset key={entryId} className="choice data-filter" aria-label={`${section} filter`}>
+            <fieldset key={entryId} className="choice data-filter" aria-label={t("settings.widgetEditor.filterLabel", { section })}>
               <legend>{section}</legend>
-              <p className="error" role="alert">Couldn't list {section}'s tags: {failed}</p>
-              <p className="muted">Its filter is kept as it is; saving won't change it. Close and reopen this dialog to try again.</p>
+              <p className="error" role="alert">{t("settings.widgetEditor.tagsFailed", { section, error: failed })}</p>
+              <p className="muted">{t("settings.widgetEditor.tagsFailedHelp")}</p>
             </fieldset>
           );
         }
@@ -86,16 +90,16 @@ export function ScopeRulesTable(props: Props): JSX.Element {
           setAdded({ ...added, [entryId]: (added[entryId] ?? []).filter((id) => id !== groupId) });
         };
         return (
-          <fieldset key={entryId} className="choice data-filter" aria-label={`${section} filter`}>
+          <fieldset key={entryId} className="choice data-filter" aria-label={t("settings.widgetEditor.filterLabel", { section })}>
             <legend>{section}</legend>
-            {rows.length === 0 ? <p className="muted">No group sees anything from {section} yet.</p> : (
+            {rows.length === 0 ? <p className="muted">{t("settings.widgetEditor.noGroupSees", { section })}</p> : (
               <div className="table-wrap">
-                <table aria-label={`${section} tags`}>
+                <table aria-label={t("settings.widgetEditor.tagsLabel", { section })}>
                   <thead>
                     <tr>
-                      <th scope="col">Group</th>
-                      {scopes.map((option) => <th key={option.scope} scope="col">{option.label}</th>)}
-                      <th scope="col"><span className="sr-only">Remove</span></th>
+                      <th scope="col">{t("settings.widgetEditor.group")}</th>
+                      {scopes.map((option) => <th key={option.scope} scope="col">{label(option)}</th>)}
+                      <th scope="col"><span className="sr-only">{t("common.remove")}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -103,9 +107,9 @@ export function ScopeRulesTable(props: Props): JSX.Element {
                       <tr key={group.id}>
                         <th scope="row">{group.name}</th>
                         {scopes.map((option) => (
-                          <td key={option.scope}><input type="checkbox" aria-label={`${group.name} sees ${option.label} (${section})`} checked={has(group.id, option.scope)} onChange={() => { toggle(group.id, option.scope); }} /></td>
+                          <td key={option.scope}><input type="checkbox" aria-label={t("settings.widgetEditor.groupSeesTag", { name: group.name, tag: label(option), section })} checked={has(group.id, option.scope)} onChange={() => { toggle(group.id, option.scope); }} /></td>
                         ))}
-                        <td><button type="button" className="secondary small" aria-label={`Remove ${group.name} from ${section}`} onClick={() => { remove(group.id); }}>Remove</button></td>
+                        <td><button type="button" className="secondary small" aria-label={t("settings.widgetEditor.removeFromFilter", { name: group.name, section })} onClick={() => { remove(group.id); }}>{t("common.remove")}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -114,14 +118,14 @@ export function ScopeRulesTable(props: Props): JSX.Element {
             )}
             {addable.length === 0 ? null : (
               <div className="row">
-                <select aria-label={`Add a group to ${section}`} value="" onChange={(event) => {
+                <select aria-label={t("settings.widgetEditor.addToFilter", { section })} value="" onChange={(event) => {
                   const groupId = event.target.value;
                   if (groupId !== "") {
                     setAdded({ ...added, [entryId]: [...(added[entryId] ?? []), groupId] });
                     props.onGroupAdded(groupId);
                   }
                 }}>
-                  <option value="">Add a group…</option>
+                  <option value="">{t("settings.widgetEditor.addGroupPlaceholder")}</option>
                   {addable.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
                 </select>
               </div>

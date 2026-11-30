@@ -113,6 +113,25 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--color-border-subtle); max-width: 1100px; margin: 0 auto; }
 .tab { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border-subtle); color: var(--color-text-primary); text-decoration: none; }
 .tab.active { background: var(--color-accent-soft); border-color: var(--color-accent); }
+/* Settings: a row of sections (icon and label), then the chosen section's pages as pills. */
+.section-tabs { gap: 4px 6px; padding-bottom: 8px; }
+.section-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-control); color: var(--color-text-secondary); text-decoration: none; font-weight: 600; }
+.section-tab:hover { color: var(--color-text-primary); background: var(--color-surface-raised); }
+.section-tab.active { color: var(--color-text-primary); background: var(--color-accent-soft); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.page-tabs { padding-top: 12px; }
+.confirm-dialog { width: min(520px, 100%); }
+.package-dialog { width: min(760px, 100%); }
+.save-status { margin-left: 4px; }
+/* Admin tables whose rows become cards on narrow screens (the actions wrap instead of being cut off). */
+td .row button { white-space: nowrap; }
+.page code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  table.stack-on-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack-on-phone, table.stack-on-phone tbody, table.stack-on-phone tr, table.stack-on-phone td { display: block; width: 100%; }
+  table.stack-on-phone tr { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
+  table.stack-on-phone td { border: none; padding: 2px 0; }
+  table.stack-on-phone td .row { flex-wrap: wrap; margin-top: 6px; }
+}
 /* ---- Menu editor ---- */
 .menu-tree, .menu-children { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
 .menu-children { margin: 6px 0 4px 32px; min-height: 40px; padding: 4px; border-radius: var(--radius-control); border: 1px dashed transparent; }
@@ -301,13 +320,12 @@ dl.details dd { margin: 0; overflow-wrap: anywhere; }
 .widget-frame { display: block; width: 100%; border: none; background: transparent; }
 .widget-fallback p { margin: 0 0 8px; color: var(--color-text-secondary); }
 
-/* Settings → Widgets and Secrets */
+/* Settings → Widgets (Configuration, Installation, Secrets) */
 .detail-line { display: block; font-size: 0.9em; }
 code.origin { display: inline-block; margin: 0 6px 2px 0; }
 .package-review { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); }
 .package-review h3, .package-review h4 { margin: 8px 0 4px; }
 .action-list li { margin-bottom: 6px; }
-.widget-admin-list { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 8px; }
 .widget-admin-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .widget-admin-row .row button { margin-top: 0; }
 .service-entry { padding: 8px 0 12px; border-bottom: 1px solid var(--color-border-subtle); }

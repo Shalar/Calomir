@@ -13,7 +13,7 @@ import { FakeArr } from "../support/fake-arr.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
-const SETTINGS_TABS = ["menu", "users", "groups", "providers", "identity", "widgets", "secrets", "appearance", "audit"];
+const SETTINGS_PAGES = ["people/users", "people/groups", "menu/editor", "widgets/configuration", "widgets/installation", "widgets/secrets", "appearance/branding", "appearance/themes", "system/sign-in", "system/single-sign-on", "system/audit-log"];
 const ACCOUNT_TABS = ["profile", "security", "appearance"];
 
 let server: ServerProcess;
@@ -93,9 +93,10 @@ test("no screen is blocked by the Content-Security-Policy", async ({ browser }) 
   await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Wiki" }).click();
   await expect(page.frameLocator('iframe[title="Wiki"]').getByRole("heading", { name: "Wiki" })).toBeVisible();
 
-  for (const tab of SETTINGS_TABS) {
-    await page.goto(`${server.baseUrl}/settings/${tab}`);
-    await expect(page.getByRole("navigation", { name: "Settings" }).or(page.locator(".tabs")).first()).toBeVisible();
+  for (const path of SETTINGS_PAGES) {
+    await page.goto(`${server.baseUrl}/settings/${path}`);
+    await expect(page).toHaveURL(new RegExp(`/settings/${path}$`));
+    await expect(page.getByRole("navigation", { name: "Pages in this section" })).toBeVisible();
     await page.waitForLoadState("networkidle");
   }
   for (const tab of ACCOUNT_TABS) {

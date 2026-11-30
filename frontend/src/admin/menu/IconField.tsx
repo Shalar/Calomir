@@ -7,33 +7,29 @@
  *        grabbed by the server when the entry is saved, so their preview appears after saving.
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { Icon, useIconExplanation } from "@diademwom/react-icon-resolver";
 
-const REASONS: Record<string, string> = {
-  unrecognized: "That isn't a known icon format.",
-  "provider-disabled": "That kind of icon is turned off here.",
-  "unknown-icon": "No icon with that name.",
-  unsafe: "That value isn't allowed.",
-  "too-long": "That's too long.",
-  "missing-context": "This icon needs the item's address.",
-  "license-required": "That style needs a Font Awesome Pro licence.",
-};
+/** Reasons the resolver can give for showing a placeholder (translated under settings.menu.iconReasons). */
+const REASONS = ["unrecognized", "provider-disabled", "unknown-icon", "unsafe", "too-long", "missing-context", "license-required"] as const;
 
 export function IconField(props: { readonly value: string; readonly url: string; readonly onChange: (value: string) => void }): JSX.Element {
+  const { t } = useTranslation();
   const trimmed = props.value.trim();
   const context = props.url.trim() === "" ? {} : { url: props.url.trim() };
   const explanation = useIconExplanation(trimmed === "" ? "" : trimmed, context);
+  const reason = REASONS.find((known) => known === explanation.reason);
   return (
     <>
-      <label htmlFor="entry-icon">Icon</label>
+      <label htmlFor="entry-icon">{t("settings.menu.icon")}</label>
       <div className="icon-field">
         <span className="icon-preview" aria-hidden="true">{trimmed === "" ? null : <Icon value={trimmed} context={context} size={28} tint={/^(mdi|si)-/.test(trimmed)} />}</span>
-        <input id="entry-icon" type="text" maxLength={255} placeholder="e.g. mdi-notebook, hl-jellyfin, si-grafana, fa-house, favicon, 🚀"
+        <input id="entry-icon" type="text" maxLength={255} placeholder={t("settings.menu.iconPlaceholder")}
           value={props.value} onChange={(event) => { props.onChange(event.target.value); }} />
       </div>
       {trimmed !== "" && explanation.usedFallback
-        ? <p className="muted">Showing a placeholder: {REASONS[explanation.reason ?? ""] ?? explanation.message ?? "the icon can't be shown."}</p>
-        : <p className="muted">Prefixes: <code>mdi-</code> Material Design, <code>si-</code> Simple Icons, <code>hl-</code> dashboard-icons, <code>sh-</code> selfh.st, <code>fa-</code> Font Awesome; or <code>favicon</code>, <code>generative</code>, an emoji. Leave empty for the first letter.</p>}
+        ? <p className="muted">{t("settings.menu.iconPlaceholderShown", { reason: reason === undefined ? explanation.message ?? t("settings.menu.iconCantShow") : t(`settings.menu.iconReasons.${reason}`) })}</p>
+        : <p className="muted">{t("settings.menu.iconPrefixes")} <code>mdi-</code> Material Design, <code>si-</code> Simple Icons, <code>hl-</code> dashboard-icons, <code>sh-</code> selfh.st, <code>fa-</code> Font Awesome; {t("settings.menu.iconOr")} <code>favicon</code>, <code>generative</code>, {t("settings.menu.iconEmoji")}</p>}
     </>
   );
 }

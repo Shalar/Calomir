@@ -83,7 +83,7 @@ export class AppearanceService implements OnModuleInit {
     return this.cached;
   }
 
-  /** Branding plus the defaults, as Settings → Appearance edits them. */
+  /** Branding plus the defaults, as Settings → Appearance → Branding and defaults edits them. */
   public async settings(): Promise<AppearanceSettings> {
     const defaults = await this.preferences.defaults();
     return { ...(await this.branding()), defaultTheme: defaults.theme, defaultMode: defaults.mode, defaultLanguage: defaults.language };

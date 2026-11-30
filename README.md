@@ -45,7 +45,7 @@ Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `confi
 2. Make the provider put the user's groups in a claim, `groups` by default:
    - **Keycloak:** add a "Group Membership" mapper with claim name `groups` and "Full group path" turned off.
    - **Authentik:** the `profile` scope already includes `groups`. Add the `offline_access` scope in the dashboard (scopes `openid profile email offline_access`), because Authentik only issues refresh tokens for that scope. In 2026.8 and later, also enable the authorization_code and refresh_token grant types on the provider.
-3. In the dashboard, open **Settings → Sign-in providers**, add the provider, and map IdP group names to dashboard groups. Then, under **Settings → Identity**, choose **Single sign-on only** or **Local accounts and single sign-on**.
+3. In the dashboard, open **Settings → System → Single sign-on**, add the provider, and map IdP group names to dashboard groups. Then, under **Settings → System → Sign-in**, choose **Single sign-on only** or **Local accounts and single sign-on**.
 
 How sign-in behaves:
 - Users are created the first time they sign in, then matched by provider and subject.
@@ -54,7 +54,7 @@ How sign-in behaves:
   - exactly one local user has that email (local users' emails are unique, ignoring case),
   - that user has no account at this provider yet.
   A disabled local user isn't linked: the sign-in is refused. Keycloak sends `email_verified` from each user's "Email verified" switch. Authentik's built-in email mapping always sends `false`, so with Authentik nothing is linked unless you give the provider your own email scope mapping that returns `"email_verified": True` (only if you trust how addresses get into Authentik). Once linked, the account belongs to the provider: its local password and two-factor sign-in are removed, its open sessions end, and its name, email and provider groups come from the provider from then on. Only turn this on for a provider whose email addresses you trust; anyone who can get a verified address there can claim the matching local account.
-- A user's name and email can be edited in **Settings → Users** only for local users.
+- A user's name and email can be edited in **Settings → Users & Groups → Users** only for local users.
 - Groups from mapped IdP groups are replaced at every sign-in.
 - Every 5 minutes the session is checked again with the refresh token. If the IdP refuses, the session ends. If the IdP can't be reached, the session continues for up to 1 hour. A session without a refresh token lasts at most 8 hours.
 - Switching to single sign-on only requires you to be signed in through the provider, and it signs out all local sessions.

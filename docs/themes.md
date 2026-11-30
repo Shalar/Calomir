@@ -31,7 +31,7 @@ Every change is recorded in the audit log.
 
 ## Installing themes (administrators)
 
-In Settings → Appearance → **Install a theme**, choose a theme file (or paste it) and give it a name (lowercase letters, digits, `-` and `_`). **Check** runs every check and shows a preview of each mode, or lists every problem with where it is in the file. **Install** stores it; installing under an existing name replaces that theme, and users who chose it keep it.
+In Settings → Appearance → Themes → **Install a theme**, choose a theme file (or paste it) and give it a name (lowercase letters, digits, `-` and `_`). **Check** runs every check and shows a preview of each mode, or lists every problem with where it is in the file. **Install** stores it; installing under an existing name replaces that theme, and users who chose it keep it.
 
 Calomir treats every theme as untrusted, even one an administrator installs without reading:
 

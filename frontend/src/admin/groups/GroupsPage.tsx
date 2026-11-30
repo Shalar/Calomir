@@ -1,15 +1,16 @@
 /**
- * Purpose: Settings → Groups: the permission graph, one group at a time.
+ * Purpose: Settings → Users & Groups → Groups: the permission graph, one group at a time.
  * Responsibilities: Load the data, keep the selected group in the URL (?group=<id>, or ?check for the
  *                   access check), and run every change through the API, then reload.
  * Public APIs: GroupsPage
- * Dependencies: react, react-router, ../../api/http, ../use-resource, ./*
+ * Dependencies: react-i18next, react, react-router, ../../api/http, ../use-resource, ./*
  * Notes: The server rejects cycles, unknown permissions and anything touching Guest; its message is shown.
  *        Below Full administrator, choices that would hand out permissions the viewer lacks are disabled
  *        or left out (the server refuses them anyway).
  *        docs/permissions.md explains every permission and how groups combine.
  */
 import { useCallback, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { deleteJson, patchJson, postJson, putJson } from "../../api/http.js";
 import type { PasswordPolicy } from "../../app/types.js";
@@ -25,6 +26,7 @@ import { GroupPolicy } from "./GroupPolicy.js";
 
 /** `held`: the viewer's own permissions; below Full administrator they can only hand out (or revoke) these. */
 export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Element {
+  const { t } = useTranslation();
   const resource = useResource(useCallback(loadGroupsData, []));
   const [params, setParams] = useSearchParams();
   const data = resource.data;
@@ -35,27 +37,33 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
 
   return (
     <section className="page groups-page">
-      <h1>Groups</h1>
-      <p className="muted">Groups hold permissions and people. A group can inherit from other groups and then has their permissions too. Menu items are shown or hidden per group under Settings → Menu.</p>
+      <h1>{t("settings.pages.groups")}</h1>
+      <p className="muted">{t("settings.groups.intro")}</p>
       {resource.error === undefined ? null : <p className="error" role="alert">{resource.error}</p>}
       {data === undefined ? null : (
         <div className="master-detail">
           <GroupList data={data} selectedId={checking ? undefined : selected?.id} onSelect={select}
             onCreate={async (key, name) => {
               let created: string | undefined;
-              const ok = await resource.act(async () => { created = (await postJson<{ id: string }>("/api/admin/groups", { key, name })).id; });
-              if (ok && created !== undefined) {
+              const failed = await resource.attempt(async () => { created = (await postJson<{ id: string }>("/api/admin/groups", { key, name })).id; });
+              if (failed === undefined && created !== undefined) {
                 select(created);
               }
-              return ok;
+              return failed;
             }}
             onCheckAccess={data.users === undefined ? undefined : (): void => { setParams({ check: "" }); }} />
           <div className="detail">
             {checking ? <AccessCheck data={data} /> : selected === undefined ? null : (
               <>
                 <GroupHeader group={selected} canDelete={viewerHolds(props.held, carriedBy(data, selected.id))}
-                  onRename={async (name, description) => resource.act(() => patchJson(base, { name, ...(description === "" ? {} : { description }) }))}
-                  onDelete={() => { void resource.act(() => deleteJson(base)).then((ok) => { if (ok) { setParams({}); } }); }} />
+                  onRename={async (name, description) => resource.attempt(() => patchJson(base, { name, ...(description === "" ? {} : { description }) }))}
+                  onDelete={async () => {
+                    const failed = await resource.attempt(() => deleteJson(base));
+                    if (failed === undefined) {
+                      setParams({});
+                    }
+                    return failed;
+                  }} />
                 <GroupPermissions data={data} group={selected} held={props.held}
                   onToggle={(permission, grant) => { void resource.act(() => (grant ? putJson(`${base}/permissions/${permission}`, {}) : deleteJson(`${base}/permissions/${permission}`))); }} />
                 {selected.key === "guest" ? null : (

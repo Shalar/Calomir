@@ -23,7 +23,7 @@ export type Branding = z.infer<typeof brandingSchema>;
 
 export const DEFAULT_BRANDING: Branding = Object.freeze({ instanceName: "Calomir", logo: null });
 
-/** Settings → Appearance: branding plus the instance defaults (Guest's preferences). */
+/** Settings → Appearance → Branding and defaults: branding plus the instance defaults (Guest's preferences). */
 export const appearanceSettingsSchema = brandingSchema.extend({
   defaultTheme: PREFERENCES.theme.schema,
   defaultMode: PREFERENCES.mode.schema,

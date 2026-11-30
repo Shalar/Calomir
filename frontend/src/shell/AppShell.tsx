@@ -147,7 +147,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
                   : guestHasHome ? <section className="page"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
                   : live.widgets === undefined ? null : <LoginForm onSignedIn={props.onMeChanged} />} />
                 <Route path="/signin" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <Navigate to="/" replace />} />
-                <Route path="/settings/:tab?" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <AdminArea me={me} />} />
+                <Route path="/settings/*" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <AdminArea me={me} />} />
                 <Route path="/account/:tab?" element={guest ? <LoginForm onSignedIn={props.onMeChanged} /> : <AccountArea me={me} reloadMe={props.reloadMe} />} />
                 <Route path="/app/:id" element={null} />
                 <Route path="*" element={<section className="page"><h1>{t("shell.notFoundTitle")}</h1><p className="muted">{t("shell.notFoundText")}</p></section>} />

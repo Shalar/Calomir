@@ -7,6 +7,7 @@
  * Notes: Passwords are never shown.
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { describePolicy } from "../ui/PolicyFields.js";
 import { maskDatabaseUrl } from "./database-url.js";
 import type { SetupStatus } from "./setup-api.js";
@@ -20,6 +21,7 @@ interface ReviewProps {
 }
 
 export function ReviewStep(props: ReviewProps): JSX.Element {
+  const { t } = useTranslation();
   const { state, status } = props;
   const database = status.step === "admin" ? "Already chosen earlier"
     : status.usesEnvironmentUrl ? "From DATABASE_URL"
@@ -28,7 +30,7 @@ export function ReviewStep(props: ReviewProps): JSX.Element {
     : state.policy.requireMfa || state.mfa.wanted ? (state.mfa.confirmed ? "Set up" : "Not confirmed yet") : "Not now";
   const rows: readonly { readonly step: WizardStep; readonly label: string; readonly value: string }[] = [
     { step: "database", label: "Database", value: database },
-    { step: "policy", label: "Password policy", value: describePolicy(state.policy) },
+    { step: "policy", label: "Password policy", value: describePolicy(state.policy, t) },
     { step: "admin", label: "Administrator", value: [state.admin.username.trim(), state.admin.displayName.trim(), state.admin.email.trim()].filter((part) => part !== "").join(" · ") },
     { step: "admin", label: "Password", value: state.admin.password === "" ? "None (single-user mode)" : "Set" },
     { step: "mfa", label: "Two-factor sign-in", value: mfa },

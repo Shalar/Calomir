@@ -94,7 +94,7 @@ test("a phone user signs in, uses the navigation drawer and their Account", asyn
   expect(await fitsWidth(page)).toBe(true);
 
   // Settings pages fit too (wide tables scroll inside their own box).
-  await page.goto(`${server.baseUrl}/settings/appearance`);
+  await page.goto(`${server.baseUrl}/settings/appearance/themes`);
   await expect(page.getByRole("heading", { name: "Installed themes" })).toBeVisible();
   expect(await fitsWidth(page)).toBe(true);
 });

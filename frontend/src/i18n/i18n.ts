@@ -5,8 +5,8 @@
  *                   if supported, else the instance default (keeping <html lang> in step).
  * Public APIs: i18n (the i18next instance), useLanguageFollower, deviceLanguage
  * Dependencies: i18next, react-i18next, ./locales/*.json, ../../../src/i18n/languages (shared with the server)
- * Notes: Preliminary: the shell, sign-in and Account screens are translated; Settings, the setup wizard and the
- *        server's error messages are English for now. English is the fallback for any missing key.
+ * Notes: The shell, sign-in, Account and Settings are translated; the setup wizard and the server's error messages
+ *        are English for now. English is the fallback for any missing key.
  */
 import i18next from "i18next";
 import { useEffect } from "react";

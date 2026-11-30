@@ -1,17 +1,23 @@
 /**
- * Purpose: Settings → Widgets: packages, and the widgets on Home.
- * Responsibilities: Load packages, widgets, groups and secret names; list Home's widgets in order (move up/down, edit,
- *                   delete); open the editor (settings, who sees it, what each group sees), reopening a new widget
- *                   after its first save so its tags can be assigned.
+ * Purpose: Settings → Widgets → Configuration: the widgets on Home.
+ * Responsibilities: List Home's widgets in order, reordered by dragging a handle (pointer or keyboard, like the menu
+ *                   editor); open the editor dialog (setup, who sees it, what each group sees), reopening a new
+ *                   widget after its first save so its tags can be assigned; delete after a confirmation.
  * Public APIs: WidgetsAdminPage
- * Dependencies: react, ../../api/http, ../use-resource, ./PackagesCard, ./WidgetEditor
- * Notes: Needs widgets.manage. Secret values are never loaded here, only names.
+ * Dependencies: react, react-i18next, @dnd-kit (core, sortable, utilities), ../../api/http, ../use-resource,
+ *               ./WidgetEditor, ../../ui/ConfirmDialog
+ * Notes: Needs widgets.manage. Secret values are never loaded here, only names. While dragging, the order is local;
+ *        the drop saves it (POST /move with the widget it now follows) and the server's order is reloaded.
  */
-import { useCallback, useState, type JSX } from "react";
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type Announcements, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useCallback, useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { deleteJson, getJson, postJson } from "../../api/http.js";
 import type { GroupName } from "../../app/types.js";
+import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { useResource } from "../use-resource.js";
-import { PackagesCard } from "./PackagesCard.js";
 import type { AdminWidget, PackageView, SecretChoice } from "./widget-admin-types.js";
 import { WidgetEditor } from "./WidgetEditor.js";
 
@@ -22,7 +28,39 @@ interface Data {
   readonly secrets: SecretChoice[];
 }
 
+interface RowProps {
+  readonly widget: AdminWidget;
+  readonly typeTitle: string;
+  readonly groupNames: (ids: readonly string[]) => string;
+  readonly onEdit: () => void;
+  readonly onDelete: () => void;
+}
+
+function WidgetRow(props: RowProps): JSX.Element {
+  const { t } = useTranslation();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.widget.id });
+  const { widget } = props;
+  return (
+    <li ref={setNodeRef} className={`menu-row widget-admin-row-item${isDragging ? " dragging" : ""}`} aria-label={t("settings.widgets.rowLabel", { name: widget.title })}
+      style={{ transform: CSS.Translate.toString(transform), transition }}>
+      <div className="menu-row-body">
+        <button type="button" className="drag-handle" aria-label={t("settings.widgets.drag", { name: widget.title })} {...attributes} {...listeners}>⠿</button>
+        <span className="menu-row-text">
+          <strong>{widget.title}</strong> <span className="muted">{props.typeTitle}{widget.enabled ? "" : ` · ${t("settings.widgets.hidden")}`}</span>
+          <span className="detail-line muted">{t("settings.widgets.shownTo", { groups: widget.allowGroups.length === 0 ? t("settings.widgets.nobody") : props.groupNames(widget.allowGroups) })}
+            {widget.writeGroups.length === 0 ? "" : ` · ${t("settings.widgets.canChange", { groups: props.groupNames(widget.writeGroups) })}`}</span>
+        </span>
+        <span className="row">
+          <button type="button" className="secondary" aria-label={t("settings.widgets.editWidget", { name: widget.title })} onClick={props.onEdit}>{t("common.edit")}</button>
+          <button type="button" className="secondary" aria-label={t("settings.widgets.deleteWidget", { name: widget.title })} onClick={props.onDelete}>{t("common.delete")}</button>
+        </span>
+      </div>
+    </li>
+  );
+}
+
 export function WidgetsAdminPage(): JSX.Element {
+  const { t } = useTranslation();
   const data = useResource(useCallback(async (): Promise<Data> => {
     const [packages, widgets, groups, secrets] = await Promise.all([
       getJson<PackageView[]>("/api/admin/widget-packages"), getJson<AdminWidget[]>("/api/admin/widgets"),
@@ -33,52 +71,59 @@ export function WidgetsAdminPage(): JSX.Element {
   const [editing, setEditing] = useState<string | undefined>(undefined); // a widget id, or "new"
   const [reopened, setReopened] = useState(false); // a just-created widget, opened on its data filters
   const [notice, setNotice] = useState<string | undefined>(undefined);
-  const [deleting, setDeleting] = useState<string | undefined>(undefined);
+  const [deleting, setDeleting] = useState<AdminWidget | undefined>(undefined);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+  const [order, setOrder] = useState<readonly string[]>([]);
   const widgets = data.data?.widgets ?? [];
+  const loaded = data.data;
+  useEffect(() => { setOrder(loaded?.widgets.map((widget) => widget.id) ?? []); }, [loaded]);
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+  const ordered = order.map((id) => byId.get(id)).filter((widget): widget is AdminWidget => widget !== undefined);
   const title = (type: string): string => data.data?.packages.find((pkg) => pkg.manifest.id === type)?.manifest.title ?? type;
   const groupNames = (ids: readonly string[]): string => ids.map((id) => data.data?.groups.find((group) => group.id === id)?.name ?? "?").join(", ");
-  const move = (index: number, by: -1 | 1): void => {
-    const widget = widgets[index];
-    const target = index + by;
-    if (widget === undefined || target < 0 || target >= widgets.length) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const nameOf = (id: string | number | undefined): string => byId.get(String(id ?? ""))?.title ?? "";
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => t("settings.widgets.pickedUp", { name: nameOf(active.id) }),
+    onDragOver: ({ active, over }) => (over === null ? t("settings.widgets.notOver", { name: nameOf(active.id) }) : t("settings.widgets.over", { name: nameOf(active.id), other: nameOf(over.id) })),
+    onDragEnd: ({ active }) => t("settings.widgets.dropped", { name: nameOf(active.id) }),
+    onDragCancel: ({ active }) => t("settings.widgets.cancelled", { name: nameOf(active.id) }),
+  };
+  const onDragEnd = (event: DragEndEvent): void => {
+    const from = order.indexOf(String(event.active.id));
+    const to = event.over === null ? -1 : order.indexOf(String(event.over.id));
+    if (from < 0 || to < 0 || from === to) {
       return;
     }
-    const others = widgets.filter((candidate) => candidate.id !== widget.id);
-    const after = target === 0 ? null : others[target - 1]?.id ?? null;
-    void data.act(() => postJson(`/api/admin/widgets/${widget.id}/move`, { afterId: after }));
+    const next = arrayMove([...order], from, to);
+    setOrder(next);
+    const index = next.indexOf(String(event.active.id));
+    void data.act(() => postJson(`/api/admin/widgets/${String(event.active.id)}/move`, { afterId: index === 0 ? null : next[index - 1] ?? null }));
   };
 
   return (
     <section className="page">
-      <h1>Widgets</h1>
+      <h1>{t("settings.pages.widgets")}</h1>
+      <p className="muted">{t("settings.widgets.intro")}</p>
       {data.error === undefined ? null : <p className="error" role="alert">{data.error}</p>}
-      {data.data === undefined ? <p aria-busy="true">Loading…</p> : (
+      {data.data === undefined ? <p aria-busy="true">{t("common.loading")}</p> : (
         <>
-          <div className="card wide" aria-label="Widgets on Home">
-            <h2>On Home</h2>
-            {widgets.length === 0 ? <p className="muted">No widgets on Home yet.</p> : (
-              <ol className="widget-admin-list">
-                {widgets.map((widget, index) => (
-                  <li key={widget.id} aria-label={`Widget ${widget.title}`}>
-                    <div className="widget-admin-row">
-                      <span><strong>{widget.title}</strong> <span className="muted">{title(widget.type)}{widget.enabled ? "" : " · hidden"}</span>
-                        <span className="detail-line muted">Shown to: {widget.allowGroups.length === 0 ? "nobody yet" : groupNames(widget.allowGroups)}{widget.writeGroups.length === 0 ? "" : ` · can change data: ${groupNames(widget.writeGroups)}`}</span></span>
-                      <span className="row">
-                        <button type="button" className="secondary" aria-label={`Move ${widget.title} up`} disabled={index === 0} onClick={() => { move(index, -1); }}>↑</button>
-                        <button type="button" className="secondary" aria-label={`Move ${widget.title} down`} disabled={index === widgets.length - 1} onClick={() => { move(index, 1); }}>↓</button>
-                        <button type="button" className="secondary" onClick={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}>Edit</button>
-                        {deleting === widget.id
-                          ? <button type="button" className="danger" onClick={() => { setDeleting(undefined); void data.act(() => deleteJson(`/api/admin/widgets/${widget.id}`)); }}>Confirm delete</button>
-                          : <button type="button" className="secondary" onClick={() => { setDeleting(widget.id); }}>Delete</button>}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {editing === undefined ? <button type="button" onClick={() => { setEditing("new"); setReopened(false); setNotice(undefined); }}>Add a widget</button> : null}
-            {notice === undefined ? null : <p className="muted" role="status">{notice}</p>}
-          </div>
+          <div className="row"><button type="button" onClick={() => { setEditing("new"); setReopened(false); setNotice(undefined); }}>{t("settings.widgets.add")}</button></div>
+          {notice === undefined ? null : <p className="muted" role="status">{notice}</p>}
+          {ordered.length === 0 ? <p className="muted">{t("settings.widgets.none")}</p> : (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}
+              accessibility={{ announcements, screenReaderInstructions: { draggable: t("settings.widgets.dragHelp") } }}>
+              <SortableContext items={[...order]} strategy={verticalListSortingStrategy}>
+                <ol className="menu-tree" aria-label={t("settings.widgets.listLabel")}>
+                  {ordered.map((widget) => (
+                    <WidgetRow key={widget.id} widget={widget} typeTitle={title(widget.type)} groupNames={groupNames}
+                      onEdit={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}
+                      onDelete={() => { setDeleting(widget); setDeleteError(undefined); }} />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
+          )}
           {editing === undefined ? null : (
             <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} secrets={data.data.secrets}
               onSaved={async (id, created) => {
@@ -86,10 +131,21 @@ export function WidgetsAdminPage(): JSX.Element {
                 // A new widget reopens so its services' tags can be given to groups straight away.
                 setEditing(created ? id : undefined);
                 setReopened(created);
-                setNotice(created ? "Saved. Now choose what each group sees, then save again." : "Saved.");
+                setNotice(created ? t("settings.widgets.savedNew") : t("common.saved"));
               }} onCancel={() => { setEditing(undefined); }} />
           )}
-          <PackagesCard packages={data.data.packages} onChanged={data.reload} />
+          {deleting === undefined ? null : (
+            <ConfirmDialog title={t("settings.widgets.deleteTitle", { name: deleting.title })} message={t("settings.widgets.deleteText")} confirmLabel={t("common.delete")}
+              error={deleteError} onCancel={() => { setDeleting(undefined); }}
+              onConfirm={async () => {
+                const failed = await data.attempt(() => deleteJson(`/api/admin/widgets/${deleting.id}`));
+                setDeleteError(failed);
+                if (failed === undefined) {
+                  setDeleting(undefined);
+                }
+                return failed === undefined;
+              }} />
+          )}
         </>
       )}
     </section>

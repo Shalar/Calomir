@@ -1,18 +1,21 @@
 /**
  * Purpose: The add/edit dialog for one widget on Home (opens like the menu's item dialog).
- * Responsibilities: In three tabs (Setup, Access, Data filters): choose the package (new widgets), title and enabled flag; fill in the settings its manifest
- *                   declares, including service entries (name, kind, address and secret, with a Test button); choose
+ * Responsibilities: In three tabs (Setup, Access, Data filters): choose the package (new widgets), title and enabled
+ *                   flag; fill in the settings its manifest declares, including service entries (name, kind, address and secret, with a Test button); choose
  *                   who sees it (read only) and who may also change data; and, once saved, what each of those groups
  *                   sees (e.g. which Sonarr tags). One Save stores all of it.
  * Public APIs: WidgetEditor, EditorTab
- * Dependencies: react, ../../api/http, ./WidgetAccessTable, ./ScopeRulesTable, ./widget-admin-types
+ * Dependencies: react, react-i18next, ../../api/http, ../../ui/Dialog, ./WidgetAccessTable, ./ScopeRulesTable,
+ *               ./widget-admin-types
  * Notes: Secrets are chosen by name; their values never reach the browser. A secret can only be used with an address
  *        it allows, which the form points out before the server refuses it. A new widget's tags can only be listed
  *        after its services are saved, so the page reopens it right after the first save.
  */
 import { useEffect, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { errorText, postJson, putJson } from "../../api/http.js";
 import type { GroupName } from "../../app/types.js";
+import { Dialog } from "../../ui/Dialog.js";
 import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
 import type { AdminWidget, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
@@ -94,6 +97,7 @@ interface Props {
 }
 
 export function WidgetEditor(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const usable = props.packages.filter((pkg) => pkg.enabled || pkg.manifest.id === props.widget?.type);
   const [draft, setDraft] = useState<Draft>(() => draftFor(props.widget, usable.find((pkg) => pkg.manifest.id === props.widget?.type) ?? usable[0]));
   const [error, setError] = useState<string | undefined>(undefined);
@@ -115,9 +119,9 @@ export function WidgetEditor(props: Props): JSX.Element {
     setDraft({ ...draft, services: draft.services.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) });
   };
   const test = (entry: ServiceEntry): void => {
-    setTests({ ...tests, [entry.id]: "Testing…" });
+    setTests({ ...tests, [entry.id]: t("settings.widgetEditor.testing") });
     postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId }).then(
-      () => { setTests((current) => ({ ...current, [entry.id]: "It works." })); },
+      () => { setTests((current) => ({ ...current, [entry.id]: t("settings.widgetEditor.works") })); },
       (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
     );
   };
@@ -148,14 +152,14 @@ export function WidgetEditor(props: Props): JSX.Element {
   };
 
   const tabs: readonly { key: EditorTab; label: string }[] = [
-    { key: "setup", label: "Setup" }, { key: "access", label: "Access" }, ...(filters ? [{ key: "filters" as const, label: "Data filters" }] : []),
+    { key: "setup", label: t("settings.widgetEditor.tabs.setup") }, { key: "access", label: t("settings.widgetEditor.tabs.access") },
+    ...(filters ? [{ key: "filters" as const, label: t("settings.widgetEditor.tabs.filters") }] : []),
   ];
-  const heading = props.widget === undefined ? "Add a widget" : `Edit ${props.widget.title}`;
+  const heading = props.widget === undefined ? t("settings.widgetEditor.addTitle") : t("settings.widgetEditor.editTitle", { name: props.widget.title });
   return (
-    <div className="overlay" onKeyDown={(event) => { if (event.key === "Escape") { props.onCancel(); } }}>
-    <form className="card dialog widget-dialog" role="dialog" aria-modal="true" aria-labelledby="widget-dialog-title" aria-label={heading} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <h2 id="widget-dialog-title">{heading}</h2>
-      <div className="dialog-tabs" role="tablist" aria-label="Widget sections" onKeyDown={(event) => {
+    <Dialog title={heading} className="widget-dialog" error={error} onCancel={props.onCancel} onSubmit={() => { void save(); }}
+      actions={<><button type="submit" disabled={draft.type === "" || draft.title.trim() === ""}>{t("common.save")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
+      <div className="dialog-tabs" role="tablist" aria-label={t("settings.widgetEditor.sections")} onKeyDown={(event) => {
         const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
         if (step !== 0) {
           const next = tabs[(tabs.findIndex((candidate) => candidate.key === tab) + step + tabs.length) % tabs.length];
@@ -168,89 +172,90 @@ export function WidgetEditor(props: Props): JSX.Element {
         {tabs.map((candidate) => (
           <button key={candidate.key} id={`widget-tab-${candidate.key}`} type="button" role="tab" className={`tab${candidate.key === tab ? " active" : ""}`}
             aria-selected={candidate.key === tab} aria-controls={`widget-panel-${candidate.key}`} tabIndex={candidate.key === tab ? 0 : -1}
+            {...(candidate.key === tab ? { "data-autofocus": true } : {})}
             onClick={() => { setTab(candidate.key); }}>{candidate.label}</button>
         ))}
       </div>
       {/* Every panel stays mounted (just hidden), so nothing typed is lost when switching tabs. */}
       <section className="dialog-panel" id="widget-panel-setup" role="tabpanel" aria-labelledby="widget-tab-setup" hidden={tab !== "setup"}>
-      <p className="muted">What the widget is called and where its data comes from.</p>
-      {props.widget === undefined ? (
-        <>
-          <label htmlFor="widget-type">Widget</label>
-          <select id="widget-type" value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
-            {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
-          </select>
-          {usable.length === 0 ? <p className="muted">Enable a widget package first.</p> : null}
-        </>
-      ) : null}
-      <label htmlFor="widget-title">Title</label>
-      <input id="widget-title" type="text" maxLength={128} value={draft.title} onChange={(event) => { setDraft({ ...draft, title: event.target.value }); }} />
-      <label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(event) => { setDraft({ ...draft, enabled: event.target.checked }); }} /> Shown on Home</label>
-      {fields.map((field) => {
-        const id = `widget-setting-${field.key}`;
-        const value = draft.values[field.key];
-        const set = (next: string | number | boolean): void => { setDraft({ ...draft, values: { ...draft.values, [field.key]: next } }); };
-        switch (field.type) {
-          case "number":
-            return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="number" min={field.min} max={field.max} value={Number(value ?? field.default)} onChange={(event) => { set(Number(event.target.value)); }} /></div>;
-          case "boolean":
-            return <label key={field.key} className="inline"><input type="checkbox" checked={value === true} onChange={(event) => { set(event.target.checked); }} /> {field.label}</label>;
-          case "text":
-            return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="text" maxLength={field.maxLength} value={String(value ?? "")} onChange={(event) => { set(event.target.value); }} /></div>;
-          case "enum":
-            return <div key={field.key}><label htmlFor={id}>{field.label}</label><select id={id} value={String(value ?? field.default)} onChange={(event) => { set(event.target.value); }}>{field.options.map((option) => <option key={option}>{option}</option>)}</select></div>;
-          case "services":
-            return (
-              <fieldset key={field.key} className="choice service-entries">
-                <legend>{field.label}</legend>
-                {draft.services.map((entry, index) => {
-                  const secret = props.secrets.find((candidate) => candidate.id === entry.secretId);
-                  const origin = originOf(entry.url);
-                  const mismatch = secret !== undefined && origin !== undefined && !secret.allowedOrigins.includes(origin);
-                  return (
-                    <div key={entry.id} className="service-entry" aria-label={`Service ${entry.name === "" ? String(index + 1) : entry.name}`}>
-                      <div className="row">
-                        <input type="text" aria-label="Name" placeholder="Name, e.g. Anime Sonarr" value={entry.name} onChange={(event) => { setEntry(index, { name: event.target.value }); }} />
-                        <select aria-label="Kind" value={entry.kind} onChange={(event) => { setEntry(index, { kind: event.target.value }); }}>
-                          {field.kinds.map((kind) => <option key={kind} value={kind}>{pkg?.manifest.services[kind]?.label ?? kind}</option>)}
-                        </select>
+        <p className="muted">{t("settings.widgetEditor.setupHelp")}</p>
+        {props.widget === undefined ? (
+          <>
+            <label htmlFor="widget-type">{t("settings.widgetEditor.widget")}</label>
+            <select id="widget-type" value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
+              {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
+            </select>
+            {usable.length === 0 ? <p className="muted">{t("settings.widgetEditor.enableFirst")}</p> : null}
+          </>
+        ) : null}
+        <label htmlFor="widget-title">{t("settings.widgetEditor.title")}</label>
+        <input id="widget-title" type="text" maxLength={128} value={draft.title} onChange={(event) => { setDraft({ ...draft, title: event.target.value }); }} />
+        <label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(event) => { setDraft({ ...draft, enabled: event.target.checked }); }} /> {t("settings.widgetEditor.shown")}</label>
+        {fields.map((field) => {
+          const id = `widget-setting-${field.key}`;
+          const value = draft.values[field.key];
+          const set = (next: string | number | boolean): void => { setDraft({ ...draft, values: { ...draft.values, [field.key]: next } }); };
+          switch (field.type) {
+            case "number":
+              return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="number" min={field.min} max={field.max} value={Number(value ?? field.default)} onChange={(event) => { set(Number(event.target.value)); }} /></div>;
+            case "boolean":
+              return <label key={field.key} className="inline"><input type="checkbox" checked={value === true} onChange={(event) => { set(event.target.checked); }} /> {field.label}</label>;
+            case "text":
+              return <div key={field.key}><label htmlFor={id}>{field.label}</label><input id={id} type="text" maxLength={field.maxLength} value={String(value ?? "")} onChange={(event) => { set(event.target.value); }} /></div>;
+            case "enum":
+              return <div key={field.key}><label htmlFor={id}>{field.label}</label><select id={id} value={String(value ?? field.default)} onChange={(event) => { set(event.target.value); }}>{field.options.map((option) => <option key={option}>{option}</option>)}</select></div>;
+            case "services":
+              return (
+                <fieldset key={field.key} className="choice service-entries">
+                  <legend>{field.label}</legend>
+                  {draft.services.map((entry, index) => {
+                    const secret = props.secrets.find((candidate) => candidate.id === entry.secretId);
+                    const origin = originOf(entry.url);
+                    const mismatch = secret !== undefined && origin !== undefined && !secret.allowedOrigins.includes(origin);
+                    return (
+                      <div key={entry.id} className="service-entry" aria-label={t("settings.widgetEditor.service", { name: entry.name === "" ? String(index + 1) : entry.name })}>
+                        <div className="row">
+                          <input type="text" aria-label={t("settings.widgetEditor.serviceName")} placeholder={t("settings.widgetEditor.serviceNamePlaceholder")} value={entry.name} onChange={(event) => { setEntry(index, { name: event.target.value }); }} />
+                          <select aria-label={t("settings.widgetEditor.kind")} value={entry.kind} onChange={(event) => { setEntry(index, { kind: event.target.value }); }}>
+                            {field.kinds.map((kind) => <option key={kind} value={kind}>{pkg?.manifest.services[kind]?.label ?? kind}</option>)}
+                          </select>
+                        </div>
+                        <div className="row">
+                          <input type="text" aria-label={t("settings.widgetEditor.address")} placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />
+                          <select aria-label={t("settings.widgetEditor.secret")} value={entry.secretId} onChange={(event) => { setEntry(index, { secretId: event.target.value }); }}>
+                            <option value="">{t("settings.widgetEditor.chooseSecret")}</option>
+                            {props.secrets.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                          </select>
+                        </div>
+                        {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: secret.name, origins: secret.allowedOrigins.join(", ") })}</p> : null}
+                        <div className="row">
+                          <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || pkg?.manifest.services[entry.kind]?.testPath === undefined} onClick={() => { test(entry); }}>{t("settings.widgetEditor.test")}</button>
+                          <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }}>{t("common.remove")}</button>
+                          {tests[entry.id] === undefined ? null : <span className="muted" role="status">{tests[entry.id]}</span>}
+                        </div>
                       </div>
-                      <div className="row">
-                        <input type="text" aria-label="Address" placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />
-                        <select aria-label="Secret" value={entry.secretId} onChange={(event) => { setEntry(index, { secretId: event.target.value }); }}>
-                          <option value="">Choose a secret…</option>
-                          {props.secrets.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-                        </select>
-                      </div>
-                      {mismatch ? <p className="error">“{secret.name}” may only be sent to {secret.allowedOrigins.join(", ")}.</p> : null}
-                      <div className="row">
-                        <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || pkg?.manifest.services[entry.kind]?.testPath === undefined} onClick={() => { test(entry); }}>Test</button>
-                        <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }}>Remove</button>
-                        {tests[entry.id] === undefined ? null : <span className="muted" role="status">{tests[entry.id]}</span>}
-                      </div>
-                    </div>
-                  );
-                })}
-                {draft.services.length < field.max
-                  ? <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: [...draft.services, { id: crypto.randomUUID(), name: "", kind: field.kinds[0] ?? "", url: "", secretId: "" }] }); }}>Add a service</button>
-                  : null}
-                {props.secrets.length === 0 ? <p className="muted">There are no secrets yet. Someone with Manage secrets adds them under Settings → Secrets.</p> : null}
-              </fieldset>
-            );
-        }
-      })}
+                    );
+                  })}
+                  {draft.services.length < field.max
+                    ? <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: [...draft.services, { id: crypto.randomUUID(), name: "", kind: field.kinds[0] ?? "", url: "", secretId: "" }] }); }}>{t("settings.widgetEditor.addService")}</button>
+                    : null}
+                  {props.secrets.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecrets")}</p> : null}
+                </fieldset>
+              );
+          }
+        })}
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
-      <p className="muted">Who sees the widget on Home. Unticked groups don't see this widget. Ticking a group includes the groups that inherit from it. Guest means signed-out visitors, who can only look.{writes ? " Groups that see it can only look unless “Can change data” is ticked." : ""}</p>
-      <WidgetAccessTable groups={props.groups} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
+        <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>
+        <WidgetAccessTable groups={props.groups} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
       </section>
       {filters ? (
         <section className="dialog-panel" id="widget-panel-filters" role="tabpanel" aria-labelledby="widget-tab-filters" hidden={tab !== "filters"}>
           {props.widget === undefined
-            ? <p className="muted">Save the widget first: then its services' tags (for example an anime tag) are listed here, so you can choose which groups see which.</p>
+            ? <p className="muted">{t("settings.widgetEditor.saveFirst")}</p>
             : (
               <>
-                <p className="muted">What each group sees inside the widget. Each service is a filter: add the groups that should see its releases and tick the tags they see (“No tag” for untagged releases). A group not in a service's filter sees nothing from it. Adding a group here also lets it see the widget. After changing services, save to refresh the tags.</p>
+                <p className="muted">{t("settings.widgetEditor.filtersHelp")}</p>
                 <ScopeRulesTable widgetId={props.widget.id} groups={props.groups} rules={rules} onChange={setRules} reloadKey={props.widget.version}
                   onGroupAdded={(groupId) => {
                     if (!viewers.some((group) => group.id === groupId)) {
@@ -261,12 +266,6 @@ export function WidgetEditor(props: Props): JSX.Element {
             )}
         </section>
       ) : null}
-      {error === undefined ? null : <p className="error" role="alert">{error}</p>}
-      <div className="row dialog-actions">
-        <button type="submit" disabled={draft.type === "" || draft.title.trim() === ""}>Save</button>
-        <button type="button" className="secondary" onClick={props.onCancel}>Cancel</button>
-      </div>
-    </form>
-    </div>
+    </Dialog>
   );
 }

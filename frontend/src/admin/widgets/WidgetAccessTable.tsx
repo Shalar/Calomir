@@ -9,6 +9,7 @@
  *        group sees it too).
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { GroupName } from "../../app/types.js";
 
 export interface WidgetAccess {
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function WidgetAccessTable(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const { access } = props;
   const sees = (id: string): boolean => access.allowGroups.includes(id);
   const writes = (id: string): boolean => access.writeGroups.includes(id);
@@ -40,12 +42,12 @@ export function WidgetAccessTable(props: Props): JSX.Element {
   };
   return (
     <div className="table-wrap">
-      <table className="access-table" aria-label="Who can see this widget">
+      <table className="access-table" aria-label={t("settings.widgetEditor.accessTable")}>
         <thead>
           <tr>
-            <th scope="col">Group</th>
-            <th scope="col">Sees it</th>
-            {props.writes ? <th scope="col">Can change data</th> : null}
+            <th scope="col">{t("settings.widgetEditor.group")}</th>
+            <th scope="col">{t("settings.widgetEditor.sees")}</th>
+            {props.writes ? <th scope="col">{t("settings.widgetEditor.canChange")}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -54,10 +56,10 @@ export function WidgetAccessTable(props: Props): JSX.Element {
             return (
               <tr key={group.id}>
                 <th scope="row">{group.name}{guest ? <span className="muted"> (signed-out visitors)</span> : null}</th>
-                <td><input type="checkbox" aria-label={`${group.name} sees it`} checked={sees(group.id)} onChange={(event) => { setSees(group.id, event.target.checked); }} /></td>
+                <td><input type="checkbox" aria-label={t("settings.widgetEditor.groupSees", { name: group.name })} checked={sees(group.id)} onChange={(event) => { setSees(group.id, event.target.checked); }} /></td>
                 {props.writes ? (
                   <td>
-                    <input type="checkbox" aria-label={`${group.name} can change data`} disabled={guest} title={guest ? "Visitors can only look" : undefined}
+                    <input type="checkbox" aria-label={t("settings.widgetEditor.groupCanChange", { name: group.name })} disabled={guest} title={guest ? t("settings.widgetEditor.visitorsLook") : undefined}
                       checked={!guest && writes(group.id)} onChange={(event) => { setWrites(group.id, event.target.checked); }} />
                   </td>
                 ) : null}

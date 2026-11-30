@@ -1,6 +1,6 @@
 # Groups and permissions
 
-Calomir decides what people can do with **groups**. A group holds **permissions**, **members**, and optionally a stricter **password policy**, and it can **inherit** from other groups. You manage all of this under **Settings → Groups**.
+Calomir decides what people can do with **groups**. A group holds **permissions**, **members**, and optionally a stricter **password policy**, and it can **inherit** from other groups. You manage all of this under **Settings → Users & Groups → Groups**.
 
 ## Permissions you can grant to a group
 
@@ -39,7 +39,7 @@ For example, someone in a group with Manage groups and Manage users can create a
 - **Membership.** A user has every permission of every group they're a member of.
 - **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop.
 - **Allow only.** Permissions only add up. Nothing takes a permission away; to remove access, take the user out of the group or the grant off the group.
-- **Explain.** *Check a user's access* (in Settings → Groups) shows the path of groups that gives a user a permission, or says that nothing does.
+- **Explain.** *Check a user's access* (in Settings → Users & Groups → Groups) shows the path of groups that gives a user a permission, or says that nothing does.
 
 Changes take effect immediately, on every open dashboard.
 
@@ -52,7 +52,7 @@ Built-in groups can be renamed but not deleted.
 
 ## Members from a sign-in provider
 
-When people sign in with single sign-on, their groups come from the identity provider. Under **Settings → Sign-in providers**, map provider group names (for example `calomir-ops`) to dashboard groups. Those memberships show as "From sign-in provider", are replaced at every sign-in and session check, and can only be changed at the provider. You can still add the same user to other groups by hand.
+When people sign in with single sign-on, their groups come from the identity provider. Under **Settings → System → Single sign-on**, map provider group names (for example `calomir-ops`) to dashboard groups. Those memberships show as "From sign-in provider", are replaced at every sign-in and session check, and can only be changed at the provider. You can still add the same user to other groups by hand.
 
 ## Menu visibility is separate
 
@@ -70,7 +70,7 @@ A password policy has these rules:
 | Must not contain the username | |
 | Require two-factor sign-in | Members must set up an authenticator app. |
 
-**Where policies come from.** The **default policy** (Settings → Identity) applies to everyone, like a group every user is in. Any group can have its own policy (Settings → Groups → the group → Password policy). A user's **effective policy** is the **maximum of each rule** across the default policy and every group they belong to, inherited groups included; a yes counts as 1, so if any of their groups requires two-factor sign-in, they need it. For example, with a default of 12 characters and an Administrators policy of 16 characters, 1 symbol and two-factor sign-in, an administrator needs all three while everyone else still needs 12 characters.
+**Where policies come from.** The **default policy** (Settings → System → Sign-in) applies to everyone, like a group every user is in. Any group can have its own policy (Settings → Users & Groups → Groups → the group → Password policy). A user's **effective policy** is the **maximum of each rule** across the default policy and every group they belong to, inherited groups included; a yes counts as 1, so if any of their groups requires two-factor sign-in, they need it. For example, with a default of 12 characters and an Administrators policy of 16 characters, 1 symbol and two-factor sign-in, an administrator needs all three while everyone else still needs 12 characters.
 
 **When it's checked.**
 - Whenever a password is set: an admin creating or resetting an account, or the user changing it under *Account → Security*. Users see a strength meter as they type.

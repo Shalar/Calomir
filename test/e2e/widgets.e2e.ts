@@ -82,12 +82,13 @@ test.afterAll(async () => {
 
 test("an admin approves the calendar and sets it up in Settings → Widgets", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
-  await page.goto(`${server.baseUrl}/settings/widgets`);
-  const packages = page.getByRole("region", { name: "Widget packages" }).or(page.locator('[aria-label="Widget packages"]'));
-  await packages.getByRole("row", { name: /Calendar/ }).getByRole("button", { name: "Review…" }).click();
-  await expect(page.getByText("GET /api/v3/calendar")).toHaveCount(2);
-  await page.getByRole("button", { name: "Approve and enable" }).click();
+  await page.goto(`${server.baseUrl}/settings/widgets/installation`);
+  await page.getByRole("button", { name: "Review Calendar" }).click();
+  const review = page.getByRole("dialog", { name: "Calendar 1.1.0" });
+  await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
+  await review.getByRole("button", { name: "Approve and enable" }).click();
   await expect(page.getByText("Enabled Calendar 1.1.0.")).toBeVisible();
+  await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
   const editor = page.getByRole("dialog", { name: "Add a widget" });
@@ -192,7 +193,7 @@ test("widgets that can change data get a write column; visitors can't be given i
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(writerManifest()) } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/writer", { data: { enabled: true } })).status()).toBe(204);
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
-  await page.goto(`${server.baseUrl}/settings/widgets`);
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
   const editor = page.getByRole("dialog", { name: "Add a widget" });
   await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Writer" });
@@ -233,6 +234,23 @@ test("the calendar has month, week, day and list views, coloured by status", asy
   const monthHeight = await frameHeight();
   await frame.getByRole("button", { name: "Day", exact: true }).click();
   await expect.poll(frameHeight).toBeLessThan(monthHeight - 100);
+});
+
+test("widgets on Home are reordered with the drag handle, by keyboard too", async ({ browser }) => {
+  const order = async (): Promise<string[]> => ((await (await admin.get("/api/admin/widgets")).json()) as { title: string }[]).map((widget) => widget.title);
+  expect(await order()).toEqual(["Calendar", "Broken"]);
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  const list = page.getByRole("list", { name: "Widgets on Home" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await list.getByRole("button", { name: "Drag Calendar" }).focus();
+  // dnd-kit measures between steps, so give each key press a moment, as a person would.
+  for (const key of ["Space", "ArrowDown", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(250);
+  }
+  await expect.poll(order).toEqual(["Broken", "Calendar"]);
+  await expect(list.getByRole("listitem").first()).toHaveAccessibleName("Widget Broken");
 });
 
 test("the board fits a phone screen", async ({ browser }) => {

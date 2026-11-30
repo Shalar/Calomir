@@ -10,8 +10,9 @@
  *        Permissions the viewer doesn't hold are locked: you can only grant or revoke what you hold.
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
-import { groupName, permissionSources, viewerHolds, type GroupsData } from "./group-data.js";
+import { groupName, permissionDescription, permissionSources, permissionTitle, viewerHolds, type GroupsData } from "./group-data.js";
 
 interface Props {
   readonly data: GroupsData;
@@ -22,13 +23,18 @@ interface Props {
 }
 
 export function GroupPermissions(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const { data, group } = props;
   const inherited = permissionSources(data, group.id);
   const isAdmin = group.permissions.includes("system.admin") || inherited.has("system.admin");
+  const titleOf = (name: string): string => {
+    const found = data.permissions.find((entry) => entry.name === name);
+    return found === undefined ? name : permissionTitle(found);
+  };
   return (
-    <section className="card wide" aria-label="Permissions">
-      <h2>Permissions</h2>
-      <p className="muted">What members can do. A group also has every permission of the groups it inherits from.</p>
+    <section className="card wide" aria-label={t("settings.groups.permissionsTitle")}>
+      <h2>{t("settings.groups.permissionsTitle")}</h2>
+      <p className="muted">{t("settings.groups.permissionsHelp")}</p>
       <ul className="permission-list">
         {data.permissions.map((permission) => {
           const direct = group.permissions.includes(permission.name);
@@ -44,12 +50,12 @@ export function GroupPermissions(props: Props): JSX.Element {
               <input id={id} type="checkbox" checked={direct || from.length > 0 || viaAdmin} disabled={!mayChange || parentMissing || (!direct && (from.length > 0 || viaAdmin))}
                 onChange={(event) => { props.onToggle(permission.name, event.target.checked); }} />
               <div>
-                <label htmlFor={id} className="permission-title">{permission.title} <code>{permission.name}</code></label>
-                <p className="muted">{permission.description}</p>
-                {!direct && from.length > 0 ? <p className="inherited">Inherited from {from.map((source) => groupName(data, source)).join(", ")}</p> : null}
-                {viaAdmin ? <p className="inherited">Included in Full administrator</p> : null}
-                {parentMissing ? <p className="muted">Grant {data.permissions.find((entry) => entry.name === parent)?.title ?? parent} first; this refines it (and comes with it by default).</p> : null}
-                {mayChange ? null : <p className="muted"><i className="fa-solid fa-lock" aria-hidden="true" /> You don't hold this permission, so you can't grant or revoke it.</p>}
+                <label htmlFor={id} className="permission-title">{permissionTitle(permission)} <code>{permission.name}</code></label>
+                <p className="muted">{permissionDescription(permission)}</p>
+                {!direct && from.length > 0 ? <p className="inherited">{t("settings.groups.inheritedFrom", { groups: from.map((source) => groupName(data, source)).join(", ") })}</p> : null}
+                {viaAdmin ? <p className="inherited">{t("settings.groups.viaAdmin")}</p> : null}
+                {parentMissing ? <p className="muted">{t("settings.groups.grantParentFirst", { name: titleOf(parent) })}</p> : null}
+                {mayChange ? null : <p className="muted"><i className="fa-solid fa-lock" aria-hidden="true" /> {t("settings.groups.notHeld")}</p>}
               </div>
             </li>
           );

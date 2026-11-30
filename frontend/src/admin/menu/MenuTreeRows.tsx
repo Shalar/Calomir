@@ -9,7 +9,8 @@
  */
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, type SortingStrategy } from "@dnd-kit/sortable";
-import { useState, type JSX, type ReactNode } from "react";
+import type { JSX, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { AdminMenuEntry } from "../../app/types.js";
 import { EntryGlyph } from "../../shell/EntryGlyph.js";
 
@@ -41,76 +42,72 @@ function useSortableRow(id: string): { setNodeRef: (node: HTMLElement | null) =>
 }
 
 function Summary(props: { readonly entry: AdminMenuEntry; readonly actions: RowActions }): JSX.Element {
+  const { t } = useTranslation();
   const { entry, actions } = props;
   if (entry.kind === "folder") {
-    return <span className="muted">Folder · shows when it holds an item the user can see</span>;
+    return <span className="muted">{t("settings.menu.folderSummary")}</span>;
   }
   const allowed = entry.allowGroups.map(actions.groupName);
   const denied = entry.denyGroups.map(actions.groupName);
   return (
     <span className="muted">
-      {allowed.length === 0 ? "Visible to nobody" : `Allowed: ${allowed.join(", ")}`}
-      {denied.length === 0 ? "" : ` · Denied: ${denied.join(", ")}`}
+      {allowed.length === 0 ? t("settings.menu.nobody") : t("settings.menu.allowed", { groups: allowed.join(", ") })}
+      {denied.length === 0 ? "" : ` · ${t("settings.menu.denied", { groups: denied.join(", ") })}`}
     </span>
   );
 }
 
 function RowBody(props: { readonly entry: AdminMenuEntry; readonly actions: RowActions; readonly handle: Record<string, unknown> }): JSX.Element {
+  const { t } = useTranslation();
   const { entry, actions } = props;
-  const [confirming, setConfirming] = useState(false);
   return (
     <div className="menu-row-body">
-      <button type="button" className="drag-handle" aria-label={`Drag ${entry.label}`} {...props.handle}>⠿</button>
+      <button type="button" className="drag-handle" aria-label={t("settings.menu.drag", { name: entry.label })} {...props.handle}>⠿</button>
       <EntryGlyph label={entry.label} icon={entry.icon} url={entry.url} />
       <div className="menu-row-text">
         <strong>{entry.label}</strong>
-        {entry.enabled ? null : <span className="badge">off</span>}
-        {entry.kind === "item" && entry.openMode === "tab" ? <span className="badge">new tab</span> : null}
-        {entry.frameStatus === "blocked" && entry.openMode === "frame" ? <span className="badge warn">can't be framed</span> : null}
+        {entry.enabled ? null : <span className="badge">{t("settings.menu.off")}</span>}
+        {entry.kind === "item" && entry.openMode === "tab" ? <span className="badge">{t("settings.menu.newTab")}</span> : null}
+        {entry.frameStatus === "blocked" && entry.openMode === "frame" ? <span className="badge warn">{t("settings.menu.cantFrame")}</span> : null}
         <br />
         <Summary entry={entry} actions={actions} />
       </div>
-      {confirming ? (
-        <div className="row">
-          <span>{entry.kind === "folder" ? "Delete folder? Its items move to the top level." : "Delete this item?"}</span>
-          <button type="button" className="danger" onClick={() => { setConfirming(false); actions.onDelete(entry); }}>Delete</button>
-          <button type="button" className="secondary" onClick={() => { setConfirming(false); }}>Keep</button>
-        </div>
-      ) : (
-        <div className="row">
-          <button type="button" className="secondary" aria-label={`Edit ${entry.label}`} onClick={() => { actions.onEdit(entry); }}>Edit</button>
-          <button type="button" className="secondary" aria-label={`Delete ${entry.label}`} onClick={() => { setConfirming(true); }}>Delete</button>
-        </div>
-      )}
+      <div className="row">
+        <button type="button" className="secondary" aria-label={t("settings.menu.editEntry", { name: entry.label })} onClick={() => { actions.onEdit(entry); }}>{t("common.edit")}</button>
+        <button type="button" className="secondary" aria-label={t("settings.menu.deleteEntry", { name: entry.label })} onClick={() => { actions.onDelete(entry); }}>{t("common.delete")}</button>
+      </div>
     </div>
   );
 }
 
 export function EntryRow(props: { readonly entry: AdminMenuEntry; readonly actions: RowActions; readonly nested: boolean; readonly hint: DropHint | undefined }): JSX.Element {
+  const { t } = useTranslation();
   const sortable = useSortableRow(props.entry.id);
   return (
     <li ref={sortable.setNodeRef} className={`menu-row${props.nested ? " nested" : ""}${sortable.dragging ? " dragging" : ""}${hintClass(props.entry.id, props.hint)}`}
-      aria-label={`Menu entry ${props.entry.label}`}>
+      aria-label={t("settings.menu.entry", { name: props.entry.label })}>
       <RowBody entry={props.entry} actions={props.actions} handle={sortable.handle} />
     </li>
   );
 }
 
 function DropZone(props: { readonly folder: AdminMenuEntry; readonly children: ReactNode }): JSX.Element {
+  const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: dropZoneId(props.folder.id) });
-  return <ul ref={setNodeRef} className={`menu-children${isOver ? " over" : ""}`} aria-label={`Items in ${props.folder.label}`}>{props.children}</ul>;
+  return <ul ref={setNodeRef} className={`menu-children${isOver ? " over" : ""}`} aria-label={t("settings.menu.itemsIn", { name: props.folder.label })}>{props.children}</ul>;
 }
 
 export function FolderBlock(props: { readonly folder: AdminMenuEntry; readonly childIds: readonly string[]; readonly byId: ReadonlyMap<string, AdminMenuEntry>; readonly actions: RowActions; readonly hint: DropHint | undefined }): JSX.Element {
+  const { t } = useTranslation();
   const sortable = useSortableRow(props.folder.id);
   const children = props.childIds.map((id) => props.byId.get(id)).filter((entry) => entry !== undefined);
   return (
-    <li ref={sortable.setNodeRef} className={`menu-row folder${sortable.dragging ? " dragging" : ""}${hintClass(props.folder.id, props.hint)}`} aria-label={`Menu entry ${props.folder.label}`}>
+    <li ref={sortable.setNodeRef} className={`menu-row folder${sortable.dragging ? " dragging" : ""}${hintClass(props.folder.id, props.hint)}`} aria-label={t("settings.menu.entry", { name: props.folder.label })}>
       <RowBody entry={props.folder} actions={props.actions} handle={sortable.handle} />
       <SortableContext items={[...props.childIds]} strategy={STAY_PUT}>
         <DropZone folder={props.folder}>
           {children.map((child) => <EntryRow key={child.id} entry={child} actions={props.actions} nested hint={props.hint} />)}
-          {children.length === 0 ? <li className="drop-hint muted">Drag items here to put them in this folder.</li> : null}
+          {children.length === 0 ? <li className="drop-hint muted">{t("settings.menu.dropHint")}</li> : null}
         </DropZone>
       </SortableContext>
     </li>

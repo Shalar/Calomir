@@ -1,7 +1,8 @@
 /**
  * Purpose: Shared loading/acting helper for admin pages.
- * Responsibilities: Load a resource, expose reload, and run actions that report errors and reload afterwards.
- * Public APIs: useResource
+ * Responsibilities: Load a resource, expose reload, and run actions that report errors and reload afterwards:
+ *                   act() shows the error on the page, attempt() hands it back (for dialogs, which show it inside).
+ * Public APIs: useResource, Resource
  * Dependencies: react, ../api/http
  */
 import { useCallback, useEffect, useState } from "react";
@@ -12,6 +13,8 @@ export interface Resource<T> {
   readonly error: string | undefined;
   readonly reload: () => Promise<void>;
   readonly act: (work: () => Promise<unknown>) => Promise<boolean>;
+  /** Runs the work, reloads, and returns the error message (undefined when it worked). */
+  readonly attempt: (work: () => Promise<unknown>) => Promise<string | undefined>;
 }
 
 export function useResource<T>(load: () => Promise<T>): Resource<T> {
@@ -37,5 +40,15 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
       await reload();
     }
   }, [reload]);
-  return { data, error, reload, act };
+  const attempt = useCallback(async (work: () => Promise<unknown>): Promise<string | undefined> => {
+    try {
+      await work();
+      return undefined;
+    } catch (caught: unknown) {
+      return errorText(caught);
+    } finally {
+      await reload();
+    }
+  }, [reload]);
+  return { data, error, reload, act, attempt };
 }

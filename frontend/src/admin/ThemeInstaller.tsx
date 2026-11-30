@@ -1,12 +1,13 @@
 /**
- * Purpose: The "Install a theme" panel in Settings → Appearance.
+ * Purpose: The "Install a theme" panel in Settings → Appearance → Themes.
  * Responsibilities: Take a theme file (or pasted JSON) and a name, have the server check it, show every problem it
  *                   found or a preview in each of its modes, then install it (replacing a theme of the same name).
  * Public APIs: ThemeInstaller
- * Dependencies: react, ../api/http, ../app/appearance
+ * Dependencies: react, react-i18next, ../api/http, ../app/appearance
  * Notes: The browser only parses the JSON to send it; the server's theme engine does every check again on install.
  *        Preview CSS comes from the server and is scoped to [data-theme-preview]; it's set as text, never as HTML.
  */
+import { useTranslation } from "react-i18next";
 import { useState, type JSX } from "react";
 import { ApiError, errorText, postJson } from "../api/http.js";
 import type { ThemeSummary } from "../app/appearance.js";
@@ -39,6 +40,7 @@ function describe(problem: ThemeProblem): string {
 }
 
 export function ThemeInstaller(props: { readonly installed: readonly ThemeSummary[]; readonly onInstalled: () => Promise<void> }): JSX.Element {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
   const [check, setCheck] = useState<ThemeCheck | undefined>(undefined);
@@ -52,7 +54,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
     try {
       return JSON.parse(source) as unknown;
     } catch {
-      throw new Error("That isn't valid JSON.");
+      throw new Error(t("settings.themes.install.notJson"));
     }
   };
   const run = async (work: () => Promise<void>): Promise<void> => {
@@ -78,7 +80,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
   });
   const install = (): Promise<void> => run(async () => {
     const result = await postJson<ThemeCheck>("/api/admin/themes", { name, document: parsed() });
-    setDone(`${existing === undefined ? "Installed" : "Replaced"} ${result.displayName}. Users can pick it under Appearance.`);
+    setDone(t(existing === undefined ? "settings.themes.install.installed" : "settings.themes.install.replaced", { name: result.displayName }));
     setCheck(undefined);
     setSource("");
     setName("");
@@ -89,7 +91,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError("That file is too big for a theme (200 KB at most).");
+      setError(t("settings.themes.install.tooBig"));
       return;
     }
     void file.text().then((text) => {
@@ -104,43 +106,43 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
   const previewName = checkedFor.split("\n")[0] ?? name;
 
   return (
-    <form className="card" aria-label="Install a theme" onSubmit={(event) => { event.preventDefault(); void install(); }}>
-      <h2>Install a theme</h2>
-      <p className="muted">A theme is a JSON design-token file (see docs/themes.md). Calomir checks every value and refuses unreadable contrast; themes can't run scripts or load anything.</p>
-      <label htmlFor="themeFile">Theme file</label>
+    <form className="card" aria-label={t("settings.themes.install.title")} onSubmit={(event) => { event.preventDefault(); void install(); }}>
+      <h2>{t("settings.themes.install.title")}</h2>
+      <p className="muted">{t("settings.themes.install.intro")}</p>
+      <label htmlFor="themeFile">{t("settings.themes.install.file")}</label>
       <input id="themeFile" type="file" accept=".json,application/json" onChange={(event) => { readFile(event.target.files?.[0]); }} />
-      <label htmlFor="themeSource">Or paste it</label>
+      <label htmlFor="themeSource">{t("settings.themes.install.paste")}</label>
       <textarea id="themeSource" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />
-      <label htmlFor="themeName">Name</label>
-      <input id="themeName" type="text" autoCapitalize="none" spellCheck={false} placeholder="for example harbor" value={name} onChange={(event) => { setName(event.target.value.trim()); }} />
-      {name !== "" && !NAME.test(name) ? <p className="error">Use lowercase letters, digits, - and _ (up to 64), starting with a letter or digit.</p> : null}
+      <label htmlFor="themeName">{t("settings.themes.install.name")}</label>
+      <input id="themeName" type="text" autoCapitalize="none" spellCheck={false} placeholder={t("settings.themes.install.namePlaceholder")} value={name} onChange={(event) => { setName(event.target.value.trim()); }} />
+      {name !== "" && !NAME.test(name) ? <p className="error">{t("settings.themes.install.badName")}</p> : null}
       {existing === undefined ? null : existing.builtin
-        ? <p className="error">{existing.displayName} is built in and can't be replaced. Choose another name.</p>
-        : <p className="muted">This replaces the installed theme {existing.displayName}; users who chose it keep it.</p>}
+        ? <p className="error">{t("settings.themes.install.builtIn", { name: existing.displayName })}</p>
+        : <p className="muted">{t("settings.themes.install.replaces", { name: existing.displayName })}</p>}
       <div className="row">
-        <button type="button" className="secondary" disabled={busy || source.trim() === ""} onClick={() => { void runCheck(); }}>Check</button>
-        <button type="submit" disabled={busy || !current || !check.ok || !NAME.test(name) || existing?.builtin === true}>{existing === undefined ? "Install" : "Replace"}</button>
+        <button type="button" className="secondary" disabled={busy || source.trim() === ""} onClick={() => { void runCheck(); }}>{t("settings.themes.install.check")}</button>
+        <button type="submit" disabled={busy || !current || !check.ok || !NAME.test(name) || existing?.builtin === true}>{existing === undefined ? t("settings.themes.install.install") : t("settings.themes.install.replace")}</button>
       </div>
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       {done === undefined ? null : <p className="muted" role="status">{done}</p>}
       {check === undefined ? null : check.ok ? (
-        <div className="theme-check" aria-label="Check result">
-          <p><i className="fa-solid fa-circle-check" aria-hidden="true" /> {check.displayName} passed every check{check.modes.length === 0 ? "." : ` (modes: ${check.modes.join(", ")}).`}</p>
+        <div className="theme-check" aria-label={t("settings.themes.install.result")}>
+          <p><i className="fa-solid fa-circle-check" aria-hidden="true" /> {check.modes.length === 0 ? t("settings.themes.install.passed", { name: check.displayName }) : t("settings.themes.install.passedModes", { name: check.displayName, modes: check.modes.join(", ") })}</p>
           <style>{check.previewCss}</style>
           <div className="theme-previews">
             {(check.modes.length === 0 ? [undefined] : check.modes).map((mode) => (
               <div key={mode ?? "default"} className="theme-preview" data-theme-preview={previewName} data-mode={mode}>
                 <span className="preview-title">{mode ?? check.displayName}</span>
-                <span className="preview-text">Primary text</span>
-                <span className="preview-muted">Secondary and muted text</span>
-                <span className="preview-button">Button</span>
+                <span className="preview-text">{t("settings.themes.install.previewText")}</span>
+                <span className="preview-muted">{t("settings.themes.install.previewMuted")}</span>
+                <span className="preview-button">{t("settings.themes.install.previewButton")}</span>
               </div>
             ))}
           </div>
         </div>
       ) : (
         <div className="theme-check" role="alert">
-          <p className="error">It didn't pass, so it can't be installed:</p>
+          <p className="error">{t("settings.themes.install.failed")}</p>
           <ul>{check.errors.map((problem, index) => <li key={index}>{describe(problem)}</li>)}</ul>
         </div>
       )}

@@ -8,9 +8,9 @@ Widgets are treated as **untrusted code**, even the ones you install yourself. T
 
 | Part | Who manages it | Where |
 |---|---|---|
-| **Secrets** (API keys) | `secrets.manage` | Settings → Secrets |
-| **Widget packages** (the widgets' code) | `widgets.manage` | Settings → Widgets → Widget packages |
-| **Widgets on Home** (instances: settings, services, groups, data rules) | `widgets.manage` | Settings → Widgets → On Home |
+| **Secrets** (API keys) | `secrets.manage` | Settings → Widgets → Secrets |
+| **Widget packages** (the widgets' code) | `widgets.manage` | Settings → Widgets → Installation |
+| **Widgets on Home** (instances: settings, services, groups, data rules) | `widgets.manage` | Settings → Widgets → Configuration |
 
 ### Secrets
 A secret is a named value, such as "Anime Sonarr key", with a list of **addresses it may be sent to** (`http://sonarr.lan:8989`).
@@ -31,7 +31,7 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 ### Widgets on Home
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
-- **Title and order.** Use the arrows in Settings → Widgets to reorder.
+- **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
 - **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, its address and the secret to use. **Test** checks the address and secret and shows only whether it worked.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.

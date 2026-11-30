@@ -1,5 +1,5 @@
 /**
- * Purpose: The admin menu editor (Settings → Menu).
+ * Purpose: The admin menu editor (Settings → Menu → Menu editor).
  * Responsibilities: Show the whole menu as a drag-and-drop tree (folders at the top level, items inside at
  *                   most one folder), add/edit/delete entries, save each move with the entry's version, and
  *                   on a stale move switch to the current tree the server sends back.
@@ -14,8 +14,10 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, type SortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
 import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName } from "../../app/types.js";
+import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { containerOf, layoutOf, moveEntry, placementOf, samePlacement, TOP, type Layout } from "./menu-layout.js";
 import { draftFor, MenuEntryDialog, type EntryDraft } from "./MenuEntryDialog.js";
 import { EntryRow, FolderBlock, type DropHint, type RowActions } from "./MenuTreeRows.js";
@@ -37,6 +39,9 @@ function staleTree(caught: unknown): AdminMenu | undefined {
 }
 
 export function MenuEditor(): JSX.Element {
+  const { t } = useTranslation();
+  const [deleting, setDeleting] = useState<AdminMenuEntry | undefined>(undefined);
+  const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
   const [tree, setTree] = useState<AdminMenu | undefined>(undefined);
   const [groups, setGroups] = useState<GroupName[]>([]);
   const [layout, setLayout] = useState<Layout>({ containers: { [TOP]: [] } });
@@ -85,13 +90,14 @@ export function MenuEditor(): JSX.Element {
   // Screen-reader announcements by entry name (dnd-kit's defaults read out ids).
   const nameOf = (id: string | number | undefined): string => {
     const key = String(id ?? "");
-    return byId.get(key.startsWith("drop:") ? key.slice(5) : key)?.label ?? "the menu";
+    return byId.get(key.startsWith("drop:") ? key.slice(5) : key)?.label ?? t("settings.menu.theMenu");
   };
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) => (over === null ? `${nameOf(active.id)} is no longer over an entry.` : `${nameOf(active.id)} is over ${String(over.id).startsWith("drop:") ? `the ${nameOf(over.id)} folder` : nameOf(over.id)}.`),
-    onDragEnd: ({ active }) => `Dropped ${nameOf(active.id)}.`,
-    onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
+    onDragStart: ({ active }) => t("settings.menu.pickedUp", { name: nameOf(active.id) }),
+    onDragOver: ({ active, over }) => (over === null ? t("settings.menu.notOver", { name: nameOf(active.id) })
+      : String(over.id).startsWith("drop:") ? t("settings.menu.overFolder", { name: nameOf(active.id), folder: nameOf(over.id) }) : t("settings.menu.over", { name: nameOf(active.id), other: nameOf(over.id) })),
+    onDragEnd: ({ active }) => t("settings.menu.dropped", { name: nameOf(active.id) }),
+    onDragCancel: ({ active }) => t("settings.menu.cancelled", { name: nameOf(active.id) }),
   };
 
   /** Where the dragged entry would land: a container and an index in it (the entry itself excluded). */
@@ -140,7 +146,7 @@ export function MenuEditor(): JSX.Element {
   const saveMove = async (entry: AdminMenuEntry, parentId: string | null, afterId: string | null, version = entry.version): Promise<boolean> => {
     try {
       await postJson(`${BASE}/entries/${entry.id}/move`, { version, parentId, afterId });
-      setMessage({ text: `Moved ${entry.label}.`, error: false });
+      setMessage({ text: t("settings.menu.moved", { name: entry.label }), error: false });
       await reload();
       return true;
     } catch (caught: unknown) {
@@ -150,7 +156,7 @@ export function MenuEditor(): JSX.Element {
         await reload();
       } else {
         show(current);
-        setMessage({ text: "Someone else changed the menu meanwhile. This is the current menu; try the move again.", error: true });
+        setMessage({ text: t("settings.menu.staleMove"), error: true });
       }
       return false;
     }
@@ -173,14 +179,14 @@ export function MenuEditor(): JSX.Element {
         }
       }
       setEditing(undefined);
-      setMessage({ text: `Saved ${draft.label}.`, error: false });
+      setMessage({ text: t("settings.menu.saved", { name: draft.label }), error: false });
       await reload();
     } catch (caught: unknown) {
       const current = staleTree(caught);
       if (current !== undefined) {
         show(current);
       }
-      setEditing({ draft, error: current === undefined ? errorText(caught) : "Someone else changed this entry meanwhile. Close and edit it again to see their changes." });
+      setEditing({ draft, error: current === undefined ? errorText(caught) : t("settings.menu.staleEdit") });
     }
   };
 
@@ -196,28 +202,26 @@ export function MenuEditor(): JSX.Element {
   };
 
   const actions: RowActions = {
-    groupName: (id) => groups.find((group) => group.id === id)?.name ?? "(deleted group)",
+    groupName: (id) => groups.find((group) => group.id === id)?.name ?? t("settings.menu.deletedGroup"),
     onEdit: (entry) => { setEditing({ draft: draftFor(entry, entry.kind, groups), error: undefined }); },
-    onDelete: (entry) => {
-      deleteJson(`${BASE}/entries/${entry.id}`).then(() => { setMessage({ text: `Deleted ${entry.label}.`, error: false }); }, (caught: unknown) => { setMessage({ text: errorText(caught), error: true }); }).finally(() => { void reload(); });
-    },
+    onDelete: (entry) => { setDeleting(entry); setDeleteError(undefined); },
   };
 
   const topIds = layout.containers[TOP] ?? [];
   return (
     <section className="page menu-editor">
-      <h1>Menu</h1>
-      <p className="muted">Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.</p>
-      <p className="warning">The menu only decides what people see. Hiding an item doesn't secure the service behind it: protect each service with its own sign-in.</p>
+      <h1>{t("settings.pages.menu")}</h1>
+      <p className="muted">{t("settings.menu.intro")}</p>
+      <p className="warning">{t("settings.menu.warning")}</p>
       <div className="row">
-        <button type="button" onClick={() => { setEditing({ draft: draftFor(undefined, "item", groups), error: undefined }); }}>Add item</button>
-        <button type="button" className="secondary" onClick={() => { setEditing({ draft: draftFor(undefined, "folder", groups), error: undefined }); }}>Add folder</button>
+        <button type="button" onClick={() => { setEditing({ draft: draftFor(undefined, "item", groups), error: undefined }); }}>{t("settings.menu.addItem")}</button>
+        <button type="button" className="secondary" onClick={() => { setEditing({ draft: draftFor(undefined, "folder", groups), error: undefined }); }}>{t("settings.menu.addFolder")}</button>
       </div>
       {message === undefined ? null : <p className={message.error ? "error" : "muted"} role={message.error ? "alert" : "status"}>{message.text}</p>}
       <DndContext sensors={sensors} collisionDetection={collisions} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-        onDragStart={(event) => { setDragging(String(event.active.id)); }} onDragMove={onDragMove} accessibility={{ announcements, screenReaderInstructions: { draggable: "Press Space to pick up an entry, use the arrow keys to move it, and press Space again to drop it. Press Escape to cancel." } }} onDragEnd={onDragEnd} onDragCancel={() => { setHint(undefined); setDragging(undefined); }}>
+        onDragStart={(event) => { setDragging(String(event.active.id)); }} onDragMove={onDragMove} accessibility={{ announcements, screenReaderInstructions: { draggable: t("settings.menu.dragHelp") } }} onDragEnd={onDragEnd} onDragCancel={() => { setHint(undefined); setDragging(undefined); }}>
         <SortableContext items={[...topIds]} strategy={STAY_PUT}>
-          <ul className="menu-tree" aria-label="Menu entries">
+          <ul className="menu-tree" aria-label={t("settings.menu.entries")}>
             {topIds.map((id) => {
               const entry = byId.get(id);
               if (entry === undefined) {
@@ -227,7 +231,7 @@ export function MenuEditor(): JSX.Element {
                 ? <FolderBlock key={id} folder={entry} childIds={layout.containers[id] ?? []} byId={byId} actions={actions} hint={hint} />
                 : <EntryRow key={id} entry={entry} actions={actions} nested={false} hint={hint} />;
             })}
-            {topIds.length === 0 && tree !== undefined ? <li className="muted">The menu is empty. Add an item to get started.</li> : null}
+            {topIds.length === 0 && tree !== undefined ? <li className="muted">{t("settings.menu.empty")}</li> : null}
           </ul>
         </SortableContext>
         <DragOverlay>
@@ -238,6 +242,24 @@ export function MenuEditor(): JSX.Element {
         <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} folders={folders} error={editing.error}
           onSave={(draft) => { void save(draft); }} onCancel={() => { setEditing(undefined); }}
           onCheckFraming={editing.draft.id === undefined ? undefined : async (): Promise<FrameStatus | undefined> => checkFraming(editing.draft.id ?? "")} />
+      )}
+      {deleting === undefined ? null : (
+        <ConfirmDialog title={t(deleting.kind === "folder" ? "settings.menu.deleteFolderTitle" : "settings.menu.deleteItemTitle", { name: deleting.label })}
+          message={deleting.kind === "folder" ? t("settings.menu.deleteFolderText") : t("settings.menu.deleteItemText")} confirmLabel={t("common.delete")}
+          error={deleteError} onCancel={() => { setDeleting(undefined); }}
+          onConfirm={async () => {
+            try {
+              await deleteJson(`${BASE}/entries/${deleting.id}`);
+              setMessage({ text: t("settings.menu.deleted", { name: deleting.label }), error: false });
+              setDeleting(undefined);
+              return true;
+            } catch (caught: unknown) {
+              setDeleteError(errorText(caught));
+              return false;
+            } finally {
+              void reload();
+            }
+          }} />
       )}
     </section>
   );

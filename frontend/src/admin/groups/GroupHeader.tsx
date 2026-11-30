@@ -1,66 +1,70 @@
 /**
- * Purpose: The top of a group's detail panel.
- * Responsibilities: Show name, key and description; rename or re-describe; delete with confirmation
- *                   (built-in groups can't be deleted); explain Guest.
+ * Purpose: The top of a group's detail pane.
+ * Responsibilities: Show the group's name, key and description; rename it or change its description in a dialog;
+ *                   delete it after a confirmation (not built-in groups); explain what the built-in groups are.
  * Public APIs: GroupHeader
- * Dependencies: react, ../../app/types
+ * Dependencies: react, react-i18next, ../../app/types, ../../ui (Dialog, ConfirmDialog)
+ * Notes: The key never changes: it's the group's stable id. Deleting is offered only when the viewer holds every
+ *        permission the group carries; the server checks that too.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
+import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
+import { Dialog } from "../../ui/Dialog.js";
 
 interface Props {
   readonly group: GroupSummary;
-  /** False when the group carries permissions the viewer doesn't hold. */
   readonly canDelete: boolean;
-  readonly onRename: (name: string, description: string) => Promise<boolean>;
-  readonly onDelete: () => void;
+  /** Each resolves to an error message, or undefined when it worked. */
+  readonly onRename: (name: string, description: string) => Promise<string | undefined>;
+  readonly onDelete: () => Promise<string | undefined>;
 }
 
 export function GroupHeader(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const { group } = props;
-  const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState<"rename" | "delete" | undefined>(undefined);
+  const [error, setError] = useState<string | undefined>(undefined);
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description ?? "");
-  useEffect(() => { setEditing(false); setConfirming(false); setName(group.name); setDescription(group.description ?? ""); }, [group]);
+  const close = (): void => { setOpen(undefined); setError(undefined); };
+  const startRename = (): void => { setName(group.name); setDescription(group.description ?? ""); setOpen("rename"); };
   return (
     <header className="group-header">
-      {editing ? (
-        <form className="stack" aria-label="Rename group" onSubmit={(event) => {
-          event.preventDefault();
-          void props.onRename(name.trim(), description.trim()).then((ok) => { if (ok) { setEditing(false); } });
-        }}>
-          <label htmlFor="group-name">Name</label>
-          <input id="group-name" type="text" value={name} maxLength={128} onChange={(event) => { setName(event.target.value); }} />
-          <label htmlFor="group-description">Description</label>
-          <input id="group-description" type="text" value={description} maxLength={512} onChange={(event) => { setDescription(event.target.value); }} />
-          <div className="row">
-            <button type="submit" disabled={name.trim() === ""}>Save</button>
-            <button type="button" className="secondary" onClick={() => { setEditing(false); }}>Cancel</button>
-          </div>
-        </form>
-      ) : (
-        <div className="group-title">
-          <div>
-            <h2>{group.name} {group.builtin ? <span className="badge">built-in</span> : null}</h2>
-            <p className="muted"><code>{group.key}</code>{group.description === null || group.description === "" ? "" : ` · ${group.description}`}</p>
-          </div>
-          <div className="row">
-            <button type="button" className="secondary" onClick={() => { setEditing(true); }}>Rename</button>
-            {group.builtin || !props.canDelete ? null : confirming ? (
-              <>
-                <span>Delete {group.name}? Members lose its permissions.</span>
-                <button type="button" className="danger" onClick={props.onDelete}>Delete</button>
-                <button type="button" className="secondary" onClick={() => { setConfirming(false); }}>Keep</button>
-              </>
-            ) : <button type="button" className="secondary" onClick={() => { setConfirming(true); }}>Delete group</button>}
-          </div>
+      <div className="group-title">
+        <div>
+          <h2>{group.name} {group.builtin ? <span className="badge">{t("settings.groups.builtIn")}</span> : null}</h2>
+          <p className="muted"><code>{group.key}</code>{group.description === null || group.description === "" ? "" : ` · ${group.description}`}</p>
         </div>
-      )}
-      {group.key === "guest" ? (
-        <p className="info">Guest stands for signed-out visitors. Its permissions (and menu items allowed for Guest) apply only to them: signed-in users never get them. It has no members, takes no part in inheritance and has no password policy.</p>
+        <div className="row">
+          <button type="button" className="secondary" onClick={startRename}>{t("settings.groups.rename")}</button>
+          {group.builtin || !props.canDelete ? null : <button type="button" className="secondary" onClick={() => { setOpen("delete"); }}>{t("settings.groups.delete")}</button>}
+        </div>
+      </div>
+      {group.key === "guest" ? <p className="info">{t("settings.groups.guestInfo")}</p> : null}
+      {group.key === "administrators" ? <p className="info">{t("settings.groups.adminInfo")}</p> : null}
+      {open === "rename" ? (
+        <Dialog title={t("settings.groups.renameTitle", { name: group.name })} error={error} onCancel={close}
+          onSubmit={() => { if (name.trim() !== "") { void props.onRename(name.trim(), description.trim()).then((failed) => { if (failed === undefined) { close(); } else { setError(failed); } }); } }}
+          actions={<><button type="submit" disabled={name.trim() === ""}>{t("common.save")}</button><button type="button" className="secondary" onClick={close}>{t("common.cancel")}</button></>}>
+          <label htmlFor="group-name">{t("settings.groups.name")}</label>
+          <input id="group-name" type="text" value={name} maxLength={128} onChange={(event) => { setName(event.target.value); }} />
+          <label htmlFor="group-description">{t("common.optional", { label: t("settings.groups.description") })}</label>
+          <input id="group-description" type="text" value={description} maxLength={512} onChange={(event) => { setDescription(event.target.value); }} />
+        </Dialog>
       ) : null}
-      {group.key === "administrators" ? <p className="info">Members have Full administrator. Recovery links from the host command are issued to members of this group.</p> : null}
+      {open === "delete" ? (
+        <ConfirmDialog title={t("settings.groups.deleteTitle", { name: group.name })} message={t("settings.groups.deleteText")} confirmLabel={t("common.delete")} error={error}
+          onCancel={close} onConfirm={async () => {
+            const failed = await props.onDelete();
+            setError(failed);
+            if (failed === undefined) {
+              setOpen(undefined);
+            }
+            return failed === undefined;
+          }} />
+      ) : null}
     </header>
   );
 }

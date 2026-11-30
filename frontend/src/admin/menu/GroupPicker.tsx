@@ -5,6 +5,7 @@
  * Dependencies: react, ../../app/types
  */
 import { useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { GroupName } from "../../app/types.js";
 
 interface GroupPickerProps {
@@ -15,6 +16,7 @@ interface GroupPickerProps {
 }
 
 export function GroupPicker(props: GroupPickerProps): JSX.Element {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const shown = props.groups.filter((group) => group.name.toLowerCase().includes(query.trim().toLowerCase()));
   const toggle = (id: string): void => {
@@ -23,15 +25,15 @@ export function GroupPicker(props: GroupPickerProps): JSX.Element {
   return (
     <fieldset className="group-picker">
       <legend>{props.label}</legend>
-      <input type="text" aria-label={`Filter ${props.label.toLowerCase()}`} placeholder="Filter groups…" value={query} onChange={(event) => { setQuery(event.target.value); }} />
+      <input type="text" aria-label={t("settings.menu.filterPicker", { label: props.label })} placeholder={t("settings.groups.filterPlaceholder")} value={query} onChange={(event) => { setQuery(event.target.value); }} />
       <div className="group-picker-list">
         {shown.map((group) => (
           <label key={group.id} className="inline">
             <input type="checkbox" checked={props.selected.includes(group.id)} onChange={() => { toggle(group.id); }} />
-            {group.name}{group.key === "guest" ? <span className="muted"> (signed-out visitors)</span> : null}
+            {group.name}{group.key === "guest" ? <span className="muted"> {t("settings.menu.guestNote")}</span> : null}
           </label>
         ))}
-        {shown.length === 0 ? <p className="muted">No matching groups.</p> : null}
+        {shown.length === 0 ? <p className="muted">{t("settings.menu.noMatch")}</p> : null}
       </div>
     </fieldset>
   );

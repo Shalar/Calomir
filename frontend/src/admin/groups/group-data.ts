@@ -4,11 +4,12 @@
  *                   may see them, users and password policies), and answer graph questions client-side:
  *                   ancestors, groups that inherit from a group, and where an inherited permission comes from.
  * Public APIs: GroupsData, loadGroupsData, ancestorsOf, inheritorsOf, permissionSources, groupName, carriedBy,
- *              viewerHolds
- * Dependencies: ../../api/http, ../../app/types
+ *              viewerHolds, permissionTitle, permissionDescription
+ * Dependencies: ../../i18n/i18n, ../../api/http, ../../app/types
  * Notes: Optional parts load as undefined when the viewer lacks the permission; the server is the authority.
  */
 import { getJson } from "../../api/http.js";
+import { i18n } from "../../i18n/i18n.js";
 import type { GroupSummary, PasswordPolicy, PermissionInfo, UserView } from "../../app/types.js";
 
 export interface GroupsData {
@@ -79,4 +80,19 @@ export function carriedBy(data: GroupsData, id: string): Set<string> {
 /** The viewer can hand out (or take away) these permissions: all of them for a full administrator. */
 export function viewerHolds(held: readonly string[], permissions: Iterable<string>): boolean {
   return held.includes("system.admin") || [...permissions].every((permission) => held.includes(permission));
+}
+
+/** The permission's text in the interface language: from the catalogs, else the server's English. */
+function permissionText(permission: PermissionInfo, part: "title" | "description"): string {
+  const key = `permissions.${permission.name.replace(/\./g, "_")}.${part}`;
+  const translate = i18n.t as unknown as (key: string) => string;
+  return i18n.exists(key) ? translate(key) : permission[part];
+}
+
+export function permissionTitle(permission: PermissionInfo): string {
+  return permissionText(permission, "title");
+}
+
+export function permissionDescription(permission: PermissionInfo): string {
+  return permissionText(permission, "description");
 }

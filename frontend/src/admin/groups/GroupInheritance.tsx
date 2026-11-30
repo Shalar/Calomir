@@ -8,6 +8,7 @@
  *        Choices that would obviously form a cycle are left out of the picker.
  */
 import { useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
 import { ancestorsOf, carriedBy, groupName, inheritorsOf, viewerHolds, type GroupsData } from "./group-data.js";
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function GroupInheritance(props: Props): JSX.Element {
+  const { t } = useTranslation();
   const { data, group } = props;
   const [parent, setParent] = useState("");
   // A group can't inherit from itself, from Guest, or from anything that already inherits from it.
@@ -30,37 +32,37 @@ export function GroupInheritance(props: Props): JSX.Element {
     && !descendants.has(candidate.id) && viewerHolds(props.held, carriedBy(data, candidate.id)));
   const children = inheritorsOf(data, group.id);
   return (
-    <section className="card wide" aria-label="Inheritance">
-      <h2>Inheritance</h2>
+    <section className="card wide" aria-label={t("settings.groups.inheritance")}>
+      <h2>{t("settings.groups.inheritance")}</h2>
       <div className="inheritance">
         <div>
-          <h3>Inherits from</h3>
-          {group.parents.length === 0 ? <p className="muted">Nothing: this group has only its own permissions.</p> : (
+          <h3>{t("settings.groups.inheritsFrom")}</h3>
+          {group.parents.length === 0 ? <p className="muted">{t("settings.groups.inheritsNothing")}</p> : (
             <ul className="chips">
               {group.parents.map((id) => (
                 <li key={id}>
                   <button type="button" className="link" onClick={() => { props.onSelect(id); }}>{groupName(data, id)}</button>
-                  <button type="button" className="link" aria-label={`Stop inheriting from ${groupName(data, id)}`} onClick={() => { props.onRemoveParent(id); }}>×</button>
+                  <button type="button" className="link" aria-label={t("settings.groups.stopInheriting", { name: groupName(data, id) })} onClick={() => { props.onRemoveParent(id); }}>×</button>
                 </li>
               ))}
             </ul>
           )}
           <div className="row">
-            <select aria-label={`Add a group for ${group.name} to inherit from`} value={parent} onChange={(event) => { setParent(event.target.value); }}>
-              <option value="">Inherit from…</option>
+            <select aria-label={t("settings.groups.addParent", { name: group.name })} value={parent} onChange={(event) => { setParent(event.target.value); }}>
+              <option value="">{t("settings.groups.inheritFromPlaceholder")}</option>
               {choices.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </select>
-            <button type="button" className="secondary" disabled={parent === ""} onClick={() => { props.onAddParent(parent); setParent(""); }}>Add</button>
+            <button type="button" className="secondary" disabled={parent === ""} onClick={() => { props.onAddParent(parent); setParent(""); }}>{t("common.add")}</button>
           </div>
         </div>
         <div>
-          <h3>Inherited by</h3>
-          {children.length === 0 ? <p className="muted">No group inherits from this one.</p> : (
+          <h3>{t("settings.groups.inheritedBy")}</h3>
+          {children.length === 0 ? <p className="muted">{t("settings.groups.inheritedByNone")}</p> : (
             <ul className="chips">
               {children.map((child) => <li key={child.id}><button type="button" className="link" onClick={() => { props.onSelect(child.id); }}>{child.name}</button></li>)}
             </ul>
           )}
-          <p className="muted">Those groups get every permission of this one.</p>
+          <p className="muted">{t("settings.groups.inheritedByHelp")}</p>
         </div>
       </div>
     </section>
