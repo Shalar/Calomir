@@ -18,6 +18,9 @@ COPY migrations ./migrations
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-bookworm-slim AS runtime
+LABEL org.opencontainers.image.source="https://github.com/Shalar/Calomir" \
+      org.opencontainers.image.description="Self-hosted dashboard with single sign-on, group permissions, a live menu and sandboxed widgets." \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \

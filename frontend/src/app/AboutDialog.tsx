@@ -79,6 +79,7 @@ export function AboutDialog(props: { readonly onClose: () => void }): JSX.Elemen
         </button>
       </div>
       <p>Calomir {__CALOMIR_VERSION__}: a self-hosted dashboard for your apps and services.</p>
+      <p>Calomir is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU Affero General Public License 3.0</a> or later. Its source code is at <a href="https://github.com/Shalar/Calomir" target="_blank" rel="noopener noreferrer">github.com/Shalar/Calomir</a>.</p>
       <article className="card wide" aria-label="Icon credits">
         <h2>Icons</h2>
         <p>Menu icons come from these projects. <strong>Icons by <a href="https://selfh.st/icons/" target="_blank" rel="noopener noreferrer">selfh.st/icons</a></strong>, used under CC BY 4.0.</p>

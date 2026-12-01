@@ -2,15 +2,23 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** MVP stage 5: everything from stages 1 to 4 (setup, local and OIDC sign-in tested with Keycloak and Authentik, the group permission graph, identity modes, TOTP, single-user mode, recovery, the Docker image, the real-time menu, themes and branding, the Account screen and preliminary translations), plus widgets on Home: sandboxed, untrusted widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only guests, and the built-in Sonarr/Radarr calendar.
+**Status:** beta (1.0.0-beta.1). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues).
+
+What's included:
+- **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
+- **Permissions:** groups that inherit from each other, with an access check that explains who gets what.
+- **The menu:** apps open inside Calomir or in a new tab, shown per group and updated live in every open session.
+- **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only visitors, and a built-in Sonarr/Radarr calendar.
+- **Look and language:** themes with light and dark modes, branding, and English and German.
 
 ## Run with Docker
 
 ```sh
-docker build -t calomir:local .
-docker run -d --name calomir -p 8080:8080 -v calomir-data:/data calomir:local
+docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:beta
 docker logs calomir    # shows the one-time setup token
 ```
+
+Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.1`). To build one yourself instead: `docker build -t calomir:local .`
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:
 
@@ -132,3 +140,7 @@ npm run oidc:up && npm run test:e2e:oidc       # browser tests against real Keyc
 ```
 
 See [AGENTS.md](AGENTS.md) for conventions and the test matrix.
+
+## Licence
+
+Calomir is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. If you run a modified Calomir for other people over a network, you must offer them its source code.

@@ -1,6 +1,6 @@
 # Calomir: guide for contributors and coding agents
 
-Calomir is a self-hosted dashboard. This guide is the rulebook for changes: follow it, and update it when a change makes it wrong.
+Calomir is a self-hosted dashboard, licensed under the AGPL-3.0-or-later (see `LICENSE`). This guide is the rulebook for changes: follow it, and update it when a change makes it wrong.
 
 ## Rules that apply everywhere
 
@@ -60,6 +60,6 @@ npm run arr:up && npm run test:arr          # contract tests against real Sonarr
 npm run migrations:generate -- --name add_something
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm run check`, the database matrix and the browser tests on every push; the `@oidc` and arr suites stay local. All dependencies, the `@diademwom` packages included, come from the public npm registry.
+CI (`.github/workflows/ci.yml`) runs `npm run check`, the database matrix and the browser tests on every push; the `@oidc` and arr suites stay local. All dependencies, the `@diademwom` packages included, come from the public npm registry. Releases: bump `package.json`, then push a matching tag (`v1.2.3`); `.github/workflows/release.yml` publishes the image to `ghcr.io/shalar/calomir` (amd64 and arm64) and creates the GitHub release.
 
 Integration tests pick the database from `CALOMIR_TEST_DB` (`sqlite`, `postgres`, `mariadb`). Set `CALOMIR_TEST_LOG=1` to see server warnings. API writes need `Content-Type: application/json` even when there is no body, so send `{}`.
