@@ -3,7 +3,8 @@
  * Responsibilities: An admin moves a provider above Local accounts (keyboard drag); a fresh browser that's signed in
  *                   at the provider opens Calomir signed in, with no clicks; one that isn't gets the sign-in page in
  *                   the new order, with no error; /signin?local always shows the full sign-in page and lets a local
- *                   account in, without touching the provider; signing out signs out of the provider too and doesn't
+ *                   account in, without touching the provider (in single-sign-on-only mode, administrators only);
+ *                   signing out signs out of the provider too and doesn't
  *                   sign the browser straight back in.
  * Dependencies: @playwright/test, ../support/fake-idp, ./server-process
  */
@@ -16,6 +17,7 @@ let server: ServerProcess;
 let admin: APIRequestContext;
 let idp: FakeIdp;
 let alice: FakeIdpUser;
+let boss: FakeIdpUser;
 
 async function freshPage(browser: Browser): Promise<Page> {
   return (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -24,6 +26,7 @@ async function freshPage(browser: Browser): Promise<Page> {
 test.beforeAll(async () => {
   idp = await FakeIdp.start();
   alice = idp.addUser({ sub: "sub-alice", preferredUsername: "alice", groups: [] });
+  boss = idp.addUser({ sub: "sub-boss", preferredUsername: "boss", groups: ["idp-admins"] });
   server = await ServerProcess.start();
   const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
   const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
@@ -32,7 +35,12 @@ test.beforeAll(async () => {
   await setup.dispose();
   admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
   expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
-  expect((await admin.post("/api/admin/oidc-providers", { data: { slug: "fake", displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, clientSecret: idp.clientSecret, allowInsecureHttp: true } })).status()).toBe(201);
+  const provider = await admin.post("/api/admin/oidc-providers", { data: { slug: "fake", displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, clientSecret: idp.clientSecret, allowInsecureHttp: true } });
+  expect(provider.status()).toBe(201);
+  const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
+  const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
+  const providerId = ((await provider.json()) as { id: string }).id;
+  expect((await admin.put(`/api/admin/oidc-providers/${providerId}/mappings`, { data: { mappings: [{ externalGroup: "idp-admins", groupId: administrators }] } })).status()).toBe(204);
   expect((await admin.put("/api/admin/identity-mode", { data: { mode: "combined" } })).status()).toBe(204);
 });
 
@@ -123,4 +131,28 @@ test("signing out also signs out of the provider, and doesn't sign straight back
   idp.currentUser = alice;
   await page.goto(server.baseUrl);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("in single-sign-on-only mode, /signin?local still lets an administrator in with a local password", async ({ browser }) => {
+  // Switching to single sign-on only needs an administrator signed in through the provider.
+  idp.currentUser = boss;
+  const ssoAdmin = await freshPage(browser);
+  await ssoAdmin.goto(`${server.baseUrl}/api/auth/oidc/fake/start?returnTo=/`);
+  await expect(ssoAdmin.getByRole("button", { name: "boss", exact: true })).toBeVisible();
+  expect((await ssoAdmin.request.put(`${server.baseUrl}/api/admin/identity-mode`, { data: { mode: "idp" } })).status()).toBe(204);
+  try {
+    idp.currentUser = alice;
+    const page = await freshPage(browser);
+    const visitedProvider: string[] = [];
+    page.on("request", (request) => { if (request.url().startsWith(idp.issuer)) { visitedProvider.push(request.url()); } });
+    await page.goto(`${server.baseUrl}/signin?local`);
+    await expect(page.getByText("only administrators can sign in with a local password here")).toBeVisible();
+    await page.getByLabel("Username").fill(ADMIN.username);
+    await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("button", { name: "admin", exact: true })).toBeVisible();
+    expect(visitedProvider).toEqual([]);
+  } finally {
+    expect((await ssoAdmin.request.put(`${server.baseUrl}/api/admin/identity-mode`, { data: { mode: "combined" } })).status()).toBe(204);
+  }
 });

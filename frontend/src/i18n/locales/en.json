@@ -57,7 +57,8 @@
     "errorExpired": "The sign-in attempt expired or was started in another browser. Try again.",
     "errorSso": "Single sign-on failed. Try again, or ask an administrator to check the provider settings.",
     "orProviders": "or with single sign-on",
-    "signedOut": "You're signed out."
+    "signedOut": "You're signed out.",
+    "adminsOnly": "Single sign-on only is on: only administrators can sign in with a local password here. Everyone else signs in with the identity provider."
   },
   "recover": {
     "busy": "Signing in with the recovery link…",
@@ -210,12 +211,12 @@
       "modeHelp": {
         "local": "Single sign-on is off.",
         "combined": "Both sign-in methods work.",
-        "idp": "Local passwords stop working; local sessions are signed out."
+        "idp": "Local passwords stop working, except for administrators at /signin?local; local sessions are signed out."
       },
       "policyTitle": "Default password policy (local accounts)",
       "policyHelp": "Applies to everyone with a local password, like a group every user is in. Groups can have their own policy (Users & Groups → Groups); each user gets the highest value of every rule across the default and their groups. Passwords are checked when they're set and at each sign-in: anyone who no longer meets their policy must fix it before continuing.",
       "idpTitle": "Switch to single sign-on only?",
-      "idpText": "Local passwords stop working and everyone signed in with one is signed out. If the provider fails, a recovery link from the host (node dist/server/cli.js recover) gets you back in.",
+      "idpText": "Local passwords stop working and everyone signed in with one is signed out. Administrators can still sign in with a local password at /signin?local, the way in if the provider fails (a recovery link from the host, node dist/server/cli.js recover, works too).",
       "idpConfirm": "Switch"
     },
     "providers": {

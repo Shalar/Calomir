@@ -177,14 +177,27 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       });
     });
 
-    it("refuses IdP-only from a local session, allows it from a recovery session and then refuses local sign-in", async () => {
+    it("refuses IdP-only from a local session, allows it from a recovery session, then lets only administrators use a local password", async () => {
+      const PLAIN = { username: "plain", password: "violet kettle orbit staple" };
+      expect((await admin.post("/api/admin/users").send(PLAIN)).status).toBe(201);
+      // Outside single sign-on only (here: local accounts and single sign-on), any local account may sign in.
+      expect((await instance.agent().post("/api/auth/login").send(PLAIN)).status).toBe(200);
       expect((await admin.put("/api/admin/identity-mode").send({ mode: "idp" })).status).toBe(409);
       const recovered = instance.agent();
       expect((await recovered.post("/api/auth/recover").send({ token: tokenOf(await recoveryLink("admin")) })).status).toBe(200);
       expect((await recovered.put("/api/admin/identity-mode").send({ mode: "idp" })).status).toBe(204);
 
       expect((await admin.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
-      expect((await instance.agent().post("/api/auth/login").send(ADMIN)).status).toBe(403);
+      // Single sign-on only: a local password works only for administrators (the break-glass way in, audited as such).
+      const plain = await instance.agent().post("/api/auth/login").send(PLAIN);
+      expect(plain.status).toBe(403);
+      expect((plain.body as { error: { message: string } }).error.message).toBe("Local sign-in is turned off. Sign in with your identity provider.");
+      expect((await instance.agent().post("/api/auth/login").send({ ...PLAIN, password: "wrong wrong wrong wrong" })).status).toBe(401);
+      const breakGlass = instance.agent();
+      expect((await breakGlass.post("/api/auth/login").send(ADMIN)).status).toBe(200);
+      const audit = (await breakGlass.get("/api/admin/audit")).body as { action: string; details: Record<string, unknown> | null }[];
+      // MariaDB keeps event times to the second, so look among the sign-in events rather than at the newest.
+      expect(audit.filter((entry) => entry.action === "auth.login").map((entry) => entry.details)).toContainEqual({ method: "local", breakGlass: true });
       expect((await instance.agent().get("/api/auth/options")).body).toMatchObject({ mode: "idp", localLogin: false });
 
       expect((await recovered.put("/api/admin/identity-mode").send({ mode: "local" })).status).toBe(204);

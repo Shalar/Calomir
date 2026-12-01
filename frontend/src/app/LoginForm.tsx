@@ -1,10 +1,13 @@
 /**
  * Purpose: Sign-in page.
- * Responsibilities: Show provider buttons and/or the local form from /api/auth/options, run the TOTP step when
- *                   the server asks for it, and show a sign-in error passed back as ?signin_error=<code>.
+ * Responsibilities: Show provider buttons and the local form in sign-in order (from /api/auth/options), run the TOTP
+ *                   step when the server asks for it, and show a sign-in error passed back as ?signin_error=<code>
+ *                   or a "signed out" note (?signed_out). /signin?local always offers the local form: in single-sign-
+ *                   on-only mode that's the administrators' break-glass way in.
  * Public APIs: LoginForm
  * Dependencies: ../ui/PasswordInput, ../api/http, ./types
- * Notes: The server decides which methods are allowed; this only shows what /api/auth/options returns.
+ * Notes: The server decides who may sign in how (in single-sign-on-only mode it accepts local passwords from
+ *        administrators only); this page only offers the methods.
  */
 import { useEffect, useState, type JSX } from "react";
 import type { TFunction } from "i18next";
@@ -46,9 +49,12 @@ function takeSignedOut(): boolean {
 
 type MethodGroup = { readonly kind: "providers"; readonly providers: readonly { readonly slug: string; readonly displayName: string }[] } | { readonly kind: "local" };
 
-/** Consecutive providers become one group of buttons; Local accounts is its own group, in its place in the order. */
-function groupsOf(options: SignInOptions): MethodGroup[] {
-  const groups: MethodGroup[] = [];
+/**
+ * Consecutive providers become one group of buttons; Local accounts is its own group, in its place in the order.
+ * At /signin?local the local form is always there: first, when the mode would otherwise hide it.
+ */
+function groupsOf(options: SignInOptions, forceLocal: boolean): MethodGroup[] {
+  const groups: MethodGroup[] = forceLocal && !options.methods.some((method) => method.kind === "local") ? [{ kind: "local" }] : [];
   for (const method of options.methods) {
     const last = groups.at(-1);
     if (method.kind === "local") {
@@ -71,6 +77,8 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>(() => takeSignInError(t));
   const [signedOut] = useState(takeSignedOut);
+  /** /signin?local: the break-glass page, which always offers the local form. */
+  const [forceLocal] = useState(() => new URLSearchParams(window.location.search).has("local"));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -131,7 +139,8 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
         <div className="signin-brand"><BrandMark size="large" /></div>
         <h1>{t("signin.title")}</h1>
         {signedOut ? <p className="muted" role="status">{t("signin.signedOut")}</p> : null}
-        {groupsOf(options).map((group, index) => (
+        {forceLocal && !options.localLogin ? <p className="info">{t("signin.adminsOnly")}</p> : null}
+        {groupsOf(options, forceLocal).map((group, index) => (
           group.kind === "providers" ? (
             <div key={`providers-${String(index)}`}>
               {index === 0 ? null : <p className="muted divider">{t("signin.orProviders")}</p>}
@@ -155,7 +164,7 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
             </form>
           )
         ))}
-        {options.localLogin ? null : alert}
+        {options.localLogin || forceLocal ? null : alert}
       </div>
     </div>
   );

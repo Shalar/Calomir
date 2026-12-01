@@ -259,7 +259,8 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     expect((await client.get("/api/me")).body).toMatchObject({ principal: { username: "boss", sessionMethod: "oidc" }, permissions: ["system.admin"] });
     expect((await client.put("/api/admin/identity-mode").send({ mode: "idp" })).status).toBe(204);
     expect((await admin.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
-    expect((await browser().post("/api/auth/login").send(ADMIN)).status).toBe(403);
+    // Only administrators may still use a local password (break-glass).
+    expect((await browser().post("/api/auth/login").send(ADMIN)).status).toBe(200);
     const again = await signIn(alice);
     expect((await again.client.get("/api/me")).body).toMatchObject({ principal: { username: "alice" } });
     expect((await client.put("/api/admin/identity-mode").send({ mode: "local" })).status).toBe(204);

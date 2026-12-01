@@ -57,7 +57,8 @@
     "errorExpired": "Der Anmeldeversuch ist abgelaufen oder wurde in einem anderen Browser gestartet. Versuche es erneut.",
     "errorSso": "Single Sign-on ist fehlgeschlagen. Versuche es erneut oder bitte einen Administrator, die Anbietereinstellungen zu prüfen.",
     "orProviders": "oder mit Single Sign-on",
-    "signedOut": "Du bist abgemeldet."
+    "signedOut": "Du bist abgemeldet.",
+    "adminsOnly": "Nur Single Sign-on ist aktiv: Hier können sich nur Administratoren mit einem lokalen Passwort anmelden. Alle anderen melden sich beim Identitätsanbieter an."
   },
   "recover": {
     "busy": "Anmeldung mit dem Wiederherstellungslink…",
@@ -210,12 +211,12 @@
       "modeHelp": {
         "local": "Single Sign-on ist aus.",
         "combined": "Beide Anmeldearten funktionieren.",
-        "idp": "Lokale Passwörter funktionieren nicht mehr; lokale Sitzungen werden abgemeldet."
+        "idp": "Lokale Passwörter funktionieren nicht mehr, außer für Administratoren unter /signin?local; lokale Sitzungen werden abgemeldet."
       },
       "policyTitle": "Standard-Passwortrichtlinie (lokale Konten)",
       "policyHelp": "Gilt für alle mit lokalem Passwort, wie eine Gruppe, in der jeder ist. Gruppen können eigene Richtlinien haben (Benutzer & Gruppen → Gruppen); jede Person erhält den höchsten Wert jeder Regel aus Standard und ihren Gruppen. Passwörter werden beim Setzen und bei jeder Anmeldung geprüft: Wer die Richtlinie nicht mehr erfüllt, muss das zuerst beheben.",
       "idpTitle": "Auf „Nur Single Sign-on“ umstellen?",
-      "idpText": "Lokale Passwörter funktionieren nicht mehr, und alle damit Angemeldeten werden abgemeldet. Fällt der Anbieter aus, hilft ein Wiederherstellungslink vom Host (node dist/server/cli.js recover).",
+      "idpText": "Lokale Passwörter funktionieren nicht mehr, und alle damit Angemeldeten werden abgemeldet. Administratoren können sich unter /signin?local weiterhin mit einem lokalen Passwort anmelden, falls der Anbieter ausfällt (ein Wiederherstellungslink vom Host, node dist/server/cli.js recover, funktioniert ebenfalls).",
       "idpConfirm": "Umstellen"
     },
     "providers": {

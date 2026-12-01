@@ -113,7 +113,7 @@ export class AuthController {
       if (result.kind === "mfa") {
         return { mfaRequired: true, challenge: result.challenge };
       }
-      return await this.opened(request, response, result.token, result.user.id, "local");
+      return await this.opened(request, response, result.token, result.user.id, "local", result.breakGlass);
     } catch (error: unknown) {
       if (error instanceof UnauthenticatedError) {
         await this.audit.record({ actor: { kind: "guest" }, action: "auth.login.failed", target: input.username, details: { method: "local" }, ...AuthController.ip(client.ipAddress) });
@@ -130,7 +130,7 @@ export class AuthController {
     const client = clientInfoOf(request);
     try {
       const result = await this.localLogin.completeMfa(input.challenge, input.code, client);
-      return await this.opened(request, response, result.token, result.user.id, "local+totp");
+      return await this.opened(request, response, result.token, result.user.id, "local+totp", result.breakGlass);
     } catch (error: unknown) {
       if (error instanceof UnauthenticatedError) {
         await this.audit.record({ actor: { kind: "guest" }, action: "auth.login.failed", details: { method: "totp" }, ...AuthController.ip(client.ipAddress) });
@@ -172,14 +172,15 @@ export class AuthController {
     return this.describe(await this.principals.resolve(request));
   }
 
-  private async opened(request: Request, response: Response, token: string, userId: string, method: string): Promise<MeResponse> {
+  /** `breakGlass`: a local sign-in by an administrator while single sign-on only is on (audited as such). */
+  private async opened(request: Request, response: Response, token: string, userId: string, method: string, breakGlass = false): Promise<MeResponse> {
     const active = await this.sessions.resolve(token);
     if (active === undefined) {
       throw new UnauthenticatedError("The session could not be opened.");
     }
     writeSessionCookie(request, response, token, this.sessions.cookieMaxAgeMs(active.session.method));
     const principal: Principal = { kind: "user", userId, username: active.user.username, displayName: active.user.displayName, sessionId: active.sessionId, sessionMethod: active.session.method };
-    await this.audit.record({ actor: principal, action: "auth.login", target: userId, details: { method }, ...AuthController.ip(request.ip) });
+    await this.audit.record({ actor: principal, action: "auth.login", target: userId, details: { method, ...(breakGlass ? { breakGlass: true } : {}) }, ...AuthController.ip(request.ip) });
     return this.describe(principal);
   }
 

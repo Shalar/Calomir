@@ -66,7 +66,7 @@ How sign-in behaves:
 - A user's name and email can be edited in **Settings → Users & Groups → Users** only for local users.
 - Groups from mapped IdP groups are replaced at every sign-in.
 - Every 5 minutes the session is checked again with the refresh token. If the IdP refuses, the session ends. If the IdP can't be reached, the session continues for up to 1 hour. A session without a refresh token lasts at most 8 hours.
-- Switching to single sign-on only requires you to be signed in through the provider, and it signs out all local sessions.
+- Switching to single sign-on only requires you to be signed in through the provider, and it signs out all local sessions. From then on only administrators can use a local password, and only at `/signin?local` (see Recovery).
 
 Plain-HTTP issuers are refused unless the provider is marked "Allow plain HTTP". Use that only on a trusted network.
 
@@ -108,7 +108,9 @@ The menu only decides what people see. Hiding an item doesn't protect the servic
 
 ## Recovery
 
-**Signing in with a local account while automatic sign-in is on:** open `https://<dashboard>/signin?local`. That address always shows the full sign-in page and never signs you in automatically, so a local admin account works even when a provider sits above Local accounts. (In *Single sign-on only* mode local passwords are turned off, so use a recovery link instead.)
+**Signing in with a local account:** open `https://<dashboard>/signin?local`. That address always shows the local sign-in form and never signs you in automatically, so a local account works even while automatic sign-in is on.
+
+It's also the break-glass way in when the identity provider is down. In *Single sign-on only* mode local passwords are turned off for everyone except **administrators**, who can still sign in there with their local password, their two-factor sign-in and their password policy as usual. The audit log marks those sign-ins `breakGlass`.
 
 If the identity provider is down or misconfigured, get a one-time admin link from the host:
 

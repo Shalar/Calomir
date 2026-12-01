@@ -124,12 +124,15 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
       await boss.close();
     });
 
-    test("IdP-only mode works", async ({ browser }) => {
+    test("IdP-only mode works, with local passwords left to administrators", async ({ browser }) => {
+      const PLAIN = { username: "plain", password: "violet kettle orbit staple" };
+      expect((await admin.post("/api/admin/users", { data: PLAIN })).status()).toBe(201);
       const boss = await signIn(browser, server, idp, IDP_USERS.boss);
       expect(boss.me.permissions).toEqual(["system.admin"]);
       const switched = await boss.page.request.put(`${server.baseUrl}/api/admin/identity-mode`, { data: { mode: "idp" } });
       expect(switched.status(), await switched.text()).toBe(204);
-      expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(403);
+      expect((await admin.post("/api/auth/login", { data: PLAIN })).status()).toBe(403);
+      expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
       const alice = await signIn(browser, server, idp, IDP_USERS.alice);
       expect(alice.me.principal).toMatchObject({ username: "alice" });
       await alice.close();
@@ -139,6 +142,15 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
     test("the recovery command restores access while the IdP is down", async ({ browser }) => {
       composeService("stop", idp.service);
       try {
+        // Break-glass: with the provider down, an administrator still gets in with a local password at /signin?local.
+        const glass = await browser.newContext();
+        const glassPage = await glass.newPage();
+        await glassPage.goto(`${server.baseUrl}/signin?local`);
+        await glassPage.getByLabel("Username").fill(ADMIN.username);
+        await glassPage.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+        await glassPage.getByRole("button", { name: "Sign in", exact: true }).click();
+        await expect(glassPage.getByRole("button", { name: "admin", exact: true })).toBeVisible();
+        await glass.close();
         const output = execFileSync(process.execPath, ["dist/server/cli.js", "recover", "--base-url", server.baseUrl], {
           env: { ...process.env, DATA_DIR: server.dataDir, PORT: String(PORT) },
           encoding: "utf8",
