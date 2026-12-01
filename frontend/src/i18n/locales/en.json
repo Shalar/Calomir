@@ -587,7 +587,7 @@
       "frame": {
         "allowed": "The site allows being shown inside the dashboard.",
         "blocked": "The site refuses to be shown inside the dashboard. Users get a button to open it in a new tab.",
-        "unknown": "The server couldn't reach the site to check. It will open in a frame; if it stays blank, open it in a new tab."
+        "unknown": "The server couldn't check the site: it couldn't reach it, or the site sent it to a sign-in page. It will open in a frame; if it stays blank, open it in a new tab."
       },
       "checkAgain": "Check again",
       "folderHelp": "A folder shows to a user when it holds at least one item they can see.",
