@@ -1,0 +1,30 @@
+# Purpose: Publishes the widget SDK (widget-sdk/, @diademwom/calomir-widget-sdk) to npm.
+# Runs on a tag widget-sdk-v<version> that matches widget-sdk/package.json, using npm trusted publishing:
+# no stored token; npm checks this workflow's identity and adds provenance. Set it up once on npmjs.com:
+# package Settings -> Trusted publishing -> GitHub Actions, repository Shalar/Calomir, workflow widget-sdk.yml.
+name: Widget SDK
+
+on:
+  push:
+    tags: ["widget-sdk-v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11
+      - run: npm ci
+      - name: The tag must match widget-sdk/package.json
+        run: test "widget-sdk-v$(node -p "require('./widget-sdk/package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm publish --provenance
+        working-directory: widget-sdk

@@ -144,3 +144,5 @@ See [AGENTS.md](AGENTS.md) for conventions and the test matrix.
 ## Licence
 
 Calomir is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. If you run a modified Calomir for other people over a network, you must offer them its source code.
+
+The widget SDK (`widget-sdk/`, published as `@diademwom/calomir-widget-sdk`) is MIT-licensed instead, so widgets built with it can use any licence. Start a widget from the [widget template](https://github.com/Shalar/calomir-widget-template).

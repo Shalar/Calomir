@@ -1,0 +1,57 @@
+# @diademwom/calomir-widget-sdk
+
+The SDK a [Calomir](https://github.com/Shalar/Calomir) widget uses to talk to Calomir from inside its sandboxed iframe (protocol `calomir-widget/1`). It's tiny, has no dependencies, and runs in the browser.
+
+The quickest start is the [widget template](https://github.com/Shalar/calomir-widget-template): it already uses this SDK and builds the zip Calomir installs.
+
+## Install
+
+```sh
+npm install @diademwom/calomir-widget-sdk
+```
+
+## Use
+
+```ts
+import { CallFailed, connect } from "@diademwom/calomir-widget-sdk";
+
+const host = await connect();   // waits for Calomir's start-up data; call it once, early
+host.autoResize();              // keeps the frame as tall as the content
+
+const { settings, services, locale, readonly, widget } = host.init;
+
+try {
+  // Runs an action declared in your manifest.json against one of the widget's services.
+  const items = await host.call<{ title: string }[]>("items", services[0]?.id ?? "", { query: { limit: 10 } });
+} catch (error) {
+  if (error instanceof CallFailed) {
+    console.warn(error.code, error.message);  // Calomir refused the call, or the service failed
+  }
+}
+```
+
+## API
+
+- **`connect(): Promise<WidgetHost>`:** says `ready` to Calomir and resolves with the start-up data. It also applies the viewer's theme as CSS custom properties on `<html>` (`--color-surface`, `--color-text-primary`, … ; see Calomir's `docs/themes.md`) and sets `data-mode` (`dark` or `light`) and `lang`.
+- **`host.init`:**
+  - `widget`: `{ id, title }`.
+  - `settings`: the plain settings from your manifest (numbers, booleans, text, choices).
+  - `services`: the configured services, as `{ id, name, kind }`. Never their addresses or secrets.
+  - `locale`: the viewer's language, e.g. `en` or `de`.
+  - `readonly`: `true` for viewers who may only look (signed-out visitors, and groups without write access). Hide controls that change data; Calomir refuses those calls anyway.
+  - `theme`: `{ mode, vars }`.
+- **`host.call(action, serviceId, { query, body })`:** runs one of your manifest's actions. Calomir checks it against the manifest, adds the secret itself, and filters the answer for the viewer. It throws `CallFailed` (`code`, `message`) when the call is refused or fails.
+- **`host.resize(height)`** and **`host.autoResize()`:** size the frame to your content.
+
+## The rules widgets live under
+
+Calomir treats every widget as untrusted code:
+- It runs in an `<iframe sandbox="allow-scripts">`, with a Content Security Policy that allows no network access (`connect-src 'none'`) and no inline scripts.
+- It never sees API keys, service addresses or the viewer's session.
+- It can only make the calls its manifest declares, and admins review those calls before enabling it.
+
+With Vite, set `build.modulePreload.polyfill: false`, because the polyfill is an inline script. Calomir's [docs/widgets.md](https://github.com/Shalar/Calomir/blob/main/docs/widgets.md) describes the manifest and the security model in full.
+
+## Licence
+
+MIT (this SDK only; Calomir itself is AGPL-3.0-or-later). Widgets built with it can use any licence.

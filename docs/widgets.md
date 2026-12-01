@@ -120,9 +120,11 @@ ui/…               (js, css, json, svg, png, woff2 only; plain file names)
   - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`. It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag".
 - **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
 
-### The SDK (`widget-sdk/`)
+### The SDK (`@diademwom/calomir-widget-sdk`)
+The SDK is published on npm as [`@diademwom/calomir-widget-sdk`](https://www.npmjs.com/package/@diademwom/calomir-widget-sdk), under the MIT licence, so widgets can use any licence. Its source is `widget-sdk/` in this repository. The quickest start is the [widget template](https://github.com/Shalar/calomir-widget-template), which builds the zip Calomir installs.
+
 ```ts
-import { connect } from "../widget-sdk/index.js";
+import { connect } from "@diademwom/calomir-widget-sdk";
 
 const host = await connect();                 // waits for Calomir's start-up data
 host.autoResize();                            // keeps the frame as tall as the content
