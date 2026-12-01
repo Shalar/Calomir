@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** beta (1.0.0-beta.1). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues).
+**Status:** beta (1.0.0-beta.1). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
 
 What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
