@@ -4,7 +4,7 @@ Where Calomir is, and what comes next, in the order it will be built. Each step 
 
 ## Now: 1.0 beta
 
-**1.0.0-beta.1** is out. Everything planned for 1.0 is in, and the beta is feature-frozen. The focus now is testing it in real use and fixing bugs and friction. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.0.0-beta.2** is out (beta.2 adds automatic sign-in through your identity provider). Everything planned for 1.0 is in, and the beta is feature-frozen. The focus now is testing it in real use and fixing bugs and friction. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 

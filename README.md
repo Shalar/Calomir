@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** beta (1.0.0-beta.1). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
+**Status:** beta (1.0.0-beta.2). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
 
 What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
@@ -18,7 +18,7 @@ docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/c
 docker logs calomir    # shows the one-time setup token
 ```
 
-Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.1`). To build one yourself instead: `docker build -t calomir:local .`
+Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.2`). To build one yourself instead: `docker build -t calomir:local .`
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:
 
@@ -107,6 +107,8 @@ The menu on the left is edited under **Settings → Menu** by anyone with the `m
 The menu only decides what people see. Hiding an item doesn't protect the service behind it: give each service its own sign-in.
 
 ## Recovery
+
+**Signing in with a local account while automatic sign-in is on:** open `https://<dashboard>/signin?local`. That address always shows the full sign-in page and never signs you in automatically, so a local admin account works even when a provider sits above Local accounts. (In *Single sign-on only* mode local passwords are turned off, so use a recovery link instead.)
 
 If the identity provider is down or misconfigured, get a one-time admin link from the host:
 

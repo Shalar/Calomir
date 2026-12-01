@@ -612,7 +612,7 @@
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
-      "help": "Anbieter über „Lokale Konten“ werden automatisch der Reihe nach versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt die Methoden in dieser Reihenfolge. Zum Verschieben eine Methode am Griff ziehen.",
+      "help": "Anbieter über „Lokale Konten“ werden automatisch der Reihe nach versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt die Methoden in dieser Reihenfolge. Zum Verschieben eine Methode am Griff ziehen. Um dich trotzdem mit einem lokalen Konto anzumelden, öffne /signin?local: Dort erscheint immer die vollständige Anmeldeseite.",
       "helpIdp": "Jeder Anbieter wird automatisch in dieser Reihenfolge versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt sie in dieser Reihenfolge. Zum Verschieben einen Anbieter am Griff ziehen.",
       "local": "Lokale Konten",
       "automatic": "wird automatisch versucht",

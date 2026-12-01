@@ -612,7 +612,7 @@
     },
     "signInOrder": {
       "title": "Sign-in order",
-      "help": "Providers above Local accounts are tried automatically, in order: someone already signed in to one of them is signed in to Calomir without a click. The sign-in page lists the methods in this order. Drag a method by its handle to move it.",
+      "help": "Providers above Local accounts are tried automatically, in order: someone already signed in to one of them is signed in to Calomir without a click. The sign-in page lists the methods in this order. Drag a method by its handle to move it. To sign in with a local account anyway, open /signin?local: it always shows the full sign-in page.",
       "helpIdp": "Every provider is tried automatically, in this order: someone already signed in to one of them is signed in to Calomir without a click. The sign-in page lists them in this order. Drag a provider by its handle to move it.",
       "local": "Local accounts",
       "automatic": "tried automatically",

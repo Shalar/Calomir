@@ -1,6 +1,6 @@
 {
   "name": "calomir",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "private": true,
   "description": "Self-hosted dashboard with IdP-first identity, DAG permissions, a real-time menu and group-aware widgets.",
   "author": "Shalar",

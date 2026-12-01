@@ -2,8 +2,9 @@
  * Purpose: Browser test of automatic sign-in and signing out of the provider, with the in-process fake IdP.
  * Responsibilities: An admin moves a provider above Local accounts (keyboard drag); a fresh browser that's signed in
  *                   at the provider opens Calomir signed in, with no clicks; one that isn't gets the sign-in page in
- *                   the new order, with no error; signing out signs out of the provider too and doesn't sign the
- *                   browser straight back in.
+ *                   the new order, with no error; /signin?local always shows the full sign-in page and lets a local
+ *                   account in, without touching the provider; signing out signs out of the provider too and doesn't
+ *                   sign the browser straight back in.
  * Dependencies: @playwright/test, ../support/fake-idp, ./server-process
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
@@ -79,6 +80,31 @@ test("someone not signed in at the provider gets the sign-in page in the chosen 
   const provider = await page.getByRole("link", { name: "Sign in with Fake IdP" }).boundingBox();
   const username = await page.getByLabel("Username").boundingBox();
   expect((provider?.y ?? 0) < (username?.y ?? 0)).toBe(true);
+});
+
+test("/signin?local always shows the full sign-in page, even while automatic sign-in would succeed", async ({ browser }) => {
+  // A provider is above Local accounts and the person is signed in there: anywhere else, they'd be signed in automatically.
+  expect(((await (await admin.get("/api/auth/options")).json()) as { automatic: boolean }).automatic).toBe(true);
+  idp.currentUser = alice;
+  const page = await freshPage(browser);
+  const visitedProvider: string[] = [];
+  page.on("request", (request) => { if (request.url().startsWith(idp.issuer)) { visitedProvider.push(request.url()); } });
+  await page.goto(`${server.baseUrl}/signin?local`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Username")).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(new URL(page.url()).pathname).toBe("/signin");
+  expect(visitedProvider).toEqual([]);
+  await expect(page.getByRole("button", { name: "alice", exact: true })).toHaveCount(0);
+  // Reloading it doesn't change that, and a local account signs in there.
+  await page.reload();
+  await expect(page.getByLabel("Username")).toBeVisible();
+  expect(visitedProvider).toEqual([]);
+  await page.getByLabel("Username").fill(ADMIN.username);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "admin", exact: true })).toBeVisible();
+  expect(visitedProvider).toEqual([]);
 });
 
 test("signing out also signs out of the provider, and doesn't sign straight back in", async ({ browser }) => {
