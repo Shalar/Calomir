@@ -41,7 +41,7 @@ Setup routes close once setup completes, and later restarts go straight to the d
 
 **[docs/environment-variables.md](docs/environment-variables.md) lists every variable**, with accepted formats, plus the test variables and demo flags. An invalid value stops startup with a message naming the variable.
 
-Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `config.json`, so client IPs and HTTPS are detected correctly.
+Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `config.json`, so client IPs and HTTPS are detected correctly. **[docs/reverse-proxies.md](docs/reverse-proxies.md)** shows how, with ready-made configurations for SWAG, Nginx Proxy Manager, Caddy, Traefik, nginx and Cloudflare Tunnels, and troubleshooting for single sign-on behind a proxy.
 
 `DATA_DIR/master.key` encrypts stored secrets (OIDC client secrets, refresh tokens, TOTP seeds). Back it up with the database: without it those secrets can't be read.
 
