@@ -5,7 +5,8 @@
  * Public APIs: OidcController (GET /api/auth/oidc/:slug/start, GET /api/auth/oidc/:slug/callback,
  *              POST /api/auth/oidc/:slug/backchannel-logout)
  * Dependencies: @nestjs/common, ./oidc-login.service, ./backchannel-logout.service, ../../audit/audit-log
- * Notes: Start sets a per-provider browser-binding cookie that the callback must present (login CSRF).
+ * Notes: Start sets a per-provider browser-binding cookie that the callback must present (login CSRF). A silent
+ *        (automatic) attempt that the provider declines hands over to AutoSignInFlow instead of failing.
  *        Callback failures redirect to /?signin_error=<code> and are audited; details stay in the server log.
  */
 import { Body, Controller, Get, Header, HttpCode, Inject, Logger, Param, Post, Query, Res } from "@nestjs/common";
@@ -19,6 +20,7 @@ import { CurrentRequest } from "../../permissions/current-request.js";
 import { AllowWhileActionsPending, Public } from "../../permissions/route-access.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { writeSessionCookie } from "../session-cookie.js";
+import { AutoSignInFlow } from "./auto-sign-in.js";
 import { BackchannelLogoutService } from "./backchannel-logout.service.js";
 import { clearOidcBinding, issueOidcBinding, readOidcBinding } from "./oidc-browser-binding.js";
 import { OidcLoginService } from "./oidc-login.service.js";
@@ -38,6 +40,7 @@ export class OidcController {
     @Inject(BackchannelLogoutService) private readonly backchannel: BackchannelLogoutService,
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(AutoSignInFlow) private readonly autoSignIn: AutoSignInFlow,
   ) {}
 
   @Get("start")
@@ -57,10 +60,17 @@ export class OidcController {
     const client = clientInfoOf(request);
     const url = new URL(request.originalUrl, OidcController.origin(request));
     try {
+      const checkedSlug = parseInput(slugSchema, slug);
       if (url.searchParams.has("error")) {
+        // An automatic (silent) attempt the provider declined because the person isn't signed in there: try the next.
+        const declined = await this.login.silentDeclined(checkedSlug, url, readOidcBinding(request, checkedSlug));
+        if (declined !== undefined) {
+          clearOidcBinding(request, response, checkedSlug);
+          await this.autoSignIn.continue(request, response, checkedSlug, declined.returnTo);
+          return;
+        }
         throw new Error(`Provider returned error: ${url.searchParams.get("error") ?? ""}`);
       }
-      const checkedSlug = parseInput(slugSchema, slug);
       const binding = readOidcBinding(request, checkedSlug);
       clearOidcBinding(request, response, checkedSlug);
       const result = await this.login.complete(checkedSlug, url, binding, client);

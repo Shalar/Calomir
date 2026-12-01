@@ -2,7 +2,9 @@
  * Purpose: Runs an OIDC sign-in: redirect to the provider, then handle its callback.
  * Responsibilities: Refuse OIDC in local mode or for disabled providers; store single-use state with the
  *                   PKCE verifier and nonce; on callback, consume the state, exchange the code (state,
- *                   nonce and PKCE checked by the client), sync the account and open a session.
+ *                   nonce and PKCE checked by the client), sync the account and open a session (keeping the ID
+ *                   token, encrypted, for signing out later). Silent attempts (prompt=none) that the provider declines
+ *                   are recognised so the next method can be tried. Builds the provider's sign-out URL.
  * Public APIs: OidcLoginService, OidcCallbackResult
  * Dependencies: ../../db, ./oidc-provider.service, ./idp-account-sync, ./oidc-client, ../session-service
  * Notes: returnTo must be a same-site path; anything else becomes "/". The state row is keyed by
@@ -21,6 +23,8 @@ import { readIdentityClaims } from "./oidc-claims.js";
 import { OidcProviderService } from "./oidc-provider.service.js";
 
 const STATE_LIFETIME_MS = 10 * 60 * 1000;
+/** What a provider answers a silent (prompt=none) attempt with when it can't sign the person in without a page. */
+const SILENT_DECLINED = new Set(["login_required", "interaction_required", "consent_required", "account_selection_required"]);
 
 export interface OidcCallbackResult {
   readonly token: string;
@@ -52,10 +56,11 @@ export class OidcLoginService {
     return value !== undefined && /^\/(?![/\\])[^\s]*$/.test(value) && value.length <= 512 ? value : "/";
   }
 
-  public async start(slug: string, origin: string, returnTo: string | undefined, browserBinding: string): Promise<URL> {
+  /** Starts a sign-in. `silent`: ask with prompt=none, so the provider answers without showing a page (or declines). */
+  public async start(slug: string, origin: string, returnTo: string | undefined, browserBinding: string, silent = false): Promise<URL> {
     const provider = await this.usableProvider(slug);
     const client = await this.clients.clientFor(this.providers.settingsFor(provider));
-    const start = await client.startAuthorization(OidcLoginService.callbackUri(origin, slug));
+    const start = await client.startAuthorization(OidcLoginService.callbackUri(origin, slug), silent ? { prompt: "none" } : {});
     const em = this.database.fork();
     await em.nativeDelete(OidcLoginState, { expiresAt: { $lte: new Date() } });
     await em.insert(OidcLoginState, {
@@ -64,9 +69,55 @@ export class OidcLoginService {
       codeVerifier: start.codeVerifier,
       nonce: start.nonce,
       returnTo: OidcLoginService.safeReturnTo(returnTo),
+      silent,
       expiresAt: new Date(Date.now() + STATE_LIFETIME_MS),
     });
     return start.url;
+  }
+
+  /**
+   * A silent attempt the provider declined because the person has no session there (login_required and the like):
+   * consumes the attempt and returns where it was going, so the next method can be tried. Undefined for anything else,
+   * which is then handled as a failed sign-in.
+   */
+  public async silentDeclined(slug: string, callbackUrl: URL, browserBinding: string | undefined): Promise<{ readonly returnTo: string } | undefined> {
+    const state = callbackUrl.searchParams.get("state");
+    const error = callbackUrl.searchParams.get("error");
+    if (state === null || state.length > 512 || error === null || !SILENT_DECLINED.has(error) || browserBinding === undefined) {
+      return undefined;
+    }
+    const em = this.database.fork();
+    const id = OidcLoginService.stateKey(state, browserBinding);
+    const pending = await em.findOne(OidcLoginState, { id });
+    if (pending === null || !pending.silent || pending.expiresAt.getTime() <= Date.now()) {
+      return undefined;
+    }
+    const provider = await this.providers.findBySlug(slug);
+    if (pending.provider !== provider.id || (await em.nativeDelete(OidcLoginState, { id })) === 0) {
+      return undefined;
+    }
+    return { returnTo: pending.returnTo };
+  }
+
+  /** Where to send the browser to sign out of the provider too (RP-initiated logout), or undefined if it can't. */
+  public async endSessionUrl(sessionId: string, origin: string): Promise<URL | undefined> {
+    const signOut = await this.sessions.providerSignOutOf(sessionId);
+    if (signOut === undefined) {
+      return undefined;
+    }
+    try {
+      const provider = await this.providers.findById(signOut.providerId);
+      const client = await this.clients.clientFor(this.providers.settingsFor(provider));
+      return client.endSessionUrl({ idTokenHint: signOut.idToken, postLogoutRedirectUri: OidcLoginService.postLogoutUri(origin) });
+    } catch {
+      // The provider is gone or unreachable: sign out of Calomir only.
+      return undefined;
+    }
+  }
+
+  /** Where the provider sends people back after signing them out; register it with the provider. */
+  public static postLogoutUri(origin: string): string {
+    return `${origin}/signin?signed_out`;
   }
 
   /** `browserBinding` is the cookie set at start; undefined (cookie missing) can never match a pending attempt. */
@@ -100,7 +151,7 @@ export class OidcLoginService {
     const sid = tokens.idTokenClaims["sid"];
     const token = await this.sessions.create(synced.user.id, client, {
       method: "oidc",
-      oidc: { providerId: provider.id, subject: claims.subject, idpSessionId: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken },
+      oidc: { providerId: provider.id, subject: claims.subject, idpSessionId: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken, idToken: tokens.idToken },
     });
     return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail, providerSlug: slug, returnTo: pending.returnTo };
   }

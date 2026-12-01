@@ -22,7 +22,9 @@ import { AllowWhileActionsPending, Public } from "../permissions/route-access.js
 import { parseInput } from "../validation/parse-input.js";
 import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
 import { LocalLoginService } from "./local-login.service.js";
-import { OidcProviderService } from "./oidc/oidc-provider.service.js";
+import { markAutoSignInTried } from "./oidc/auto-sign-in.js";
+import { OidcLoginService } from "./oidc/oidc-login.service.js";
+import { SignInOrderService } from "./oidc/sign-in-order.service.js";
 import { PrincipalResolver } from "./principal-resolver.js";
 import { RecoveryService } from "./recovery.service.js";
 import { clearSessionCookie, writeSessionCookie } from "./session-cookie.js";
@@ -55,7 +57,17 @@ export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly 
 export interface SignInOptions {
   readonly mode: IdentityMode;
   readonly localLogin: boolean;
+  /** The enabled providers, in sign-in order. */
   readonly providers: readonly { readonly slug: string; readonly displayName: string }[];
+  /** Every method in sign-in order, Local accounts included: the sign-in page shows them this way. */
+  readonly methods: readonly ({ readonly kind: "provider"; readonly slug: string; readonly displayName: string } | { readonly kind: "local" })[];
+  /** Whether any provider is tried automatically (it sits above Local accounts). */
+  readonly automatic: boolean;
+}
+
+export interface LogoutResponse {
+  /** Where to send the browser to sign out of the provider too; absent when there's nothing to do there. */
+  readonly endSessionUrl?: string;
 }
 
 @Controller("api")
@@ -70,7 +82,8 @@ export class AuthController {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
-    @Inject(OidcProviderService) private readonly providers: OidcProviderService,
+    @Inject(SignInOrderService) private readonly order: SignInOrderService,
+    @Inject(OidcLoginService) private readonly oidcLogin: OidcLoginService,
     @Inject(SingleUserAccess) private readonly singleUser: SingleUserAccess,
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
@@ -80,8 +93,13 @@ export class AuthController {
   @Public()
   @Get("auth/options")
   public async options(): Promise<SignInOptions> {
-    const mode = await this.modes.read(this.database.fork());
-    return { mode, localLogin: mode !== "idp", providers: mode === "local" ? [] : await this.providers.publicList() };
+    const em = this.database.fork();
+    const mode = await this.modes.read(em);
+    const methods = (await this.order.methods(em)).map((method) => (method.kind === "local" ? method : { kind: method.kind, slug: method.slug, displayName: method.displayName }));
+    return {
+      mode, localLogin: mode !== "idp", methods, automatic: (await this.order.automatic(em)).length > 0,
+      providers: methods.flatMap((method) => (method.kind === "provider" ? [{ slug: method.slug, displayName: method.displayName }] : [])),
+    };
   }
 
   @Public()
@@ -132,14 +150,20 @@ export class AuthController {
 
   @Public()
   @Post("auth/logout")
-  @HttpCode(204)
-  public async logout(@CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<void> {
+  @HttpCode(200)
+  public async logout(@CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<LogoutResponse> {
     const principal = await this.principals.resolve(request);
+    let endSessionUrl: URL | undefined;
     if (principal.kind === "user" && principal.sessionId !== "") {
+      // Read before revoking: the session holds the ID token the provider's sign-out wants.
+      endSessionUrl = await this.oidcLogin.endSessionUrl(principal.sessionId, `${request.protocol}://${request.host}`);
       await this.sessions.revoke(principal.sessionId);
       await this.audit.record({ actor: principal, action: "auth.logout", ...AuthController.ip(request.ip) });
     }
     clearSessionCookie(request, response);
+    // Signing out on purpose: don't sign this browser straight back in automatically.
+    markAutoSignInTried(request, response);
+    return endSessionUrl === undefined ? {} : { endSessionUrl: endSessionUrl.toString() };
   }
 
   @Public()

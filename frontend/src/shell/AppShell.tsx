@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 import { AdminArea, adminSections } from "../admin/AdminArea.js";
-import { postJson } from "../api/http.js";
+import { signOut as endSession } from "../app/auto-sign-in.js";
 import { useTranslation } from "react-i18next";
 import { AccountArea } from "../app/AccountArea.js";
 import { LoginForm } from "../app/LoginForm.js";
@@ -121,9 +121,11 @@ export function AppShell(props: AppShellProps): JSX.Element {
     void navigate(next === undefined ? "/" : `/app/${next}`);
   }, [activeItem, frames, navigate]);
   const signOut = useCallback((): void => {
-    void postJson("/api/auth/logout", {}).finally(() => {
-      void navigate("/");
-      props.reloadMe();
+    void endSession().then((leaving) => {
+      if (!leaving) {
+        void navigate("/");
+        props.reloadMe();
+      }
     });
   }, [navigate, props]);
 

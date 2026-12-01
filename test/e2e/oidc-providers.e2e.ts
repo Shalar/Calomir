@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser tests of OIDC sign-in against real Keycloak and Authentik (tagged @oidc).
  * Responsibilities: For each provider: first sign-in creates the user with mapped groups; group changes at
- *                   the IdP apply on revalidation; linking a local user by verified email (Keycloak links,
+ *                   the IdP apply on revalidation; automatic (silent) sign-in with an existing provider session, and
+ *                   signing out ending the provider session too; linking a local user by verified email (Keycloak links,
  *                   Authentik's default mapping never marks emails verified); IdP-only mode works; the recovery command restores admin
  *                   access while the IdP is down.
  * Dependencies: @playwright/test, ./server-process, ./idp-drivers, src/db (to force revalidation)
@@ -9,7 +10,7 @@
  *        port the IdPs' redirect URIs expect. Each provider gets its own fresh dashboard.
  */
 import { execFileSync } from "node:child_process";
-import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { DatabaseConnector } from "@diademwom/db";
 import { DatabaseOpener } from "../../src/db/database-opener.js";
 import { Session } from "../../src/db/entities/index.js";
@@ -58,6 +59,39 @@ for (const idp of [KEYCLOAK, AUTHENTIK]) {
       expect(alice.me.principal).toMatchObject({ kind: "user", username: "alice", sessionMethod: "oidc" });
       expect(alice.me.permissions).toEqual(["audit.read"]);
       await alice.close();
+    });
+
+    test("signs in automatically when already signed in at the provider, and signing out ends the provider session", async ({ browser }) => {
+      // Put the provider above Local accounts, so it's tried automatically.
+      expect((await admin.post("/api/admin/sign-in-order/move", { data: { id: providerId, afterId: null } })).status()).toBe(204);
+      const forgetCalomir = async (context: BrowserContext): Promise<void> => {
+        // Keep the provider's cookies (its session); drop only Calomir's session and its once-per-session marker.
+        await context.clearCookies({ domain: new URL(server.baseUrl).hostname, name: "calomir_session" });
+        await context.clearCookies({ domain: new URL(server.baseUrl).hostname, name: "calomir_auto_signin" });
+      };
+      const alice = await signIn(browser, server, idp, IDP_USERS.alice);
+      const context = alice.page.context();
+      await forgetCalomir(context);
+      // A new tab (fresh session storage), with only the provider's session: signed in without any page or click.
+      const again = await context.newPage();
+      await again.goto(server.baseUrl);
+      await expect(again.getByRole("button", { name: "Alice Ops", exact: true })).toBeVisible();
+      expect(new URL(again.url()).origin).toBe(server.baseUrl);
+
+      // Signing out also signs out of the provider, and comes back to Calomir.
+      await again.getByRole("button", { name: "Alice Ops", exact: true }).click();
+      await again.getByRole("menuitem", { name: "Sign out" }).click();
+      await again.waitForURL((url) => url.origin === server.baseUrl && url.pathname === "/signin", { timeout: 15_000 });
+      await expect(again.getByText("You're signed out.")).toBeVisible();
+
+      // The provider session really ended: with Calomir forgotten again, automatic sign-in finds nobody.
+      await forgetCalomir(context);
+      const third = await context.newPage();
+      await third.goto(server.baseUrl);
+      await expect(third.getByRole("heading", { name: "Sign in" })).toBeVisible();
+      await expect(third.getByRole("alert")).toHaveCount(0);
+      await alice.close();
+      expect((await admin.post("/api/admin/sign-in-order/move", { data: { id: "local", afterId: null } })).status()).toBe(204);
     });
 
     test("group changes at the IdP apply on revalidation", async ({ browser }) => {

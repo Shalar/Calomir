@@ -55,7 +55,9 @@
     "back": "Zurück",
     "errorForbidden": "Diese Anmeldemethode ist ausgeschaltet.",
     "errorExpired": "Der Anmeldeversuch ist abgelaufen oder wurde in einem anderen Browser gestartet. Versuche es erneut.",
-    "errorSso": "Single Sign-on ist fehlgeschlagen. Versuche es erneut oder bitte einen Administrator, die Anbietereinstellungen zu prüfen."
+    "errorSso": "Single Sign-on ist fehlgeschlagen. Versuche es erneut oder bitte einen Administrator, die Anbietereinstellungen zu prüfen.",
+    "orProviders": "oder mit Single Sign-on",
+    "signedOut": "Du bist abgemeldet."
   },
   "recover": {
     "busy": "Anmeldung mit dem Wiederherstellungslink…",
@@ -258,7 +260,8 @@
         "insecure": "Unverschlüsseltes HTTP erlauben (nur in vertrauenswürdigen Netzen: Tokens werden unverschlüsselt übertragen)",
         "link": "Mit einem vorhandenen lokalen Benutzer gleicher bestätigter E-Mail verknüpfen",
         "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust."
-      }
+      },
+      "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:"
     },
     "secrets": {
       "intro": "API-Schlüssel und ähnliche Werte für Widgets. Werte werden verschlüsselt und können nur geschrieben werden: Niemand kann sie hier oder über die API auslesen. Jedes Geheimnis wird nur an die dafür eingetragenen Adressen gesendet, egal wer ein Widget einrichtet.",
@@ -606,6 +609,16 @@
       "filterPicker": "{{label}} filtern",
       "guestNote": "(abgemeldete Besucher)",
       "noMatch": "Keine passenden Gruppen."
+    },
+    "signInOrder": {
+      "title": "Reihenfolge der Anmeldung",
+      "help": "Anbieter über „Lokale Konten“ werden automatisch der Reihe nach versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt die Methoden in dieser Reihenfolge. Zum Verschieben eine Methode am Griff ziehen.",
+      "helpIdp": "Jeder Anbieter wird automatisch in dieser Reihenfolge versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt sie in dieser Reihenfolge. Zum Verschieben einen Anbieter am Griff ziehen.",
+      "local": "Lokale Konten",
+      "automatic": "wird automatisch versucht",
+      "listLabel": "Anmeldemethoden",
+      "drag": "{{name}} ziehen",
+      "dragHelp": "Leertaste nimmt eine Methode auf, Pfeiltasten verschieben sie, erneut Leertaste legt sie ab. Escape bricht ab."
     }
   },
   "password": {

@@ -1,8 +1,10 @@
 /**
  * Purpose: A small, real OpenID Provider over HTTP for integration tests.
  * Responsibilities: Serve discovery and JWKS, an authorize endpoint that signs in a chosen test user,
- *                   a token endpoint (authorization code with S256 PKCE, refresh), userinfo, and helpers that
- *                   mint back-channel logout tokens. Hooks let a test tamper with the next ID token.
+ *                   a token endpoint (authorization code with S256 PKCE, refresh), userinfo, an end-session endpoint
+ *                   (RP-initiated logout), and helpers that mint back-channel logout tokens. Hooks let a test tamper
+ *                   with the next ID token. `currentUser` is who is signed in at the IdP: prompt=none answers
+ *                   login_required when nobody is.
  * Public APIs: FakeIdp, FakeIdpUser, IdTokenTamper
  * Dependencies: node:http, node:crypto, express, jose
  * Notes: The dashboard talks to it through openid-client exactly as it would to Keycloak or Authentik, so
@@ -52,6 +54,8 @@ export class FakeIdp {
   /** When set, the token endpoint refuses refresh grants (as if the user was disabled at the IdP). */
   public refuseRefresh = false;
   public readonly users = new Map<string, FakeIdpUser>();
+  /** Every end-session (RP-initiated logout) request, newest last. */
+  public readonly endSessions: URLSearchParams[] = [];
   private readonly codes = new Map<string, PendingCode>();
   private readonly refreshTokens = new Map<string, { readonly user: FakeIdpUser; readonly sid: string }>();
   private readonly accessTokens = new Map<string, FakeIdpUser>();
@@ -131,6 +135,7 @@ export class FakeIdp {
         id_token_signing_alg_values_supported: ["RS256"],
         code_challenge_methods_supported: ["S256"],
         token_endpoint_auth_methods_supported: ["client_secret_basic"],
+        end_session_endpoint: `${this.issuer}/end-session`,
         backchannel_logout_supported: true,
         backchannel_logout_session_supported: true,
       });
@@ -138,6 +143,17 @@ export class FakeIdp {
     app.get("/jwks", (_request, response) => { response.json({ keys: [this.publicJwk] }); });
     app.get("/authorize", (request, response) => { this.handleAuthorize(request, response); });
     app.post("/token", (request, response) => { void this.handleToken(request, response); });
+    app.get("/end-session", (request, response) => {
+      const params = new URLSearchParams(request.query as Record<string, string>);
+      this.endSessions.push(params);
+      this.currentUser = undefined;
+      const back = params.get("post_logout_redirect_uri");
+      if (back === null) {
+        response.send("signed out");
+      } else {
+        response.redirect(302, back);
+      }
+    });
     app.get("/userinfo", (request, response) => {
       const user = this.accessTokens.get((request.headers.authorization ?? "").replace(/^Bearer /, ""));
       if (user === undefined) {
@@ -150,6 +166,15 @@ export class FakeIdp {
 
   private handleAuthorize(request: Request, response: Response): void {
     const query = request.query as Record<string, string | undefined>;
+    if (query["prompt"] === "none" && this.currentUser === undefined && query["redirect_uri"] !== undefined && query["client_id"] === this.clientId) {
+      const declined = new URL(query["redirect_uri"]);
+      declined.searchParams.set("error", "login_required");
+      if (query["state"] !== undefined) {
+        declined.searchParams.set("state", query["state"]);
+      }
+      response.redirect(302, declined.toString());
+      return;
+    }
     if (this.currentUser === undefined || query["client_id"] !== this.clientId || query["code_challenge_method"] !== "S256" || query["redirect_uri"] === undefined) {
       response.status(400).send("bad authorize request");
       return;

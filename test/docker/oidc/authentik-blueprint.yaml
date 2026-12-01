@@ -30,7 +30,9 @@ entries:
     identifiers: { name: calomir }
     attrs:
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      # Signing out of Calomir signs out of Authentik too: this flow has a User Logout stage (the default provider
+      # invalidation flow would only end the Calomir part and keep the Authentik session).
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
       client_type: confidential
       # 2026.8 providers allow no grant types unless listed.
       grant_types: [authorization_code, refresh_token]
@@ -39,6 +41,10 @@ entries:
       redirect_uris:
         - matching_mode: strict
           url: http://127.0.0.1:18480/api/auth/oidc/authentik/callback
+        # Where Authentik may send people after signing them out (RP-initiated logout).
+        - matching_mode: strict
+          url: http://127.0.0.1:18480/signin?signed_out
+          redirect_uri_type: logout
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
       sub_mode: hashed_user_id
       include_claims_in_id_token: true

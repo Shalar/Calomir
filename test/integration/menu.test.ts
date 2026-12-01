@@ -194,7 +194,7 @@ describe(`menu on ${testDialect}`, () => {
       expect((await admin.delete(`/api/admin/groups/${group("ops")}/members/${memberId}`).send({})).status).toBe(204);
       expect(parse((await memberStream.next("menu", (data) => !data.includes("Live"))).data)).toEqual([]);
 
-      expect((await member.post("/api/auth/logout").send({})).status).toBe(204);
+      expect((await member.post("/api/auth/logout").send({})).status).toBe(200);
       expect(JSON.parse((await memberStream.next("principal")).data)).toEqual({ kind: "guest" });
       expect(parse((await memberStream.next("menu")).data)).toEqual(["Public", "Everyone"]);
     } finally {

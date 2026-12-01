@@ -10,7 +10,7 @@
  */
 import * as client from "openid-client";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
-import type { AuthorizationStart, OidcClient, OidcClientFactory, OidcProviderSettings, TokenSet } from "./oidc-client.js";
+import type { AuthorizationOptions, AuthorizationStart, OidcClient, OidcClientFactory, OidcProviderSettings, TokenSet } from "./oidc-client.js";
 
 const BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
@@ -22,7 +22,7 @@ class OpenIdClient implements OidcClient {
     private readonly settings: OidcProviderSettings,
   ) {}
 
-  public async startAuthorization(redirectUri: string): Promise<AuthorizationStart> {
+  public async startAuthorization(redirectUri: string, options: AuthorizationOptions = {}): Promise<AuthorizationStart> {
     const codeVerifier = client.randomPKCECodeVerifier();
     const state = client.randomState();
     const nonce = client.randomNonce();
@@ -34,6 +34,7 @@ class OpenIdClient implements OidcClient {
       code_challenge_method: "S256",
       state,
       nonce,
+      ...(options.prompt === undefined ? {} : { prompt: options.prompt }),
     });
     return { url, state, nonce, codeVerifier };
   }
@@ -46,6 +47,17 @@ class OpenIdClient implements OidcClient {
       idTokenExpected: true,
     });
     return OpenIdClient.toTokenSet(tokens);
+  }
+
+  public endSessionUrl(parameters: { readonly idTokenHint: string | undefined; readonly postLogoutRedirectUri: string }): URL | undefined {
+    if (this.config.serverMetadata().end_session_endpoint === undefined) {
+      return undefined;
+    }
+    return client.buildEndSessionUrl(this.config, {
+      client_id: this.settings.clientId,
+      post_logout_redirect_uri: parameters.postLogoutRedirectUri,
+      ...(parameters.idTokenHint === undefined ? {} : { id_token_hint: parameters.idTokenHint }),
+    });
   }
 
   public async refresh(refreshToken: string, expectedSubject: string): Promise<TokenSet> {
@@ -90,6 +102,7 @@ class OpenIdClient implements OidcClient {
       idTokenClaims: tokens.claims() ?? {},
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token ?? previousRefreshToken,
+      idToken: tokens.id_token,
     };
   }
 }

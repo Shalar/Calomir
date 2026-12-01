@@ -50,6 +50,7 @@ Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `confi
 1. At the identity provider, create a confidential OIDC client using the Authorization Code flow with PKCE (S256). Register these URIs, replacing `<slug>` with the name you'll give the provider in the dashboard:
    - Redirect URI: `https://<dashboard>/api/auth/oidc/<slug>/callback`
    - Back-channel logout URI (optional): `https://<dashboard>/api/auth/oidc/<slug>/backchannel-logout`
+   - Post-logout redirect URI: `https://<dashboard>/signin?signed_out` (where the provider sends people after Calomir signs them out there too). In **Keycloak** it's "Valid post logout redirect URIs"; in **Authentik**, add it as a redirect URI of type **Logout**.
 2. Make the provider put the user's groups in a claim, `groups` by default:
    - **Keycloak:** add a "Group Membership" mapper with claim name `groups` and "Full group path" turned off.
    - **Authentik:** the `profile` scope already includes `groups`. Add the `offline_access` scope in the dashboard (scopes `openid profile email offline_access`), because Authentik only issues refresh tokens for that scope. In 2026.8 and later, also enable the authorization_code and refresh_token grant types on the provider.
@@ -68,6 +69,20 @@ How sign-in behaves:
 - Switching to single sign-on only requires you to be signed in through the provider, and it signs out all local sessions.
 
 Plain-HTTP issuers are refused unless the provider is marked "Allow plain HTTP". Use that only on a trusted network.
+
+### Automatic sign-in and signing out
+
+**Settings → System → Single sign-on → Sign-in order** lists the sign-in methods, the providers and **Local accounts**. Drag them into the order you want; the sign-in page shows them in that order.
+
+- **Automatic sign-in:**
+  - Providers **above Local accounts** are tried automatically, in order, when a signed-out visitor opens Calomir. Each try is silent (OIDC `prompt=none`): someone already signed in at the provider is signed in to Calomir with no page and no click.
+  - A provider without a session for them passes to the next one. When none is left, they see the sign-in page, or the visitors' Home, as usual, with no error.
+  - In **Single sign-on only** mode every provider is tried.
+  - Automatic sign-in runs once per browser session. It doesn't run after a sign-in error, after signing out, or at `/signin?local`, which always shows the full sign-in page (useful for signing in with a local admin account).
+  - It's off until you move a provider above Local accounts.
+- **Signing out** of Calomir also signs out of the provider (OIDC RP-initiated logout), and the provider sends the person back to Calomir's sign-in page. The browser then isn't signed straight back in.
+  - **Authentik:** the provider's **Invalidation flow** decides what that does. Authentik's default provider invalidation flow ends only the Calomir session and keeps you signed in to Authentik. Choose `default-invalidation-flow` (or another flow with a **User Logout** stage) to sign out of Authentik too.
+  - **Keycloak:** signs out of the realm.
 
 ## Groups and permissions
 

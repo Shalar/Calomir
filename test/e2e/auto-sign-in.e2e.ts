@@ -1,0 +1,100 @@
+/**
+ * Purpose: Browser test of automatic sign-in and signing out of the provider, with the in-process fake IdP.
+ * Responsibilities: An admin moves a provider above Local accounts (keyboard drag); a fresh browser that's signed in
+ *                   at the provider opens Calomir signed in, with no clicks; one that isn't gets the sign-in page in
+ *                   the new order, with no error; signing out signs out of the provider too and doesn't sign the
+ *                   browser straight back in.
+ * Dependencies: @playwright/test, ../support/fake-idp, ./server-process
+ */
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { FakeIdp, type FakeIdpUser } from "../support/fake-idp.js";
+import { ServerProcess } from "./server-process.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+let server: ServerProcess;
+let admin: APIRequestContext;
+let idp: FakeIdp;
+let alice: FakeIdpUser;
+
+async function freshPage(browser: Browser): Promise<Page> {
+  return (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+}
+
+test.beforeAll(async () => {
+  idp = await FakeIdp.start();
+  alice = idp.addUser({ sub: "sub-alice", preferredUsername: "alice", groups: [] });
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  expect((await admin.post("/api/admin/oidc-providers", { data: { slug: "fake", displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, clientSecret: idp.clientSecret, allowInsecureHttp: true } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/identity-mode", { data: { mode: "combined" } })).status()).toBe(204);
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+  await idp.stop();
+});
+
+test("an admin puts a provider above Local accounts in the sign-in order", async ({ browser }) => {
+  const page = await freshPage(browser);
+  await page.goto(`${server.baseUrl}/signin?local`);
+  await page.getByLabel("Username").fill(ADMIN.username);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "admin", exact: true })).toBeVisible();
+  await page.goto(`${server.baseUrl}/settings/system/single-sign-on`);
+  const list = page.getByRole("list", { name: "Sign-in methods" });
+  await expect(list.getByRole("listitem")).toHaveText([/Local accounts/, /Fake IdP/]);
+  await list.getByRole("button", { name: "Drag Fake IdP" }).focus();
+  for (const key of ["Space", "ArrowUp", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(250);
+  }
+  await expect(list.getByRole("listitem").first()).toHaveAccessibleName("Fake IdP");
+  await expect(list.getByRole("listitem").first()).toContainText("tried automatically");
+  await expect.poll(async () => ((await (await admin.get("/api/auth/options")).json()) as { automatic: boolean }).automatic).toBe(true);
+});
+
+test("someone signed in at the provider opens Calomir signed in, with no clicks", async ({ browser }) => {
+  idp.currentUser = alice;
+  const page = await freshPage(browser);
+  await page.goto(server.baseUrl);
+  await expect(page.getByRole("button", { name: "alice", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`${server.baseUrl}/`);
+});
+
+test("someone not signed in at the provider gets the sign-in page in the chosen order, with no error", async ({ browser }) => {
+  idp.currentUser = undefined;
+  const page = await freshPage(browser);
+  await page.goto(`${server.baseUrl}/settings`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // The provider is above Local accounts, so its button comes before the local form.
+  const provider = await page.getByRole("link", { name: "Sign in with Fake IdP" }).boundingBox();
+  const username = await page.getByLabel("Username").boundingBox();
+  expect((provider?.y ?? 0) < (username?.y ?? 0)).toBe(true);
+});
+
+test("signing out also signs out of the provider, and doesn't sign straight back in", async ({ browser }) => {
+  idp.currentUser = alice;
+  const page = await freshPage(browser);
+  await page.goto(server.baseUrl);
+  await expect(page.getByRole("button", { name: "alice", exact: true })).toBeVisible();
+  const before = idp.endSessions.length;
+  await page.getByRole("button", { name: "alice", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByText("You're signed out.")).toBeVisible();
+  expect(idp.endSessions.length).toBe(before + 1);
+  expect(idp.endSessions.at(-1)?.get("id_token_hint")).toMatch(/^eyJ/);
+  expect(idp.currentUser).toBeUndefined();
+  // Even if the provider still had a session, this browser isn't sent round again.
+  idp.currentUser = alice;
+  await page.goto(server.baseUrl);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});

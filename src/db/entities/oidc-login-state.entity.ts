@@ -3,7 +3,8 @@
  * Responsibilities: Define calomir_oidc_login_state: hashed state, PKCE verifier, nonce and expiry.
  * Public APIs: OidcLoginState, OidcLoginStateSchema
  * Dependencies: @mikro-orm/core defineEntity, ./oidc-provider.entity
- * Notes: Single use: the callback deletes the row before exchanging the code. Expires after 10 minutes.
+ * Notes: Single use: the callback deletes the row before exchanging the code. Expires after 10 minutes. `silent` marks
+ *        an automatic attempt (prompt=none): if the provider has no session, the callback moves on instead of failing.
  */
 import { defineEntity, p } from "@mikro-orm/core";
 import { OidcProvider } from "./oidc-provider.entity.js";
@@ -17,6 +18,7 @@ export const OidcLoginStateSchema = defineEntity({
     codeVerifier: p.string().length(128),
     nonce: p.string().length(128),
     returnTo: p.string().length(512),
+    silent: p.boolean().default(false),
     expiresAt: p.datetime().index(),
   },
 });

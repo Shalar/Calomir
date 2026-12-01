@@ -1,6 +1,7 @@
 /**
  * Purpose: Settings → System → Single sign-on: OIDC providers and their group mappings.
- * Responsibilities: List providers with the addresses to register at the provider; add and edit them in a dialog;
+ * Responsibilities: Order the sign-in methods (SignInOrderCard); list providers with the addresses to register at
+ *                   the provider (redirect, back-channel logout, post-logout redirect); add and edit them in a dialog;
  *                   delete after a confirmation; edit provider-group → Calomir-group mappings on each card.
  * Public APIs: ProvidersPage
  * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../app/types, ../ui (Dialog, ConfirmDialog,
@@ -15,6 +16,7 @@ import type { GroupSummary, OidcProviderView } from "../app/types.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
+import { SignInOrderCard } from "./SignInOrderCard.js";
 import { useResource } from "./use-resource.js";
 
 interface ProviderForm {
@@ -56,6 +58,8 @@ export function ProvidersPage(): JSX.Element {
   const [editing, setEditing] = useState<{ id: string | undefined; form: ProviderForm } | undefined>(undefined);
   const [deleting, setDeleting] = useState<OidcProviderView | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
+  /** Bumped after every change to the providers, so the sign-in order card reloads. */
+  const [changes, setChanges] = useState(0);
   const data = resource.data;
   const close = (): void => { setEditing(undefined); setDeleting(undefined); setError(undefined); };
 
@@ -69,6 +73,7 @@ export function ProvidersPage(): JSX.Element {
     setError(failed);
     if (failed === undefined) {
       setEditing(undefined);
+      setChanges((count) => count + 1);
     }
   };
 
@@ -77,6 +82,7 @@ export function ProvidersPage(): JSX.Element {
       <h1>{t("settings.pages.providers")}</h1>
       <p className="muted">{t("settings.providers.intro")}</p>
       {resource.error === undefined ? null : <p className="error" role="alert">{resource.error}</p>}
+      <SignInOrderCard reloadKey={changes} />
       <div className="row"><button type="button" onClick={() => { setEditing({ id: undefined, form: { ...EMPTY } }); }}>{t("settings.providers.add")}</button></div>
       {data?.providers.length === 0 ? <p className="muted">{t("settings.providers.none")}</p> : null}
       {(data?.providers ?? []).map((provider) => (
@@ -88,7 +94,8 @@ export function ProvidersPage(): JSX.Element {
             ...(provider.allowInsecureHttp ? [t("settings.providers.insecure")] : []), ...(provider.linkByVerifiedEmail ? [t("settings.providers.links")] : []),
           ].join(" · ")}</p>
           <p>{t("settings.providers.redirectUri")} <code>{`${window.location.origin}/api/auth/oidc/${provider.slug}/callback`}</code><br />
-            {t("settings.providers.logoutUri")} <code>{`${window.location.origin}/api/auth/oidc/${provider.slug}/backchannel-logout`}</code></p>
+            {t("settings.providers.logoutUri")} <code>{`${window.location.origin}/api/auth/oidc/${provider.slug}/backchannel-logout`}</code><br />
+            {t("settings.providers.postLogoutUri")} <code>{`${window.location.origin}/signin?signed_out`}</code></p>
           <Mappings provider={provider} groups={data?.groups ?? []} act={resource.act} />
           <div className="row">
             <button type="button" className="secondary" aria-label={t("settings.providers.editProvider", { name: provider.displayName })} onClick={() => { setEditing({ id: provider.id, form: formFor(provider) }); }}>{t("common.edit")}</button>
@@ -108,6 +115,7 @@ export function ProvidersPage(): JSX.Element {
             setError(failed);
             if (failed === undefined) {
               setDeleting(undefined);
+              setChanges((count) => count + 1);
             }
             return failed === undefined;
           }} />

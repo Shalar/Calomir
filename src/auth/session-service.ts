@@ -37,6 +37,7 @@ export interface SessionOptions {
     readonly subject: string;
     readonly idpSessionId: string | undefined;
     readonly refreshToken: string | undefined;
+    readonly idToken?: string | undefined;
   };
 }
 
@@ -62,6 +63,10 @@ export class SessionService {
     return `session:${sessionId}:refresh-token`;
   }
 
+  public static idTokenContext(sessionId: string): string {
+    return `session:${sessionId}:id-token`;
+  }
+
   /** Creates a session and returns the raw token for the cookie. */
   public async create(userId: string, client: SessionClientInfo, options: SessionOptions = { method: "local" }): Promise<string> {
     const token = randomBytes(32).toString("base64url");
@@ -82,6 +87,7 @@ export class SessionService {
       idpSubject: oidc?.subject ?? null,
       idpSessionId: oidc?.idpSessionId?.slice(0, 255) ?? null,
       refreshTokenCiphertext: oidc?.refreshToken === undefined ? null : this.vault.encrypt(oidc.refreshToken, SessionService.refreshTokenContext(id)),
+      idTokenCiphertext: oidc?.idToken === undefined ? null : this.vault.encrypt(oidc.idToken, SessionService.idTokenContext(id)),
       lastValidatedAt: oidc === undefined ? null : now,
     });
     return token;
@@ -124,6 +130,17 @@ export class SessionService {
       lastValidatedAt: new Date(),
       ...(refreshToken === undefined ? {} : { refreshTokenCiphertext: this.vault.encrypt(refreshToken, SessionService.refreshTokenContext(sessionId)) }),
     });
+  }
+
+  /** For signing out of the provider too: the session's provider and its ID token (decrypted), if it's an OIDC session. */
+  public async providerSignOutOf(sessionId: string): Promise<{ readonly providerId: string; readonly idToken: string | undefined } | undefined> {
+    const session = await this.database.fork().findOne(Session, { id: sessionId });
+    if (session?.provider === null || session?.provider === undefined) {
+      return undefined;
+    }
+    const ciphertext = session.idTokenCiphertext ?? null;
+    const idToken = ciphertext === null ? undefined : this.vault.decrypt(ciphertext, SessionService.idTokenContext(session.id));
+    return { providerId: session.provider, idToken };
   }
 
   public async revoke(sessionId: string): Promise<void> {

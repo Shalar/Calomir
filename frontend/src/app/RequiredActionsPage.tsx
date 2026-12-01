@@ -8,7 +8,7 @@
  *        that. After two-factor setup the user continues by hand, so they can save their recovery codes.
  */
 import type { JSX } from "react";
-import { postJson } from "../api/http.js";
+import { signOut } from "./auto-sign-in.js";
 import { ChangePasswordCard } from "./ChangePasswordCard.js";
 import { MfaPage } from "./MfaPage.js";
 import type { Me } from "./types.js";
@@ -25,7 +25,7 @@ export function RequiredActionsPage(props: { readonly me: Me; readonly reloadMe:
         {actions.includes("changePassword") ? <p>Your password doesn't meet {why} any more. Choose a new one.</p> : null}
         {actions.includes("setUpMfa") ? <p>{fromGroups.length === 0 ? "Your account requires" : `Your groups (${fromGroups.join(", ")}) require`} two-factor sign-in. Set up an authenticator app.</p> : null}
         <div className="row">
-          <button type="button" className="secondary" onClick={() => { void postJson("/api/auth/logout", {}).finally(props.reloadMe); }}>Sign out</button>
+          <button type="button" className="secondary" onClick={() => { void signOut().then((leaving) => { if (!leaving) { props.reloadMe(); } }); }}>Sign out</button>
         </div>
       </section>
       {actions.includes("changePassword") ? <section className="page"><ChangePasswordCard userInputs={inputs} onChanged={props.reloadMe} /></section> : null}

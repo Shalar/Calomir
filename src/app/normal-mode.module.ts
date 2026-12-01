@@ -27,6 +27,9 @@ import { OIDC_CLIENT_FACTORY, type OidcClientFactory } from "../auth/oidc/oidc-c
 import { OidcLoginService } from "../auth/oidc/oidc-login.service.js";
 import { OidcProviderService } from "../auth/oidc/oidc-provider.service.js";
 import { OidcController } from "../auth/oidc/oidc.controller.js";
+import { AutoSignInController, AutoSignInFlow } from "../auth/oidc/auto-sign-in.js";
+import { SignInOrderController } from "../auth/oidc/sign-in-order.controller.js";
+import { SignInOrderService } from "../auth/oidc/sign-in-order.service.js";
 import { SessionRevalidator } from "../auth/oidc/session-revalidator.js";
 import { PasswordHasher } from "../auth/password-hasher.js";
 import { ProfileController } from "../auth/profile.controller.js";
@@ -109,7 +112,7 @@ export class NormalModeModule {
     return {
       module: NormalModeModule,
       controllers: [
-        HealthController, AuthController, AccountController, OidcController, MfaController, PasswordPolicyController,
+        HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
@@ -133,7 +136,7 @@ export class NormalModeModule {
         AppearanceService, AuditLog, PreferenceService,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
-        IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService,
+        IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,
         SessionRevalidator, SessionService, SingleUserAccess, UserAdminService,
       ],

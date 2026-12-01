@@ -26,6 +26,8 @@ export const SessionSchema = defineEntity({
     method: p.string().length(16).$type<SessionMethod>().default("local"),
     provider: () => p.manyToOne(OidcProvider).mapToPk().deleteRule("cascade").nullable(),
     refreshTokenCiphertext: p.text().nullable(),
+    /** The provider's ID token (vault-encrypted), kept only as id_token_hint for signing out of the provider. */
+    idTokenCiphertext: p.text().nullable(),
     idpSessionId: p.string().length(255).nullable().index(),
     idpSubject: p.string().length(255).nullable(),
     lastValidatedAt: p.datetime().nullable(),

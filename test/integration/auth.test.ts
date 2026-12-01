@@ -43,7 +43,7 @@ describe(`sign-in and guard on ${testDialect}`, () => {
     expect((await browser.get("/api/me")).body).toMatchObject({ principal: { kind: "user", username: "admin" }, permissions: ["system.admin"] });
     expect((await browser.get("/api/admin/audit")).status).toBe(200);
 
-    expect((await browser.post("/api/auth/logout").send({})).status).toBe(204);
+    expect((await browser.post("/api/auth/logout").send({})).status).toBe(200);
     expect((await browser.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
     expect((await browser.get("/api/admin/audit")).status).toBe(401);
   });

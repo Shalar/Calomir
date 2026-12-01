@@ -32,6 +32,36 @@ function takeSignInError(t: TFunction): string | undefined {
   return t(key ?? "signin.errorSso");
 }
 
+/** True once, right after signing out (the provider sends people back to /signin?signed_out). */
+function takeSignedOut(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("signed_out")) {
+    return false;
+  }
+  params.delete("signed_out");
+  const rest = params.toString();
+  window.history.replaceState(null, "", `${window.location.pathname}${rest === "" ? "" : `?${rest}`}`);
+  return true;
+}
+
+type MethodGroup = { readonly kind: "providers"; readonly providers: readonly { readonly slug: string; readonly displayName: string }[] } | { readonly kind: "local" };
+
+/** Consecutive providers become one group of buttons; Local accounts is its own group, in its place in the order. */
+function groupsOf(options: SignInOptions): MethodGroup[] {
+  const groups: MethodGroup[] = [];
+  for (const method of options.methods) {
+    const last = groups.at(-1);
+    if (method.kind === "local") {
+      groups.push({ kind: "local" });
+    } else if (last?.kind === "providers") {
+      groups[groups.length - 1] = { kind: "providers", providers: [...last.providers, method] };
+    } else {
+      groups.push({ kind: "providers", providers: [method] });
+    }
+  }
+  return groups;
+}
+
 export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX.Element {
   const { t } = useTranslation();
   const [options, setOptions] = useState<SignInOptions | undefined>(undefined);
@@ -40,10 +70,11 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
   const [challenge, setChallenge] = useState<string | undefined>(undefined);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>(() => takeSignInError(t));
+  const [signedOut] = useState(takeSignedOut);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getJson<SignInOptions>("/api/auth/options").then(setOptions, () => { setOptions({ mode: "local", localLogin: true, providers: [] }); });
+    getJson<SignInOptions>("/api/auth/options").then(setOptions, () => { setOptions({ mode: "local", localLogin: true, providers: [], methods: [{ kind: "local" }], automatic: false }); });
   }, []);
 
   const run = async (work: () => Promise<void>): Promise<void> => {
@@ -99,26 +130,32 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
       <div className="card">
         <div className="signin-brand"><BrandMark size="large" /></div>
         <h1>{t("signin.title")}</h1>
-        {options.providers.length === 0 ? null : (
-          <div className="stack" aria-label={t("signin.singleSignOn")}>
-            {options.providers.map((provider) => (
-              <a key={provider.slug} className="button" href={`/api/auth/oidc/${encodeURIComponent(provider.slug)}/start?returnTo=${encodeURIComponent(window.location.pathname)}`}>
-                {t("signin.withProvider", { provider: provider.displayName })}
-              </a>
-            ))}
-          </div>
-        )}
-        {!options.localLogin ? alert : (
-          <form onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
-            {options.providers.length === 0 ? null : <p className="muted divider">{t("signin.orLocal")}</p>}
-            <label htmlFor="username">{t("signin.username")}</label>
-            <input id="username" type="text" autoComplete="username" value={username} onChange={(event) => { setUsername(event.target.value); }} />
-            <label htmlFor="password">{t("signin.password")}</label>
-            <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
-            {alert}
-            <button type="submit" disabled={busy || username === "" || password === ""}>{t("signin.submit")}</button>
-          </form>
-        )}
+        {signedOut ? <p className="muted" role="status">{t("signin.signedOut")}</p> : null}
+        {groupsOf(options).map((group, index) => (
+          group.kind === "providers" ? (
+            <div key={`providers-${String(index)}`}>
+              {index === 0 ? null : <p className="muted divider">{t("signin.orProviders")}</p>}
+              <div className="stack" aria-label={t("signin.singleSignOn")}>
+                {group.providers.map((provider) => (
+                  <a key={provider.slug} className="button" href={`/api/auth/oidc/${encodeURIComponent(provider.slug)}/start?returnTo=${encodeURIComponent(window.location.pathname)}`}>
+                    {t("signin.withProvider", { provider: provider.displayName })}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <form key="local" onSubmit={(event) => { event.preventDefault(); void signIn(); }}>
+              {index === 0 ? null : <p className="muted divider">{t("signin.orLocal")}</p>}
+              <label htmlFor="username">{t("signin.username")}</label>
+              <input id="username" type="text" autoComplete="username" value={username} onChange={(event) => { setUsername(event.target.value); }} />
+              <label htmlFor="password">{t("signin.password")}</label>
+              <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
+              {alert}
+              <button type="submit" disabled={busy || username === "" || password === ""}>{t("signin.submit")}</button>
+            </form>
+          )
+        ))}
+        {options.localLogin ? null : alert}
       </div>
     </div>
   );

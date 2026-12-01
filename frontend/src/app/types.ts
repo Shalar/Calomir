@@ -23,10 +23,17 @@ export interface Me {
 
 export type IdentityMode = "local" | "combined" | "idp";
 
+export type SignInMethod = { readonly kind: "provider"; readonly slug: string; readonly displayName: string } | { readonly kind: "local" };
+
 export interface SignInOptions {
   readonly mode: IdentityMode;
   readonly localLogin: boolean;
+  /** The enabled providers, in sign-in order. */
   readonly providers: readonly { readonly slug: string; readonly displayName: string }[];
+  /** Every method in sign-in order, Local accounts included. */
+  readonly methods: readonly SignInMethod[];
+  /** Whether a provider is tried automatically (it sits above Local accounts). */
+  readonly automatic: boolean;
 }
 
 export type LoginResult = Me | { readonly mfaRequired: true; readonly challenge: string };

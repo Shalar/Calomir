@@ -3,7 +3,8 @@
  * Responsibilities: Define calomir_oidc_provider: issuer, client credentials (secret encrypted), scopes and claim names.
  * Public APIs: OidcProvider, OidcProviderSchema
  * Dependencies: @mikro-orm/core defineEntity
- * Notes: clientSecretCiphertext is SecretVault output; the plain secret never reaches the browser.
+ * Notes: clientSecretCiphertext is SecretVault output; the plain secret never reaches the browser. `position` places the
+ *        provider in the sign-in order (a fractional-index key, sorted in code); null until the order is first changed.
  */
 import { randomUUID } from "node:crypto";
 import { defineEntity, p } from "@mikro-orm/core";
@@ -22,6 +23,8 @@ export const OidcProviderSchema = defineEntity({
     groupsClaim: p.string().length(128).default("groups"),
     usernameClaim: p.string().length(128).default("preferred_username"),
     enabled: p.boolean().default(true),
+    /** Place in the sign-in order (see SignInOrderService); null sorts after placed methods, by name (below Local accounts until the order is first changed). */
+    position: p.string().length(255).nullable(),
     /** Allows an http:// issuer. Off by default; meant for IdPs on a trusted LAN or for tests. */
     allowInsecureHttp: p.boolean().default(false),
     /**
