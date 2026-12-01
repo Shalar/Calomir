@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Shalar. The widget SDK is MIT-licensed (see widget-sdk/LICENSE); the rest of Calomir is AGPL-3.0-or-later.
 /**
  * Purpose: The messages between Calomir (the host page) and a widget in its sandboxed iframe: protocol "calomir-widget/1".
  * Responsibilities: Declare every message and its fields. Shared by the host bridge and the widget SDK.
