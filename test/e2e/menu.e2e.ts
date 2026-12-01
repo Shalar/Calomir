@@ -23,9 +23,11 @@ const ids: Record<string, string> = {};
 
 const PAGE = (title: string): string => `<!doctype html><title>${title}</title><h1>${title}</h1><button onclick="this.textContent=String(Number(this.textContent)+1)">0</button>`;
 
+/** Tall enough that drop targets never sit at the window edge, where dragging auto-scrolls the page. */
+const VIEWPORT = { width: 1280, height: 1100 };
+
 async function signIn(browser: Browser, user: { username: string; password: string }): Promise<Page> {
-  // Tall enough that drop targets never sit at the window edge, where dragging auto-scrolls the page.
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+  const page = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
@@ -42,6 +44,10 @@ async function created(response: Promise<{ status(): number; json(): Promise<unk
 
 /** Drags with the mouse in small steps, as dnd-kit's pointer sensor needs. */
 async function drag(page: Page, handle: Locator, target: Locator, where: "above" | "middle"): Promise<void> {
+  // A new page's pointer rests at (0, 0), over the sidebar, which then widens over the editor and covers the drag
+  // handles. Move it into the page first, and wait until the handle is what's under the pointer.
+  await page.mouse.move(VIEWPORT.width - 20, VIEWPORT.height - 20);
+  await handle.hover({ trial: true });
   const from = await handle.boundingBox();
   const to = await target.boundingBox();
   if (from === null || to === null) {
@@ -118,7 +124,9 @@ test("an admin's drags show up in another user's menu without a reload", async (
 
 test("a stale move in a second editor shows the current menu instead", async ({ browser }) => {
   const first = await signIn(browser, ADMIN);
-  const second = await (await first.context().browser()?.newContext({ storageState: await first.context().storageState() }))?.newPage();
+  // Same session, same window size: in a default 720-pixel window the drop target sits at the bottom edge, and the
+  // drag selects text instead of moving anything.
+  const second = await (await first.context().browser()?.newContext({ storageState: await first.context().storageState(), viewport: VIEWPORT }))?.newPage();
   if (second === undefined) {
     throw new Error("no second page");
   }
@@ -129,7 +137,10 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   await expect(first.getByText("Moved Wiki.")).toBeVisible();
   await drag(second, treeOf(second).getByRole("button", { name: "Drag Wiki" }), treeOf(second).getByRole("listitem", { name: "Menu entry Lobby" }), "above");
   await expect(second.getByText("Someone else changed the menu meanwhile.")).toBeVisible();
-  await expect(treeOf(second).locator(":scope > li").first()).toHaveAccessibleName("Menu entry Wiki");
+  // The second editor now shows the menu as the first one left it (whatever earlier tests did to it).
+  const order = async (page: Page): Promise<string[]> => treeOf(page).locator(":scope > li").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label") ?? ""));
+  const expected = await order(first);
+  await expect.poll(async () => order(second)).toEqual(expected);
 });
 
 test("frames stay mounted until closed, and blocked sites get a new-tab message", async ({ browser }) => {
