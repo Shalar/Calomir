@@ -7,10 +7,11 @@
  * Dependencies: react, react-router, ../api/http, ../app/*, ../admin/AdminArea, ./*
  * Notes: Guests get the shell too, with the items allowed for Guest and the sign-in form as Home.
  *        Hovering the sidebar overlays the header and canvas; only pinning moves them. On phone widths the
- *        sidebar is a drawer opened from the header and closed by navigating, Escape or the backdrop.
+ *        sidebar is a drawer opened from the header and closed by navigating, its X, Escape or the backdrop;
+ *        focus returns to the header's menu button when it closes from inside.
  *        Hiding entries here is convenience only; the server filters the menu and guards every route.
  */
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
 import { AdminArea, adminSections } from "../admin/AdminArea.js";
 import { signOut as endSession } from "../app/auto-sign-in.js";
@@ -67,6 +68,22 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const [reloads, setReloads] = useState<Record<string, number>>({});
   const [pinned, setPinned] = useState(readPinned);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerToggle = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  // When the drawer closes with focus inside it (its X, Escape), focus returns to the header's menu button.
+  useEffect(() => {
+    if (drawerOpen) {
+      drawerWasOpen.current = true;
+      return;
+    }
+    if (drawerWasOpen.current) {
+      drawerWasOpen.current = false;
+      const focused = document.activeElement;
+      if (focused === null || focused === document.body || focused.closest(".sidebar") !== null) {
+        drawerToggle.current?.focus();
+      }
+    }
+  }, [drawerOpen]);
   useEffect(() => {
     try {
       window.localStorage.setItem(PINNED_KEY, pinned ? "1" : "0");
@@ -132,11 +149,12 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const openFrames = frames.ids.map((id) => items.find((item) => item.id === id)).filter((item) => item !== undefined);
   return (
     <div className={`shell${pinned ? " nav-pinned" : ""}${drawerOpen ? " drawer-open" : ""}`}>
-      <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen} />
+      <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen}
+        onCloseDrawer={() => { setDrawerOpen(false); }} />
       {drawerOpen ? <div className="drawer-backdrop" aria-hidden="true" onClick={() => { setDrawerOpen(false); }} /> : null}
       <div className="shell-main">
         <HeaderBar me={me} title={title} activeItem={activeItem} onClose={closeActive} showSignIn={!showsSignInForm(location.pathname, guestHasHome)}
-          drawerOpen={drawerOpen} onToggleDrawer={() => { setDrawerOpen(!drawerOpen); }}
+          drawerOpen={drawerOpen} onToggleDrawer={() => { setDrawerOpen(!drawerOpen); }} drawerToggleRef={drawerToggle}
           onReload={() => { if (activeItem !== undefined) { setReloads({ ...reloads, [activeItem.id]: (reloads[activeItem.id] ?? 0) + 1 }); } }}
           onSignOut={signOut} />
         <NoticesBanner notices={me.notices} />

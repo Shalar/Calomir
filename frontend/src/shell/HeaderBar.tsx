@@ -7,7 +7,7 @@
  * Dependencies: react, react-router, ../app/types
  * Notes: The frame controls only act on this browser's open frames; nothing here changes the menu.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AboutDialog } from "../app/AboutDialog.js";
@@ -26,6 +26,8 @@ interface HeaderBarProps {
   /** Phone widths: the navigation drawer's state and its toggle (the button is hidden on wider screens). */
   readonly drawerOpen: boolean;
   readonly onToggleDrawer: () => void;
+  /** The drawer button, so focus can return to it when the drawer closes. */
+  readonly drawerToggleRef: RefObject<HTMLButtonElement | null>;
 }
 
 export function HeaderBar(props: HeaderBarProps): JSX.Element {
@@ -33,7 +35,7 @@ export function HeaderBar(props: HeaderBarProps): JSX.Element {
   const item = props.activeItem;
   return (
     <header className="headerbar">
-      <button type="button" className="icon-button drawer-toggle" aria-expanded={props.drawerOpen}
+      <button type="button" ref={props.drawerToggleRef} className="icon-button drawer-toggle" aria-expanded={props.drawerOpen}
         aria-label={props.drawerOpen ? t("shell.closeNavigation") : t("shell.openNavigation")} onClick={props.onToggleDrawer}>
         <i className={`fa-solid ${props.drawerOpen ? "fa-xmark" : "fa-bars"}`} aria-hidden="true" />
       </button>

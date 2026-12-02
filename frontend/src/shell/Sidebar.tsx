@@ -3,12 +3,14 @@
  * Responsibilities: A narrow strip of glyphs that widens over the page on hover (devices with a real pointer
  *                   only) or beside it when pinned (the pin state lives in AppShell); a drawer on phone widths;
  *                   pinned shell links (Home or Sign in, Settings) on top; then the user's menu with folders
- *                   that open and close (remembered per folder). Marks the active entry and open frames.
+ *                   that open and close (remembered per folder). Marks the active entry and open frames. The
+ *                   drawer has its own close button where the header's menu button is, since it covers the header,
+ *                   and takes focus when it opens.
  * Public APIs: Sidebar, ShellLink
  * Dependencies: react, react-router, ../app/types, ./EntryGlyph
  * Notes: Items set to open in a new tab are plain links with target=_blank; frame items route to /app/:id.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { MenuFolderView, MenuItemView, UserMenu } from "../app/types.js";
@@ -30,6 +32,8 @@ interface SidebarProps {
   readonly onPinnedChange: (pinned: boolean) => void;
   /** Phone widths: the drawer is showing. */
   readonly drawerOpen: boolean;
+  /** Phone widths: closes the drawer (its own close button). */
+  readonly onCloseDrawer: () => void;
   readonly links: readonly ShellLink[];
   /** "item:<id>" for a frame, or a shell link key. */
   readonly activeKey: string;
@@ -62,11 +66,18 @@ export function Sidebar(props: SidebarProps): JSX.Element {
   // Set when an entry is chosen from the hover overlay; cleared when the pointer leaves the sidebar.
   const [folded, setFolded] = useState(false);
   const [folders, setFolders] = useState<Record<string, boolean>>(readFolders);
+  const closeButton = useRef<HTMLButtonElement>(null);
   // On phones the drawer always shows labels; elsewhere pinning or hovering (with a real pointer) widens it.
   const overlaying = !narrow && !pinned && hovered && !folded && canHover;
   const expanded = narrow || pinned || overlaying;
 
   useEffect(() => { save("calomir.openFolders", JSON.stringify(folders)); }, [folders]);
+  // An opened drawer takes focus, so keyboard and screen reader users land in it.
+  useEffect(() => {
+    if (narrow && props.drawerOpen) {
+      closeButton.current?.focus();
+    }
+  }, [narrow, props.drawerOpen]);
 
   const toggleFolder = (id: string): void => {
     setFolders((current) => ({ ...current, [id]: !(current[id] ?? false) }));
@@ -78,7 +89,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
       // Choosing an entry folds the hover overlay away until the pointer leaves, so it doesn't cover what just opened.
       onClick={(event) => { if (!pinned && !narrow && (event.target as Element).closest("a") !== null) { setFolded(true); } }}>
       <div className="sidebar-head">
-        {narrow ? null : (
+        {narrow ? (
+          <button type="button" ref={closeButton} className="icon-button drawer-close" aria-label={t("shell.closeNavigation")}
+            onClick={props.onCloseDrawer}>
+            <i className="fa-solid fa-xmark" aria-hidden="true" />
+          </button>
+        ) : (
           <button type="button" className={`hamburger${pinned ? " pinned" : ""}`} aria-pressed={pinned}
             aria-label={pinned ? t("shell.unpinNavigation") : t("shell.pinNavigation")} onClick={() => { props.onPinnedChange(!pinned); }}>
             <span /><span /><span />

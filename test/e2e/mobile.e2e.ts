@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser test of Calomir on a phone (Pixel 7 profile: small touch screen).
  * Responsibilities: Nothing scrolls sideways (sign-in, home, Account, Settings); the navigation is a drawer that
- *                   opens from the header and closes when an item is opened, on the backdrop and on Escape; menu
+ *                   opens from the header, takes focus, and closes on its own X (focus returns to the menu button),
+ *                   when an item is opened, on the backdrop and on Escape; menu
  *                   items open in frames; the account menu reaches Account, where the theme can be changed.
  * Dependencies: @playwright/test, node:http, ./server-process
  */
@@ -73,6 +74,14 @@ test("a phone user signs in, uses the navigation drawer and their Account", asyn
   await expect(nav).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await expect(nav).not.toBeInViewport();
+
+  // The drawer covers the header, so it has its own close button, which takes focus when it opens.
+  await page.getByRole("button", { name: "Open navigation" }).tap();
+  const closeNav = nav.getByRole("button", { name: "Close navigation" });
+  await expect(closeNav).toBeFocused();
+  await closeNav.tap();
+  await expect(nav).not.toBeInViewport();
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
 
   // Opening an item from the drawer shows its frame and closes the drawer.
   await page.getByRole("button", { name: "Open navigation" }).tap();
