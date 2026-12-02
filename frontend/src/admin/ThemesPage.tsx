@@ -24,7 +24,7 @@ interface InstalledTheme extends ThemeSummary {
 }
 
 export function ThemesPage(): JSX.Element {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { reload: reloadAppearance } = useAppearance();
   const themes = useResource(useCallback(() => getJson<InstalledTheme[]>("/api/admin/themes"), []));
   const settings = useResource(useCallback(() => getJson<{ defaultTheme: string }>("/api/admin/appearance"), []));
@@ -59,7 +59,7 @@ export function ThemesPage(): JSX.Element {
                   <td><span className="theme-cell"><ThemeSwatch theme={theme.name} mode={theme.modes[0] ?? "dark"} /> {theme.displayName} <code>{theme.name}</code></span></td>
                   <td>{theme.modes.length === 0 ? t("settings.themes.oneLook") : theme.modes.map((mode) => t(`settings.branding.modes.${mode === "light" ? "light" : "dark"}`)).join(", ")}</td>
                   <td>{t("settings.themes.users", { count: theme.users })}{defaultTheme === theme.name ? <span className="badge">{t("settings.themes.default")}</span> : null}</td>
-                  <td>{theme.builtin ? t("settings.themes.builtIn") : [theme.installedAt === null ? "" : new Date(theme.installedAt).toLocaleDateString(), theme.installedBy === null ? "" : t("settings.themes.by", { name: theme.installedBy })].filter((part) => part !== "").join(" ")}</td>
+                  <td>{theme.builtin ? t("settings.themes.builtIn") : [theme.installedAt === null ? "" : new Date(theme.installedAt).toLocaleDateString(i18n.language), theme.installedBy === null ? "" : t("settings.themes.by", { name: theme.installedBy })].filter((part) => part !== "").join(" ")}</td>
                   <td>{theme.builtin ? null : <button type="button" className="secondary" aria-label={t("settings.themes.removeTheme", { name: theme.displayName })} onClick={() => { setRemoving(theme); }}>{t("common.remove")}</button>}</td>
                 </tr>
               ))}

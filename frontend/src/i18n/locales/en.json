@@ -23,7 +23,12 @@
     "openInNewTab": "Open in a new tab",
     "openItemInNewTab": "Open {{label}} in a new tab",
     "notFoundTitle": "Not found",
-    "notFoundText": "There's nothing at this address."
+    "notFoundText": "There's nothing at this address.",
+    "frameBlockedLabel": "{{label}} can't be shown here",
+    "frameBlockedTitle": "{{label}} can't be shown inside the dashboard",
+    "frameBlockedText": "Its site doesn't allow being embedded in another page.",
+    "frameBlockedOpen": "Open {{label}} in a new tab",
+    "serverDown": "The server isn't answering. Reload to try again."
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -561,7 +566,8 @@
       "addressRequired": "Enter the service's address.",
       "addressFormat": "Enter an address like http://sonarr.lan:8989.",
       "addressParts": "Leave out user names, passwords, ? and # in the address.",
-      "secretRequired": "Choose the secret to use with this service."
+      "secretRequired": "Choose the secret to use with this service.",
+      "signedOutVisitors": "(signed-out visitors)"
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",
@@ -814,5 +820,52 @@
       "services": "Services",
       "version": "Version"
     }
+  },
+  "about": {
+    "title": "About Calomir",
+    "close": "Close",
+    "tagline": "Calomir {{version}}: a self-hosted dashboard for your apps and services.",
+    "freeSoftware": "Calomir is free software under the <licence>GNU Affero General Public License 3.0</licence> or later. Its source code is at <repo>github.com/Shalar/Calomir</repo>.",
+    "iconCredits": "Icon credits",
+    "icons": "Icons",
+    "iconsIntro": "Menu icons come from these projects. <strong>Icons by <site>selfh.st/icons</site></strong>, used under CC BY 4.0.",
+    "iconSets": "Icon sets",
+    "openSourceCredits": "Open-source credits",
+    "openSource": "Open-source software",
+    "openSourceIntro": "Calomir is built on these projects, among others. Thank you to everyone who works on them.",
+    "libraries": "Libraries",
+    "ownLibraries": "Calomir's own libraries: @diademwom/db, @diademwom/icon-resolver, @diademwom/react-icon-resolver and @diademwom/theme-engine. The icon string format follows Dashy's.",
+    "project": "Project",
+    "usedFor": "Used for",
+    "licence": "Licence",
+    "uses": {
+      "selfhst": "Icons for self-hosted apps (sh-)",
+      "dashboardIcons": "Icons for self-hosted apps (hl-)",
+      "mdi": "General icons (mdi-)",
+      "simpleIcons": "Brand logos (si-)",
+      "fontAwesome": "Interface icons and fa- icons",
+      "react": "Interface",
+      "router": "Page navigation",
+      "dndKit": "Drag and drop in the menu editor",
+      "zxcvbn": "Password strength",
+      "uqr": "QR codes for two-factor setup",
+      "nest": "Server framework",
+      "express": "HTTP server",
+      "mikroOrm": "Database access",
+      "openid": "Single sign-on (OpenID Connect)",
+      "otplib": "Two-factor codes",
+      "argon2": "Password hashing",
+      "zod": "Input validation",
+      "rxjs": "Live updates",
+      "fractional": "Menu ordering"
+    }
+  },
+  "required": {
+    "title": "Before you continue",
+    "password": "Your password doesn't meet the password policy any more. Choose a new one.",
+    "passwordGroups": "Your password doesn't meet the password policy of {{groups}} any more. Choose a new one.",
+    "mfa": "Your account requires two-factor sign-in. Set up an authenticator app.",
+    "mfaGroups": "Your groups ({{groups}}) require two-factor sign-in. Set up an authenticator app.",
+    "continue": "I've set it up: continue"
   }
 }

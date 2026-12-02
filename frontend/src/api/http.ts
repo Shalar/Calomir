@@ -104,6 +104,10 @@ export function errorText(caught: unknown): string {
       const list = caught.fields.map((issue) => i18n.t("errors.fieldIssue", { field: fieldName(issue.path), message: messageFor(issue, fieldIssueText) }));
       return [i18n.t("errors.invalidInput"), ...list].join(" ");
     }
+    // The server's generic answers carry no detail worth showing in English.
+    if (caught.code === "internal" || caught.code === "http_error") {
+      return i18n.t("errors.generic");
+    }
     return [caught.message, ...caught.issues].join(" ");
   }
   return i18n.t("errors.generic");

@@ -23,7 +23,12 @@
     "openInNewTab": "In neuem Tab öffnen",
     "openItemInNewTab": "{{label}} in neuem Tab öffnen",
     "notFoundTitle": "Nicht gefunden",
-    "notFoundText": "Unter dieser Adresse gibt es nichts."
+    "notFoundText": "Unter dieser Adresse gibt es nichts.",
+    "frameBlockedLabel": "{{label}} kann hier nicht angezeigt werden",
+    "frameBlockedTitle": "{{label}} kann nicht im Dashboard angezeigt werden",
+    "frameBlockedText": "Die Website erlaubt nicht, in eine andere Seite eingebettet zu werden.",
+    "frameBlockedOpen": "{{label}} in einem neuen Tab öffnen",
+    "serverDown": "Der Server antwortet nicht. Lade die Seite neu, um es noch einmal zu versuchen."
   },
   "home": {
     "welcome": "Willkommen, {{name}}",
@@ -561,7 +566,8 @@
       "addressRequired": "Gib die Adresse des Dienstes ein.",
       "addressFormat": "Gib eine Adresse wie http://sonarr.lan:8989 ein.",
       "addressParts": "Lass Benutzernamen, Passwörter, ? und # in der Adresse weg.",
-      "secretRequired": "Wähle das Geheimnis für diesen Dienst."
+      "secretRequired": "Wähle das Geheimnis für diesen Dienst.",
+      "signedOutVisitors": "(abgemeldete Besucher)"
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -814,5 +820,52 @@
       "services": "Dienste",
       "version": "Version"
     }
+  },
+  "about": {
+    "title": "Über Calomir",
+    "close": "Schließen",
+    "tagline": "Calomir {{version}}: ein selbst gehostetes Dashboard für deine Apps und Dienste.",
+    "freeSoftware": "Calomir ist freie Software unter der <licence>GNU Affero General Public License 3.0</licence> oder später. Der Quellcode liegt unter <repo>github.com/Shalar/Calomir</repo>.",
+    "iconCredits": "Symbol-Nachweise",
+    "icons": "Symbole",
+    "iconsIntro": "Menüsymbole stammen aus diesen Projekten. <strong>Symbole von <site>selfh.st/icons</site></strong>, verwendet unter CC BY 4.0.",
+    "iconSets": "Symbolsätze",
+    "openSourceCredits": "Open-Source-Nachweise",
+    "openSource": "Open-Source-Software",
+    "openSourceIntro": "Calomir baut unter anderem auf diesen Projekten auf. Danke an alle, die daran arbeiten.",
+    "libraries": "Bibliotheken",
+    "ownLibraries": "Calomirs eigene Bibliotheken: @diademwom/db, @diademwom/icon-resolver, @diademwom/react-icon-resolver und @diademwom/theme-engine. Das Format der Symbolangaben folgt dem von Dashy.",
+    "project": "Projekt",
+    "usedFor": "Verwendet für",
+    "licence": "Lizenz",
+    "uses": {
+      "selfhst": "Symbole für selbst gehostete Apps (sh-)",
+      "dashboardIcons": "Symbole für selbst gehostete Apps (hl-)",
+      "mdi": "Allgemeine Symbole (mdi-)",
+      "simpleIcons": "Markenlogos (si-)",
+      "fontAwesome": "Oberflächensymbole und fa--Symbole",
+      "react": "Oberfläche",
+      "router": "Seitennavigation",
+      "dndKit": "Ziehen und Ablegen im Menü-Editor",
+      "zxcvbn": "Passwortstärke",
+      "uqr": "QR-Codes für die Zwei-Faktor-Einrichtung",
+      "nest": "Server-Framework",
+      "express": "HTTP-Server",
+      "mikroOrm": "Datenbankzugriff",
+      "openid": "Single Sign-on (OpenID Connect)",
+      "otplib": "Zwei-Faktor-Codes",
+      "argon2": "Passwort-Hashing",
+      "zod": "Eingabeprüfung",
+      "rxjs": "Live-Aktualisierungen",
+      "fractional": "Menüreihenfolge"
+    }
+  },
+  "required": {
+    "title": "Bevor es weitergeht",
+    "password": "Dein Passwort erfüllt die Passwortrichtlinie nicht mehr. Wähle ein neues.",
+    "passwordGroups": "Dein Passwort erfüllt die Passwortrichtlinie von {{groups}} nicht mehr. Wähle ein neues.",
+    "mfa": "Dein Konto erfordert die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
+    "mfaGroups": "Deine Gruppen ({{groups}}) erfordern die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
+    "continue": "Eingerichtet: weiter"
   }
 }

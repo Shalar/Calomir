@@ -1,6 +1,21 @@
 # Translations
 
-> **Status:** preliminary. The navigation, header, sign-in page, the Account screen (Profile, Security, Appearance) and Settings are translated into **English** and **German** (Deutsch). The setup wizard, messages that come from the server, and the password strength checker's own hints are English for now.
+> **Status:** Calomir is translated into **English** and **German** (Deutsch).
+
+## What is translated
+
+- **The dashboard:** the navigation, header, Home, opened apps (including the message for sites that can't be framed), the About dialog, and the "server isn't answering" page.
+- **Signing in:** the sign-in page, the "Before you continue" screen (a required password change or two-factor setup), and two-factor sign-in.
+- **Account and Settings:** every tab and dialog.
+- **Form errors** in Settings and Account dialogs: the server sends a code for each field (see [Form errors](#form-errors)), and the interface shows it in the user's language.
+- **The calendar widget:** its text, dates and times, and the first day of the week. Widgets get the viewer's language when they start (`locale` in the widget SDK's init message) and reload when it changes.
+
+## What is still English
+
+- **The setup wizard**, which runs before anyone has chosen a language.
+- **Other messages from the server**, for example "That username is taken." or a password policy's rules. They appear at the top of a form when the server can't tie them to a field.
+- **The password strength checker's own hints** (from zxcvbn-ts).
+- **Names that are the same in every language:** product names, icon set names, licences and example addresses.
 
 ## Choosing a language
 
@@ -26,6 +41,32 @@ The server renders the page with the right `<html lang>`, so browsers, screen re
 
 Permission titles and descriptions shown in Settings live under `permissions.*` (dots in a permission's name become `_`). `test/unit/permission-translations.test.ts` checks that every language has them and that the English ones match `src/permissions/permission-catalog.ts` word for word, so change both together.
 
-## Translating more screens
+## Form errors
 
-Move a screen's text into `en.json` under a new area, replace the strings with `t("area.key")` (`useTranslation()` from `react-i18next`), and add the same keys to every other catalog. The test above tells you what's missing.
+When the server refuses a form, its error lists each field it concerns, as `{ path, code, limit? }`:
+
+| Code | Meaning |
+|---|---|
+| `required` | missing or empty |
+| `too_short`, `too_long` | text or list length (`limit` is the bound) |
+| `too_small`, `too_big` | a number (`limit` is the bound) |
+| `invalid_url`, `invalid_email`, `invalid_format` | text of the wrong shape |
+| `invalid_choice` | not one of the allowed values |
+| `unknown_field` | not expected here |
+| `duplicate` | already used (a name or key) |
+| `invalid` | anything else |
+
+The default wording of each code is under `errors.field.*`, and forms can use their own wording ("Enter a name for this service."). Messages that aren't shown next to a field name it from `errors.fieldNames.*`.
+
+## Keeping it translated
+
+`test/unit/no-literal-text.test.ts` checks every `.tsx` file in `frontend/src` and `widgets/`. It fails on literal text in JSX and on literal `aria-label`, `title`, `placeholder` or `alt` values. Some text is allowed:
+
+- text inside `<code>`;
+- example addresses (`https://…`);
+- a short list of names that are the same in every language;
+- `frontend/src/setup/`, which stays English.
+
+To translate a screen, move its text into `en.json` under a new area. Replace the strings with `t("area.key")` (`useTranslation()` from `react-i18next`), or `<Trans>` for text with links, and add the same keys to every other catalog. `i18n-catalogs.test.ts` tells you what's missing.
+
+Keep this page in step: when a screen moves from "still English" to translated, update the lists above.

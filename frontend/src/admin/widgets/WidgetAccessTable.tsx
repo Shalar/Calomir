@@ -55,7 +55,7 @@ export function WidgetAccessTable(props: Props): JSX.Element {
             const guest = group.key === "guest";
             return (
               <tr key={group.id}>
-                <th scope="row">{group.name}{guest ? <span className="muted"> (signed-out visitors)</span> : null}</th>
+                <th scope="row">{group.name}{guest ? <span className="muted"> {t("settings.widgetEditor.signedOutVisitors")}</span> : null}</th>
                 <td><input type="checkbox" aria-label={t("settings.widgetEditor.groupSees", { name: group.name })} checked={sees(group.id)} onChange={(event) => { setSees(group.id, event.target.checked); }} /></td>
                 {props.writes ? (
                   <td>
