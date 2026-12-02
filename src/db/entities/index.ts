@@ -6,6 +6,7 @@
  * Notes: Every table is prefixed calomir_; anything else in the database is not ours.
  */
 import { AuditEvent } from "./audit-event.entity.js";
+import { CustomIcon } from "./custom-icon.entity.js";
 import { EmailToken } from "./email-token.entity.js";
 import { GroupEdge } from "./group-edge.entity.js";
 import { GroupMember } from "./group-member.entity.js";
@@ -38,7 +39,7 @@ import { UserMfa } from "./user-mfa.entity.js";
 import { User } from "./user.entity.js";
 
 export {
-  AuditEvent, EmailToken, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, Job, LoginChallenge,
+  AuditEvent, CustomIcon, EmailToken, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, Job, LoginChallenge,
   LinkedAccount, MenuItem, MenuItemGroup, MenuItemUser, OidcLoginState, OidcProvider, Preference, ScopeRule, ScopeRuleUser, Secret, Session,
   SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage, WidgetUser,
 };
@@ -48,5 +49,5 @@ export const entities = [
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
   MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
   Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount, Job,
-  MenuItemUser, WidgetUser, ScopeRuleUser, EmailToken,
+  MenuItemUser, WidgetUser, ScopeRuleUser, EmailToken, CustomIcon,
 ];

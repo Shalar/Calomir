@@ -204,3 +204,27 @@ test("email is set up in Settings, and then sign-in offers a password reset that
   await visitor.getByRole("button", { name: "Send the link" }).click();
   await expect(visitor.getByText("If an account matches, a link is on its way.")).toBeVisible();
 });
+
+test("an admin uploads an icon, picks it for a menu item, and the menu shows it", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  const groups = (await (await page.request.get(`${server.baseUrl}/api/admin/groups`)).json()) as { id: string; key: string }[];
+  const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
+  expect((await page.request.post(`${server.baseUrl}/api/admin/menu/entries`, { data: { kind: "item", label: "Homegrown", url: "https://homegrown.example", allowGroups: [administrators] } })).status()).toBe(201);
+
+  await page.goto(`${server.baseUrl}/settings/appearance/icons`);
+  await page.getByLabel("File").setInputFiles({ name: "Homegrown App.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#c33"/></svg>') });
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("homegrown-app");
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByText("Uploaded homegrown-app.")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "homegrown-app" }).getByText("custom:homegrown-app")).toBeVisible();
+
+  await page.goto(`${server.baseUrl}/settings/menu/editor`);
+  await page.getByRole("button", { name: "Edit Homegrown" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("group", { name: "Your icons" }).getByRole("button", { name: "homegrown-app" }).click();
+  await expect(dialog.getByLabel("Icon", { exact: true })).toHaveValue("custom:homegrown-app");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const glyph = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Homegrown" }).locator("img");
+  await expect(glyph).toHaveAttribute("src", /\/api\/icons\/custom\/homegrown-app/);
+  await expect.poll(async () => glyph.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});

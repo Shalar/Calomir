@@ -53,6 +53,8 @@ import { PermissionResolver } from "../permissions/permission-resolver.js";
 import { ChangeFeed } from "../events/change-feed.js";
 import { EventHub, LIVE_TOPICS, type LiveTopic } from "../events/event-hub.js";
 import type { IconFetcher } from "@diademwom/icon-resolver/server";
+import { CustomIconsController } from "../icons/custom-icons.controller.js";
+import { CustomIconsService } from "../icons/custom-icons.service.js";
 import { ICON_FETCHER, IconCache } from "../icons/icon-cache.js";
 import { IconRefreshJob } from "../jobs/icon-refresh.job.js";
 import { JOBS, type JobDefinition } from "../jobs/job-definition.js";
@@ -138,7 +140,7 @@ export class NormalModeModule {
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
-        JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController,
+        JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -160,7 +162,7 @@ export class NormalModeModule {
         { provide: EMAIL_TRANSPORT, useValue: options.mailTransport ?? new SmtpMailTransport() },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService,
+        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,

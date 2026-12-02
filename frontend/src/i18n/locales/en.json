@@ -194,7 +194,8 @@
       "audit": "Audit log",
       "jobs": "Jobs",
       "updates": "Updates",
-      "email": "Email"
+      "email": "Email",
+      "icons": "Icons"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -692,7 +693,8 @@
       "personDisabled": "disabled",
       "typeForPeople": "Type a name to find people.",
       "noPeopleMatch": "No one matches.",
-      "deletedPerson": "(deleted person)"
+      "deletedPerson": "(deleted person)",
+      "yourIcons": "Your icons"
     },
     "signInOrder": {
       "title": "Sign-in order",
@@ -785,6 +787,38 @@
       "test": "Send a test email",
       "testing": "Sending…",
       "testSent": "Sent to your own address."
+    },
+    "icons": {
+      "intro": "Your own icons, for apps that have none in the icon sets. Use one anywhere an icon is asked for as custom:<name>, for example in a menu item.",
+      "upload": "Upload an icon",
+      "file": "File",
+      "fileHelp": "SVG, PNG, WebP, JPEG, GIF or ICO, up to 1 MB and 1024×1024 pixels.",
+      "name": "Name",
+      "nameHelp": "Lowercase letters, digits and -.",
+      "nameRequired": "Enter a name for the icon.",
+      "nameFormat": "Use lowercase letters, digits and - only.",
+      "nameTaken": "There's already an icon with this name.",
+      "uploadButton": "Upload",
+      "uploaded": "Uploaded {{name}}.",
+      "replaced": "Replaced {{name}}.",
+      "none": "No icons uploaded yet.",
+      "copy": "Copy",
+      "copyFor": "Copy custom:{{name}}",
+      "copied": "Copied.",
+      "unused": "Not used yet",
+      "usedBy": "Used by: {{names}}",
+      "logo": "the logo",
+      "replace": "Replace",
+      "replaceFor": "Replace {{name}}",
+      "rename": "Rename",
+      "renameTitle": "Rename {{name}}",
+      "updateEntries": "Update the entries that use it",
+      "renamed_one": "Renamed to {{name}}; {{count}} entry updated.",
+      "renamed_other": "Renamed to {{name}}; {{count}} entries updated.",
+      "deleteFor": "Delete {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteText": "Nothing uses this icon.",
+      "deleteUsed": "These entries use it and will show their first letter instead: {{names}}."
     }
   },
   "password": {
@@ -896,6 +930,10 @@
     "audit_read": {
       "title": "Read the audit log",
       "description": "See who changed what and when, including sign-in failures."
+    },
+    "icons_manage": {
+      "title": "Manage icons",
+      "description": "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu."
     }
   },
   "errors": {

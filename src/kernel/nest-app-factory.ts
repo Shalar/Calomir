@@ -6,6 +6,7 @@
  * Dependencies: @nestjs/core, @nestjs/platform-express, express
  * Notes: The outer server (AppHost) owns the port; inner apps only handle requests passed to them.
  */
+import { ICON_UPLOAD_PATH } from "../icons/custom-icons.controller.js";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter, type NestExpressApplication } from "@nestjs/platform-express";
 import type { DynamicModule, LoggerService, LogLevel } from "@nestjs/common";
@@ -38,6 +39,8 @@ export class NestAppFactory {
     // Widget package uploads (a zip as base64 in JSON) need more than the usual limit; this parser runs first for
     // that path only, and the general one below then skips the already-parsed body.
     instance.use(PACKAGE_UPLOAD_PATH, express.json({ limit: "4mb" }));
+    // Icon uploads too (an image up to 1 MB, as base64).
+    instance.use(ICON_UPLOAD_PATH, express.json({ limit: "2mb" }));
     const app = await NestFactory.create<NestExpressApplication>(module, new ExpressAdapter(instance), {
       logger: this.logger,
       bodyParser: false,

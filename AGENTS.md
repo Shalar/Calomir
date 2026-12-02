@@ -44,7 +44,7 @@ Calomir is a self-hosted dashboard, licensed under the AGPL-3.0-or-later (see `L
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
 | `src/i18n/` | Supported interface languages and Accept-Language matching (dependency-free, shared with the frontend). Catalogs are in `frontend/src/i18n/locales`; `en.json` is the reference and `test/unit/i18n-catalogs.test.ts` keeps the others in step |
-| `src/icons/` | Icon resolver configuration shared with the frontend, grab-and-cache of remote icons, the public icon route |
+| `src/icons/` | Icon resolver configuration shared with the frontend, grab-and-cache of remote icons, the public icon route, and the instance's own uploaded icons (`custom:<name>`: file checks, storage, admin routes) |
 | `src/system/` | Key/value system state, version counters, built-in groups |
 | `src/http/` | Express middleware (security headers, cross-site protection), error filter, client info, themed index.html renderer |
 | `src/themes/` | Theme token contract, catalog on `@diademwom/theme-engine` (install, CSS incl. system mode), the built-in `calomir` theme (V2's dark and light palettes as its two modes), instance branding and per-user appearance (service and routes). Example themes are in `examples/themes/`; the Calomir logo variants in `frontend/public/brand/` |

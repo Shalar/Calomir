@@ -20,6 +20,7 @@ export const Permissions = {
   appearanceManage: "appearance.manage",
   widgetsManage: "widgets.manage",
   secretsManage: "secrets.manage",
+  iconsManage: "icons.manage",
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
@@ -84,6 +85,11 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
     name: Permissions.secretsManage,
     title: "Manage secrets",
     description: "Add, replace and delete the secrets (API keys) widgets use, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back.",
+  },
+  {
+    name: Permissions.iconsManage,
+    title: "Manage icons",
+    description: "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu.",
   },
   {
     name: Permissions.auditRead,

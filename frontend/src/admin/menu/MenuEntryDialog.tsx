@@ -72,6 +72,8 @@ interface DialogProps {
   readonly initial: EntryDraft;
   readonly groups: readonly GroupName[];
   readonly people: readonly PersonName[];
+  /** The instance's own icons, for the icon picker. */
+  readonly customIcons: readonly string[];
   readonly folders: readonly AdminMenuEntry[];
   /** The last save's refusal, from MenuEditor (a new object each time). */
   readonly errors: FormErrors;
@@ -104,7 +106,7 @@ export function MenuEntryDialog(props: DialogProps): JSX.Element {
       <Field id="entry-label" label={t("settings.menu.name")} required error={errors.fields["label"]}>
         {(control) => <input {...control} type="text" value={draft.label} maxLength={128} onChange={(event) => { update({ label: event.target.value }); }} />}
       </Field>
-      <IconField value={draft.icon} url={draft.url} onChange={(icon) => { update({ icon }); }} />
+      <IconField value={draft.icon} url={draft.url} customIcons={props.customIcons} onChange={(icon) => { update({ icon }); }} />
       {isItem ? (
         <>
           <Field id="entry-url" label={t("settings.menu.url")} required error={errors.fields["url"]}>

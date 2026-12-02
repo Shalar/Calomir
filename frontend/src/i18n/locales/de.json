@@ -194,7 +194,8 @@
       "audit": "Prüfprotokoll",
       "jobs": "Aufgaben",
       "updates": "Aktualisierungen",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "icons": "Symbole"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -692,7 +693,8 @@
       "personDisabled": "deaktiviert",
       "typeForPeople": "Gib einen Namen ein, um Personen zu finden.",
       "noPeopleMatch": "Niemand passt.",
-      "deletedPerson": "(gelöschte Person)"
+      "deletedPerson": "(gelöschte Person)",
+      "yourIcons": "Eigene Symbole"
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
@@ -785,6 +787,38 @@
       "test": "Test-E-Mail senden",
       "testing": "Wird gesendet …",
       "testSent": "An deine eigene Adresse gesendet."
+    },
+    "icons": {
+      "intro": "Eigene Symbole für Apps, die in den Symbolsätzen keines haben. Verwende eines überall, wo ein Symbol gefragt ist, als custom:<Name>, zum Beispiel in einem Menüeintrag.",
+      "upload": "Symbol hochladen",
+      "file": "Datei",
+      "fileHelp": "SVG, PNG, WebP, JPEG, GIF oder ICO, bis 1 MB und 1024×1024 Pixel.",
+      "name": "Name",
+      "nameHelp": "Kleinbuchstaben, Ziffern und -.",
+      "nameRequired": "Gib einen Namen für das Symbol ein.",
+      "nameFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "nameTaken": "Es gibt schon ein Symbol mit diesem Namen.",
+      "uploadButton": "Hochladen",
+      "uploaded": "{{name}} hochgeladen.",
+      "replaced": "{{name}} ersetzt.",
+      "none": "Noch keine Symbole hochgeladen.",
+      "copy": "Kopieren",
+      "copyFor": "custom:{{name}} kopieren",
+      "copied": "Kopiert.",
+      "unused": "Noch nicht verwendet",
+      "usedBy": "Verwendet von: {{names}}",
+      "logo": "dem Logo",
+      "replace": "Ersetzen",
+      "replaceFor": "{{name}} ersetzen",
+      "rename": "Umbenennen",
+      "renameTitle": "{{name}} umbenennen",
+      "updateEntries": "Einträge aktualisieren, die es verwenden",
+      "renamed_one": "In {{name}} umbenannt; {{count}} Eintrag aktualisiert.",
+      "renamed_other": "In {{name}} umbenannt; {{count}} Einträge aktualisiert.",
+      "deleteFor": "{{name}} löschen",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteText": "Nichts verwendet dieses Symbol.",
+      "deleteUsed": "Diese Einträge verwenden es und zeigen stattdessen ihren Anfangsbuchstaben: {{names}}."
     }
   },
   "password": {
@@ -896,6 +930,10 @@
     "audit_read": {
       "title": "Prüfprotokoll lesen",
       "description": "Sehen, wer wann was geändert hat, einschließlich fehlgeschlagener Anmeldungen."
+    },
+    "icons_manage": {
+      "title": "Symbole verwalten",
+      "description": "Die eigenen Symbole der Instanz (custom:<Name>) hochladen, ersetzen, umbenennen und löschen, die Menüeinträge verwenden können. Um ein vorhandenes Symbol in einem Menüeintrag zu verwenden, genügt „Menü verwalten“."
     }
   },
   "errors": {

@@ -46,6 +46,7 @@ export function MenuEditor(): JSX.Element {
   const [tree, setTree] = useState<AdminMenu | undefined>(undefined);
   const [groups, setGroups] = useState<GroupName[]>([]);
   const [people, setPeople] = useState<PersonName[]>([]);
+  const [customIcons, setCustomIcons] = useState<string[]>([]);
   const [layout, setLayout] = useState<Layout>({ containers: { [TOP]: [] } });
   const [message, setMessage] = useState<{ readonly text: string; readonly error: boolean } | undefined>(undefined);
   const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly errors: FormErrors } | undefined>(undefined);
@@ -65,6 +66,7 @@ export function MenuEditor(): JSX.Element {
     void reload();
     getJson<GroupName[]>("/api/admin/menu/groups").then(setGroups, () => { setGroups([]); });
     getJson<PersonName[]>("/api/admin/menu/people").then(setPeople, () => { setPeople([]); });
+    getJson<string[]>("/api/admin/menu/custom-icons").then(setCustomIcons, () => { setCustomIcons([]); });
   }, [reload]);
 
   const byId = useMemo(() => {
@@ -252,7 +254,7 @@ export function MenuEditor(): JSX.Element {
         </DragOverlay>
       </DndContext>
       {editing === undefined ? null : (
-        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} people={people} folders={folders} errors={editing.errors}
+        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} people={people} customIcons={customIcons} folders={folders} errors={editing.errors}
           onSave={(draft) => { void save(draft); }} onCancel={() => { setEditing(undefined); }}
           onCheckFraming={editing.draft.id === undefined ? undefined : async (): Promise<FrameStatus | undefined> => checkFraming(editing.draft.id ?? "")} />
       )}

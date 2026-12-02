@@ -7,15 +7,9 @@
  *        no absolute paths, allowed types only). Served from /api/widget-ui with a strict CSP; never as same-origin
  *        content (the iframe is sandboxed without allow-same-origin).
  */
-import { BlobType, defineEntity, p, type EntityProperty, type Platform } from "@mikro-orm/core";
+import { defineEntity, p } from "@mikro-orm/core";
+import { LargeBlobType } from "./large-blob.type.js";
 import { WidgetPackage } from "./widget-package.entity.js";
-
-/** A blob that can hold a whole UI file: MariaDB/MySQL's plain "blob" stops at 64 KB, so use longblob there. */
-class LargeBlobType extends BlobType {
-  public override getColumnType(prop: EntityProperty, platform: Platform): string {
-    return /mysql|mariadb/i.test(platform.constructor.name) ? "longblob" : super.getColumnType(prop, platform);
-  }
-}
 
 export const WidgetFileSchema = defineEntity({
   name: "WidgetFile",
