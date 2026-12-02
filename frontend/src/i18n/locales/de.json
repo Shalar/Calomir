@@ -113,7 +113,10 @@
     "showSecret": "Scannen klappt nicht? Geheimnis anzeigen",
     "secret": "In die App einzugebendes Geheimnis:",
     "setupLink": "Einrichtungslink (otpauth-URI)",
-    "confirm": "Bestätigen"
+    "confirm": "Bestätigen",
+    "managedTitle": "Anmeldung und Sicherheit",
+    "managedBy": "Deine Anmeldung wird von {{providers}} verwaltet. Ändere dort dein Passwort und die Zwei-Faktor-Anmeldung.",
+    "managedByProvider": "Deine Anmeldung wird von deinem Single-Sign-on-Anbieter verwaltet. Ändere dort dein Passwort und die Zwei-Faktor-Anmeldung."
   },
   "appearance": {
     "title": "Darstellung",

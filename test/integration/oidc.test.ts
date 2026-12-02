@@ -98,7 +98,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     const { client, location } = await signIn(alice);
     expect(location).toBe("/after");
     const me = (await client.get("/api/me")).body as { principal: Record<string, unknown>; permissions: string[] };
-    expect(me.principal).toMatchObject({ kind: "user", username: "alice", sessionMethod: "oidc" });
+    expect(me.principal).toMatchObject({ kind: "user", username: "alice", sessionMethod: "oidc", source: "oidc", providers: ["Fake IdP"] });
     expect(me.permissions).toEqual(["audit.read"]);
     const stored = await withAppDatabase(database.url, async (handle) => handle.fork().findOne(User, { username: "alice" }));
     expect(stored).toMatchObject({ source: "oidc", email: "alice@example.test" });

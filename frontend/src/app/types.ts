@@ -10,7 +10,13 @@ export type Notice = "singleUserAutoLogin" | "recoverySession";
 export interface Me {
   readonly principal:
     | { readonly kind: "guest" }
-    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
+    | {
+      readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string;
+      /** "oidc": a provider manages this account's sign-in, password and two-factor sign-in. */
+      readonly source: "local" | "oidc";
+      /** Display names of the providers the account is linked to. */
+      readonly providers: readonly string[];
+    };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
   /** What the user must do before anything else; the server refuses other requests until then. */

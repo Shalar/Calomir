@@ -80,7 +80,7 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       const next = await generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
       const accepted = await client.post("/api/auth/login/mfa").send({ challenge, code: next });
       expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-      expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "user", username: "second", sessionMethod: "local" } });
+      expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "user", username: "second", sessionMethod: "local", source: "local", providers: [] } });
 
       const again = instance.agent();
       const second = (await again.post("/api/auth/login").send(SECOND)).body as { challenge: string };

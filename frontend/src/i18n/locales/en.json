@@ -113,7 +113,10 @@
     "showSecret": "Can't scan it? Show the secret",
     "secret": "Secret to type into the app:",
     "setupLink": "Setup link (otpauth URI)",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "managedTitle": "Sign-in and security",
+    "managedBy": "Your sign-in is managed by {{providers}}. Change your password and two-factor sign-in there.",
+    "managedByProvider": "Your sign-in is managed by your single sign-on provider. Change your password and two-factor sign-in there."
   },
   "appearance": {
     "title": "Appearance",

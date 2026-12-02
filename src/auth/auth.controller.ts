@@ -12,6 +12,9 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { DatabaseHandle } from "../db/database-handle.js";
+import { OidcProvider } from "../db/entities/oidc-provider.entity.js";
+import { UserIdentity } from "../db/entities/user-identity.entity.js";
+import { User, type UserSource } from "../db/entities/user.entity.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
@@ -41,7 +44,13 @@ export type Notice = "singleUserAutoLogin" | "recoverySession";
 export interface MeResponse {
   readonly principal:
     | { readonly kind: "guest" }
-    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
+    | {
+      readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string;
+      /** Where the account lives: "local", or "oidc" when a provider manages its sign-in, password and two-factor sign-in. */
+      readonly source: UserSource;
+      /** The display names of the providers this account is linked to (empty for local accounts). */
+      readonly providers: readonly string[];
+    };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
   /** What the user must do before anything else (change password, set up two-factor sign-in). */
@@ -196,13 +205,22 @@ export class AuthController {
     return {
       principal: principal.kind === "guest"
         ? { kind: "guest" }
-        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod },
+        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod, ...(await this.account(principal.userId)) },
       permissions: effective.list(),
       notices,
       requiredActions: await this.requiredActions.for(principal),
       language: principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language ?? null : null,
       defaultLanguage: (await this.preferences.defaults()).language,
     };
+  }
+
+  /** The account's source and the providers it is linked to, so the UI only offers what can work for it. */
+  private async account(userId: string): Promise<{ source: UserSource; providers: string[] }> {
+    const em = this.database.fork();
+    const user = await em.findOne(User, { id: userId }, { fields: ["source"] });
+    const providerIds = (await em.find(UserIdentity, { user: userId }, { fields: ["provider"] })).map((identity) => identity.provider);
+    const providers = providerIds.length === 0 ? [] : await em.find(OidcProvider, { id: { $in: providerIds } }, { fields: ["displayName"], orderBy: { displayName: "asc" } });
+    return { source: user?.source ?? "local", providers: providers.map((provider) => provider.displayName) };
   }
 
   private static ip(ipAddress: string | undefined): { ipAddress?: string } {
