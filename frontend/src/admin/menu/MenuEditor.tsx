@@ -49,6 +49,7 @@ export function MenuEditor(): JSX.Element {
   const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly error: string | undefined } | undefined>(undefined);
   const [hint, setHint] = useState<DropHint | undefined>(undefined);
   const [dragging, setDragging] = useState<string | undefined>(undefined);
+  const [toggling, setToggling] = useState<string | undefined>(undefined);
 
   const show = useCallback((next: AdminMenu): void => { setTree(next); setLayout(layoutOf(next.entries)); }, []);
   const reload = useCallback(async (): Promise<void> => {
@@ -205,6 +206,14 @@ export function MenuEditor(): JSX.Element {
     groupName: (id) => groups.find((group) => group.id === id)?.name ?? t("settings.menu.deletedGroup"),
     onEdit: (entry) => { setEditing({ draft: draftFor(entry, entry.kind, groups), error: undefined }); },
     onDelete: (entry) => { setDeleting(entry); setDeleteError(undefined); },
+    toggling,
+    onToggle: (entry, enabled) => {
+      setToggling(entry.id);
+      void putJson(`${BASE}/entries/${entry.id}`, { version: entry.version, enabled })
+        .then(() => { setMessage({ text: t(enabled ? "settings.menu.turnedOn" : "settings.menu.turnedOff", { name: entry.label }), error: false }); })
+        .catch((caught: unknown) => { setMessage({ text: staleTree(caught) === undefined ? errorText(caught) : t("settings.menu.staleToggle", { name: entry.label }), error: true }); })
+        .finally(() => { setToggling(undefined); void reload(); });
+    },
   };
 
   const topIds = layout.containers[TOP] ?? [];

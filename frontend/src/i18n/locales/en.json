@@ -481,7 +481,11 @@
       "over": "{{name}} is over {{other}}.",
       "notOver": "{{name}} is no longer over a widget.",
       "dropped": "Dropped {{name}}.",
-      "cancelled": "Moving {{name}} was cancelled."
+      "cancelled": "Moving {{name}} was cancelled.",
+      "showWidget": "Show {{name}}",
+      "turnedOn": "{{name}} is shown.",
+      "turnedOff": "{{name}} is hidden.",
+      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again."
     },
     "widgetEditor": {
       "addTitle": "Add a widget",
@@ -612,7 +616,11 @@
       },
       "filterPicker": "Filter {{label}}",
       "guestNote": "(signed-out visitors)",
-      "noMatch": "No matching groups."
+      "noMatch": "No matching groups.",
+      "showEntry": "Show {{name}}",
+      "turnedOn": "{{name}} is on.",
+      "turnedOff": "{{name}} is off.",
+      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again."
     },
     "signInOrder": {
       "title": "Sign-in order",

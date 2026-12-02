@@ -1,11 +1,11 @@
 /**
  * Purpose: Settings → Widgets → Configuration: the widgets on Home.
  * Responsibilities: List Home's widgets in order, reordered by dragging a handle (pointer or keyboard, like the menu
- *                   editor); open the editor dialog (setup, who sees it, what each group sees), reopening a new
+ *                   editor); show or hide a widget with its row's switch (saved at once); open the editor dialog (setup, who sees it, what each group sees), reopening a new
  *                   widget after its first save so its tags can be assigned; delete after a confirmation.
  * Public APIs: WidgetsAdminPage
  * Dependencies: react, react-i18next, @dnd-kit (core, sortable, utilities), ../../api/http, ../use-resource,
- *               ./WidgetEditor, ../../ui/ConfirmDialog
+ *               ./WidgetEditor, ../../ui/ConfirmDialog, ../../ui/Switch
  * Notes: Needs widgets.manage. Secret values are never loaded here, only names. While dragging, the order is local;
  *        the drop saves it (POST /move with the widget it now follows) and the server's order is reloaded.
  */
@@ -14,9 +14,10 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteJson, getJson, postJson } from "../../api/http.js";
+import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
 import type { GroupName } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
+import { Switch } from "../../ui/Switch.js";
 import { useResource } from "../use-resource.js";
 import type { AdminWidget, PackageView, SecretChoice } from "./widget-admin-types.js";
 import { WidgetEditor } from "./WidgetEditor.js";
@@ -34,6 +35,8 @@ interface RowProps {
   readonly groupNames: (ids: readonly string[]) => string;
   readonly onEdit: () => void;
   readonly onDelete: () => void;
+  readonly onToggle: (enabled: boolean) => void;
+  readonly toggling: boolean;
 }
 
 function WidgetRow(props: RowProps): JSX.Element {
@@ -51,6 +54,7 @@ function WidgetRow(props: RowProps): JSX.Element {
             {widget.writeGroups.length === 0 ? "" : ` · ${t("settings.widgets.canChange", { groups: props.groupNames(widget.writeGroups) })}`}</span>
         </span>
         <span className="row">
+          <Switch checked={widget.enabled} label={t("settings.widgets.showWidget", { name: widget.title })} disabled={props.toggling} onChange={props.onToggle} />
           <button type="button" className="secondary" aria-label={t("settings.widgets.editWidget", { name: widget.title })} onClick={props.onEdit}>{t("common.edit")}</button>
           <button type="button" className="secondary" aria-label={t("settings.widgets.deleteWidget", { name: widget.title })} onClick={props.onDelete}>{t("common.delete")}</button>
         </span>
@@ -74,6 +78,19 @@ export function WidgetsAdminPage(): JSX.Element {
   const [deleting, setDeleting] = useState<AdminWidget | undefined>(undefined);
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
   const [order, setOrder] = useState<readonly string[]>([]);
+  const [toggling, setToggling] = useState<string | undefined>(undefined);
+  const [toggleError, setToggleError] = useState<string | undefined>(undefined);
+  const toggle = (widget: AdminWidget, enabled: boolean): void => {
+    setToggling(widget.id);
+    setToggleError(undefined);
+    setNotice(undefined);
+    void putJson(`/api/admin/widgets/${widget.id}`, { version: widget.version, enabled })
+      .then(() => { setNotice(t(enabled ? "settings.widgets.turnedOn" : "settings.widgets.turnedOff", { name: widget.title })); })
+      .catch((caught: unknown) => {
+        setToggleError(caught instanceof ApiError && caught.code === "stale" ? t("settings.widgets.staleToggle", { name: widget.title }) : errorText(caught));
+      })
+      .finally(() => { setToggling(undefined); void data.reload(); });
+  };
   const widgets = data.data?.widgets ?? [];
   const loaded = data.data;
   useEffect(() => { setOrder(loaded?.widgets.map((widget) => widget.id) ?? []); }, [loaded]);
@@ -110,6 +127,7 @@ export function WidgetsAdminPage(): JSX.Element {
         <>
           <div className="row"><button type="button" onClick={() => { setEditing("new"); setReopened(false); setNotice(undefined); }}>{t("settings.widgets.add")}</button></div>
           {notice === undefined ? null : <p className="muted" role="status">{notice}</p>}
+          {toggleError === undefined ? null : <p className="error" role="alert">{toggleError}</p>}
           {ordered.length === 0 ? <p className="muted">{t("settings.widgets.none")}</p> : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}
               accessibility={{ announcements, screenReaderInstructions: { draggable: t("settings.widgets.dragHelp") } }}>
@@ -118,7 +136,8 @@ export function WidgetsAdminPage(): JSX.Element {
                   {ordered.map((widget) => (
                     <WidgetRow key={widget.id} widget={widget} typeTitle={title(widget.type)} groupNames={groupNames}
                       onEdit={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}
-                      onDelete={() => { setDeleting(widget); setDeleteError(undefined); }} />
+                      onDelete={() => { setDeleting(widget); setDeleteError(undefined); }}
+                      toggling={toggling === widget.id} onToggle={(enabled) => { toggle(widget, enabled); }} />
                   ))}
                 </ol>
               </SortableContext>

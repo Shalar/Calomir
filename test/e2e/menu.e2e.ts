@@ -3,7 +3,8 @@
  * Responsibilities: An admin drags entries in Settings → Menu and a second user's sidebar follows without a
  *                   reload; a permission change removes items live; Guest items only show signed out;
  *                   frames stay mounted until closed; a site that refuses framing gets a new-tab message;
- *                   a stale move in a second editor shows the current menu.
+ *                   a stale move in a second editor shows the current menu; an entry's switch in the editor
+ *                   turns it off and on for other users at once.
  * Dependencies: @playwright/test, node:http, ./server-process
  * Notes: A small local web server plays the apps: /wiki can be framed (and keeps a counter), /blocked sends
  *        X-Frame-Options: DENY, which the dashboard server detects when the item is saved.
@@ -141,6 +142,30 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   const order = async (page: Page): Promise<string[]> => treeOf(page).locator(":scope > li").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label") ?? ""));
   const expected = await order(first);
   await expect.poll(async () => order(second)).toEqual(expected);
+});
+
+test("an entry's switch in the menu editor turns it off and on for other users at once", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  const nav = viewer.getByRole("navigation", { name: "Navigation" });
+  await expect(nav.getByRole("link", { name: "Blocked" })).toBeVisible();
+
+  const editor = await signIn(browser, ADMIN);
+  await editor.goto(`${server.baseUrl}/settings/menu/editor`);
+  const toggle = editor.getByRole("switch", { name: "Show Blocked" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(editor.getByText("Blocked is off.")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(nav.getByRole("link", { name: "Blocked" })).toHaveCount(0);
+
+  // The edit dialog agrees with the switch.
+  await editor.getByRole("button", { name: "Edit Blocked" }).click();
+  await expect(editor.getByRole("dialog").getByLabel("Enabled")).not.toBeChecked();
+  await editor.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await toggle.press("Space");
+  await expect(editor.getByText("Blocked is on.")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Blocked" })).toBeVisible();
 });
 
 test("frames stay mounted until closed, and blocked sites get a new-tab message", async ({ browser }) => {

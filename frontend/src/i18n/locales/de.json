@@ -481,7 +481,11 @@
       "over": "{{name}} ist über {{other}}.",
       "notOver": "{{name}} ist über keinem Widget mehr.",
       "dropped": "{{name}} abgelegt.",
-      "cancelled": "Verschieben von {{name}} abgebrochen."
+      "cancelled": "Verschieben von {{name}} abgebrochen.",
+      "showWidget": "{{name}} anzeigen",
+      "turnedOn": "{{name}} wird angezeigt.",
+      "turnedOff": "{{name}} ist ausgeblendet.",
+      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal."
     },
     "widgetEditor": {
       "addTitle": "Widget hinzufügen",
@@ -612,7 +616,11 @@
       },
       "filterPicker": "{{label}} filtern",
       "guestNote": "(abgemeldete Besucher)",
-      "noMatch": "Keine passenden Gruppen."
+      "noMatch": "Keine passenden Gruppen.",
+      "showEntry": "{{name}} anzeigen",
+      "turnedOn": "{{name}} ist an.",
+      "turnedOff": "{{name}} ist aus.",
+      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal."
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
