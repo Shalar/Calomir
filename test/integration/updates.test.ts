@@ -50,13 +50,10 @@ describe(`update checker on ${testDialect}`, () => {
 
   const job = async (): Promise<JobView> => ((await admin.get("/api/admin/jobs")).body as JobView[]).find((candidate) => candidate.key === "updates.check") ?? ({} as JobView);
   const check = async (): Promise<UpdatesView> => {
-    const before = (await job()).lastFinishedAt;
+    // The run is claimed before the 202, so "not running" afterwards means it's done (times are only to the
+    // second on MariaDB, so they can't tell two runs apart).
     expect((await admin.post("/api/admin/updates/check").send({})).status).toBe(202);
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const current = await job();
-      if (!current.running && current.lastFinishedAt !== before) {
-        break;
-      }
+    for (let attempt = 0; attempt < 200 && (await job()).running; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 30));
     }
     return (await admin.get("/api/admin/updates")).body as UpdatesView;

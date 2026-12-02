@@ -56,10 +56,11 @@ describe(`background jobs on ${testDialect}`, () => {
     }
     return found;
   };
-  const finished = async (after: string | null): Promise<JobView> => {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
+  /** Waits until the job isn't running and `done` holds (times are only to the second on MariaDB, so not by time). */
+  const finished = async (done: (current: JobView) => boolean = () => true): Promise<JobView> => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
       const current = await job();
-      if (!current.running && current.lastFinishedAt !== null && current.lastFinishedAt !== after) {
+      if (!current.running && current.lastFinishedAt !== null && done(current)) {
         return current;
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -77,7 +78,7 @@ describe(`background jobs on ${testDialect}`, () => {
   it("refreshes icons on request even when they're fresh, and records the result", async () => {
     const before = fetched.length;
     expect((await admin.post("/api/admin/jobs/icons.refresh/run").send({})).status).toBe(202);
-    const done = await finished(null);
+    const done = await finished();
     expect(done).toMatchObject({ lastStatus: "ok", lastResult: { refreshed: 1, failed: 0 } });
     expect(fetched.length).toBeGreaterThan(before);
   });
@@ -85,13 +86,12 @@ describe(`background jobs on ${testDialect}`, () => {
   it("refuses a second run while one is going", async () => {
     let release = (): void => undefined;
     gate = new Promise((resolve) => { release = resolve; });
-    const previous = (await job()).lastFinishedAt;
     expect((await admin.post("/api/admin/jobs/icons.refresh/run").send({})).status).toBe(202);
     expect((await job()).running).toBe(true);
     expect((await admin.post("/api/admin/jobs/icons.refresh/run").send({})).status).toBe(409);
     release();
     gate = undefined;
-    await finished(previous);
+    await finished();
   });
 
   it("changes the schedule, turns a job off, and audits both", async () => {
@@ -112,13 +112,12 @@ describe(`background jobs on ${testDialect}`, () => {
 
   it("runs a due job on its own and records a failure without stopping", async () => {
     failing = true;
-    const previous = (await job()).lastFinishedAt;
     expect((await admin.put("/api/admin/jobs/icons.refresh").send({ enabled: true })).status).toBe(200);
     // Make it due now; the scheduler (checking every 100 ms here) picks it up.
     await withAppDatabase(database.url, async (handle) => {
       await handle.fork().nativeUpdate(Job, { key: "icons.refresh" }, { nextRunAt: new Date(Date.now() - 1000) });
     });
-    const done = await finished(previous);
+    const done = await finished((current) => current.lastResult?.["failed"] === 1);
     // A failed fetch keeps the cached copy: the run itself is fine and counts the failure.
     expect(done).toMatchObject({ lastStatus: "ok", lastResult: { refreshed: 0, failed: 1 } });
     expect(new Date(done.nextRunAt ?? 0).getTime()).toBeGreaterThan(Date.now() + 23 * 3_600_000);
