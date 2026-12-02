@@ -7,6 +7,7 @@
  * Notes: Setup completion is read from the database, so a restart after setup goes straight to normal
  *        mode and a lost config file can't reopen setup on a configured database.
  */
+import type { MailTransport } from "../email/email-transport.js";
 import { join } from "node:path";
 import { DatabaseConnector } from "@diademwom/db";
 import { Logger, type LoggerService, type LogLevel } from "@nestjs/common";
@@ -59,6 +60,8 @@ export interface BootOptions {
   readonly jobTickMs?: number;
   /** Replaces fetch for the update checker's request to GitHub (tests). */
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces the SMTP transport (tests). */
+  readonly mailTransport?: MailTransport;
 }
 
 export class Boot {
@@ -131,6 +134,7 @@ export class Boot {
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
       ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
       ...(this.options.releasesFetch === undefined ? {} : { releasesFetch: this.options.releasesFetch }),
+      ...(this.options.mailTransport === undefined ? {} : { mailTransport: this.options.mailTransport }),
     }));
     const appearance = app.get(AppearanceService);
     host.swap({

@@ -65,7 +65,8 @@
     "errorSso": "Single sign-on failed. Try again, or ask an administrator to check the provider settings.",
     "orProviders": "or with single sign-on",
     "signedOut": "You're signed out.",
-    "adminsOnly": "Single sign-on only is on: only administrators can sign in with a local password here. Everyone else signs in with the identity provider."
+    "adminsOnly": "Single sign-on only is on: only administrators can sign in with a local password here. Everyone else signs in with the identity provider.",
+    "forgot": "Forgot your password?"
   },
   "recover": {
     "busy": "Signing in with the recovery link…",
@@ -97,7 +98,19 @@
     "languageHint": "Automatic uses the first language in your device's list that Calomir has, and otherwise this Calomir's default language. Only you see this choice.",
     "saved": "Saved.",
     "automaticFromDevice": "Automatic: {{language}} (your device's language)",
-    "automaticFromDefault": "Automatic: {{language}} (this Calomir's default; your device's languages aren't available)"
+    "automaticFromDefault": "Automatic: {{language}} (this Calomir's default; your device's languages aren't available)",
+    "emailConfirmed": "confirmed",
+    "emailUnconfirmed": "not confirmed",
+    "sendConfirmation": "Send a confirmation link",
+    "verificationSent": "A confirmation link is on its way. It works for 24 hours.",
+    "changeEmail": "Change email address",
+    "changeEmailHelp": "We'll send a confirmation link to the new address; it's used once you open it. Your current address is told about the change.",
+    "newEmail": "New email address",
+    "newEmailRequired": "Enter the new email address.",
+    "newEmailFormat": "Enter an address like name@example.com.",
+    "newEmailTaken": "Another user already has this address.",
+    "currentPasswordRequired": "Enter your current password.",
+    "changeSent": "A confirmation link is on its way to {{email}}."
   },
   "security": {
     "password": "Password",
@@ -180,7 +193,8 @@
       "providers": "Single sign-on",
       "audit": "Audit log",
       "jobs": "Jobs",
-      "updates": "Updates"
+      "updates": "Updates",
+      "email": "Email"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -745,6 +759,27 @@
       "releasePage": "Release page",
       "pull": "To update, pull the new image and restart the container:",
       "notes": "Release notes"
+    },
+    "email": {
+      "intro": "Calomir sends email for password resets and to confirm addresses. Enter your mail server's details; the password is stored encrypted and never shown again.",
+      "enabled": "Send email",
+      "host": "Mail server (SMTP host)",
+      "port": "Port",
+      "security": "Security",
+      "starttls": "STARTTLS (usually port 587)",
+      "tls": "TLS from the start (usually port 465)",
+      "none": "None (only on a trusted network)",
+      "username": "User name",
+      "password": "Password",
+      "passwordKeep": "New password (leave empty to keep the stored one)",
+      "from": "Sender address",
+      "fromFormat": "Enter an address like calomir@example.com.",
+      "publicUrl": "Calomir's address",
+      "publicUrlHelp": "Links in emails start with this address, e.g. https://dash.example.com.",
+      "publicUrlFormat": "Enter an address like https://dash.example.com.",
+      "test": "Send a test email",
+      "testing": "Sending…",
+      "testSent": "Sent to your own address."
     }
   },
   "password": {
@@ -835,7 +870,7 @@
     },
     "settings_manage": {
       "title": "Manage system settings",
-      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs."
+      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email."
     },
     "menu_manage": {
       "title": "Manage the menu",
@@ -960,5 +995,24 @@
     "seeAsUser": "See as",
     "seeAsUserNamed": "See the dashboard as {{name}}",
     "widgetPlaceholder": "Shown here. Widgets don't run in a preview."
+  },
+  "emailLinks": {
+    "forgotTitle": "Forgot your password?",
+    "forgotHelp": "Enter your username or email address. If your account has a confirmed email address, we'll send it a link to choose a new password.",
+    "forgotSent": "If an account matches, a link is on its way. It works for one hour.",
+    "login": "Username or email",
+    "loginRequired": "Enter your username or email address.",
+    "sendLink": "Send the link",
+    "backToSignIn": "Back to sign-in",
+    "resetTitle": "Choose a new password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm the new password",
+    "mismatch": "The passwords don't match.",
+    "setPassword": "Set password",
+    "resetDone": "Your password is changed, and your other sessions are signed out.",
+    "signIn": "Sign in",
+    "confirmTitle": "Confirm your email address",
+    "confirmed": "Your email address is confirmed.",
+    "toHome": "Go to Home"
   }
 }

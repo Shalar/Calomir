@@ -13,6 +13,7 @@ import { hasPermission, type Me } from "../app/types.js";
 import { SectionedTabs } from "../ui/SectionedTabs.js";
 import { BrandingPage } from "./BrandingPage.js";
 import { AuditPage } from "./AuditPage.js";
+import { EmailPage } from "./EmailPage.js";
 import { GroupsPage } from "./groups/GroupsPage.js";
 import { JobsPage } from "./JobsPage.js";
 import { MenuEditor } from "./menu/MenuEditor.js";
@@ -26,7 +27,7 @@ import { WidgetPackagesPage } from "./widgets/WidgetPackagesPage.js";
 import { WidgetsAdminPage } from "./widgets/WidgetsAdminPage.js";
 
 type SectionKey = "people" | "menu" | "widgets" | "appearance" | "system";
-type PageKey = "users" | "groups" | "menu" | "widgets" | "packages" | "secrets" | "branding" | "themes" | "signIn" | "providers" | "jobs" | "updates" | "audit";
+type PageKey = "users" | "groups" | "menu" | "widgets" | "packages" | "secrets" | "branding" | "themes" | "signIn" | "providers" | "email" | "jobs" | "updates" | "audit";
 
 export interface AdminSection {
   readonly section: SectionKey;
@@ -56,6 +57,7 @@ const PAGES: readonly AdminSection[] = [
   { section: "appearance", key: "themes", path: "themes", permission: "appearance.manage", render: () => <ThemesPage /> },
   { section: "system", key: "signIn", path: "sign-in", permission: "settings.manage", render: () => <SignInPage /> },
   { section: "system", key: "providers", path: "single-sign-on", permission: "settings.manage", render: () => <ProvidersPage /> },
+  { section: "system", key: "email", path: "email", permission: "settings.manage", render: () => <EmailPage /> },
   { section: "system", key: "jobs", path: "jobs", permission: "settings.manage", render: () => <JobsPage /> },
   { section: "system", key: "updates", path: "updates", permission: "settings.manage", render: () => <UpdatesPage /> },
   { section: "system", key: "audit", path: "audit-log", permission: "audit.read", render: () => <AuditPage /> },

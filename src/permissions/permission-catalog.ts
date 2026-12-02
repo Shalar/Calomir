@@ -63,7 +63,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   {
     name: Permissions.settingsManage,
     title: "Manage system settings",
-    description: "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs.",
+    description: "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email.",
   },
   {
     name: Permissions.menuManage,

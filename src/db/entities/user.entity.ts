@@ -19,6 +19,8 @@ export const UserSchema = defineEntity({
     username: p.string().length(128).unique(),
     displayName: p.string().length(256),
     email: p.string().length(320).nullable(),
+    /** When the user proved they receive mail at `email` (a link sent to it); null until then, and after it changes. */
+    emailVerifiedAt: p.datetime().nullable(),
     passwordHash: p.text().nullable().lazy(),
     source: p.string().length(16).$type<UserSource>().default("local"),
     disabled: p.boolean().default(false),

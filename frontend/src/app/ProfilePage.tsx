@@ -4,18 +4,21 @@
  *                   and save the language choice (or "my browser's language"), switching at once.
  * Public APIs: ProfilePage
  * Dependencies: react, react-i18next, ../api/http, ../../../src/i18n/languages
- * Notes: Name and email are changed by administrators for now; a self-set email will need verification first.
+ * Notes: The display name is changed by administrators. The email address can be confirmed and changed here (EmailSection),
+ *        for local accounts.
  */
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, getJson, putJson } from "../api/http.js";
 import { languageName, resolveLanguage, SUPPORTED_LANGUAGES } from "../../../src/i18n/languages.js";
 import { announceLanguageChange, deviceLanguages } from "../i18n/i18n.js";
+import { EmailSection } from "./EmailSection.js";
 
 interface Profile {
   readonly username: string;
   readonly displayName: string;
   readonly email: string | null;
+  readonly emailVerified: boolean;
   readonly source: string;
   readonly sessionMethod: string;
   readonly language: string | null;
@@ -66,7 +69,7 @@ export function ProfilePage(props: { readonly defaultLanguage: string; readonly 
         <dl className="details">
           <dt>{t("account.username")}</dt><dd>{profile.username}</dd>
           <dt>{t("account.displayName")}</dt><dd>{profile.displayName}</dd>
-          <dt>{t("account.email")}</dt><dd>{profile.email ?? <span className="muted">{t("account.noEmail")}</span>}</dd>
+          <EmailSection email={profile.email} verified={profile.emailVerified} local={profile.source === "local"} />
           <dt>{t("account.source")}</dt><dd>{profile.source === "oidc" ? t("account.sourceOidc") : t("account.sourceLocal")}</dd>
           <dt>{t("account.session")}</dt><dd>{sessionKey === undefined ? profile.sessionMethod : t(sessionKey)}</dd>
         </dl>

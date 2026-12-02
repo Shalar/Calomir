@@ -65,7 +65,8 @@
     "errorSso": "Single Sign-on ist fehlgeschlagen. Versuche es erneut oder bitte einen Administrator, die Anbietereinstellungen zu prüfen.",
     "orProviders": "oder mit Single Sign-on",
     "signedOut": "Du bist abgemeldet.",
-    "adminsOnly": "Nur Single Sign-on ist aktiv: Hier können sich nur Administratoren mit einem lokalen Passwort anmelden. Alle anderen melden sich beim Identitätsanbieter an."
+    "adminsOnly": "Nur Single Sign-on ist aktiv: Hier können sich nur Administratoren mit einem lokalen Passwort anmelden. Alle anderen melden sich beim Identitätsanbieter an.",
+    "forgot": "Passwort vergessen?"
   },
   "recover": {
     "busy": "Anmeldung mit dem Wiederherstellungslink…",
@@ -97,7 +98,19 @@
     "languageHint": "Automatisch verwendet die erste Sprache in der Liste deines Geräts, die Calomir anbietet, sonst die Standardsprache dieses Calomir. Nur du siehst diese Auswahl.",
     "saved": "Gespeichert.",
     "automaticFromDevice": "Automatisch: {{language}} (Sprache deines Geräts)",
-    "automaticFromDefault": "Automatisch: {{language}} (Standard dieses Calomir; die Sprachen deines Geräts sind nicht verfügbar)"
+    "automaticFromDefault": "Automatisch: {{language}} (Standard dieses Calomir; die Sprachen deines Geräts sind nicht verfügbar)",
+    "emailConfirmed": "bestätigt",
+    "emailUnconfirmed": "nicht bestätigt",
+    "sendConfirmation": "Bestätigungslink senden",
+    "verificationSent": "Ein Bestätigungslink ist unterwegs. Er gilt 24 Stunden.",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "changeEmailHelp": "Wir schicken einen Bestätigungslink an die neue Adresse; sie gilt, sobald du ihn öffnest. Deine bisherige Adresse wird über die Änderung informiert.",
+    "newEmail": "Neue E-Mail-Adresse",
+    "newEmailRequired": "Gib die neue E-Mail-Adresse ein.",
+    "newEmailFormat": "Gib eine Adresse wie name@example.com ein.",
+    "newEmailTaken": "Ein anderer Benutzer hat schon diese Adresse.",
+    "currentPasswordRequired": "Gib dein aktuelles Passwort ein.",
+    "changeSent": "Ein Bestätigungslink ist unterwegs an {{email}}."
   },
   "security": {
     "password": "Passwort",
@@ -180,7 +193,8 @@
       "providers": "Single Sign-on",
       "audit": "Prüfprotokoll",
       "jobs": "Aufgaben",
-      "updates": "Aktualisierungen"
+      "updates": "Aktualisierungen",
+      "email": "E-Mail"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -745,6 +759,27 @@
       "releasePage": "Versionsseite",
       "pull": "Zum Aktualisieren das neue Image laden und den Container neu starten:",
       "notes": "Versionshinweise"
+    },
+    "email": {
+      "intro": "Calomir verschickt E-Mails zum Zurücksetzen von Passwörtern und zum Bestätigen von Adressen. Gib die Daten deines Mailservers ein; das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.",
+      "enabled": "E-Mails senden",
+      "host": "Mailserver (SMTP-Host)",
+      "port": "Port",
+      "security": "Sicherheit",
+      "starttls": "STARTTLS (meist Port 587)",
+      "tls": "TLS von Anfang an (meist Port 465)",
+      "none": "Keine (nur in einem vertrauenswürdigen Netz)",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "passwordKeep": "Neues Passwort (leer lassen, um das gespeicherte zu behalten)",
+      "from": "Absenderadresse",
+      "fromFormat": "Gib eine Adresse wie calomir@example.com ein.",
+      "publicUrl": "Adresse von Calomir",
+      "publicUrlHelp": "Links in E-Mails beginnen mit dieser Adresse, z. B. https://dash.example.com.",
+      "publicUrlFormat": "Gib eine Adresse wie https://dash.example.com ein.",
+      "test": "Test-E-Mail senden",
+      "testing": "Wird gesendet …",
+      "testSent": "An deine eigene Adresse gesendet."
     }
   },
   "password": {
@@ -835,7 +870,7 @@
     },
     "settings_manage": {
       "title": "Systemeinstellungen verwalten",
-      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen."
+      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen; E-Mail einrichten."
     },
     "menu_manage": {
       "title": "Menü verwalten",
@@ -960,5 +995,24 @@
     "seeAsUser": "Ansehen als",
     "seeAsUserNamed": "Das Dashboard als {{name}} ansehen",
     "widgetPlaceholder": "Wird hier angezeigt. In der Vorschau laufen Widgets nicht."
+  },
+  "emailLinks": {
+    "forgotTitle": "Passwort vergessen?",
+    "forgotHelp": "Gib deinen Benutzernamen oder deine E-Mail-Adresse ein. Hat dein Konto eine bestätigte E-Mail-Adresse, schicken wir dorthin einen Link, um ein neues Passwort zu wählen.",
+    "forgotSent": "Wenn ein Konto passt, ist ein Link unterwegs. Er gilt eine Stunde.",
+    "login": "Benutzername oder E-Mail",
+    "loginRequired": "Gib deinen Benutzernamen oder deine E-Mail-Adresse ein.",
+    "sendLink": "Link senden",
+    "backToSignIn": "Zurück zur Anmeldung",
+    "resetTitle": "Neues Passwort wählen",
+    "newPassword": "Neues Passwort",
+    "confirmPassword": "Neues Passwort bestätigen",
+    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "setPassword": "Passwort festlegen",
+    "resetDone": "Dein Passwort ist geändert, und deine anderen Sitzungen sind abgemeldet.",
+    "signIn": "Anmelden",
+    "confirmTitle": "Bestätige deine E-Mail-Adresse",
+    "confirmed": "Deine E-Mail-Adresse ist bestätigt.",
+    "toHome": "Zur Startseite"
   }
 }

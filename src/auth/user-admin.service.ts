@@ -112,7 +112,8 @@ export class UserAdminService {
     }
     await this.database.fork().nativeUpdate(User, { id: userId }, {
       ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
-      ...(changes.email === undefined ? {} : { email: changes.email }),
+      // An address an admin enters is unverified until its owner confirms it (a link sent to it).
+      ...(changes.email === undefined || sameEmail(changes.email, user.email) ? {} : { email: changes.email, emailVerifiedAt: null }),
       ...(changes.disabled === undefined ? {} : { disabled: changes.disabled }),
       updatedAt: new Date(),
     });
@@ -212,7 +213,13 @@ export class UserAdminService {
    * Local users' emails are unique (ignoring case), so an email identifies at most one local account
    * (linking at single sign-on relies on that). IdP users may share an address with anyone.
    */
-  private async assertEmailFree(email: string | undefined, exceptUserId: string | undefined): Promise<void> {
+  /** Sets a user's address as confirmed (they opened a link sent to it), if no other local user has it meanwhile. */
+  public async confirmEmail(userId: string, email: string): Promise<void> {
+    await this.assertEmailFree(email, userId);
+    await this.database.fork().nativeUpdate(User, { id: userId }, { email, emailVerifiedAt: new Date(), updatedAt: new Date() });
+  }
+
+  public async assertEmailFree(email: string | undefined, exceptUserId: string | undefined): Promise<void> {
     if (email === undefined) {
       return;
     }

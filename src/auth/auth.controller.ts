@@ -16,6 +16,7 @@ import { Group } from "../db/entities/group.entity.js";
 import { OidcProvider } from "../db/entities/oidc-provider.entity.js";
 import { UserIdentity } from "../db/entities/user-identity.entity.js";
 import { User, type UserSource } from "../db/entities/user.entity.js";
+import { EmailSettingsStore } from "../email/email-settings.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
@@ -75,6 +76,8 @@ export interface SignInOptions {
   readonly methods: readonly ({ readonly kind: "provider"; readonly slug: string; readonly displayName: string } | { readonly kind: "local" })[];
   /** Whether any provider is tried automatically (it sits above Local accounts). */
   readonly automatic: boolean;
+  /** Whether "Forgot your password?" can work: email is set up and switched on. */
+  readonly passwordReset: boolean;
 }
 
 export interface LogoutResponse {
@@ -100,6 +103,7 @@ export class AuthController {
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
     @Inject(PreferenceService) private readonly preferences: PreferenceService,
+    @Inject(EmailSettingsStore) private readonly emailSettings: EmailSettingsStore,
   ) {}
 
   @Public()
@@ -110,6 +114,7 @@ export class AuthController {
     const methods = (await this.order.methods(em)).map((method) => (method.kind === "local" ? method : { kind: method.kind, slug: method.slug, displayName: method.displayName }));
     return {
       mode, localLogin: mode !== "idp", methods, automatic: (await this.order.automatic(em)).length > 0,
+      passwordReset: mode !== "idp" && (await this.emailSettings.smtp()) !== undefined,
       providers: methods.flatMap((method) => (method.kind === "provider" ? [{ slug: method.slug, displayName: method.displayName }] : [])),
     };
   }

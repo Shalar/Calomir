@@ -28,6 +28,8 @@ export interface ProfileView {
   readonly username: string;
   readonly displayName: string;
   readonly email: string | null;
+  /** Whether the user confirmed they receive mail at `email`. */
+  readonly emailVerified: boolean;
   readonly source: string;
   readonly sessionMethod: string;
   readonly language: string | null;
@@ -54,6 +56,7 @@ export class ProfileController {
       username: user.username,
       displayName: user.displayName,
       email: user.email ?? null,
+      emailVerified: user.emailVerifiedAt != null,
       source: user.source,
       sessionMethod: principal.sessionMethod,
       language: (await this.preferences.stored(user.id)).language ?? null,

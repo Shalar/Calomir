@@ -43,6 +43,8 @@ export interface SignInOptions {
   readonly methods: readonly SignInMethod[];
   /** Whether a provider is tried automatically (it sits above Local accounts). */
   readonly automatic: boolean;
+  /** "Forgot your password?" works (email is set up). */
+  readonly passwordReset: boolean;
 }
 
 export type LoginResult = Me | { readonly mfaRequired: true; readonly challenge: string };

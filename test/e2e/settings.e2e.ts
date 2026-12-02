@@ -183,3 +183,24 @@ test("an admin sees the dashboard as another user, read only, and stops previewi
   await banner.getByRole("button", { name: "Stop previewing" }).click();
   await expect(page.getByText("You're seeing the dashboard as")).toHaveCount(0);
 });
+
+test("email is set up in Settings, and then sign-in offers a password reset that never says who exists", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/email`);
+  await expect(page.getByLabel("Calomir's address")).toHaveValue(server.baseUrl);
+  await page.getByRole("switch", { name: "Send email" }).click();
+  await page.getByLabel("Mail server (SMTP host)").fill("127.0.0.1");
+  await page.getByLabel("Sender address").fill("not an address");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter an address like calomir@example.com.")).toBeVisible();
+  await page.getByLabel("Sender address").fill("calomir@example.com");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved\.$/ })).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`${server.baseUrl}/signin`);
+  await visitor.getByRole("link", { name: "Forgot your password?" }).click();
+  await visitor.getByLabel("Username or email").fill("someone-who-does-not-exist");
+  await visitor.getByRole("button", { name: "Send the link" }).click();
+  await expect(visitor.getByText("If an account matches, a link is on its way.")).toBeVisible();
+});

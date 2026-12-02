@@ -57,6 +57,12 @@ import { ICON_FETCHER, IconCache } from "../icons/icon-cache.js";
 import { IconRefreshJob } from "../jobs/icon-refresh.job.js";
 import { JOBS, type JobDefinition } from "../jobs/job-definition.js";
 import { JOB_TICK_MS, JobScheduler } from "../jobs/job-scheduler.service.js";
+import { EmailAccountService } from "../email/email-account.service.js";
+import { EmailSettingsStore } from "../email/email-settings.js";
+import { EmailTokenService } from "../email/email-tokens.js";
+import { EMAIL_TRANSPORT, SmtpMailTransport, type MailTransport } from "../email/email-transport.js";
+import { EmailController } from "../email/email.controller.js";
+import { EmailService } from "../email/email.service.js";
 import { JobsController } from "../jobs/jobs.controller.js";
 import { PreviewController } from "../permissions/preview.controller.js";
 import { UpdateCheckJob } from "../updates/update-check.job.js";
@@ -112,6 +118,8 @@ export interface NormalModeOptions {
   readonly jobTickMs?: number;
   /** Replaces fetch for the update checker's request to GitHub (tests). */
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces the SMTP transport (tests capture messages instead). */
+  readonly mailTransport?: MailTransport;
 }
 
 @Module({})
@@ -128,7 +136,7 @@ export class NormalModeModule {
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
-        JobsController, UpdatesController, PreviewController,
+        JobsController, UpdatesController, PreviewController, EmailController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -147,9 +155,10 @@ export class NormalModeModule {
         { provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob): JobDefinition[] => [icons, updates], inject: [IconRefreshJob, UpdateCheckJob] },
         { provide: RELEASES_FETCH, useValue: options.releasesFetch },
         { provide: JOB_TICK_MS, useValue: options.jobTickMs },
+        { provide: EMAIL_TRANSPORT, useValue: options.mailTransport ?? new SmtpMailTransport() },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService,
+        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,

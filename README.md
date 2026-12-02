@@ -109,6 +109,20 @@ The menu on the left is edited under **Settings → Menu** by anyone with the `m
 
 The menu only decides what people see. Hiding an item doesn't protect the service behind it: give each service its own sign-in.
 
+## Email and password reset
+
+**Settings → System → Email** (`settings.manage`) sets up how Calomir sends email:
+- the SMTP server, port and security (STARTTLS, TLS or none);
+- a user name and password (stored encrypted, never shown again);
+- the sender;
+- **Calomir's address**, which links in emails start with (never taken from the request).
+
+**Send a test email** sends one to your own address. Messages are in each recipient's language.
+
+- **Confirmed addresses.** In **Account → Profile**, a local user sees whether their email address is confirmed and can send themselves a confirmation link. Changing it needs the current password and a confirmation on the new address, and the old address is told. An address an administrator enters is unconfirmed until its owner confirms it.
+- **Forgot your password?** Once email is on, the sign-in page offers it to local accounts. A single-use link, valid for one hour, goes to the account's *confirmed* address. The answer is the same whether or not the account exists, and requests are rate-limited. The new password must meet the user's policy, and their other sessions are signed out. Two-factor sign-in stays on; recovery codes remain the way back for a lost device. Single sign-on users reset their password at their provider.
+- Every step is audited, without tokens or passwords.
+
 ## Background jobs
 
 **Settings → System → Jobs** (the `settings.manage` permission) lists the work Calomir does on a schedule: for each job, how often it runs, whether it's on, how its last run went and when it runs next, with a **Run now** button. Only one Calomir runs a given job at a time, even when several containers share a database (a lease in the database). A failed run is shown on the page and in the server log, and never stops Calomir. Runs and changes are in the audit log.
