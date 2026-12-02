@@ -79,6 +79,19 @@ ui/index.html      (the manifest's ui.entry)
 ui/…               (js, css, json, svg, png, woff2 only; plain file names)
 ```
 
+Calomir reads it with the same strict rules as theme bundles. The zip may hold at most 100 files and 10 MB unpacked, and each file has its own unpacked limit:
+- 2 MB for JavaScript;
+- 1 MB for HTML, CSS, JSON, PNG and WOFF2;
+- 512 KB for SVG;
+- 256 KB for `manifest.json`.
+
+It refuses:
+- folders stored as entries, links, encryption, ZIP64 and multi-part archives;
+- names outside printable ASCII, and duplicates;
+- hidden or prepended data (self-extracting or polyglot files), and size or checksum mismatches.
+
+PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run code or load anything.
+
 ### manifest.json
 ```json
 {
