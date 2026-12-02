@@ -15,6 +15,24 @@ export abstract class AppError extends Error {
   }
 }
 
+/**
+ * What is wrong with one field, as a code the interface translates (never shown as validator text).
+ * required: missing or empty; too_short / too_long: text or list length (limit = the bound); too_small /
+ * too_big: a number (limit = the bound); invalid_url, invalid_email, invalid_format: text of the wrong shape;
+ * invalid_choice: not one of the allowed values; unknown_field: not expected here; duplicate: already used;
+ * invalid: anything else.
+ */
+export type FieldIssueCode =
+  | "required" | "too_short" | "too_long" | "too_small" | "too_big" | "invalid_url" | "invalid_email" | "invalid_format"
+  | "invalid_choice" | "unknown_field" | "duplicate" | "invalid";
+
+export interface FieldIssue {
+  /** Dotted path into the request body, e.g. "settings.services.0.name"; "" for the body as a whole. */
+  readonly path: string;
+  readonly code: FieldIssueCode;
+  readonly limit?: number;
+}
+
 export class InvalidInputError extends AppError {
   public readonly httpStatus = 400;
   public readonly code = "invalid_input";
@@ -22,6 +40,8 @@ export class InvalidInputError extends AppError {
   public constructor(
     message: string,
     public readonly issues: readonly string[] = [],
+    /** Machine-readable issues per field, for forms to show next to the field in the user's language. */
+    public readonly fields: readonly FieldIssue[] = [],
   ) {
     super(message);
   }
@@ -51,6 +71,14 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   public readonly httpStatus = 409;
   public readonly code = "conflict";
+
+  public constructor(
+    message: string,
+    /** The field the conflict is about, if any (e.g. a name that is already used), for forms to point at. */
+    public readonly fields: readonly FieldIssue[] = [],
+  ) {
+    super(message);
+  }
 }
 
 /** An optimistic-concurrency check failed; `current` is the up-to-date state to send back. */

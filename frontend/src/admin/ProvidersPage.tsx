@@ -5,16 +5,20 @@
  *                   delete after a confirmation; edit provider-group → Calomir-group mappings on each card.
  * Public APIs: ProvidersPage
  * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../app/types, ../ui (Dialog, ConfirmDialog,
- *               PasswordInput)
+ *               PasswordInput, Field, use-form-errors)
  * Notes: Linking by verified email is opt-in per provider (see IdpAccountSync). The client secret is write-only: the
  *        server only says whether one is stored, and leaving the field empty on edit keeps it.
  */
 import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteJson, getJson, postJson, putJson } from "../api/http.js";
+import type { FieldIssue } from "../api/field-issues.js";
 import type { GroupSummary, OidcProviderView } from "../app/types.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
+import { Field } from "../ui/Field.js";
+import { NO_ERRORS } from "../ui/form-errors.js";
+import { useFormErrors, type Failure } from "../ui/use-form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { SignInOrderCard } from "./SignInOrderCard.js";
 import { useResource } from "./use-resource.js";
@@ -58,10 +62,11 @@ export function ProvidersPage(): JSX.Element {
   const [editing, setEditing] = useState<{ id: string | undefined; form: ProviderForm } | undefined>(undefined);
   const [deleting, setDeleting] = useState<OidcProviderView | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<Failure | undefined>(undefined);
   /** Bumped after every change to the providers, so the sign-in order card reloads. */
   const [changes, setChanges] = useState(0);
   const data = resource.data;
-  const close = (): void => { setEditing(undefined); setDeleting(undefined); setError(undefined); };
+  const close = (): void => { setEditing(undefined); setDeleting(undefined); setError(undefined); setFailure(undefined); };
 
   const save = async (): Promise<void> => {
     if (editing === undefined) {
@@ -69,8 +74,8 @@ export function ProvidersPage(): JSX.Element {
     }
     const { clientSecret, ...rest } = editing.form;
     const body = clientSecret === "" ? rest : { ...rest, clientSecret };
-    const failed = await resource.attempt(() => (editing.id === undefined ? postJson("/api/admin/oidc-providers", body) : putJson(`/api/admin/oidc-providers/${editing.id}`, body)));
-    setError(failed);
+    const failed = await resource.tryRun(() => (editing.id === undefined ? postJson("/api/admin/oidc-providers", body) : putJson(`/api/admin/oidc-providers/${editing.id}`, body)));
+    setFailure(failed);
     if (failed === undefined) {
       setEditing(undefined);
       setChanges((count) => count + 1);
@@ -104,7 +109,7 @@ export function ProvidersPage(): JSX.Element {
         </article>
       ))}
       {editing === undefined ? null : (
-        <ProviderDialog form={editing.form} isNew={editing.id === undefined} error={error} onChange={(form) => { setEditing({ ...editing, form }); }}
+        <ProviderDialog form={editing.form} isNew={editing.id === undefined} failure={failure} onChange={(form) => { setEditing({ ...editing, form }); }}
           onSave={() => { void save(); }} onCancel={close} />
       )}
       {deleting === undefined ? null : (
@@ -124,26 +129,41 @@ export function ProvidersPage(): JSX.Element {
   );
 }
 
-function ProviderDialog(props: { readonly form: ProviderForm; readonly isNew: boolean; readonly error: string | undefined; readonly onChange: (form: ProviderForm) => void; readonly onSave: () => void; readonly onCancel: () => void }): JSX.Element {
+type TextField = "slug" | "displayName" | "issuer" | "clientId" | "scopes" | "groupsClaim" | "usernameClaim";
+
+/** Required text fields (slug only when adding: it can't change). */
+const REQUIRED: readonly TextField[] = ["slug", "displayName", "issuer", "clientId"];
+
+function ProviderDialog(props: { readonly form: ProviderForm; readonly isNew: boolean; readonly failure: Failure | undefined; readonly onChange: (form: ProviderForm) => void; readonly onSave: () => void; readonly onCancel: () => void }): JSX.Element {
   const { t } = useTranslation();
   const { form, onChange } = props;
-  const text = (field: "slug" | "displayName" | "issuer" | "clientId" | "scopes" | "groupsClaim" | "usernameClaim"): JSX.Element => (
-    <>
-      <label htmlFor={`provider-${field}`}>{t(`settings.providers.fields.${field}`)}</label>
-      <input id={`provider-${field}`} type="text" value={form[field]} onChange={(event) => { onChange({ ...form, [field]: event.target.value }); }} />
-    </>
+  const { errors, check } = useFormErrors({
+    slug: { invalid_format: t("settings.providers.slugFormat"), duplicate: t("settings.providers.slugTaken") },
+    displayName: {}, issuer: { invalid_url: t("settings.providers.issuerFormat") }, clientId: {}, clientSecret: {},
+    scopes: { invalid_format: t("settings.providers.scopesFormat") }, groupsClaim: {}, usernameClaim: {},
+  }, props.failure);
+  const text = (field: TextField): JSX.Element => (
+    <Field id={`provider-${field}`} label={t(`settings.providers.fields.${field}`)} required={REQUIRED.includes(field)} error={errors.fields[field]}>
+      {(control) => <input {...control} type="text" value={form[field]} onChange={(event) => { onChange({ ...form, [field]: event.target.value }); }} />}
+    </Field>
   );
-  const valid = form.displayName.trim() !== "" && form.issuer.trim() !== "" && form.clientId.trim() !== "" && (!props.isNew || form.slug.trim() !== "");
+  const submit = (): void => {
+    const missing: FieldIssue[] = REQUIRED.filter((field) => (props.isNew || field !== "slug") && form[field].trim() === "").map((field) => ({ path: field, code: "required" }));
+    if (check(missing)) {
+      props.onSave();
+    }
+  };
   return (
-    <Dialog title={props.isNew ? t("settings.providers.addTitle") : t("settings.providers.editTitle", { name: form.displayName })} error={props.error}
-      onCancel={props.onCancel} onSubmit={() => { if (valid) { props.onSave(); } }}
-      actions={<><button type="submit" disabled={!valid}>{t("common.save")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
+    <Dialog title={props.isNew ? t("settings.providers.addTitle") : t("settings.providers.editTitle", { name: form.displayName })} error={errors.general}
+      failure={errors === NO_ERRORS ? undefined : errors} onCancel={props.onCancel} onSubmit={submit}
+      actions={<><button type="submit">{t("common.save")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
       {props.isNew ? text("slug") : null}
       {text("displayName")}
       {text("issuer")}
       {text("clientId")}
-      <label htmlFor="provider-clientSecret">{props.isNew ? t("settings.providers.fields.secretNew") : t("settings.providers.fields.secretKeep")}</label>
-      <PasswordInput id="provider-clientSecret" autoComplete="off" value={form.clientSecret} onChange={(clientSecret) => { onChange({ ...form, clientSecret }); }} />
+      <Field id="provider-clientSecret" label={props.isNew ? t("settings.providers.fields.secretNew") : t("settings.providers.fields.secretKeep")} error={errors.fields["clientSecret"]}>
+        {(control) => <PasswordInput control={control} autoComplete="off" value={form.clientSecret} onChange={(clientSecret) => { onChange({ ...form, clientSecret }); }} />}
+      </Field>
       {text("scopes")}
       {text("groupsClaim")}
       {text("usernameClaim")}

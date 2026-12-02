@@ -45,7 +45,7 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
           <GroupList data={data} selectedId={checking ? undefined : selected?.id} onSelect={select}
             onCreate={async (key, name) => {
               let created: string | undefined;
-              const failed = await resource.attempt(async () => { created = (await postJson<{ id: string }>("/api/admin/groups", { key, name })).id; });
+              const failed = await resource.tryRun(async () => { created = (await postJson<{ id: string }>("/api/admin/groups", { key, name })).id; });
               if (failed === undefined && created !== undefined) {
                 select(created);
               }

@@ -17,10 +17,14 @@ import en from "./locales/en.json" with { type: "json" };
 
 /** The device's (browser's) language, if Calomir supports it. */
 export function deviceLanguage(): LanguageCode | undefined {
+  if (typeof navigator === "undefined") {
+    return undefined;
+  }
   return supportedAmong(navigator.languages.length > 0 ? navigator.languages : [navigator.language]);
 }
 
-const rendered = document.documentElement.lang;
+// Outside a browser (unit tests of modules that import this one) there's no page language: use the default.
+const rendered = typeof document === "undefined" ? "" : document.documentElement.lang;
 
 export const i18n = i18next.createInstance();
 void i18n.use(initReactI18next).init({

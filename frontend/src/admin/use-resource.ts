@@ -1,12 +1,14 @@
 /**
  * Purpose: Shared loading/acting helper for admin pages.
  * Responsibilities: Load a resource, expose reload, and run actions that report errors and reload afterwards:
- *                   act() shows the error on the page, attempt() hands it back (for dialogs, which show it inside).
+ *                   act() shows the error on the page, attempt() hands it back (for dialogs, which show it inside),
+ *                   tryRun() hands back what was thrown (for dialogs that show field errors next to their fields).
  * Public APIs: useResource, Resource
- * Dependencies: react, ../api/http
+ * Dependencies: react, ../api/http, ../ui/use-form-errors
  */
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../api/http.js";
+import type { Failure } from "../ui/use-form-errors.js";
 
 export interface Resource<T> {
   readonly data: T | undefined;
@@ -15,6 +17,8 @@ export interface Resource<T> {
   readonly act: (work: () => Promise<unknown>) => Promise<boolean>;
   /** Runs the work, reloads, and returns the error message (undefined when it worked). */
   readonly attempt: (work: () => Promise<unknown>) => Promise<string | undefined>;
+  /** Runs the work, reloads, and returns what it threw (undefined when it worked). */
+  readonly tryRun: (work: () => Promise<unknown>) => Promise<Failure | undefined>;
 }
 
 export function useResource<T>(load: () => Promise<T>): Resource<T> {
@@ -50,5 +54,15 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
       await reload();
     }
   }, [reload]);
-  return { data, error, reload, act, attempt };
+  const tryRun = useCallback(async (work: () => Promise<unknown>): Promise<Failure | undefined> => {
+    try {
+      await work();
+      return undefined;
+    } catch (caught: unknown) {
+      return { caught };
+    } finally {
+      await reload();
+    }
+  }, [reload]);
+  return { data, error, reload, act, attempt, tryRun };
 }

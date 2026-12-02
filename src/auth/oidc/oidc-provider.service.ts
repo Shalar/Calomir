@@ -215,7 +215,7 @@ export class OidcProviderService {
       await work();
     } catch (error: unknown) {
       if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictError("Another provider already uses that slug.");
+        throw new ConflictError("Another provider already uses that slug.", [{ path: "slug", code: "duplicate" }]);
       }
       throw error;
     }

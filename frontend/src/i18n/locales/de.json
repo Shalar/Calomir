@@ -202,7 +202,13 @@
       "resetMfaText": "Authenticator-App und Wiederherstellungscodes funktionieren nicht mehr. Verlangt die Richtlinie Zwei-Faktor-Anmeldung, wird sie bei der nächsten Anmeldung neu eingerichtet.",
       "deleteTitle": "{{name}} löschen?",
       "deleteText": "Konto, Sitzungen und Gruppenmitgliedschaften werden entfernt. Das lässt sich nicht rückgängig machen.",
-      "hasPassword": "Passwort"
+      "hasPassword": "Passwort",
+      "usernameRequired": "Gib einen Benutzernamen ein.",
+      "usernameFormat": "Verwende nur Buchstaben, Ziffern und . _ @ -.",
+      "usernameTaken": "Dieser Benutzername ist schon vergeben.",
+      "emailTaken": "Ein anderer Benutzer hat schon diese E-Mail-Adresse.",
+      "passwordRequired": "Gib ein Passwort ein.",
+      "displayNameRequired": "Gib einen Anzeigenamen ein."
     },
     "signIn": {
       "modeTitle": "Wie man sich anmeldet",
@@ -265,7 +271,11 @@
         "link": "Mit einem vorhandenen lokalen Benutzer gleicher bestätigter E-Mail verknüpfen",
         "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust."
       },
-      "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:"
+      "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:",
+      "slugFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "slugTaken": "Ein anderer Anbieter verwendet schon diesen Slug.",
+      "issuerFormat": "Gib die Adresse des Ausstellers ein, z. B. https://auth.example.com/application/o/calomir/.",
+      "scopesFormat": "Nimm openid in die Scopes auf."
     },
     "secrets": {
       "intro": "API-Schlüssel und ähnliche Werte für Widgets. Werte werden verschlüsselt und können nur geschrieben werden: Niemand kann sie hier oder über die API auslesen. Jedes Geheimnis wird nur an die dafür eingetragenen Adressen gesendet, egal wer ein Widget einrichtet.",
@@ -285,7 +295,12 @@
       "usedBy": "Verwendet von",
       "inUse": "Wird von einem Widget verwendet",
       "deleteTitle": "{{name}} löschen?",
-      "deleteText": "Der Wert wird vernichtet und lässt sich nicht wiederherstellen."
+      "deleteText": "Der Wert wird vernichtet und lässt sich nicht wiederherstellen.",
+      "nameRequired": "Gib einen Namen für das Geheimnis ein.",
+      "valueRequired": "Gib den Wert des Geheimnisses ein, z. B. den API-Schlüssel.",
+      "originsRequired": "Füge mindestens eine Adresse hinzu, an die dieses Geheimnis gesendet werden darf.",
+      "originFormat": "Gib jede Adresse wie http://sonarr.lan:8989 ein: Schema, Host und Port, ohne Pfad.",
+      "nameTaken": "Es gibt schon ein Geheimnis mit diesem Namen."
     },
     "branding": {
       "intro": "Name und Logo erscheinen für alle in der Kopfzeile, auf der Anmeldeseite und im Browser-Tab. Die Standardwerte gelten für Besucher und für Benutzer ohne eigene Wahl.",
@@ -374,7 +389,7 @@
       "create": "Gruppe anlegen",
       "name": "Name",
       "key": "Schlüssel",
-      "keyHelp": "(feste ID; Kleinbuchstaben, Ziffern, „-“)",
+      "keyHelp": "Eine feste Kennung: Kleinbuchstaben, Ziffern und „-“.",
       "description": "Beschreibung",
       "checkAccess": "Zugriff einer Person prüfen",
       "checkHelp": "Zeigt, warum eine Person eine Berechtigung hat und über welche Gruppen.",
@@ -424,7 +439,11 @@
       "policyTitle": "Passwortrichtlinie",
       "policyHelp": "Standard für alle: {{policy}} Eine Gruppe kann mehr verlangen. Mitglieder müssen die strengste Regel all ihrer Gruppen (auch geerbter) erfüllen, geprüft bei jedem Setzen oder Ändern eines Passworts.",
       "stricter": "Strengere Richtlinie für {{name}} verlangen",
-      "removePolicy": "Richtlinie entfernen"
+      "removePolicy": "Richtlinie entfernen",
+      "nameRequired": "Gib einen Namen für die Gruppe ein.",
+      "keyRequired": "Gib einen Schlüssel ein, z. B. familie.",
+      "keyFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "keyTaken": "Eine andere Gruppe hat schon diesen Schlüssel."
     },
     "packages": {
       "intro": "Ein Paket ist der Code eines Widgets. Es läuft abgeschottet im Browser und sieht nie Geheimnisse; es kann nur die aufgeführten Aufrufe machen, und Calomir filtert, was jede Person erhält. Neue Pakete bleiben aus, bis du sie geprüft und freigegeben hast.",
@@ -536,7 +555,13 @@
       "addGroupPlaceholder": "Gruppe hinzufügen…",
       "filterLabel": "Filter {{section}}",
       "tagsLabel": "Tags von {{section}}",
-      "noTag": "Kein Tag"
+      "noTag": "Kein Tag",
+      "titleRequired": "Gib einen Titel für das Widget ein.",
+      "serviceNameRequired": "Gib einen Namen für diesen Dienst ein.",
+      "addressRequired": "Gib die Adresse des Dienstes ein.",
+      "addressFormat": "Gib eine Adresse wie http://sonarr.lan:8989 ein.",
+      "addressParts": "Lass Benutzernamen, Passwörter, ? und # in der Adresse weg.",
+      "secretRequired": "Wähle das Geheimnis für diesen Dienst."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -620,7 +645,10 @@
       "showEntry": "{{name}} anzeigen",
       "turnedOn": "{{name}} ist an.",
       "turnedOff": "{{name}} ist aus.",
-      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal."
+      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal.",
+      "nameRequired": "Gib einen Namen für den Eintrag ein.",
+      "urlRequired": "Gib die Adresse der App ein.",
+      "urlFormat": "Gib eine Adresse ein, die mit http:// oder https:// beginnt, z. B. https://app.example.com/."
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
@@ -742,6 +770,49 @@
     "audit_read": {
       "title": "Prüfprotokoll lesen",
       "description": "Sehen, wer wann was geändert hat, einschließlich fehlgeschlagener Anmeldungen."
+    }
+  },
+  "errors": {
+    "generic": "Etwas ist schiefgelaufen.",
+    "invalidInput": "Einige Felder brauchen deine Aufmerksamkeit.",
+    "wholeRequest": "Formular",
+    "fieldIssue": "{{field}}: {{message}}",
+    "field": {
+      "required": "Bitte ausfüllen.",
+      "too_short": "Verwende mindestens {{limit}} Zeichen.",
+      "too_long": "Verwende höchstens {{limit}} Zeichen.",
+      "too_small": "Gib {{limit}} oder mehr ein.",
+      "too_big": "Gib {{limit}} oder weniger ein.",
+      "invalid_url": "Gib eine Adresse wie https://example.com ein.",
+      "invalid_email": "Gib eine E-Mail-Adresse wie name@example.com ein.",
+      "invalid_format": "Das hat nicht das erwartete Format.",
+      "invalid_choice": "Wähle eine der Optionen.",
+      "unknown_field": "Das wird hier nicht erwartet.",
+      "duplicate": "Das wird schon verwendet.",
+      "invalid": "Dieser Wert ist ungültig."
+    },
+    "fieldNames": {
+      "name": "Name",
+      "title": "Titel",
+      "label": "Bezeichnung",
+      "url": "Adresse",
+      "icon": "Symbol",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "displayName": "Anzeigename",
+      "email": "E-Mail",
+      "secretId": "Geheimnis",
+      "kind": "Typ",
+      "slug": "Kurzname",
+      "issuer": "Aussteller",
+      "clientId": "Client-ID",
+      "clientSecret": "Client-Geheimnis",
+      "key": "Schlüssel",
+      "value": "Wert",
+      "scope": "Bereich",
+      "allowedOrigins": "Erlaubte Adressen",
+      "services": "Dienste",
+      "version": "Version"
     }
   }
 }

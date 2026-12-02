@@ -228,7 +228,7 @@ export class WidgetAdminService {
 
   private async validSettings(type: string, raw: unknown): Promise<WidgetSettings> {
     const manifest = this.packages.manifest(type);
-    const settings = parseInput(settingsSchemaFor(manifest), raw);
+    const settings = parseInput(settingsSchemaFor(manifest), raw, ["settings"]);
     for (const entry of serviceEntriesOf(manifest, settings)) {
       await this.secrets.assertUsable(entry.secretId, entry.url);
     }

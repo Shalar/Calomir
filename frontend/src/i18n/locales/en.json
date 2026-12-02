@@ -202,7 +202,13 @@
       "resetMfaText": "Their authenticator app and recovery codes stop working. If their policy requires two-factor sign-in, they set it up again at their next sign-in.",
       "deleteTitle": "Delete {{name}}?",
       "deleteText": "Their account, sessions and group memberships are removed. This can't be undone.",
-      "hasPassword": "password"
+      "hasPassword": "password",
+      "usernameRequired": "Enter a username.",
+      "usernameFormat": "Use letters, digits and . _ @ - only.",
+      "usernameTaken": "This username is already taken.",
+      "emailTaken": "Another user already has this email address.",
+      "passwordRequired": "Enter a password.",
+      "displayNameRequired": "Enter a display name."
     },
     "signIn": {
       "modeTitle": "How people sign in",
@@ -265,7 +271,11 @@
         "link": "Link to an existing local user with the same verified email",
         "linkHelp": "At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses."
       },
-      "postLogoutUri": "Post-logout redirect URI:"
+      "postLogoutUri": "Post-logout redirect URI:",
+      "slugFormat": "Use lowercase letters, digits and - only.",
+      "slugTaken": "Another provider already uses this slug.",
+      "issuerFormat": "Enter the issuer's address, like https://auth.example.com/application/o/calomir/.",
+      "scopesFormat": "Include openid in the scopes."
     },
     "secrets": {
       "intro": "API keys and similar values that widgets use. Values are encrypted and write-only: nobody can read them back here or through the API. Each secret is only ever sent to the addresses listed for it, whoever configures a widget.",
@@ -285,7 +295,12 @@
       "usedBy": "Used by",
       "inUse": "In use by a widget",
       "deleteTitle": "Delete {{name}}?",
-      "deleteText": "The value is destroyed and can't be recovered."
+      "deleteText": "The value is destroyed and can't be recovered.",
+      "nameRequired": "Enter a name for the secret.",
+      "valueRequired": "Enter the secret's value, e.g. the API key.",
+      "originsRequired": "Add at least one address this secret may be sent to.",
+      "originFormat": "Enter each address like http://sonarr.lan:8989: scheme, host and port, no path.",
+      "nameTaken": "There's already a secret with this name."
     },
     "branding": {
       "intro": "The name and logo appear in the header, on the sign-in page and in the browser tab, for everyone. The defaults apply to visitors and to users who haven't chosen their own.",
@@ -374,7 +389,7 @@
       "create": "Create group",
       "name": "Name",
       "key": "Key",
-      "keyHelp": "(stable id; lowercase letters, digits, \"-\")",
+      "keyHelp": "A stable id: lowercase letters, digits and \"-\".",
       "description": "Description",
       "checkAccess": "Check a user's access",
       "checkHelp": "Shows why a user has a permission, through which groups.",
@@ -424,7 +439,11 @@
       "policyTitle": "Password policy",
       "policyHelp": "Default for everyone: {{policy}} A group can require more. Members must meet the strictest rule from all their groups (including inherited ones), checked whenever a password is set or changed.",
       "stricter": "Require a stricter policy for {{name}}",
-      "removePolicy": "Remove policy"
+      "removePolicy": "Remove policy",
+      "nameRequired": "Enter a name for the group.",
+      "keyRequired": "Enter a key, e.g. family.",
+      "keyFormat": "Use lowercase letters, digits and - only.",
+      "keyTaken": "Another group already has this key."
     },
     "packages": {
       "intro": "A package is a widget's code. It runs sandboxed in the viewer's browser and never sees secrets; it can only make the calls it lists, and Calomir filters what each viewer gets. New packages stay off until you've reviewed and approved them.",
@@ -536,7 +555,13 @@
       "addGroupPlaceholder": "Add a group…",
       "filterLabel": "{{section}} filter",
       "tagsLabel": "{{section}} tags",
-      "noTag": "No tag"
+      "noTag": "No tag",
+      "titleRequired": "Enter a title for the widget.",
+      "serviceNameRequired": "Enter a name for this service.",
+      "addressRequired": "Enter the service's address.",
+      "addressFormat": "Enter an address like http://sonarr.lan:8989.",
+      "addressParts": "Leave out user names, passwords, ? and # in the address.",
+      "secretRequired": "Choose the secret to use with this service."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",
@@ -620,7 +645,10 @@
       "showEntry": "Show {{name}}",
       "turnedOn": "{{name}} is on.",
       "turnedOff": "{{name}} is off.",
-      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again."
+      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again.",
+      "nameRequired": "Enter a name for the entry.",
+      "urlRequired": "Enter the app's address.",
+      "urlFormat": "Enter an address that starts with http:// or https://, like https://app.example.com/."
     },
     "signInOrder": {
       "title": "Sign-in order",
@@ -742,6 +770,49 @@
     "audit_read": {
       "title": "Read the audit log",
       "description": "See who changed what and when, including sign-in failures."
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong.",
+    "invalidInput": "Some fields need attention.",
+    "wholeRequest": "Form",
+    "fieldIssue": "{{field}}: {{message}}",
+    "field": {
+      "required": "Fill this in.",
+      "too_short": "Use at least {{limit}} characters.",
+      "too_long": "Use at most {{limit}} characters.",
+      "too_small": "Enter {{limit}} or more.",
+      "too_big": "Enter {{limit}} or less.",
+      "invalid_url": "Enter an address like https://example.com.",
+      "invalid_email": "Enter an email address like name@example.com.",
+      "invalid_format": "This isn't in the expected format.",
+      "invalid_choice": "Choose one of the options.",
+      "unknown_field": "This isn't expected here.",
+      "duplicate": "This is already in use.",
+      "invalid": "This value isn't valid."
+    },
+    "fieldNames": {
+      "name": "Name",
+      "title": "Title",
+      "label": "Label",
+      "url": "Address",
+      "icon": "Icon",
+      "username": "Username",
+      "password": "Password",
+      "displayName": "Display name",
+      "email": "Email",
+      "secretId": "Secret",
+      "kind": "Type",
+      "slug": "Short name",
+      "issuer": "Issuer",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "key": "Key",
+      "value": "Value",
+      "scope": "Scope",
+      "allowedOrigins": "Allowed addresses",
+      "services": "Services",
+      "version": "Version"
     }
   }
 }

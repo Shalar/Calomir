@@ -92,7 +92,7 @@ export class UserAdminService {
       });
     } catch (error: unknown) {
       if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictError("That username is taken.");
+        throw new ConflictError("That username is taken.", [{ path: "username", code: "duplicate" }]);
       }
       throw error;
     }
@@ -218,7 +218,7 @@ export class UserAdminService {
     }
     const locals = await this.database.fork().find(User, { source: "local", email: { $ne: null } });
     if (locals.some((user) => user.id !== exceptUserId && sameEmail(user.email, email))) {
-      throw new ConflictError("Another local user already has that email address.");
+      throw new ConflictError("Another local user already has that email address.", [{ path: "email", code: "duplicate" }]);
     }
   }
 
