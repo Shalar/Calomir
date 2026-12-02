@@ -9,6 +9,8 @@
  *        Hovering the sidebar overlays the header and canvas; only pinning moves them. On phone widths the
  *        sidebar is a drawer opened from the header and closed by navigating, its X, Escape or the backdrop;
  *        focus returns to the header's menu button when it closes from inside.
+ *        Settings and Account stay loaded while an app or another page is shown (kept panes, closed with the
+ *        header's X), so an open dialog keeps what was typed; they reload their data when shown again.
  *        Hiding entries here is convenience only; the server filters the menu and guards every route.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
@@ -25,6 +27,7 @@ import { FrameCanvas } from "./FrameCanvas.js";
 import { HeaderBar } from "./HeaderBar.js";
 import { HomePage } from "./HomePage.js";
 import { Sidebar, type ShellLink } from "./Sidebar.js";
+import { RevealContext, useKeptLocation } from "./kept-pane.js";
 import { UpdateNotice } from "./UpdateNotice.js";
 import { flattenMenu, useLiveData } from "./use-live-data.js";
 import { WidgetBoard } from "../widgets/WidgetBoard.js";
@@ -56,6 +59,10 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const signedIn = me.principal.kind !== "guest";
+  // Settings and Account stay loaded while an app or another page is shown (closed with their X).
+  const keptSettings = useKeptLocation(location, "/settings", signedIn);
+  const keptAccount = useKeptLocation(location, "/account", signedIn);
   const appMatch = useMatch("/app/:id");
   // A preview is a different view: the live stream starts again for it.
   const identity = `${me.principal.kind === "guest" ? "guest" : me.principal.id}${me.preview === null ? "" : `|${me.preview.kind}:${me.preview.id ?? ""}`}`;
@@ -124,7 +131,9 @@ export function AppShell(props: AppShellProps): JSX.Element {
 
   const links: ShellLink[] = [
     { key: "home", label: t("shell.home"), to: "/", icon: "fa-house" },
-    ...(adminSections(me).length > 0 ? [{ key: "settings", label: t("shell.settings"), to: "/settings", icon: "fa-gear" }] : []),
+    ...(adminSections(me).length > 0 ? [{ key: "settings", label: t("shell.settings"), icon: "fa-gear",
+      // Back to where Settings was left (it stays loaded), else its first page.
+      to: keptSettings.location === undefined ? "/settings" : `${keptSettings.location.pathname}${keptSettings.location.search}` }] : []),
   ];
   const activeKey = activeItem !== undefined ? `item:${activeItem.id}` : location.pathname.startsWith("/settings") ? "settings" : location.pathname === "/" ? "home" : "";
   const guest = me.principal.kind === "guest";
@@ -160,26 +169,45 @@ export function AppShell(props: AppShellProps): JSX.Element {
         <HeaderBar me={me} title={title} activeItem={activeItem} onClose={closeActive} showSignIn={!showsSignInForm(location.pathname, guestHasHome)}
           drawerOpen={drawerOpen} onToggleDrawer={() => { setDrawerOpen(!drawerOpen); }} drawerToggleRef={drawerToggle}
           onReload={() => { if (activeItem !== undefined) { setReloads({ ...reloads, [activeItem.id]: (reloads[activeItem.id] ?? 0) + 1 }); } }}
-          onSignOut={signOut} />
+          onSignOut={signOut}
+          onCloseArea={keptSettings.active || keptAccount.active ? (): void => {
+            (keptSettings.active ? keptSettings : keptAccount).close();
+            void navigate("/");
+          } : undefined} />
         <NoticesBanner notices={me.notices} />
         <PreviewBanner me={me} />
         <UpdateNotice me={me} />
         <main className={`canvas${activeItem === undefined ? "" : " framed"}`}>
           <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} />
           {activeItem === undefined ? (
-            <div className="canvas-page">
+            <div className="canvas-page" hidden={keptSettings.active || keptAccount.active}>
               <Routes>
                 <Route path="/" element={me.principal.kind !== "guest" ? <HomePage me={me} widgets={widgets} />
                   : guestHasHome ? <section className="page"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
                   : live.widgets === undefined ? null : <LoginForm onSignedIn={props.onMeChanged} />} />
                 <Route path="/signin" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <Navigate to="/" replace />} />
-                <Route path="/settings/*" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <AdminArea me={me} />} />
-                <Route path="/account/:tab?" element={guest ? <LoginForm onSignedIn={props.onMeChanged} /> : <AccountArea me={me} reloadMe={props.reloadMe} />} />
+                {/* Signed in, Settings and Account render below as kept panes. */}
+                <Route path="/settings/*" element={guest ? <LoginForm onSignedIn={props.onMeChanged} /> : null} />
+                <Route path="/account/:tab?" element={guest ? <LoginForm onSignedIn={props.onMeChanged} /> : null} />
                 <Route path="/app/:id" element={null} />
                 <Route path="*" element={<section className="page"><h1>{t("shell.notFoundTitle")}</h1><p className="muted">{t("shell.notFoundText")}</p></section>} />
               </Routes>
             </div>
           ) : null}
+          {keptSettings.location === undefined ? null : (
+            <div className="canvas-page kept-pane" hidden={!keptSettings.active || activeItem !== undefined}>
+              <RevealContext.Provider value={keptSettings.reveals}>
+                <Routes location={keptSettings.location}><Route path="/settings/*" element={<AdminArea me={me} />} /></Routes>
+              </RevealContext.Provider>
+            </div>
+          )}
+          {keptAccount.location === undefined ? null : (
+            <div className="canvas-page kept-pane" hidden={!keptAccount.active || activeItem !== undefined}>
+              <RevealContext.Provider value={keptAccount.reveals}>
+                <Routes location={keptAccount.location}><Route path="/account/:tab?" element={<AccountArea me={me} reloadMe={props.reloadMe} />} /></Routes>
+              </RevealContext.Provider>
+            </div>
+          )}
         </main>
       </div>
     </div>

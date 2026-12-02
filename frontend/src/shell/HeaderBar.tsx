@@ -28,6 +28,8 @@ interface HeaderBarProps {
   readonly onToggleDrawer: () => void;
   /** The drawer button, so focus can return to it when the drawer closes. */
   readonly drawerToggleRef: RefObject<HTMLButtonElement | null>;
+  /** On Settings or Account (kept loaded while other things are shown): closes it. */
+  readonly onCloseArea?: (() => void) | undefined;
 }
 
 export function HeaderBar(props: HeaderBarProps): JSX.Element {
@@ -41,6 +43,11 @@ export function HeaderBar(props: HeaderBarProps): JSX.Element {
       </button>
       <Link to="/" className="headerbar-brand" title={t("shell.home")}><BrandMark /></Link>
       <div className="headerbar-title">{props.title}</div>
+      {props.onCloseArea === undefined ? null : (
+        <div className="frame-controls" role="toolbar" aria-label={t("shell.frameControls")}>
+          <button type="button" className="icon-button" aria-label={t("shell.closeItem", { label: props.title })} title={t("shell.close")} onClick={props.onCloseArea}><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
+        </div>
+      )}
       {item === undefined ? null : (
         <div className="frame-controls" role="toolbar" aria-label={t("shell.frameControls")}>
           <button type="button" className="icon-button" aria-label={t("shell.closeItem", { label: item.label })} title={t("shell.close")} onClick={props.onClose}><i className="fa-solid fa-xmark" aria-hidden="true" /></button>

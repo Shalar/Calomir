@@ -285,3 +285,25 @@ test("About opens from the account menu for users and guests, and only admins ge
   await guest.keyboard.press("Escape");
   await expect(guest.getByRole("dialog", { name: "About Calomir" })).toBeHidden();
 });
+
+test("Settings stays loaded while an app is open: an open dialog keeps what was typed", async ({ browser }) => {
+  const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
+  const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
+  const lookup = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Lookup", url: `${appsBase}/wiki`, allowGroups: [administrators] } }));
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
+  await page.getByRole("button", { name: "Add a secret" }).click();
+  await page.getByLabel("Name").fill("Half-typed key");
+  // Look something up in an app meanwhile.
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lookup" }).click();
+  await expect(page).toHaveURL(/\/app\//);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\/widgets\/secrets$/);
+  await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Half-typed key");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // Its X closes Settings for good.
+  await page.getByRole("toolbar").getByRole("button", { name: "Close Settings" }).click();
+  await expect(page).toHaveURL(`${server.baseUrl}/`);
+  expect((await admin.delete(`/api/admin/menu/entries/${lookup}`, { data: {} })).status()).toBe(204);
+});
