@@ -23,6 +23,8 @@ export class IconsController {
   public async serve(@Param("namespace") namespace: string, @Param("id") id: string, @Res() response: Response): Promise<void> {
     const icon = await this.icons.read(`${namespace}/${id}`);
     if (icon === null) {
+      // Not cached yet (or the fetch failed): browsers must ask again rather than keep the 404.
+      response.setHeader("Cache-Control", "no-store");
       throw new NotFoundError("Icon not cached.");
     }
     for (const [name, value] of Object.entries(iconResponseHeaders(icon, 3600))) {

@@ -8,6 +8,8 @@
  *               ../icons/icon-cache
  * Notes: Taking the menu-version row lock first serializes all menu writes, so positions are computed
  *        from fresh data. A stale version gets StaleWriteError carrying the current admin tree.
+ *        A remote icon is grabbed before the save is written (for at most ICON_WAIT_MS), so open dashboards
+ *        that follow the change find it already cached instead of a 404.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -23,6 +25,9 @@ import { buildAdminMenu } from "./menu-filter.js";
 import type { MenuEntryCreate, MenuEntryUpdate, MenuMove } from "./menu-schemas.js";
 import { comparePositions, MenuStore } from "./menu-store.js";
 import type { AdminMenu } from "./menu-types.js";
+
+/** How long a save waits for a remote icon to be grabbed; a slower fetch finishes in the background. */
+const ICON_WAIT_MS = 5000;
 
 @Injectable()
 export class MenuAdminService {
@@ -142,6 +147,26 @@ export class MenuAdminService {
       await em.nativeUpdate(MenuItem, { id, url: entry.url }, { frameStatus: status });
     });
     return status;
+  }
+
+  /**
+   * Before a save: grabs the icon the entry will have (the changed icon or URL, else the stored one) so it is
+   * cached when clients learn of the change. Waits at most ICON_WAIT_MS and never throws. Returns true when
+   * there was nothing to grab or the grab finished (otherwise it goes on, and the caller warms again later).
+   */
+  public async prewarmIcon(changes: { readonly icon?: string | null | undefined; readonly url?: string | undefined }, id?: string): Promise<boolean> {
+    if (changes.icon === undefined && changes.url === undefined) {
+      return true;
+    }
+    const stored = id === undefined ? null : await this.database.fork().findOne(MenuItem, { id });
+    const icon = changes.icon === undefined ? stored?.icon ?? null : changes.icon;
+    const url = changes.url ?? stored?.url ?? null;
+    let timer: NodeJS.Timeout | undefined;
+    const waited = new Promise<boolean>((resolve) => { timer = setTimeout(() => { resolve(false); }, ICON_WAIT_MS); });
+    const warmed = this.icons.warm(icon, url).then(() => true, () => true);
+    const done = await Promise.race([warmed, waited]);
+    clearTimeout(timer);
+    return done;
   }
 
   /** Grabs the entry's icon into the local cache when it comes from another site (e.g. hl-, mdi-, favicon). */

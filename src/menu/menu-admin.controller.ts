@@ -52,9 +52,10 @@ export class MenuAdminController {
   @Post("entries")
   public async create(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ id: string }> {
     const input = parseInput(menuEntryCreateSchema, body);
+    const iconReady = await this.menu.prewarmIcon({ icon: input.icon, url: input.kind === "item" ? input.url : undefined });
     const created = await this.menu.create(input);
     await this.changed(request, "menu.create", created, { kind: input.kind, label: input.label });
-    this.refreshInBackground(created, request, { framing: input.kind === "item", icon: true });
+    this.refreshInBackground(created, request, { framing: input.kind === "item", icon: !iconReady });
     return { id: created };
   }
 
@@ -62,9 +63,10 @@ export class MenuAdminController {
   @HttpCode(204)
   public async update(@Param("id") entryId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(menuEntryUpdateSchema, body);
+    const iconReady = await this.menu.prewarmIcon(input, parseInput(id, entryId));
     await this.menu.update(parseInput(id, entryId), input);
     await this.changed(request, "menu.update", entryId, { fields: Object.keys(input).filter((key) => key !== "version") });
-    this.refreshInBackground(entryId, request, { framing: input.url !== undefined, icon: input.icon !== undefined || input.url !== undefined });
+    this.refreshInBackground(entryId, request, { framing: input.url !== undefined, icon: !iconReady });
   }
 
   @Post("entries/:id/move")
@@ -89,7 +91,10 @@ export class MenuAdminController {
     return { frameStatus };
   }
 
-  /** After a save: check framing and/or grab the icon, then nudge open streams. Never blocks the response. */
+  /**
+   * After a save: check framing and/or grab an icon the save didn't wait for (a slow fetch), then nudge open
+   * streams. Never blocks the response.
+   */
   private refreshInBackground(entryId: string, request: Request, what: { readonly framing: boolean; readonly icon: boolean }): void {
     const origin = MenuAdminController.origin(request);
     const work = async (): Promise<void> => {
