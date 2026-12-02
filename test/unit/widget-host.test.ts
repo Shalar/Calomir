@@ -81,7 +81,7 @@ describe("widget package reader", () => {
     expect(problems({ ...good, "ui/x.exe": "1" })).toContain("file type isn't allowed");
     expect(problems({ "manifest.json": good["manifest.json"], "ui/app.js": "1" })).toContain("ui/index.html isn't in the package");
     expect(problems({ "ui/index.html": "x" })).toContain("no manifest.json");
-    expect(problems({ ...good, "ui/big.js": "a".repeat(11 * 1024 * 1024) })).toContain("unpacked");
+    expect(problems({ ...good, "ui/big.js": "a".repeat(11 * 1024 * 1024) })).toContain("is larger than"); // each file has its own limit now
   });
 });
 
