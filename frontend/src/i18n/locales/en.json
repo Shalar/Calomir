@@ -520,7 +520,8 @@
       "disabledDone": "Disabled {{name}}.",
       "removedDone": "Removed {{name}}.",
       "removeTitle": "Remove {{name}}?",
-      "removeText": "Its code and files are deleted. You can upload it again later."
+      "removeText": "Its code and files are deleted. You can upload it again later.",
+      "serviceFeedLine": "{{service}}: the secret is the feed's own address, fetched only at an origin the secret allows"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

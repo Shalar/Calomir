@@ -323,7 +323,7 @@ export function WidgetEditor(props: Props): JSX.Element {
                         </div>
                         {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: secret.name, origins: secret.allowedOrigins.join(", ") })}</p> : null}
                         <div className="row">
-                          <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || pkg?.manifest.services[entry.kind]?.testPath === undefined} onClick={() => { test(entry); }}>{t("settings.widgetEditor.test")}</button>
+                          <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || (pkg?.manifest.services[entry.kind]?.testPath === undefined && pkg?.manifest.services[entry.kind]?.secretPlacement !== "url")} onClick={() => { test(entry); }}>{t("settings.widgetEditor.test")}</button>
                           <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }}>{t("common.remove")}</button>
                           {tests[entry.id] === undefined ? null : <span className="muted" role="status">{tests[entry.id]}</span>}
                         </div>

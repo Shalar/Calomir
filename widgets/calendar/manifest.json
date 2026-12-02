@@ -1,9 +1,9 @@
 {
   "sdk": 1,
   "id": "calendar",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "Calendar",
-  "description": "Upcoming episodes from Sonarr, movie releases from Radarr and album releases from Lidarr. Each group sees only the releases its tag rules allow.",
+  "description": "Upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds (ICS). Each group sees only the releases its tag rules allow.",
   "services": {
     "sonarr": {
       "label": "Sonarr",
@@ -19,17 +19,22 @@
       "label": "Lidarr",
       "secretHeader": "X-Api-Key",
       "testPath": "/api/v1/system/status"
+    },
+    "ics": {
+      "label": "Calendar feed (ICS)",
+      "secretPlacement": "url"
     }
   },
   "settings": [
     {
       "type": "services",
       "key": "services",
-      "label": "Sonarr, Radarr and Lidarr",
+      "label": "Sonarr, Radarr, Lidarr and calendar feeds",
       "kinds": [
         "sonarr",
         "radarr",
-        "lidarr"
+        "lidarr",
+        "ics"
       ],
       "min": 1,
       "max": 10
@@ -187,6 +192,31 @@
         },
         "untagged": true
       }
+    },
+    {
+      "name": "events",
+      "service": "ics",
+      "access": "read",
+      "method": "GET",
+      "path": "/",
+      "format": "ics",
+      "query": {
+        "start": {
+          "type": "datetime"
+        },
+        "end": {
+          "type": "datetime"
+        }
+      },
+      "fields": [
+        "uid",
+        "summary",
+        "start",
+        "end",
+        "allDay",
+        "location"
+      ],
+      "cacheSeconds": 900
     },
     {
       "name": "sonarrTags",

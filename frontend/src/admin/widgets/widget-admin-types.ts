@@ -26,7 +26,7 @@ export interface Manifest {
   readonly version: string;
   readonly title: string;
   readonly description: string;
-  readonly services: Readonly<Record<string, { readonly label: string; readonly secretHeader: string; readonly testPath?: string }>>;
+  readonly services: Readonly<Record<string, { readonly label: string; readonly secretPlacement?: "header" | "url"; readonly secretHeader?: string; readonly testPath?: string }>>;
   readonly settings: readonly SettingField[];
   readonly actions: readonly ManifestAction[];
 }

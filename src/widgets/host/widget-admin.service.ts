@@ -31,6 +31,7 @@ import { tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
+import { feedEvents, secretFeedUrl } from "./feed-request.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
@@ -220,12 +221,18 @@ export class WidgetAdminService {
   public async testService(input: z.infer<typeof serviceTestSchema>): Promise<{ readonly ok: true }> {
     const manifest = this.packages.manifest(input.type);
     const kind = manifest.services[input.kind];
+    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
+    if (kind?.secretPlacement === "url") {
+      // A feed: fetch it and check it parses.
+      const secret = await this.secrets.valueFor(input.secretId, entry.url);
+      feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(secret, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
+      return { ok: true };
+    }
     if (kind?.testPath === undefined) {
       throw new InvalidInputError("This kind of service has no test.");
     }
-    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
     const secret = await this.secrets.valueFor(input.secretId, entry.url);
-    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader, secret });
+    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader ?? "X-Api-Key", secret });
     return { ok: true };
   }
 

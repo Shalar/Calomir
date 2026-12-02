@@ -119,7 +119,7 @@ export function WidgetPackagesPage(): JSX.Element {
           <p>{reviewed.manifest.description}</p>
           {reviewed.sha256 === null ? null : <p className="muted">SHA-256 <code>{reviewed.sha256}</code></p>}
           <h3>{t("settings.packages.services")}</h3>
-          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => <li key={kind}>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secretHeader}</code></li>)}</ul>
+          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => <li key={kind}>{service.secretPlacement === "url" ? t("settings.packages.serviceFeedLine", { service: service.label }) : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secretHeader}</code></>}</li>)}</ul>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">
             {reviewed.manifest.actions.map((action) => (

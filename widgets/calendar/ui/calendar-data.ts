@@ -1,8 +1,8 @@
 /**
- * Purpose: The calendar's data: fetch episodes, movie and album releases for a date range and turn them into entries.
+ * Purpose: The calendar's data: fetch episodes, movie and album releases and feed events for a date range, as entries.
  * Responsibilities: Ask each Sonarr service for episodes, each Radarr service for movies and each Lidarr service for
- *                   albums (through the Calomir SDK), make one dated entry per episode, movie release and album in
- *                   the range, and give each a status (downloaded, missing, upcoming or unmonitored) for colour coding.
+ *                   albums and each calendar feed for events (through the Calomir SDK), make one dated entry per
+ *                   episode, movie release, album and event in the range, and give each a status (downloaded, missing, upcoming or unmonitored) for colour coding.
  * Public APIs: Entry, EntryStatus, loadEntries, startOfLocalDay, addDays
  * Dependencies: ../../../widget-sdk, ./strings
  * Notes: Data arrives already filtered by Calomir for the viewer's groups. A failing service only adds a problem line;
@@ -11,11 +11,12 @@
 import type { WidgetHost } from "../../../widget-sdk/index.js";
 import type { CalendarStrings } from "./strings.js";
 
-export type EntryStatus = "downloaded" | "missing" | "upcoming" | "unmonitored";
+/** "event": an entry from a calendar feed, which has no download status. */
+export type EntryStatus = "downloaded" | "missing" | "upcoming" | "unmonitored" | "event";
 
 export interface Entry {
   readonly key: string;
-  readonly kind: "episode" | "movie" | "album";
+  readonly kind: "episode" | "movie" | "album" | "event";
   readonly date: Date;
   readonly allDay: boolean;
   readonly title: string;
@@ -53,6 +54,20 @@ interface Album {
   readonly monitored?: boolean;
   readonly statistics?: { readonly percentOfTracks?: number };
   readonly artist?: { readonly artistName?: string };
+}
+
+interface FeedEvent {
+  readonly uid?: string;
+  readonly summary?: string;
+  readonly start?: string;
+  readonly allDay?: boolean;
+  readonly location?: string | null;
+}
+
+/** "2030-01-15" as that day at local midnight. */
+function localDay(date: string): Date {
+  const [year = "0", month = "1", day = "1"] = date.split("-");
+  return new Date(Number(year), Number(month) - 1, Number(day));
 }
 
 /** A release date is a calendar date: show it on that date wherever the viewer is. */
@@ -118,6 +133,16 @@ export async function loadEntries(host: WidgetHost, text: CalendarStrings, from:
               status: statusOf(movie.hasFile, movie.monitored, at, now),
             });
           }
+        }
+      } else if (service.kind === "ics") {
+        for (const event of await host.call<FeedEvent[]>("events", service.id, { query: { start: query.start, end: query.end } })) {
+          if (event.start === undefined) {
+            continue;
+          }
+          entries.push({
+            key: `${service.id}:i:${event.uid ?? event.start}`, kind: "event", date: event.allDay === true ? localDay(event.start) : new Date(event.start),
+            allDay: event.allDay === true, source: service.name, title: event.summary ?? "", detail: event.location ?? service.name, status: "event",
+          });
         }
       } else if (service.kind === "lidarr") {
         for (const album of await host.call<Album[]>("albums", service.id, { query })) {

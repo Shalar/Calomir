@@ -25,7 +25,41 @@ export interface ServiceRequest {
   readonly body?: Readonly<Record<string, unknown>>;
 }
 
+/** A plain GET for a text document (an iCalendar feed), with the same limits as JSON calls. */
+export interface TextRequest {
+  readonly service: string;
+  readonly url: string;
+  readonly accept: string;
+  /** For header placement: the header and the secret. */
+  readonly secretHeader?: string;
+  readonly secret?: string;
+}
+
 export class ServiceHttp {
+  /** Fetches a text document (no redirects, a timeout and a size limit) and returns its body. */
+  public async requestText(request: TextRequest): Promise<string> {
+    const { service } = request;
+    let response: Response;
+    try {
+      response = await fetch(request.url, {
+        method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+        headers: { Accept: request.accept, ...(request.secretHeader === undefined || request.secret === undefined ? {} : { [request.secretHeader]: request.secret }) },
+      });
+    } catch (error: unknown) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the address.`);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.`);
+    }
+    return ServiceHttp.readLimited(service, response);
+  }
+
   /** Sends the request and returns the parsed JSON body (null for an empty body). */
   public async requestJson(request: ServiceRequest): Promise<unknown> {
     const { service } = request;

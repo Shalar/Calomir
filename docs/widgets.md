@@ -1,6 +1,6 @@
 # Widgets
 
-Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr and album releases from Lidarr). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
+Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
 
 Widgets are treated as **untrusted code**, even the ones you install yourself. They never see API keys, can't reach the network or your session, and can't widen what Calomir lets them see.
 
@@ -32,7 +32,8 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
-- **Services:** for the calendar, one entry per Sonarr, Radarr or Lidarr. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
+- **Services:** for the calendar, one entry per Sonarr, Radarr, Lidarr or calendar feed (ICS).
+  - **Calendar feeds** cover Nextcloud and other CalDAV share links, Grocy chores, Vikunja tasks, public holiday calendars, and shared Google or Outlook calendars. Their address usually carries a private token, so it is the secret. Make a secret whose value is the feed's full address, allowing its origin (`https://cloud.example.com`). Then add a "Calendar feed (ICS)" service and choose that secret; the address fills in. Events show in the calendar's accent colour. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
   - **Add a person…** gives one user the widget without making a group for them. Their own access counts like one more group of theirs.
@@ -121,7 +122,9 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
 }
 ```
 
-- **`services`:** the kinds of service the widget talks to, and the header Calomir puts the secret in.
+- **`services`:** the kinds of service the widget talks to, and where the secret goes.
+  - By default (`secretPlacement: "header"`), Calomir puts the secret in `secretHeader`, e.g. `X-Api-Key`.
+  - With `secretPlacement: "url"`, the secret *is* the address to fetch: a private feed link such as an iCalendar subscription. Calomir fetches it only if its origin is the service entry's, which the secret must allow. The address never reaches the browser. Such services can only be read by `format: "ics"` actions.
 - **`settings`:** what administrators fill in.
   - Types are `number`, `boolean`, `text`, `enum`, and one `services` list (entries of the kinds named).
   - Plain settings are passed to the widget. Service entries are passed as `{ id, name, kind }` only.
@@ -131,6 +134,11 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
   - `query`: the parameters the widget may pass, each typed as `datetime` (ISO 8601), `boolean`, `integer` (with `min` and `max`), `enum` (with `values`) or `fixed` (always sent, can't be changed). Anything else is refused.
   - `fields`: the response fields kept, as dot paths; arrays are walked. Only primitive values and lists of them survive.
   - `cacheSeconds`: how long a read's full response is shared on the server, at most 3600.
+  - `format`: `json` (the default), or `ics`. With `ics`, the response is an iCalendar feed that Calomir parses on the server into events `{ uid, summary, start, end, allDay, location }`:
+    - recurrences are expanded (RRULE, EXDATE, changed occurrences), and time zones are applied;
+    - only events in the `start`/`end` query range are kept (the next 31 days without one), capped at 1000;
+    - all-day events have date-only `start` and `end`; timed ones are ISO instants in UTC.
+    `ics` actions must be GET reads.
   - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`. It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag".
 - **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
 
