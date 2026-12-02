@@ -6,7 +6,8 @@
  * Dependencies: @nestjs/common, ./route-access, ./permission-resolver, ../auth/principal-resolver
  * Notes: Setup-token routes don't exist in normal mode, so a setupToken declaration is denied here.
  *        A user who must change their password or set up two-factor sign-in gets 403 action_required on
- *        every route not marked @AllowWhileActionsPending().
+ *        every route not marked @AllowWhileActionsPending(). While a session previews someone else's view
+ *        ("See as"), every request that could change something is refused unless marked @AllowDuringPreview().
  */
 import { Inject, Injectable, Logger, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import type { Request } from "express";
@@ -14,7 +15,7 @@ import { PrincipalResolver } from "../auth/principal-resolver.js";
 import { RequiredActionsService } from "../auth/required-actions.js";
 import { ActionRequiredError, ForbiddenError, UnauthenticatedError } from "../errors/app-errors.js";
 import { PermissionResolver } from "./permission-resolver.js";
-import { allowsWhileActionsPending, readRouteAccess } from "./route-access.js";
+import { allowsDuringPreview, allowsWhileActionsPending, readRouteAccess } from "./route-access.js";
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -41,6 +42,11 @@ export class PermissionGuard implements CanActivate {
           ? "Change your password before continuing."
           : "Set up two-factor sign-in before continuing.");
       }
+    }
+    // "See as" is read only: nothing changes, opens or is sent while it's on (stopping it and signing out aside).
+    if (principal.kind === "user" && principal.preview !== undefined && !["GET", "HEAD"].includes(request.method)
+      && !allowsDuringPreview(context.getHandler(), context.getClass())) {
+      throw new ForbiddenError("You're previewing someone else's view. Stop previewing to make changes.");
     }
     if (access.kind === "public") {
       return true;

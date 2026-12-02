@@ -31,8 +31,14 @@ export const SessionSchema = defineEntity({
     idpSessionId: p.string().length(255).nullable().index(),
     idpSubject: p.string().length(255).nullable(),
     lastValidatedAt: p.datetime().nullable(),
+    /** "See as": while set, menus and widgets are built for this group, user or signed-out visitor (read only). */
+    previewKind: p.string().length(8).$type<PreviewKind>().nullable(),
+    /** The previewed group's or user's id; null for a signed-out visitor. */
+    previewTarget: p.uuid().nullable(),
   },
 });
+
+export type PreviewKind = "group" | "user" | "guest";
 
 export class Session extends SessionSchema.class {}
 SessionSchema.setClass(Session);

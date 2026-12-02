@@ -16,7 +16,7 @@ import { AuthzVersion } from "./authz-version.js";
 import { EffectivePermissions } from "./effective-permissions.js";
 import { GroupGraph } from "./group-graph.js";
 import { Permissions, type PermissionName } from "./permission-catalog.js";
-import type { Principal } from "./principal.js";
+import { GUEST_PRINCIPAL, type Preview, type Principal } from "./principal.js";
 
 export interface ExplanationPath {
   /** Groups from the user's own group up to the group holding the grant. */
@@ -57,8 +57,22 @@ export class PermissionResolver {
    * check against this, so a rule naming a user counts like one more group of theirs.
    */
   public async audienceOf(principal: Principal): Promise<ReadonlySet<string>> {
+    if (principal.kind === "user" && principal.preview !== undefined) {
+      return this.previewAudience(principal.preview);
+    }
     const groups = await this.groupsOf(principal);
     return principal.kind === "user" ? new Set([...groups, principal.userId]) : groups;
+  }
+
+  /** The audience of a previewed group (a member's view: it and what it inherits), user or signed-out visitor. */
+  public async previewAudience(preview: Preview): Promise<ReadonlySet<string>> {
+    if (preview.kind === "guest" || preview.id === null) {
+      return this.groupsOf(GUEST_PRINCIPAL);
+    }
+    if (preview.kind === "user") {
+      return this.audienceOf({ kind: "user", userId: preview.id, username: "", displayName: "", sessionId: "", sessionMethod: "local" });
+    }
+    return new GroupGraph(await this.database.fork().find(GroupEdge, {})).inheritedBy([preview.id]);
   }
 
   /** The principal's groups including inherited ones (Guest's is just the guest group). */

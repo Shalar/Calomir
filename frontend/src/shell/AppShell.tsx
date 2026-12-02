@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { AccountArea } from "../app/AccountArea.js";
 import { LoginForm } from "../app/LoginForm.js";
 import { NoticesBanner } from "../app/NoticesBanner.js";
+import { PreviewBanner, PreviewContext } from "../app/preview.js";
 import type { Me } from "../app/types.js";
 import { FrameCanvas } from "./FrameCanvas.js";
 import { HeaderBar } from "./HeaderBar.js";
@@ -56,7 +57,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const appMatch = useMatch("/app/:id");
-  const identity = me.principal.kind === "guest" ? "guest" : me.principal.id;
+  // A preview is a different view: the live stream starts again for it.
+  const identity = `${me.principal.kind === "guest" ? "guest" : me.principal.id}${me.preview === null ? "" : `|${me.preview.kind}:${me.preview.id ?? ""}`}`;
   const live = useLiveData(identity, props.reloadMe);
   const menu = live.menu;
   const widgets = live.widgets ?? [];
@@ -149,6 +151,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
 
   const openFrames = frames.ids.map((id) => items.find((item) => item.id === id)).filter((item) => item !== undefined);
   return (
+    <PreviewContext.Provider value={me.preview !== null}>
     <div className={`shell${pinned ? " nav-pinned" : ""}${drawerOpen ? " drawer-open" : ""}`}>
       <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen}
         onCloseDrawer={() => { setDrawerOpen(false); }} />
@@ -159,6 +162,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
           onReload={() => { if (activeItem !== undefined) { setReloads({ ...reloads, [activeItem.id]: (reloads[activeItem.id] ?? 0) + 1 }); } }}
           onSignOut={signOut} />
         <NoticesBanner notices={me.notices} />
+        <PreviewBanner me={me} />
         <UpdateNotice me={me} />
         <main className={`canvas${activeItem === undefined ? "" : " framed"}`}>
           <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} />
@@ -179,5 +183,6 @@ export function AppShell(props: AppShellProps): JSX.Element {
         </main>
       </div>
     </div>
+    </PreviewContext.Provider>
   );
 }

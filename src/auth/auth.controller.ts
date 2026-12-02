@@ -12,6 +12,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { DatabaseHandle } from "../db/database-handle.js";
+import { Group } from "../db/entities/group.entity.js";
 import { OidcProvider } from "../db/entities/oidc-provider.entity.js";
 import { UserIdentity } from "../db/entities/user-identity.entity.js";
 import { User, type UserSource } from "../db/entities/user.entity.js";
@@ -21,7 +22,7 @@ import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
 import type { Principal } from "../permissions/principal.js";
-import { AllowWhileActionsPending, Public } from "../permissions/route-access.js";
+import { AllowDuringPreview, AllowWhileActionsPending, Public } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
 import { LocalLoginService } from "./local-login.service.js";
@@ -59,6 +60,8 @@ export interface MeResponse {
   readonly language: string | null;
   /** The instance default language (Guest's preference): used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** "See as": whose view this session is previewing (read only), or null. */
+  readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
 
 export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly challenge: string };
@@ -158,6 +161,7 @@ export class AuthController {
   }
 
   @Public()
+  @AllowDuringPreview()
   @Post("auth/logout")
   @HttpCode(200)
   public async logout(@CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<LogoutResponse> {
@@ -209,9 +213,24 @@ export class AuthController {
       permissions: effective.list(),
       notices,
       requiredActions: await this.requiredActions.for(principal),
-      language: principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language ?? null : null,
+      // A previewed user's own language shows too, as part of their view.
+      language: principal.kind === "user" ? (await this.preferences.stored(principal.preview?.kind === "user" && principal.preview.id !== null ? principal.preview.id : principal.userId)).language ?? null : null,
       defaultLanguage: (await this.preferences.defaults()).language,
+      preview: await this.previewOf(principal),
     };
+  }
+
+  /** The previewed view, with a name for the banner. */
+  private async previewOf(principal: Principal): Promise<MeResponse["preview"]> {
+    const preview = principal.kind === "user" ? principal.preview : undefined;
+    if (preview === undefined) {
+      return null;
+    }
+    const em = this.database.fork();
+    const name = preview.id === null ? ""
+      : preview.kind === "group" ? (await em.findOne(Group, { id: preview.id }))?.name ?? ""
+      : (await em.findOne(User, { id: preview.id }))?.displayName ?? "";
+    return { kind: preview.kind, id: preview.id, name };
   }
 
   /** The account's source and the providers it is linked to, so the UI only offers what can work for it. */

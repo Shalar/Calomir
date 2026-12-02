@@ -947,5 +947,18 @@
     "mfa": "Dein Konto erfordert die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
     "mfaGroups": "Deine Gruppen ({{groups}}) erfordern die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
     "continue": "Eingerichtet: weiter"
+  },
+  "preview": {
+    "seeing": "Du siehst das Dashboard als {{who}}.",
+    "readOnly": "Dies ist eine Vorschau zum Ansehen: Nichts kann geändert werden, und Widgets laufen nicht.",
+    "stop": "Vorschau beenden",
+    "group": "Mitglied von {{name}}",
+    "user": "{{name}}",
+    "guest": "abgemeldeter Besucher",
+    "seeAsGroup": "Als Mitglied ansehen",
+    "seeAsVisitor": "Als Besucher ansehen",
+    "seeAsUser": "Ansehen als",
+    "seeAsUserNamed": "Das Dashboard als {{name}} ansehen",
+    "widgetPlaceholder": "Wird hier angezeigt. In der Vorschau laufen Widgets nicht."
   }
 }

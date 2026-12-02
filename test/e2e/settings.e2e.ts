@@ -169,3 +169,17 @@ test("Updates shows the running version and channels, and automatic checks can b
   await page.goto(`${server.baseUrl}/settings/system/jobs`);
   await expect(page.getByRole("article", { name: "Check for updates" }).getByRole("switch")).toHaveAttribute("aria-checked", "false");
 });
+
+test("an admin sees the dashboard as another user, read only, and stops previewing", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/people/users`);
+  await page.getByRole("button", { name: `See the dashboard as ${AUDITOR.username}` }).click();
+  await expect(page).toHaveURL(`${server.baseUrl}/`);
+  const banner = page.getByRole("status").filter({ hasText: "You're seeing the dashboard as" });
+  await expect(banner).toContainText(AUDITOR.username);
+  await expect(banner).toContainText("read-only preview");
+  // Still the admin's own account.
+  await expect(page.getByRole("button", { name: ADMIN.username, exact: true })).toBeVisible();
+  await banner.getByRole("button", { name: "Stop previewing" }).click();
+  await expect(page.getByText("You're seeing the dashboard as")).toHaveCount(0);
+});

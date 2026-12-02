@@ -11,6 +11,7 @@ import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
+import { startPreview } from "../../app/preview.js";
 import { Dialog } from "../../ui/Dialog.js";
 
 interface Props {
@@ -29,6 +30,7 @@ export function GroupHeader(props: Props): JSX.Element {
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description ?? "");
   const close = (): void => { setOpen(undefined); setError(undefined); };
+  const [previewError, setPreviewError] = useState<string | undefined>(undefined);
   const startRename = (): void => { setName(group.name); setDescription(group.description ?? ""); setOpen("rename"); };
   return (
     <header className="group-header">
@@ -38,10 +40,15 @@ export function GroupHeader(props: Props): JSX.Element {
           <p className="muted"><code>{group.key}</code>{group.description === null || group.description === "" ? "" : ` · ${group.description}`}</p>
         </div>
         <div className="row">
+          <button type="button" className="secondary" onClick={() => {
+            setError(undefined);
+            void startPreview(group.key === "guest" ? { kind: "guest" } : { kind: "group", id: group.id }).then(setPreviewError);
+          }}>{group.key === "guest" ? t("preview.seeAsVisitor") : t("preview.seeAsGroup")}</button>
           <button type="button" className="secondary" onClick={startRename}>{t("settings.groups.rename")}</button>
           {group.builtin || !props.canDelete ? null : <button type="button" className="secondary" onClick={() => { setOpen("delete"); }}>{t("settings.groups.delete")}</button>}
         </div>
       </div>
+      {previewError === undefined ? null : <p className="error" role="alert">{previewError}</p>}
       {group.key === "guest" ? <p className="info">{t("settings.groups.guestInfo")}</p> : null}
       {group.key === "administrators" ? <p className="info">{t("settings.groups.adminInfo")}</p> : null}
       {open === "rename" ? (

@@ -58,6 +58,7 @@ import { IconRefreshJob } from "../jobs/icon-refresh.job.js";
 import { JOBS, type JobDefinition } from "../jobs/job-definition.js";
 import { JOB_TICK_MS, JobScheduler } from "../jobs/job-scheduler.service.js";
 import { JobsController } from "../jobs/jobs.controller.js";
+import { PreviewController } from "../permissions/preview.controller.js";
 import { UpdateCheckJob } from "../updates/update-check.job.js";
 import { RELEASES_FETCH, UpdateCheckService } from "../updates/update-check.service.js";
 import { UpdatesController } from "../updates/updates.controller.js";
@@ -127,7 +128,7 @@ export class NormalModeModule {
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
-        JobsController, UpdatesController,
+        JobsController, UpdatesController, PreviewController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },

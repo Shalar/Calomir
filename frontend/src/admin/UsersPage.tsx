@@ -13,6 +13,7 @@ import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteJson, errorText, getJson, patchJson, postJson, putJson } from "../api/http.js";
 import type { FieldIssue } from "../api/field-issues.js";
+import { startPreview } from "../app/preview.js";
 import type { UserView } from "../app/types.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
@@ -36,6 +37,7 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
   const users = useResource(useCallback(() => getJson<UserView[]>("/api/admin/users"), []));
   const [open, setOpen] = useState<Open | undefined>(undefined);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [previewError, setPreviewError] = useState<string | undefined>(undefined);
   const error = failure === undefined ? undefined : errorText(failure.caught);
   const close = (): void => { setOpen(undefined); setFailure(undefined); };
   /** Runs a dialog's action: closes it when it worked, otherwise shows the error inside it. */
@@ -55,6 +57,7 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
       <h1>{t("settings.pages.users")}</h1>
       <p className="muted">{t("settings.users.intro")}</p>
       {users.error === undefined ? null : <p className="error" role="alert">{users.error}</p>}
+      {previewError === undefined ? null : <p className="error" role="alert">{previewError}</p>}
       <div className="row"><button type="button" onClick={() => { setOpen({ kind: "add" }); }}>{t("settings.users.add")}</button></div>
       <div className="table-wrap">
         <table className="stack-on-phone">
@@ -73,6 +76,8 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                     </button>
                     {user.source !== "local" || !props.canResetPasswords ? null : <button type="button" className="secondary" aria-label={t("settings.users.setPasswordFor", { name: user.username })} onClick={() => { setOpen({ kind: "password", user }); }}>{t("settings.users.setPassword")}</button>}
                     {!user.mfaEnabled || !props.canResetPasswords ? null : <button type="button" className="secondary" onClick={() => { setOpen({ kind: "resetMfa", user }); }}>{t("settings.users.resetMfa")}</button>}
+                    <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
+                      onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
                     <button type="button" className="secondary" aria-label={t("settings.users.deleteUser", { name: user.username })} onClick={() => { setOpen({ kind: "delete", user }); }}>{t("common.delete")}</button>
                   </div>
                 </td>

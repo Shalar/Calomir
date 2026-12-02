@@ -10,6 +10,13 @@ export interface GuestPrincipal {
   readonly kind: "guest";
 }
 
+/** "See as": whose view an admin is previewing (read only; it never grants the admin anything). */
+export interface Preview {
+  readonly kind: "group" | "user" | "guest";
+  /** The group's or user's id; null for a signed-out visitor. */
+  readonly id: string | null;
+}
+
 export interface UserPrincipal {
   readonly kind: "user";
   readonly userId: string;
@@ -18,6 +25,8 @@ export interface UserPrincipal {
   /** Empty for single-user auto-login, which has no session row. */
   readonly sessionId: string;
   readonly sessionMethod: "local" | "oidc" | "recovery" | "single-user";
+  /** Set while this session previews someone else's view. */
+  readonly preview?: Preview;
 }
 
 export type Principal = GuestPrincipal | UserPrincipal;

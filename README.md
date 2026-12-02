@@ -88,6 +88,8 @@ Plain-HTTP issuers are refused unless the provider is marked "Allow plain HTTP".
 
 See [docs/permissions.md](docs/permissions.md) for every permission you can grant, how group inheritance works, the built-in Administrators and Guest groups, and password policies.
 
+**See as.** To check what someone gets without signing in as them, use **See as a member** on a group (**See as a visitor** on Guest) or **See as** on a user. Home and the menu then show their view, built on the server by the same rules that enforce access, with a banner and **Stop previewing**. It's read only: nothing can be changed and widgets don't run. You stay signed in as yourself, and nothing of theirs (sessions, tokens, linked accounts, secrets) is used. You need Manage groups (or Manage users, for a user), and you can only preview views whose permissions you hold yourself. Starting and stopping are audited.
+
 ## Icons and themes
 
 - [docs/icons.md](docs/icons.md): the icon strings you can use for menu entries (`mdi-`, `si-`, `hl-`, `sh-`, `fa-`, emoji, `favicon`, `generative`), where icons are fetched from, and their licences.

@@ -39,6 +39,15 @@ const PENDING_KEY = "calomir:allow-while-actions-pending";
  */
 export const AllowWhileActionsPending = (): MethodDecorator & ClassDecorator => SetMetadata(PENDING_KEY, true);
 
+const PREVIEW_KEY = "calomir:allow-during-preview";
+
+/** Marks state-changing routes still allowed while previewing ("See as"): stopping the preview and signing out. */
+export const AllowDuringPreview = (): MethodDecorator & ClassDecorator => SetMetadata(PREVIEW_KEY, true);
+
+export function allowsDuringPreview(handler: object, controller: object): boolean {
+  return Reflect.getMetadata(PREVIEW_KEY, handler) === true || Reflect.getMetadata(PREVIEW_KEY, controller) === true;
+}
+
 export function allowsWhileActionsPending(handler: object, controller: object): boolean {
   return Reflect.getMetadata(PENDING_KEY, handler) === true || Reflect.getMetadata(PENDING_KEY, controller) === true;
 }

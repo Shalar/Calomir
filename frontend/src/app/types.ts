@@ -26,6 +26,8 @@ export interface Me {
   readonly language: string | null;
   /** The instance default language: used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** "See as": whose view this session previews (read only), or null. */
+  readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
 
 export type IdentityMode = "local" | "combined" | "idp";

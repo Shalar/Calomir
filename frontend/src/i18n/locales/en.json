@@ -947,5 +947,18 @@
     "mfa": "Your account requires two-factor sign-in. Set up an authenticator app.",
     "mfaGroups": "Your groups ({{groups}}) require two-factor sign-in. Set up an authenticator app.",
     "continue": "I've set it up: continue"
+  },
+  "preview": {
+    "seeing": "You're seeing the dashboard as {{who}}.",
+    "readOnly": "This is a read-only preview: nothing can be changed, and widgets don't run.",
+    "stop": "Stop previewing",
+    "group": "a member of {{name}}",
+    "user": "{{name}}",
+    "guest": "a signed-out visitor",
+    "seeAsGroup": "See as a member",
+    "seeAsVisitor": "See as a visitor",
+    "seeAsUser": "See as",
+    "seeAsUserNamed": "See the dashboard as {{name}}",
+    "widgetPlaceholder": "Shown here. Widgets don't run in a preview."
   }
 }
