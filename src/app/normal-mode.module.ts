@@ -58,6 +58,9 @@ import { IconRefreshJob } from "../jobs/icon-refresh.job.js";
 import { JOBS, type JobDefinition } from "../jobs/job-definition.js";
 import { JOB_TICK_MS, JobScheduler } from "../jobs/job-scheduler.service.js";
 import { JobsController } from "../jobs/jobs.controller.js";
+import { UpdateCheckJob } from "../updates/update-check.job.js";
+import { RELEASES_FETCH, UpdateCheckService } from "../updates/update-check.service.js";
+import { UpdatesController } from "../updates/updates.controller.js";
 import { IconsController } from "../icons/icons.controller.js";
 import { FRAME_PROBE, HttpFrameProbe, type FrameProbe } from "../menu/frame-probe.js";
 import { MenuAdminController } from "../menu/menu-admin.controller.js";
@@ -106,6 +109,8 @@ export interface NormalModeOptions {
   readonly widgetsDir: string | undefined;
   /** How often the job scheduler looks for due jobs; tests shorten it. Default one minute. */
   readonly jobTickMs?: number;
+  /** Replaces fetch for the update checker's request to GitHub (tests). */
+  readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 @Module({})
@@ -122,7 +127,7 @@ export class NormalModeModule {
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
-        JobsController,
+        JobsController, UpdatesController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -138,11 +143,12 @@ export class NormalModeModule {
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
-        { provide: JOBS, useFactory: (icons: IconRefreshJob): JobDefinition[] => [icons], inject: [IconRefreshJob] },
+        { provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob): JobDefinition[] => [icons, updates], inject: [IconRefreshJob, UpdateCheckJob] },
+        { provide: RELEASES_FETCH, useValue: options.releasesFetch },
         { provide: JOB_TICK_MS, useValue: options.jobTickMs },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler,
+        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,

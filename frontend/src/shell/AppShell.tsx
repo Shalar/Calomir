@@ -24,6 +24,7 @@ import { FrameCanvas } from "./FrameCanvas.js";
 import { HeaderBar } from "./HeaderBar.js";
 import { HomePage } from "./HomePage.js";
 import { Sidebar, type ShellLink } from "./Sidebar.js";
+import { UpdateNotice } from "./UpdateNotice.js";
 import { flattenMenu, useLiveData } from "./use-live-data.js";
 import { WidgetBoard } from "../widgets/WidgetBoard.js";
 import { useOpenFrames } from "./use-open-frames.js";
@@ -158,6 +159,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
           onReload={() => { if (activeItem !== undefined) { setReloads({ ...reloads, [activeItem.id]: (reloads[activeItem.id] ?? 0) + 1 }); } }}
           onSignOut={signOut} />
         <NoticesBanner notices={me.notices} />
+        <UpdateNotice me={me} />
         <main className={`canvas${activeItem === undefined ? "" : " framed"}`}>
           <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} />
           {activeItem === undefined ? (

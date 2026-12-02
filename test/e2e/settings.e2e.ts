@@ -153,3 +153,19 @@ test("background jobs are listed, rescheduled, switched off and run on request",
   await page.reload();
   await expect(job.getByLabel("Runs")).toHaveValue("24");
 });
+
+test("Updates shows the running version and channels, and automatic checks can be switched off", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/updates`);
+  await expect(page.getByRole("heading", { name: "Updates", level: 1 })).toBeVisible();
+  await expect(page.getByText("Running version")).toBeVisible();
+  await expect(page.getByLabel("Release channel")).toHaveValue("stable");
+  await expect(page.getByText("Full releases only. For everyone.")).toBeVisible();
+  const automatic = page.getByRole("switch", { name: "Check automatically every day" });
+  await expect(automatic).toHaveAttribute("aria-checked", "true");
+  await automatic.click();
+  await expect(automatic).toHaveAttribute("aria-checked", "false");
+  // The Jobs page shows the same job, switched off.
+  await page.goto(`${server.baseUrl}/settings/system/jobs`);
+  await expect(page.getByRole("article", { name: "Check for updates" }).getByRole("switch")).toHaveAttribute("aria-checked", "false");
+});

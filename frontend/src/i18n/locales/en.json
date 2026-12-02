@@ -43,7 +43,9 @@
   "notices": {
     "singleUserAutoLogin": "Single-user mode is on: anyone who can reach this dashboard from an allowed network is signed in as the administrator. Set singleUser.acknowledgeRisk to true in config.json to stop showing this.",
     "recoverySession": "You're signed in with a recovery link. This is a short session that won't be extended; fix the sign-in settings, then sign out.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "updateAvailable": "Calomir {{version}} is available.",
+    "seeUpdate": "See what's new"
   },
   "signin": {
     "title": "Sign in",
@@ -177,7 +179,8 @@
       "signIn": "Sign-in",
       "providers": "Single sign-on",
       "audit": "Audit log",
-      "jobs": "Jobs"
+      "jobs": "Jobs",
+      "updates": "Updates"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -694,7 +697,40 @@
         "title": "Refresh the icon cache",
         "description": "Fetches menu icons and the logo from other sites again, so changed favicons and icon sets show. If a site can't be reached, the cached copy is kept.",
         "result": "{{refreshed}} refreshed, {{failed}} couldn't be fetched (kept the cached copy)"
+      },
+      "updatesCheck": {
+        "title": "Check for updates",
+        "description": "Asks GitHub whether a newer Calomir is out on the release channel chosen under Updates. Sends nothing about this Calomir.",
+        "found": "An update is available",
+        "none": "No update available"
       }
+    },
+    "updates": {
+      "intro": "Calomir checks GitHub daily for a newer release on the channel you choose. Only a request for the list of releases is sent, with nothing about this Calomir. Calomir never updates itself.",
+      "current": "Running version",
+      "channel": "Release channel",
+      "lastChecked": "Last checked",
+      "checking": "Checking…",
+      "checkFailed": "The last check failed: {{error}}",
+      "checkNow": "Check now",
+      "automatic": "Check automatically every day",
+      "channels": {
+        "stable": "Stable",
+        "semiStable": "Semi-stable",
+        "cuttingEdge": "Cutting edge"
+      },
+      "channelHelp": {
+        "stable": "Full releases only. For everyone.",
+        "semiStable": "Also betas and release candidates, which are feature-frozen. For people who want the next release early.",
+        "cuttingEdge": "Also alphas and work in progress. For testers; not meant for general use."
+      },
+      "upToDate": "You're running the newest release on this channel.",
+      "available": "Calomir {{version}} is available",
+      "availableLabel": "Update to {{version}}",
+      "published": "Released {{date}}.",
+      "releasePage": "Release page",
+      "pull": "To update, pull the new image and restart the container:",
+      "notes": "Release notes"
     }
   },
   "password": {

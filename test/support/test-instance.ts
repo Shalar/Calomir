@@ -50,6 +50,8 @@ export interface TestInstanceOptions {
   readonly logger?: LoggerService;
   /** How often the job scheduler looks for due jobs (default one minute, so jobs don't run during tests). */
   readonly jobTickMs?: number;
+  /** Answers the update checker's request to GitHub; by default it fails (no network in tests). */
+  readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 export class TestInstance {
@@ -85,6 +87,7 @@ export class TestInstance {
       ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
       frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
       ...(options.jobTickMs === undefined ? {} : { jobTickMs: options.jobTickMs }),
+      releasesFetch: options.releasesFetch ?? (async (): Promise<Response> => Promise.reject(new Error("no network in tests"))),
       iconFetcher: options.iconFetcher ?? new IconFetcher({ store: new MemoryIconStore(), fetch: async (): Promise<Response> => Promise.reject(new Error("no network in tests")) }),
     }).start();
     return new TestInstance(server, dataDir, settings, options.dataDir === undefined);

@@ -39,6 +39,7 @@ Calomir is a self-hosted dashboard, licensed under the AGPL-3.0-or-later (see `L
 | `src/secrets/` | The secret vault (AES-256-GCM) and the named secret store (write-only values, allowed origins) |
 | `widgets/`, `widget-sdk/` | Built-in widget packages (the calendar: `manifest.json` + `ui/`, built by `vite.widgets.config.ts`) and the SDK/postMessage protocol widgets use from their sandboxed iframe. `widget-sdk/` is MIT-licensed (each file starts with `// SPDX-License-Identifier: MIT`; keep that line on new files there) and published to npm as `@diademwom/calomir-widget-sdk` (tag `widget-sdk-v<version>`, `.github/workflows/widget-sdk.yml`); keep it dependency-free |
 | `src/jobs/` | Background jobs: `JobScheduler` (due checks every minute, a lease row per job so one instance runs it, results and audit), the jobs admin routes, and the jobs themselves (`icon-refresh.job.ts`). A job implements `JobDefinition` and is added to the `JOBS` provider in `src/app/normal-mode.module.ts`; its interface text goes under `settings.jobs.<name>` |
+| `src/updates/` | Update checker: release tags and channels (`release-version.ts`), the GitHub check and per-admin dismissal (`UpdateCheckService`), the `updates.check` job and the admin routes. Sends nothing about the instance |
 | `src/audit/` | Audit log writer and admin read route |
 | `src/db/` | Entities, database opener, table ownership |
 | `src/i18n/` | Supported interface languages and Accept-Language matching (dependency-free, shared with the frontend). Catalogs are in `frontend/src/i18n/locales`; `en.json` is the reference and `test/unit/i18n-catalogs.test.ts` keeps the others in step |
@@ -62,6 +63,6 @@ npm run arr:up && npm run test:arr          # contract tests against real Sonarr
 npm run migrations:generate -- --name add_something
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm run check`, the database matrix and the browser tests on every push; the `@oidc` and arr suites stay local. All dependencies, the `@diademwom` packages included, come from the public npm registry. Releases: bump `package.json`, then push a matching tag (`v1.2.3`); `.github/workflows/release.yml` publishes the image to `ghcr.io/shalar/calomir` (amd64 and arm64) and creates the GitHub release.
+CI (`.github/workflows/ci.yml`) runs `npm run check`, the database matrix and the browser tests on every push; the `@oidc` and arr suites stay local. All dependencies, the `@diademwom` packages included, come from the public npm registry. Releases: bump `package.json`, then push a matching tag (`v1.2.3`, or `v1.3.0-alpha.1`, `-beta.N`, `-rc.N` for pre-releases: the update checker sorts and assigns channels by these suffixes alone, and ignores any other tag format); `.github/workflows/release.yml` publishes the image to `ghcr.io/shalar/calomir` (amd64 and arm64) and creates the GitHub release.
 
 Integration tests pick the database from `CALOMIR_TEST_DB` (`sqlite`, `postgres`, `mariadb`). Set `CALOMIR_TEST_LOG=1` to see server warnings. API writes need `Content-Type: application/json` even when there is no body, so send `{}`.

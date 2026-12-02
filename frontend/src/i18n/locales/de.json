@@ -43,7 +43,9 @@
   "notices": {
     "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer dieses Dashboard aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
     "recoverySession": "Du bist mit einem Wiederherstellungslink angemeldet. Diese kurze Sitzung wird nicht verlängert; korrigiere die Anmeldeeinstellungen und melde dich dann ab.",
-    "dismiss": "Ausblenden"
+    "dismiss": "Ausblenden",
+    "updateAvailable": "Calomir {{version}} ist verfügbar.",
+    "seeUpdate": "Neuigkeiten ansehen"
   },
   "signin": {
     "title": "Anmelden",
@@ -177,7 +179,8 @@
       "signIn": "Anmeldung",
       "providers": "Single Sign-on",
       "audit": "Prüfprotokoll",
-      "jobs": "Aufgaben"
+      "jobs": "Aufgaben",
+      "updates": "Aktualisierungen"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -694,7 +697,40 @@
         "title": "Symbol-Zwischenspeicher auffrischen",
         "description": "Lädt Menüsymbole und das Logo erneut von anderen Websites, damit geänderte Favicons und Symbolsätze erscheinen. Ist eine Website nicht erreichbar, bleibt die gespeicherte Kopie.",
         "result": "{{refreshed}} aufgefrischt, {{failed}} nicht abrufbar (gespeicherte Kopie behalten)"
+      },
+      "updatesCheck": {
+        "title": "Nach Aktualisierungen suchen",
+        "description": "Fragt bei GitHub, ob im unter „Aktualisierungen“ gewählten Kanal ein neueres Calomir erschienen ist. Sendet nichts über dieses Calomir.",
+        "found": "Eine Aktualisierung ist verfügbar",
+        "none": "Keine Aktualisierung verfügbar"
       }
+    },
+    "updates": {
+      "intro": "Calomir fragt täglich bei GitHub nach einer neueren Version im gewählten Kanal. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über dieses Calomir. Calomir aktualisiert sich nie selbst.",
+      "current": "Laufende Version",
+      "channel": "Versionskanal",
+      "lastChecked": "Zuletzt geprüft",
+      "checking": "Wird geprüft …",
+      "checkFailed": "Die letzte Prüfung ist fehlgeschlagen: {{error}}",
+      "checkNow": "Jetzt prüfen",
+      "automatic": "Täglich automatisch prüfen",
+      "channels": {
+        "stable": "Stabil",
+        "semiStable": "Halbstabil",
+        "cuttingEdge": "Neueste Entwicklung"
+      },
+      "channelHelp": {
+        "stable": "Nur vollständige Versionen. Für alle.",
+        "semiStable": "Auch Betas und Release-Kandidaten, deren Funktionen feststehen. Für alle, die die nächste Version früh möchten.",
+        "cuttingEdge": "Auch Alphas und laufende Arbeit. Für Testende; nicht für den allgemeinen Einsatz gedacht."
+      },
+      "upToDate": "Du verwendest die neueste Version dieses Kanals.",
+      "available": "Calomir {{version}} ist verfügbar",
+      "availableLabel": "Aktualisierung auf {{version}}",
+      "published": "Veröffentlicht am {{date}}.",
+      "releasePage": "Versionsseite",
+      "pull": "Zum Aktualisieren das neue Image laden und den Container neu starten:",
+      "notes": "Versionshinweise"
     }
   },
   "password": {

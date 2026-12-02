@@ -359,3 +359,5 @@ button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }
 .field-help, .field-error { margin: 4px 0 0; font-size: 13px; }
 .field [aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
 .job-head { justify-content: space-between; align-items: center; }
+.release-notes, .release-image { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-radius: var(--radius-control); background: var(--color-surface-strong); font-size: 13px; }
+.release-notes { max-height: 24rem; overflow: auto; }

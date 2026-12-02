@@ -57,6 +57,8 @@ export interface BootOptions {
   readonly iconFetcher?: IconFetcher;
   /** How often the job scheduler looks for due jobs (tests). Defaults to one minute. */
   readonly jobTickMs?: number;
+  /** Replaces fetch for the update checker's request to GitHub (tests). */
+  readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 export class Boot {
@@ -128,6 +130,7 @@ export class Boot {
       database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, themes, widgetsDir: this.options.settings.widgetsDir,
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
       ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
+      ...(this.options.releasesFetch === undefined ? {} : { releasesFetch: this.options.releasesFetch }),
     }));
     const appearance = app.get(AppearanceService);
     host.swap({
