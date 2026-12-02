@@ -11,7 +11,7 @@ import type { MenuSnapshot, SnapshotEntry } from "../../src/menu/menu-types.js";
 function entry(id: string, overrides: Partial<SnapshotEntry> = {}): SnapshotEntry {
   return {
     id, kind: "item", parentId: null, position: id, label: id, url: `https://${id}.example`, openMode: "frame",
-    icon: null, enabled: true, frameStatus: null, version: 1, allowGroups: [], denyGroups: [], ...overrides,
+    icon: null, enabled: true, frameStatus: null, version: 1, allowGroups: [], denyGroups: [], allowUsers: [], denyUsers: [], ...overrides,
   };
 }
 
@@ -26,6 +26,8 @@ const snapshot: MenuSnapshot = {
     entry("f-folder", { kind: "folder", url: null }),
     entry("g-empty-folder", { kind: "folder", url: null }),
     entry("h-in-folder", { parentId: "f-folder", allowGroups: ["ops"] }),
+    entry("i-just-ann", { allowUsers: ["ann"] }),
+    entry("j-users-but-not-bob", { allowGroups: ["users"], denyUsers: ["bob"] }),
   ],
 };
 
@@ -36,12 +38,19 @@ describe("menu filter", () => {
     expect(ids(["guest"])).toEqual(["a-public"]);
   });
 
+  it("counts a user's own rules like one more group: allowed alone, or denied despite a group", () => {
+    // The audience holds the user's groups and their own id.
+    expect(ids(["ann"])).toEqual(["i-just-ann"]);
+    expect(ids(["users", "bob"])).toEqual(["a-public", "b-users", "c-users-not-kids"]);
+    expect(ids(["users", "ann"])).toEqual(["a-public", "b-users", "c-users-not-kids", "i-just-ann", "j-users-but-not-bob"]);
+  });
+
   it("shows items allowed for any of the user's groups, in order", () => {
-    expect(ids(["users"])).toEqual(["a-public", "b-users", "c-users-not-kids"]);
+    expect(ids(["users"])).toEqual(["a-public", "b-users", "c-users-not-kids", "j-users-but-not-bob"]);
   });
 
   it("applies deny groups after allowed groups", () => {
-    expect(ids(["users", "kids"])).toEqual(["a-public", "b-users"]);
+    expect(ids(["users", "kids"])).toEqual(["a-public", "b-users", "j-users-but-not-bob"]);
   });
 
   it("shows a folder only when it holds a visible item", () => {
@@ -60,7 +69,7 @@ describe("menu filter", () => {
 
   it("nests children under their folder in the admin tree, including empty folders", () => {
     const tree = buildAdminMenu(snapshot);
-    expect(tree.entries.map((item) => item.id)).toEqual(["a-public", "b-users", "c-users-not-kids", "d-nobody", "e-disabled", "f-folder", "g-empty-folder"]);
+    expect(tree.entries.map((item) => item.id)).toEqual(["a-public", "b-users", "c-users-not-kids", "d-nobody", "e-disabled", "f-folder", "g-empty-folder", "i-just-ann", "j-users-but-not-bob"]);
     expect(tree.entries.find((item) => item.id === "f-folder")?.children.map((child) => child.id)).toEqual(["h-in-folder"]);
   });
 });

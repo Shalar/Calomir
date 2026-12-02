@@ -15,7 +15,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
-import type { GroupName } from "../../app/types.js";
+import type { GroupName, PersonName } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { Switch } from "../../ui/Switch.js";
 import { useResource } from "../use-resource.js";
@@ -26,6 +26,7 @@ interface Data {
   readonly packages: PackageView[];
   readonly widgets: AdminWidget[];
   readonly groups: GroupName[];
+  readonly people: PersonName[];
   readonly secrets: SecretChoice[];
 }
 
@@ -50,8 +51,8 @@ function WidgetRow(props: RowProps): JSX.Element {
         <button type="button" className="drag-handle" aria-label={t("settings.widgets.drag", { name: widget.title })} {...attributes} {...listeners}>⠿</button>
         <span className="menu-row-text">
           <strong>{widget.title}</strong> <span className="muted">{props.typeTitle}{widget.enabled ? "" : ` · ${t("settings.widgets.hidden")}`}</span>
-          <span className="detail-line muted">{t("settings.widgets.shownTo", { groups: widget.allowGroups.length === 0 ? t("settings.widgets.nobody") : props.groupNames(widget.allowGroups) })}
-            {widget.writeGroups.length === 0 ? "" : ` · ${t("settings.widgets.canChange", { groups: props.groupNames(widget.writeGroups) })}`}</span>
+          <span className="detail-line muted">{t("settings.widgets.shownTo", { groups: [...widget.allowGroups, ...widget.allowUsers].length === 0 ? t("settings.widgets.nobody") : props.groupNames([...widget.allowGroups, ...widget.allowUsers]) })}
+            {[...widget.writeGroups, ...widget.writeUsers].length === 0 ? "" : ` · ${t("settings.widgets.canChange", { groups: props.groupNames([...widget.writeGroups, ...widget.writeUsers]) })}`}</span>
         </span>
         <span className="row">
           <Switch checked={widget.enabled} label={t("settings.widgets.showWidget", { name: widget.title })} disabled={props.toggling} onChange={props.onToggle} />
@@ -66,11 +67,12 @@ function WidgetRow(props: RowProps): JSX.Element {
 export function WidgetsAdminPage(): JSX.Element {
   const { t } = useTranslation();
   const data = useResource(useCallback(async (): Promise<Data> => {
-    const [packages, widgets, groups, secrets] = await Promise.all([
+    const [packages, widgets, groups, secrets, people] = await Promise.all([
       getJson<PackageView[]>("/api/admin/widget-packages"), getJson<AdminWidget[]>("/api/admin/widgets"),
       getJson<GroupName[]>("/api/admin/widgets/groups"), getJson<SecretChoice[]>("/api/admin/widgets/secrets"),
+      getJson<PersonName[]>("/api/admin/widgets/people"),
     ]);
-    return { packages, widgets, groups, secrets };
+    return { packages, widgets, groups, secrets, people };
   }, []));
   const [editing, setEditing] = useState<string | undefined>(undefined); // a widget id, or "new"
   const [reopened, setReopened] = useState(false); // a just-created widget, opened on its data filters
@@ -97,7 +99,9 @@ export function WidgetsAdminPage(): JSX.Element {
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const ordered = order.map((id) => byId.get(id)).filter((widget): widget is AdminWidget => widget !== undefined);
   const title = (type: string): string => data.data?.packages.find((pkg) => pkg.manifest.id === type)?.manifest.title ?? type;
-  const groupNames = (ids: readonly string[]): string => ids.map((id) => data.data?.groups.find((group) => group.id === id)?.name ?? "?").join(", ");
+  /** Names of groups or people (ids from either list). */
+  const groupNames = (ids: readonly string[]): string => ids.map((id) => data.data?.groups.find((group) => group.id === id)?.name
+    ?? data.data?.people.find((person) => person.id === id)?.displayName ?? "?").join(", ");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const nameOf = (id: string | number | undefined): string => byId.get(String(id ?? ""))?.title ?? "";
   const announcements: Announcements = {
@@ -144,7 +148,7 @@ export function WidgetsAdminPage(): JSX.Element {
             </DndContext>
           )}
           {editing === undefined ? null : (
-            <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} secrets={data.data.secrets}
+            <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets}
               onSaved={async (id, created) => {
                 await data.reload();
                 // A new widget reopens so its services' tags can be given to groups straight away.

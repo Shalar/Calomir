@@ -13,7 +13,7 @@ import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { FieldIssue } from "../../api/field-issues.js";
-import type { AdminMenuEntry, FrameStatus, GroupName, MenuOpenMode } from "../../app/types.js";
+import type { AdminMenuEntry, FrameStatus, GroupName, MenuOpenMode, PersonName } from "../../app/types.js";
 import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { formErrors, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
@@ -32,15 +32,17 @@ export interface EntryDraft {
   readonly enabled: boolean;
   readonly allowGroups: readonly string[];
   readonly denyGroups: readonly string[];
+  readonly allowUsers: readonly string[];
+  readonly denyUsers: readonly string[];
   readonly frameStatus: FrameStatus | null;
 }
 
 export function draftFor(entry: AdminMenuEntry | undefined, kind: "folder" | "item", groups: readonly GroupName[]): EntryDraft {
   if (entry !== undefined) {
-    return { id: entry.id, kind: entry.kind, version: entry.version, label: entry.label, icon: entry.icon ?? "", url: entry.url ?? "", openMode: entry.openMode, parentId: entry.parentId, enabled: entry.enabled, allowGroups: entry.allowGroups, denyGroups: entry.denyGroups, frameStatus: entry.frameStatus };
+    return { id: entry.id, kind: entry.kind, version: entry.version, label: entry.label, icon: entry.icon ?? "", url: entry.url ?? "", openMode: entry.openMode, parentId: entry.parentId, enabled: entry.enabled, allowGroups: entry.allowGroups, denyGroups: entry.denyGroups, allowUsers: entry.allowUsers, denyUsers: entry.denyUsers, frameStatus: entry.frameStatus };
   }
   const admins = groups.find((group) => group.key === "administrators");
-  return { id: undefined, kind, version: 0, label: "", icon: "", url: "", openMode: "frame", parentId: null, enabled: true, allowGroups: admins === undefined ? [] : [admins.id], denyGroups: [], frameStatus: null };
+  return { id: undefined, kind, version: 0, label: "", icon: "", url: "", openMode: "frame", parentId: null, enabled: true, allowGroups: admins === undefined ? [] : [admins.id], denyGroups: [], allowUsers: [], denyUsers: [], frameStatus: null };
 }
 
 /** The dialog's fields and their wording, for the server's refusals (MenuEditor uses it too). */
@@ -69,6 +71,7 @@ function missingFields(draft: EntryDraft): FieldIssue[] {
 interface DialogProps {
   readonly initial: EntryDraft;
   readonly groups: readonly GroupName[];
+  readonly people: readonly PersonName[];
   readonly folders: readonly AdminMenuEntry[];
   /** The last save's refusal, from MenuEditor (a new object each time). */
   readonly errors: FormErrors;
@@ -123,8 +126,10 @@ export function MenuEntryDialog(props: DialogProps): JSX.Element {
       {isItem ? (
         <>
           <div className="picker-pair">
-            <GroupPicker label={t("settings.menu.allowedGroups")} groups={props.groups} selected={draft.allowGroups} onChange={(allowGroups) => { update({ allowGroups }); }} />
-            <GroupPicker label={t("settings.menu.deniedGroups")} groups={props.groups} selected={draft.denyGroups} onChange={(denyGroups) => { update({ denyGroups }); }} />
+            <GroupPicker label={t("settings.menu.allowedGroups")} groups={props.groups} selected={draft.allowGroups} onChange={(allowGroups) => { update({ allowGroups }); }}
+              people={props.people} selectedPeople={draft.allowUsers} onPeopleChange={(allowUsers) => { update({ allowUsers }); }} />
+            <GroupPicker label={t("settings.menu.deniedGroups")} groups={props.groups} selected={draft.denyGroups} onChange={(denyGroups) => { update({ denyGroups }); }}
+              people={props.people} selectedPeople={draft.denyUsers} onPeopleChange={(denyUsers) => { update({ denyUsers }); }} />
           </div>
           <p className="muted">{t("settings.menu.groupsHelp")}</p>
           <p className="warning">{t("settings.menu.hidingWarning")}</p>

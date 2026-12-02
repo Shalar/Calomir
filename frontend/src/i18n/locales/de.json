@@ -546,7 +546,7 @@
       "accessHelp": "Wer das Widget auf der Startseite sieht. Nicht angehakte Gruppen sehen es nicht. Eine angehakte Gruppe schließt erbende Gruppen ein. Gast steht für abgemeldete Besucher, die nur schauen können.",
       "accessWriteHelp": "Gruppen, die es sehen, können nur schauen, außer „Darf Daten ändern“ ist angehakt.",
       "accessTable": "Wer dieses Widget sehen kann",
-      "group": "Gruppe",
+      "group": "Gruppe oder Person",
       "sees": "Sieht es",
       "canChange": "Darf Daten ändern",
       "groupSees": "{{name}} sieht es",
@@ -562,7 +562,7 @@
       "groupSeesTag": "{{name}} sieht {{tag}} ({{section}})",
       "removeFromFilter": "{{name}} aus {{section}} entfernen",
       "addToFilter": "Gruppe zu {{section}} hinzufügen",
-      "addGroupPlaceholder": "Gruppe hinzufügen…",
+      "addGroupPlaceholder": "Gruppe oder Person hinzufügen …",
       "filterLabel": "Filter {{section}}",
       "tagsLabel": "Tags von {{section}}",
       "noTag": "Kein Tag",
@@ -574,7 +574,12 @@
       "secretRequired": "Wähle das Geheimnis für diesen Dienst.",
       "signedOutVisitors": "(abgemeldete Besucher)",
       "secretAllowsAddress": "{{name}} (erlaubt diese Adresse)",
-      "addressChoices": "Wähle eine der Adressen, die {{name}} erlaubt, oder ergänze einen Pfad darunter."
+      "addressChoices": "Wähle eine der Adressen, die {{name}} erlaubt, oder ergänze einen Pfad darunter.",
+      "personNote": "(Person: {{username}})",
+      "addPerson": "Person hinzufügen",
+      "addPersonPlaceholder": "Person hinzufügen …",
+      "personRow": "{{name}} ({{username}})",
+      "groupsHeading": "Gruppen"
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -661,7 +666,14 @@
       "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal.",
       "nameRequired": "Gib einen Namen für den Eintrag ein.",
       "urlRequired": "Gib die Adresse der App ein.",
-      "urlFormat": "Gib eine Adresse ein, die mit http:// oder https:// beginnt, z. B. https://app.example.com/."
+      "urlFormat": "Gib eine Adresse ein, die mit http:// oder https:// beginnt, z. B. https://app.example.com/.",
+      "filterPeoplePlaceholder": "Gruppen filtern oder einen Namen eingeben, um Personen zu finden",
+      "people": "Personen für {{label}}",
+      "peopleHeading": "Personen",
+      "personDisabled": "deaktiviert",
+      "typeForPeople": "Gib einen Namen ein, um Personen zu finden.",
+      "noPeopleMatch": "Niemand passt.",
+      "deletedPerson": "(gelöschte Person)"
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",

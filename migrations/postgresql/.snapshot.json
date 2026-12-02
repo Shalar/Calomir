@@ -1823,6 +1823,142 @@
       "comment": null
     },
     {
+      "name": "calomir_menu_item_user",
+      "schema": "public",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "rule": {
+          "name": "rule",
+          "type": "varchar(8)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 8,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "item_id",
+            "user_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "calomir_menu_item_user_item_id_user_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "calomir_menu_item_user_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "calomir_menu_item_user_user_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "calomir_menu_item_user_item_id_foreign": {
+          "columnNames": [
+            "item_id"
+          ],
+          "constraintName": "calomir_menu_item_user_item_id_foreign",
+          "localTableName": "public.calomir_menu_item_user",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_menu_item",
+          "deleteRule": "cascade"
+        },
+        "calomir_menu_item_user_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "calomir_menu_item_user_user_id_foreign",
+          "localTableName": "public.calomir_menu_item_user",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_user",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "calomir_oidc_login_state",
       "schema": "public",
       "columns": {
@@ -2502,6 +2638,153 @@
           ],
           "constraintName": "calomir_scope_rule_widget_id_foreign",
           "localTableName": "public.calomir_scope_rule",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_widget",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
+      "name": "calomir_scope_rule_user",
+      "schema": "public",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "scope": {
+          "name": "scope",
+          "type": "varchar(160)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 160,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "widget_id": {
+          "name": "widget_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "calomir_scope_rule_user_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "calomir_scope_rule_user_user_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "widget_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "calomir_scope_rule_user_widget_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "widget_id",
+            "user_id",
+            "scope"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "calomir_scope_rule_user_widget_id_user_id_scope_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "calomir_scope_rule_user_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "calomir_scope_rule_user_user_id_foreign",
+          "localTableName": "public.calomir_scope_rule_user",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_user",
+          "deleteRule": "cascade"
+        },
+        "calomir_scope_rule_user_widget_id_foreign": {
+          "columnNames": [
+            "widget_id"
+          ],
+          "constraintName": "calomir_scope_rule_user_widget_id_foreign",
+          "localTableName": "public.calomir_scope_rule_user",
           "referencedColumnNames": [
             "id"
           ],
@@ -4282,6 +4565,142 @@
       "checks": [],
       "triggers": [],
       "foreignKeys": {},
+      "comment": null
+    },
+    {
+      "name": "calomir_widget_user",
+      "schema": "public",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "rule": {
+          "name": "rule",
+          "type": "varchar(8)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 8,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "widget_id": {
+          "name": "widget_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "calomir_widget_user_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "calomir_widget_user_user_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": [
+            "widget_id",
+            "user_id"
+          ],
+          "composite": true,
+          "constraint": true,
+          "keyName": "calomir_widget_user_widget_id_user_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [],
+      "foreignKeys": {
+        "calomir_widget_user_user_id_foreign": {
+          "columnNames": [
+            "user_id"
+          ],
+          "constraintName": "calomir_widget_user_user_id_foreign",
+          "localTableName": "public.calomir_widget_user",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_user",
+          "deleteRule": "cascade"
+        },
+        "calomir_widget_user_widget_id_foreign": {
+          "columnNames": [
+            "widget_id"
+          ],
+          "constraintName": "calomir_widget_user_widget_id_foreign",
+          "localTableName": "public.calomir_widget_user",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.calomir_widget",
+          "deleteRule": "cascade"
+        }
+      },
       "comment": null
     }
   ],

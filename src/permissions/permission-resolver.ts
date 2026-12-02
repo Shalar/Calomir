@@ -51,6 +51,16 @@ export class PermissionResolver {
     return (await this.resolve(principal)).permissions;
   }
 
+  /**
+   * Who rules can name for this principal: their groups (inherited ones included) plus, for a user, their own id.
+   * Group and user ids are UUIDs from different tables, so one set holds both. Menu, widget and data-filter rules
+   * check against this, so a rule naming a user counts like one more group of theirs.
+   */
+  public async audienceOf(principal: Principal): Promise<ReadonlySet<string>> {
+    const groups = await this.groupsOf(principal);
+    return principal.kind === "user" ? new Set([...groups, principal.userId]) : groups;
+  }
+
   /** The principal's groups including inherited ones (Guest's is just the guest group). */
   public async groupsOf(principal: Principal): Promise<ReadonlySet<string>> {
     return (await this.resolve(principal)).groups;

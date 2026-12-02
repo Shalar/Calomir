@@ -80,7 +80,7 @@ export class OutboundCallService {
     const query = buildQuery(action, input.query ?? {});
     const body = action.access === "write" ? buildBody(action, input.body ?? {}) : undefined;
     // 3. Who is asking, from the session, and whether they may see this widget.
-    const groups = await this.permissions.groupsOf(principal);
+    const groups = await this.permissions.audienceOf(principal);
     if (purpose === "view" && !isWidgetVisible(widget, groups)) {
       throw new NotFoundError("Widget not found.");
     }

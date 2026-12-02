@@ -546,7 +546,7 @@
       "accessHelp": "Who sees the widget on Home. Unticked groups don't see it. Ticking a group includes the groups that inherit from it. Guest means signed-out visitors, who can only look.",
       "accessWriteHelp": "Groups that see it can only look unless “Can change data” is ticked.",
       "accessTable": "Who can see this widget",
-      "group": "Group",
+      "group": "Group or person",
       "sees": "Sees it",
       "canChange": "Can change data",
       "groupSees": "{{name}} sees it",
@@ -562,7 +562,7 @@
       "groupSeesTag": "{{name}} sees {{tag}} ({{section}})",
       "removeFromFilter": "Remove {{name}} from {{section}}",
       "addToFilter": "Add a group to {{section}}",
-      "addGroupPlaceholder": "Add a group…",
+      "addGroupPlaceholder": "Add a group or person…",
       "filterLabel": "{{section}} filter",
       "tagsLabel": "{{section}} tags",
       "noTag": "No tag",
@@ -574,7 +574,12 @@
       "secretRequired": "Choose the secret to use with this service.",
       "signedOutVisitors": "(signed-out visitors)",
       "secretAllowsAddress": "{{name}} (allows this address)",
-      "addressChoices": "Choose one of the addresses {{name}} allows, or add a path below it."
+      "addressChoices": "Choose one of the addresses {{name}} allows, or add a path below it.",
+      "personNote": "(person: {{username}})",
+      "addPerson": "Add a person",
+      "addPersonPlaceholder": "Add a person…",
+      "personRow": "{{name}} ({{username}})",
+      "groupsHeading": "Groups"
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",
@@ -661,7 +666,14 @@
       "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again.",
       "nameRequired": "Enter a name for the entry.",
       "urlRequired": "Enter the app's address.",
-      "urlFormat": "Enter an address that starts with http:// or https://, like https://app.example.com/."
+      "urlFormat": "Enter an address that starts with http:// or https://, like https://app.example.com/.",
+      "filterPeoplePlaceholder": "Filter groups, or type a name to find people",
+      "people": "People for {{label}}",
+      "peopleHeading": "People",
+      "personDisabled": "disabled",
+      "typeForPeople": "Type a name to find people.",
+      "noPeopleMatch": "No one matches.",
+      "deletedPerson": "(deleted person)"
     },
     "signInOrder": {
       "title": "Sign-in order",

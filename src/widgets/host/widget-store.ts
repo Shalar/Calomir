@@ -7,7 +7,7 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
-import { Widget, WidgetGroup } from "../../db/entities/index.js";
+import { Widget, WidgetGroup, WidgetUser } from "../../db/entities/index.js";
 import { NotFoundError } from "../../errors/app-errors.js";
 
 export interface WidgetRecord {
@@ -22,6 +22,9 @@ export interface WidgetRecord {
   readonly allowGroups: readonly string[];
   /** Allowed groups that may also use its actions that change data. Never Guest. */
   readonly writeGroups: readonly string[];
+  /** Individual users who may see it, and those of them who may also change data. */
+  readonly allowUsers: readonly string[];
+  readonly writeUsers: readonly string[];
 }
 
 @Injectable()
@@ -30,9 +33,9 @@ export class WidgetStore {
 
   /** Pass `em` to read inside a transaction. */
   public async all(em: Em = this.database.fork()): Promise<WidgetRecord[]> {
-    const [widgets, rules] = await Promise.all([em.find(Widget, {}), em.find(WidgetGroup, {})]);
+    const [widgets, rules, userRules] = await Promise.all([em.find(Widget, {}), em.find(WidgetGroup, {}), em.find(WidgetUser, {})]);
     return widgets
-      .map((widget) => WidgetStore.record(widget, rules.filter((rule) => rule.widget === widget.id)))
+      .map((widget) => WidgetStore.record(widget, rules.filter((rule) => rule.widget === widget.id), userRules.filter((rule) => rule.widget === widget.id)))
       .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
   }
 
@@ -41,15 +44,17 @@ export class WidgetStore {
     if (widget === null) {
       throw new NotFoundError("Widget not found.");
     }
-    return WidgetStore.record(widget, await em.find(WidgetGroup, { widget: id }));
+    return WidgetStore.record(widget, await em.find(WidgetGroup, { widget: id }), await em.find(WidgetUser, { widget: id }));
   }
 
-  private static record(widget: Widget, rules: readonly WidgetGroup[]): WidgetRecord {
+  private static record(widget: Widget, rules: readonly WidgetGroup[], userRules: readonly WidgetUser[]): WidgetRecord {
     return {
       id: widget.id, type: widget.type, title: widget.title, enabled: widget.enabled, position: widget.position,
       settings: widget.settings, version: widget.version,
       allowGroups: rules.map((rule) => rule.group),
       writeGroups: rules.filter((rule) => rule.rule === "write").map((rule) => rule.group),
+      allowUsers: userRules.map((rule) => rule.user),
+      writeUsers: userRules.filter((rule) => rule.rule === "write").map((rule) => rule.user),
     };
   }
 }

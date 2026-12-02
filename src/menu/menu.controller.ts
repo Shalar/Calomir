@@ -30,7 +30,7 @@ export class MenuTopic implements LiveTopic {
   ) {}
 
   public async compute(principal: Principal): Promise<UserMenu> {
-    return buildUserMenu(await this.store.snapshot(), await this.permissions.groupsOf(principal));
+    return buildUserMenu(await this.store.snapshot(), await this.permissions.audienceOf(principal));
   }
 }
 

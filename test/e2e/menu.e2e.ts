@@ -4,7 +4,7 @@
  *                   reload; a permission change removes items live; Guest items only show signed out;
  *                   frames stay mounted until closed; a site that refuses framing gets a new-tab message;
  *                   a stale move in a second editor shows the current menu; an entry's switch in the editor
- *                   turns it off and on for other users at once.
+ *                   turns it off and on for other users at once; an item can be given to one person by name.
  * Dependencies: @playwright/test, node:http, ./server-process
  * Notes: A small local web server plays the apps: /wiki can be framed (and keeps a counter), /blocked sends
  *        X-Frame-Options: DENY, which the dashboard server detects when the item is saved.
@@ -166,6 +166,30 @@ test("an entry's switch in the menu editor turns it off and on for other users a
   await toggle.press("Space");
   await expect(editor.getByText("Blocked is on.")).toBeVisible();
   await expect(nav.getByRole("link", { name: "Blocked" })).toBeVisible();
+});
+
+test("an item can be given to one person, found by name in the allowed picker", async ({ browser }) => {
+  const personal = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Personal", url: `${appsBase}/other`, allowGroups: [] } }));
+  const viewer = await signIn(browser, VIEWER);
+  const nav = viewer.getByRole("navigation", { name: "Navigation" });
+  await expect(nav.getByRole("link", { name: "Wiki" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Personal" })).toHaveCount(0);
+
+  const editor = await signIn(browser, ADMIN);
+  await editor.goto(`${server.baseUrl}/settings/menu/editor`);
+  await editor.getByRole("button", { name: "Edit Personal" }).click();
+  const dialog = editor.getByRole("dialog");
+  const allowed = dialog.getByRole("group", { name: "Allowed groups" });
+  await expect(allowed.getByText("Type a name to find people.")).toBeVisible();
+  await allowed.getByRole("textbox").fill("view");
+  await allowed.getByRole("group", { name: "People for Allowed groups" }).getByLabel("viewer", { exact: false }).check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByText("Saved Personal.", { exact: false })).toBeVisible();
+  await expect(editor.getByRole("listitem", { name: "Menu entry Personal" }).getByText("Allowed: viewer", { exact: false })).toBeVisible();
+  // The viewer's menu follows live, and only they get it.
+  await expect(nav.getByRole("link", { name: "Personal" })).toBeVisible();
+  expect((await admin.delete(`/api/admin/menu/entries/${personal}`, { data: {} })).status()).toBe(204);
+  await expect(nav.getByRole("link", { name: "Personal" })).toHaveCount(0);
 });
 
 test("frames stay mounted until closed, and blocked sites get a new-tab message", async ({ browser }) => {

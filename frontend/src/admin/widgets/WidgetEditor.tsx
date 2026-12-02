@@ -20,7 +20,7 @@ import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, postJson, putJson } from "../../api/http.js";
 import type { FieldIssue } from "../../api/field-issues.js";
-import type { GroupName } from "../../app/types.js";
+import type { GroupName, PersonName } from "../../app/types.js";
 import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
@@ -36,6 +36,8 @@ interface Draft {
   readonly services: readonly ServiceEntry[];
   readonly allowGroups: readonly string[];
   readonly writeGroups: readonly string[];
+  readonly allowUsers: readonly string[];
+  readonly writeUsers: readonly string[];
 }
 
 function defaults(fields: readonly SettingField[]): Record<string, string | number | boolean> {
@@ -63,6 +65,7 @@ function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined)
   return {
     type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
     services: Array.isArray(services) ? (services as ServiceEntry[]) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
+    allowUsers: widget?.allowUsers ?? [], writeUsers: widget?.writeUsers ?? [],
   };
 }
 
@@ -94,7 +97,7 @@ export type EditorTab = "setup" | "access" | "filters";
 
 /** The tab that shows the field at `path` (a path in the save request). */
 function tabOf(path: string): EditorTab {
-  return path.startsWith("allowGroups") || path.startsWith("writeGroups") ? "access" : path.startsWith("rules") ? "filters" : "setup";
+ return /^(allow|write)(Groups|Users)/.test(path) ? "access" : path.startsWith("rules") ? "filters" : "setup";
 }
 
 /** Required fields left empty, as the server would report them (so both show the same way). */
@@ -114,6 +117,7 @@ interface Props {
   readonly widget: AdminWidget | undefined;
   readonly packages: readonly PackageView[];
   readonly groups: readonly GroupName[];
+  readonly people: readonly PersonName[];
   readonly secrets: readonly SecretChoice[];
   /** After saving; gets the widget's id (new or existing) and whether it was just created. */
   readonly onSaved: (id: string, created: boolean) => Promise<void>;
@@ -170,6 +174,9 @@ export function WidgetEditor(props: Props): JSX.Element {
   /** Groups that may change data: ones that see it, not Guest, and only if the widget can change anything at all. */
   const writeGroups = (): string[] => (writes ? draft.writeGroups.filter((id) => draft.allowGroups.includes(id) && props.groups.find((group) => group.id === id)?.key !== "guest") : []);
   const viewers = groupsThatSee(props.groups, draft.allowGroups);
+  /** People who may change data: ones who see it, and only if the widget can change anything. */
+  const writeUsers = (): string[] => (writes ? draft.writeUsers.filter((id) => draft.allowUsers.includes(id)) : []);
+  const access = (): Record<string, readonly string[]> => ({ allowGroups: draft.allowGroups, writeGroups: writeGroups(), allowUsers: draft.allowUsers, writeUsers: writeUsers() });
   const servicePath = (index: number, key: string): string => `settings.${servicesField?.key ?? ""}.${String(index)}.${key}`;
   const spec: FormSpec = {
     title: { required: t("settings.widgetEditor.titleRequired") },
@@ -197,14 +204,14 @@ export function WidgetEditor(props: Props): JSX.Element {
     const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: draft.services }) };
     try {
       if (props.widget === undefined) {
-        const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, allowGroups: draft.allowGroups, writeGroups: writeGroups() });
+        const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access() });
         await props.onSaved(created.id, true);
       } else {
-        await putJson(`/api/admin/widgets/${props.widget.id}`, { version: props.widget.version, title: draft.title, enabled: draft.enabled, settings, allowGroups: draft.allowGroups, writeGroups: writeGroups() });
+        await putJson(`/api/admin/widgets/${props.widget.id}`, { version: props.widget.version, title: draft.title, enabled: draft.enabled, settings, ...access() });
         if (filters) {
-          // Rules only for groups that still see the widget (ticked, or inheriting from a ticked group).
-          const seeing = new Set(viewers.map((group) => group.id));
-          await putJson(`/api/admin/widgets/${props.widget.id}/scope-rules`, { rules: rules.filter((rule) => seeing.has(rule.groupId)) });
+          // Rules only for groups and people that still see the widget (ticked, or inheriting from a ticked group).
+          const seeing = new Set([...viewers.map((group) => group.id), ...draft.allowUsers]);
+          await putJson(`/api/admin/widgets/${props.widget.id}/scope-rules`, { rules: rules.filter((rule) => seeing.has(rule.groupId ?? rule.userId)) });
         }
         await props.onSaved(props.widget.id, false);
       }
@@ -334,7 +341,7 @@ export function WidgetEditor(props: Props): JSX.Element {
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
         <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>
-        <WidgetAccessTable groups={props.groups} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
+        <WidgetAccessTable groups={props.groups} people={props.people} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
       </section>
       {filters ? (
         <section className="dialog-panel" id="widget-panel-filters" role="tabpanel" aria-labelledby="widget-tab-filters" hidden={tab !== "filters"}>
@@ -343,10 +350,12 @@ export function WidgetEditor(props: Props): JSX.Element {
             : (
               <>
                 <p className="muted">{t("settings.widgetEditor.filtersHelp")}</p>
-                <ScopeRulesTable widgetId={props.widget.id} groups={props.groups} rules={rules} onChange={setRules} reloadKey={props.widget.version}
-                  onGroupAdded={(groupId) => {
-                    if (!viewers.some((group) => group.id === groupId)) {
-                      setDraft({ ...draft, allowGroups: [...draft.allowGroups, groupId] });
+                <ScopeRulesTable widgetId={props.widget.id} groups={props.groups} people={props.people} rules={rules} onChange={setRules} reloadKey={props.widget.version}
+                  onTargetAdded={(target) => {
+                    if ("groupId" in target && !viewers.some((group) => group.id === target.groupId)) {
+                      setDraft({ ...draft, allowGroups: [...draft.allowGroups, target.groupId] });
+                    } else if ("userId" in target && !draft.allowUsers.includes(target.userId)) {
+                      setDraft({ ...draft, allowUsers: [...draft.allowUsers, target.userId] });
                     }
                   }} />
               </>

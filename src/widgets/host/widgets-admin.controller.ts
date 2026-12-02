@@ -1,7 +1,7 @@
 /**
  * Purpose: Admin routes for the widgets on Home.
  * Responsibilities: List, create, update, move and delete widgets; list a widget's scopes and replace its scope rules;
- *                   test a service entry; list secrets (names only) and groups (names only) to choose from. Audited.
+ *                   test a service entry; list secrets, groups and people (names only) to choose from. Audited.
  * Public APIs: WidgetsAdminController
  * Dependencies: @nestjs/common, zod, ../../audit, ../../events/change-feed, ../../secrets/secret-store.service,
  *               ./widget-admin.service, ./widget-schemas
@@ -16,6 +16,7 @@ import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { ChangeFeed } from "../../events/change-feed.js";
 import { listGroupNames, type GroupName } from "../../permissions/group-names.js";
+import { listPeople, type PersonName } from "../../permissions/people-names.js";
 import { CurrentRequest } from "../../permissions/current-request.js";
 import { Permissions } from "../../permissions/permission-catalog.js";
 import type { Principal } from "../../permissions/principal.js";
@@ -47,6 +48,12 @@ export class WidgetsAdminController {
   @Get("groups")
   public async groups(): Promise<GroupName[]> {
     return listGroupNames(this.database.fork());
+  }
+
+  /** People for the pickers that can name individual users (names and ids only). */
+  @Get("people")
+  public async people(): Promise<PersonName[]> {
+    return listPeople(this.database.fork());
   }
 
   @Get("secrets")

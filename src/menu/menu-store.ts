@@ -9,7 +9,7 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../db/database-handle.js";
-import { MenuItem, MenuItemGroup } from "../db/entities/index.js";
+import { MenuItem, MenuItemGroup, MenuItemUser } from "../db/entities/index.js";
 import { VersionCounter, VersionKeys } from "../system/version-counter.js";
 import type { MenuSnapshot, SnapshotEntry } from "./menu-types.js";
 
@@ -42,12 +42,18 @@ export class MenuStore {
 
   /** Loads without caching, inside the caller's transaction. */
   public static async load(em: Em, menuVersion: number): Promise<MenuSnapshot> {
-    const [items, rules] = await Promise.all([em.find(MenuItem, {}), em.find(MenuItemGroup, {})]);
+    const [items, rules, userRules] = await Promise.all([em.find(MenuItem, {}), em.find(MenuItemGroup, {}), em.find(MenuItemUser, {})]);
     const allow = new Map<string, string[]>();
     const deny = new Map<string, string[]>();
+    const allowUsers = new Map<string, string[]>();
+    const denyUsers = new Map<string, string[]>();
     for (const rule of rules) {
       const target = rule.rule === "deny" ? deny : allow;
       target.set(rule.item, [...(target.get(rule.item) ?? []), rule.group]);
+    }
+    for (const rule of userRules) {
+      const target = rule.rule === "deny" ? denyUsers : allowUsers;
+      target.set(rule.item, [...(target.get(rule.item) ?? []), rule.user]);
     }
     const entries: SnapshotEntry[] = items.map((item) => ({
       id: item.id,
@@ -63,6 +69,8 @@ export class MenuStore {
       version: item.version,
       allowGroups: (allow.get(item.id) ?? []).sort(),
       denyGroups: (deny.get(item.id) ?? []).sort(),
+      allowUsers: (allowUsers.get(item.id) ?? []).sort(),
+      denyUsers: (denyUsers.get(item.id) ?? []).sort(),
     }));
     entries.sort(comparePositions);
     return { menuVersion, entries };

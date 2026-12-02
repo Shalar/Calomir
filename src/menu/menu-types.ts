@@ -22,6 +22,9 @@ export interface SnapshotEntry {
   readonly version: number;
   readonly allowGroups: readonly string[];
   readonly denyGroups: readonly string[];
+  /** Individual users allowed or denied, on top of the groups. */
+  readonly allowUsers: readonly string[];
+  readonly denyUsers: readonly string[];
 }
 
 /** All entries, top-level first and then folder children, each list in position order. */

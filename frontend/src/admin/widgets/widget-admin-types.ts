@@ -61,8 +61,14 @@ export interface AdminWidget {
   readonly allowGroups: readonly string[];
   /** Allowed groups that may also change data (the rest are read only). */
   readonly writeGroups: readonly string[];
-  readonly scopeRules: readonly { readonly groupId: string; readonly scope: string }[];
+  /** Individual people who see it, and those who may also change data. */
+  readonly allowUsers: readonly string[];
+  readonly writeUsers: readonly string[];
+  readonly scopeRules: readonly ScopeRuleTarget[];
 }
+
+/** A data filter rule names a group or a single person. */
+export type ScopeRuleTarget = { readonly groupId: string; readonly userId?: undefined; readonly scope: string } | { readonly userId: string; readonly groupId?: undefined; readonly scope: string };
 
 export interface ScopeOption {
   readonly scope: string;

@@ -2,7 +2,7 @@
  * Purpose: Admin changes to the menu: create, edit, move, delete, and framing checks.
  * Responsibilities: Enforce structure (folders top level only, items at most one folder deep), compute
  *                   fractional positions, check each entry's version (optimistic concurrency), replace group
- *                   rules, and bump the menu version in the same transaction as every change.
+ *                   and per-user rules, and bump the menu version in the same transaction as every change.
  * Public APIs: MenuAdminService
  * Dependencies: @nestjs/common, fractional-indexing, ../db, ../system/version-counter, ./menu-store, ./frame-probe,
  *               ../icons/icon-cache
@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { DatabaseHandle, type Em } from "../db/database-handle.js";
-import { Group, MenuItem, MenuItemGroup } from "../db/entities/index.js";
+import { Group, MenuItem, MenuItemGroup, MenuItemUser, User } from "../db/entities/index.js";
 import type { FrameStatus } from "../db/entities/menu-item.entity.js";
 import { InvalidInputError, NotFoundError, StaleWriteError } from "../errors/app-errors.js";
 import { VersionCounter, VersionKeys } from "../system/version-counter.js";
@@ -62,6 +62,7 @@ export class MenuAdminService {
       });
       if (input.kind === "item") {
         await this.replaceRules(em, id, input.allowGroups ?? [], input.denyGroups ?? []);
+        await MenuAdminService.replaceUserRules(em, id, input.allowUsers ?? [], input.denyUsers ?? []);
       }
     });
     return id;
@@ -70,7 +71,8 @@ export class MenuAdminService {
   public async update(id: string, input: MenuEntryUpdate): Promise<void> {
     await this.write(async (em) => {
       const entry = await this.requireCurrent(em, id, input.version);
-      if (entry.kind === "folder" && (input.url !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined)) {
+      if (entry.kind === "folder" && (input.url !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined
+        || input.allowUsers !== undefined || input.denyUsers !== undefined)) {
         throw new InvalidInputError("Folders have only a label, an icon and an enabled flag; visibility comes from their items.");
       }
       const urlChanged = input.url !== undefined && input.url !== entry.url;
@@ -89,6 +91,12 @@ export class MenuAdminService {
         const allow = input.allowGroups ?? current.filter((rule) => rule.rule === "allow").map((rule) => rule.group);
         const deny = input.denyGroups ?? current.filter((rule) => rule.rule === "deny").map((rule) => rule.group);
         await this.replaceRules(em, id, allow, deny);
+      }
+      if (input.allowUsers !== undefined || input.denyUsers !== undefined) {
+        const current = await em.find(MenuItemUser, { item: id });
+        const allow = input.allowUsers ?? current.filter((rule) => rule.rule === "allow").map((rule) => rule.user);
+        const deny = input.denyUsers ?? current.filter((rule) => rule.rule === "deny").map((rule) => rule.user);
+        await MenuAdminService.replaceUserRules(em, id, allow, deny);
       }
     });
   }
@@ -226,6 +234,23 @@ export class MenuAdminService {
       await em.nativeUpdate(MenuItem, { id: row.id }, { position: row.position });
     }
     return [...sorted];
+  }
+
+  /** Rules naming individual users; deny wins over allow for the same user, as for groups. */
+  private static async replaceUserRules(em: Em, itemId: string, allow: readonly string[], deny: readonly string[]): Promise<void> {
+    const denySet = new Set(deny);
+    const allowSet = new Set(allow.filter((user) => !denySet.has(user)));
+    const wanted = [...allowSet, ...denySet];
+    if (wanted.length > 0 && (await em.count(User, { id: { $in: wanted } })) !== wanted.length) {
+      throw new NotFoundError("A selected person doesn't exist.");
+    }
+    await em.nativeDelete(MenuItemUser, { item: itemId });
+    for (const user of allowSet) {
+      await em.insert(MenuItemUser, { id: randomUUID(), item: itemId, user, rule: "allow" });
+    }
+    for (const user of denySet) {
+      await em.insert(MenuItemUser, { id: randomUUID(), item: itemId, user, rule: "deny" });
+    }
   }
 
   private async replaceRules(em: Em, itemId: string, allow: readonly string[], deny: readonly string[]): Promise<void> {

@@ -16,7 +16,7 @@ import { SortableContext, sortableKeyboardCoordinates, type SortingStrategy } fr
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
-import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName } from "../../app/types.js";
+import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName, PersonName } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { formErrorsFrom, generalError, NO_ERRORS, type FormErrors } from "../../ui/form-errors.js";
 import { containerOf, layoutOf, moveEntry, placementOf, samePlacement, TOP, type Layout } from "./menu-layout.js";
@@ -45,6 +45,7 @@ export function MenuEditor(): JSX.Element {
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
   const [tree, setTree] = useState<AdminMenu | undefined>(undefined);
   const [groups, setGroups] = useState<GroupName[]>([]);
+  const [people, setPeople] = useState<PersonName[]>([]);
   const [layout, setLayout] = useState<Layout>({ containers: { [TOP]: [] } });
   const [message, setMessage] = useState<{ readonly text: string; readonly error: boolean } | undefined>(undefined);
   const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly errors: FormErrors } | undefined>(undefined);
@@ -63,6 +64,7 @@ export function MenuEditor(): JSX.Element {
   useEffect(() => {
     void reload();
     getJson<GroupName[]>("/api/admin/menu/groups").then(setGroups, () => { setGroups([]); });
+    getJson<PersonName[]>("/api/admin/menu/people").then(setPeople, () => { setPeople([]); });
   }, [reload]);
 
   const byId = useMemo(() => {
@@ -169,12 +171,12 @@ export function MenuEditor(): JSX.Element {
       if (draft.id === undefined) {
         await postJson(`${BASE}/entries`, draft.kind === "folder"
           ? { kind: "folder", label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups });
+          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
       } else {
         const entry = byId.get(draft.id);
         await putJson(`${BASE}/entries/${draft.id}`, draft.kind === "folder"
           ? { version: draft.version, label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups });
+          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
         if (entry !== undefined && entry.parentId !== draft.parentId) {
           const siblings = draft.parentId === null ? (tree?.entries ?? []) : (byId.get(draft.parentId)?.children ?? []);
           await saveMove(entry, draft.parentId, siblings.at(-1)?.id ?? null, draft.version + 1);
@@ -205,6 +207,7 @@ export function MenuEditor(): JSX.Element {
 
   const actions: RowActions = {
     groupName: (id) => groups.find((group) => group.id === id)?.name ?? t("settings.menu.deletedGroup"),
+    personName: (id) => people.find((person) => person.id === id)?.displayName ?? t("settings.menu.deletedPerson"),
     onEdit: (entry) => { setEditing({ draft: draftFor(entry, entry.kind, groups), errors: NO_ERRORS }); },
     onDelete: (entry) => { setDeleting(entry); setDeleteError(undefined); },
     toggling,
@@ -249,7 +252,7 @@ export function MenuEditor(): JSX.Element {
         </DragOverlay>
       </DndContext>
       {editing === undefined ? null : (
-        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} folders={folders} errors={editing.errors}
+        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} people={people} folders={folders} errors={editing.errors}
           onSave={(draft) => { void save(draft); }} onCancel={() => { setEditing(undefined); }}
           onCheckFraming={editing.draft.id === undefined ? undefined : async (): Promise<FrameStatus | undefined> => checkFraming(editing.draft.id ?? "")} />
       )}

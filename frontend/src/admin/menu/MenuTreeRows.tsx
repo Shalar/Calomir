@@ -34,6 +34,7 @@ function hintClass(id: string, hint: DropHint | undefined): string {
 
 export interface RowActions {
   readonly groupName: (id: string) => string;
+  readonly personName: (id: string) => string;
   readonly onEdit: (entry: AdminMenuEntry) => void;
   readonly onDelete: (entry: AdminMenuEntry) => void;
   /** Turns the entry on or off at once (saved with its version). */
@@ -53,8 +54,8 @@ function Summary(props: { readonly entry: AdminMenuEntry; readonly actions: RowA
   if (entry.kind === "folder") {
     return <span className="muted">{t("settings.menu.folderSummary")}</span>;
   }
-  const allowed = entry.allowGroups.map(actions.groupName);
-  const denied = entry.denyGroups.map(actions.groupName);
+  const allowed = [...entry.allowGroups.map(actions.groupName), ...entry.allowUsers.map(actions.personName)];
+  const denied = [...entry.denyGroups.map(actions.groupName), ...entry.denyUsers.map(actions.personName)];
   return (
     <span className="muted">
       {allowed.length === 0 ? t("settings.menu.nobody") : t("settings.menu.allowed", { groups: allowed.join(", ") })}

@@ -16,6 +16,7 @@ import { Job } from "./job.entity.js";
 import { LoginChallenge } from "./login-challenge.entity.js";
 import { MenuItemGroup } from "./menu-item-group.entity.js";
 import { MenuItem } from "./menu-item.entity.js";
+import { MenuItemUser } from "./menu-item-user.entity.js";
 import { OidcLoginState } from "./oidc-login-state.entity.js";
 import { OidcProvider } from "./oidc-provider.entity.js";
 import { Preference } from "./preference.entity.js";
@@ -24,10 +25,12 @@ import { SystemState } from "./system-state.entity.js";
 import { InstalledTheme } from "./theme.entity.js";
 import { LinkedAccount } from "./linked-account.entity.js";
 import { ScopeRule } from "./scope-rule.entity.js";
+import { ScopeRuleUser } from "./scope-rule-user.entity.js";
 import { Secret } from "./secret.entity.js";
 import { WidgetGroup } from "./widget-group.entity.js";
 import { WidgetFile } from "./widget-file.entity.js";
 import { WidgetPackage } from "./widget-package.entity.js";
+import { WidgetUser } from "./widget-user.entity.js";
 import { Widget } from "./widget.entity.js";
 import { UserIdentity } from "./user-identity.entity.js";
 import { UserMfa } from "./user-mfa.entity.js";
@@ -35,8 +38,8 @@ import { User } from "./user.entity.js";
 
 export {
   AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, Job, LoginChallenge,
-  LinkedAccount, MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Preference, ScopeRule, Secret, Session,
-  SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage,
+  LinkedAccount, MenuItem, MenuItemGroup, MenuItemUser, OidcLoginState, OidcProvider, Preference, ScopeRule, ScopeRuleUser, Secret, Session,
+  SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage, WidgetUser,
 };
 
 export const entities = [
@@ -44,4 +47,5 @@ export const entities = [
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
   MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
   Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount, Job,
+  MenuItemUser, WidgetUser, ScopeRuleUser,
 ];

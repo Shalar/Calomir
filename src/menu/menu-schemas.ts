@@ -12,6 +12,7 @@ const label = z.string().trim().min(1).max(128);
 const url = z.url({ protocol: /^https?$/ }).max(2048);
 const icon = z.string().trim().max(255).nullable().optional();
 const groups = z.array(z.uuid()).max(200).optional();
+const users = z.array(z.uuid()).max(200).optional();
 
 export const menuEntryCreateSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -30,6 +31,8 @@ export const menuEntryCreateSchema = z.discriminatedUnion("kind", [
     enabled: z.boolean().optional(),
     allowGroups: groups,
     denyGroups: groups,
+    allowUsers: users,
+    denyUsers: users,
   }).strict(),
 ]);
 
@@ -42,6 +45,8 @@ export const menuEntryUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   allowGroups: groups,
   denyGroups: groups,
+  allowUsers: users,
+  denyUsers: users,
 }).strict();
 
 export const menuMoveSchema = z.object({

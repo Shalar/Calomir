@@ -10,14 +10,15 @@
  */
 import type { AdminMenu, AdminMenuEntry, MenuSnapshot, SnapshotEntry, UserMenu, UserMenuEntry, UserMenuItem } from "./menu-types.js";
 
-export function isItemVisible(entry: SnapshotEntry, groups: ReadonlySet<string>): boolean {
+/** `audience`: the viewer's groups plus their own user id (PermissionResolver.audienceOf). Deny wins. */
+export function isItemVisible(entry: SnapshotEntry, audience: ReadonlySet<string>): boolean {
   if (entry.kind !== "item" || !entry.enabled || entry.url === null) {
     return false;
   }
-  if (entry.denyGroups.some((group) => groups.has(group))) {
+  if ([...entry.denyGroups, ...entry.denyUsers].some((target) => audience.has(target))) {
     return false;
   }
-  return entry.allowGroups.some((group) => groups.has(group));
+  return [...entry.allowGroups, ...entry.allowUsers].some((target) => audience.has(target));
 }
 
 function toUserItem(entry: SnapshotEntry): UserMenuItem {

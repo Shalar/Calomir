@@ -2,7 +2,8 @@
  * Purpose: Shapes of the API responses the shell and admin pages read.
  * Responsibilities: Mirror the server's response types (the server is the source of truth).
  * Public APIs: Me, Notice, SignInOptions, LoginResult, GroupSummary, UserView, OidcProviderView, AuditEntry,
- *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry, WidgetSummary, GroupName
+ *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry, WidgetSummary, GroupName,
+ *              PersonName
  * Dependencies: none
  */
 export type Notice = "singleUserAutoLogin" | "recoverySession";
@@ -51,6 +52,14 @@ export interface GroupName {
   readonly name: string;
   /** Groups this one inherits from directly. */
   readonly parents: readonly string[];
+}
+
+/** A user, as pickers that can name individual people list them (names only). */
+export interface PersonName {
+  readonly id: string;
+  readonly username: string;
+  readonly displayName: string;
+  readonly disabled: boolean;
 }
 
 export interface GroupSummary {
@@ -172,6 +181,9 @@ export interface AdminMenuEntry {
   readonly version: number;
   readonly allowGroups: readonly string[];
   readonly denyGroups: readonly string[];
+  /** Individual people allowed or denied, on top of the groups. */
+  readonly allowUsers: readonly string[];
+  readonly denyUsers: readonly string[];
   readonly children: readonly AdminMenuEntry[];
 }
 
