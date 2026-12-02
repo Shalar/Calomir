@@ -2837,6 +2837,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "trust_emails": {
+          "name": "trust_emails",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "datetime",

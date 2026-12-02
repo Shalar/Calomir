@@ -35,6 +35,7 @@ export const providerInputSchema = z.object({
   enabled: z.boolean().default(true),
   allowInsecureHttp: z.boolean().default(false),
   linkByVerifiedEmail: z.boolean().default(false),
+  trustEmails: z.boolean().default(false),
 }).strict();
 
 export type OidcProviderInput = z.infer<typeof providerInputSchema>;
@@ -52,6 +53,7 @@ export interface OidcProviderView {
   readonly enabled: boolean;
   readonly allowInsecureHttp: boolean;
   readonly linkByVerifiedEmail: boolean;
+  readonly trustEmails: boolean;
   readonly mappings: readonly { readonly externalGroup: string; readonly groupId: string }[];
 }
 
@@ -191,6 +193,7 @@ export class OidcProviderService {
       enabled: provider.enabled,
       allowInsecureHttp: provider.allowInsecureHttp,
       linkByVerifiedEmail: provider.linkByVerifiedEmail,
+      trustEmails: provider.trustEmails,
       mappings: mappings.filter((mapping) => mapping.provider === provider.id).map((mapping) => ({ externalGroup: mapping.externalGroup, groupId: mapping.group })),
     };
   }
@@ -207,6 +210,7 @@ export class OidcProviderService {
       enabled: input.enabled,
       allowInsecureHttp: input.allowInsecureHttp,
       linkByVerifiedEmail: input.linkByVerifiedEmail,
+      trustEmails: input.trustEmails,
     };
   }
 

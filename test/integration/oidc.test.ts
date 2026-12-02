@@ -186,9 +186,9 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
   });
 
-  const setLinkByEmail = async (on: boolean): Promise<void> => {
+  const setLinkByEmail = async (on: boolean, trustEmails = false): Promise<void> => {
     const updated = await admin.put(`/api/admin/oidc-providers/${providerId}`).send({
-      slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, allowInsecureHttp: true, linkByVerifiedEmail: on,
+      slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, allowInsecureHttp: true, linkByVerifiedEmail: on, trustEmails,
     });
     expect(updated.status, JSON.stringify(updated.body)).toBe(204);
   };
@@ -293,6 +293,29 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
       const newId = await userIdOf(other.client);
       expect(newId).not.toBe(hankId);
       expect((await other.client.post("/api/auth/oidc-link/new").send({})).status).toBe(422);
+    } finally {
+      await setLinkByEmail(false);
+    }
+  });
+
+  it("links straight away when the provider is trusted for emails and the local address is confirmed", async () => {
+    const julesId = await createLocal("jules", "jules@example.test");
+    const kimId = await createLocal("kim", "kim@example.test");
+    await withAppDatabase(database.url, async (handle) => { await handle.fork().nativeUpdate(User, { id: julesId }, { emailVerifiedAt: new Date() }); });
+    await setLinkByEmail(true, true);
+    try {
+      // Unverified at the provider, confirmed in Calomir: linked, no emailed link.
+      const sent = mail.length;
+      const linked = await signIn(idp.addUser({ sub: "sub-jules", preferredUsername: "jules-idp", email: "jules@example.test", emailVerified: false, groups: [] }));
+      expect((await linked.client.get("/api/me")).body).toMatchObject({ principal: { id: julesId, username: "jules", sessionMethod: "oidc" } });
+      expect(mail.length).toBe(sent);
+
+      // The local address isn't confirmed: a new user, and the audit says why.
+      const plain = await signIn(idp.addUser({ sub: "sub-kim", preferredUsername: "kim-idp", email: "kim@example.test", emailVerified: false, groups: [] }));
+      const newId = await userIdOf(plain.client);
+      expect(newId).not.toBe(kimId);
+      const audit = (await admin.get("/api/admin/audit")).body as { action: string; target: string | null; details: Record<string, unknown> | null }[];
+      expect(audit.find((event) => event.action === "auth.login" && event.target === newId)?.details).toMatchObject({ linkSkipped: "localUnconfirmed", sameEmailAs: "kim" });
     } finally {
       await setLinkByEmail(false);
     }

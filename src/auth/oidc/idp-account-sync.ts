@@ -6,7 +6,8 @@
  * Public APIs: IdpAccountSync, SyncedAccount
  * Dependencies: ../../db, ../../permissions/authz-version, ./oidc-claims
  * Notes: Never matches by username. Matching by email happens only when the provider has
- *        linkByVerifiedEmail on and says the email is verified, and only to exactly one enabled local user
+ *        linkByVerifiedEmail on and says the email is verified (or is trusted for emails, trustEmails, and the local
+ *        user confirmed that address in Calomir), and only to exactly one enabled local user
  *        with no account at that provider yet. Linking hands the account to the IdP: the local password and
  *        local two-factor sign-in are removed and existing sessions end, so the IdP decides who gets in.
  *        Admins can also link explicitly (UserAdminService.linkIdentity).
@@ -30,7 +31,7 @@ export interface SyncedAccount {
 }
 
 /** Why a first sign-in didn't link to a local user with the same email. */
-export type LinkSkipReason = "linkingOff" | "emailUnverified" | "severalMatches" | "alreadyLinked" | "disabled";
+export type LinkSkipReason = "linkingOff" | "emailUnverified" | "severalMatches" | "alreadyLinked" | "disabled" | "localUnconfirmed";
 
 @Injectable()
 export class IdpAccountSync {
@@ -47,7 +48,7 @@ export class IdpAccountSync {
       let skipped: SyncedAccount["linkSkipped"];
       let userId: string;
       if (identity === null) {
-        const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider.id, claims) : undefined;
+        const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider, claims) : undefined;
         if (match === undefined) {
           userId = await this.createUser(em, claims);
           created = true;
@@ -108,11 +109,13 @@ export class IdpAccountSync {
   }
 
   /**
-   * The one local user whose email matches the verified email in the claims and who has no account at this
-   * provider yet. Several matches (possible in data from before emails were unique) link nobody.
+   * The one local user whose email matches the email in the claims and who has no account at this provider yet.
+   * The email must be verified by the provider, or the provider trusted for emails and the local user's address
+   * confirmed in Calomir. Several matches (possible in data from before emails were unique) link nobody.
    */
-  private async localUserWithEmail(em: Em, providerId: string, claims: IdentityClaims): Promise<User | undefined> {
-    if (claims.email === undefined || !claims.emailVerified) {
+  private async localUserWithEmail(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<User | undefined> {
+    const providerId = provider.id;
+    if (claims.email === undefined || (!claims.emailVerified && !provider.trustEmails)) {
       return undefined;
     }
     // Compared in JS: collations differ between databases, and local users are few.
@@ -122,7 +125,7 @@ export class IdpAccountSync {
       return undefined;
     }
     const [candidate] = candidates;
-    if (candidate === undefined || (await em.count(UserIdentity, { user: candidate.id, provider: providerId })) > 0) {
+    if (candidate === undefined || (!claims.emailVerified && candidate.emailVerifiedAt == null) || (await em.count(UserIdentity, { user: candidate.id, provider: providerId })) > 0) {
       return undefined;
     }
     return candidate;
@@ -134,7 +137,7 @@ export class IdpAccountSync {
    * Calomir, be enabled, and have no account at this provider; and the provider account must be new.
    */
   public async emailLinkCandidate(provider: OidcProvider, claims: IdentityClaims): Promise<User | undefined> {
-    if (!provider.linkByVerifiedEmail || claims.emailVerified || claims.email === undefined) {
+    if (!provider.linkByVerifiedEmail || claims.emailVerified || provider.trustEmails || claims.email === undefined) {
       return undefined;
     }
     const em = this.database.fork();
@@ -181,7 +184,8 @@ export class IdpAccountSync {
     }
     const reason: LinkSkipReason = matches.length > 1 ? "severalMatches"
       : !provider.linkByVerifiedEmail ? "linkingOff"
-      : !claims.emailVerified ? "emailUnverified"
+      : !claims.emailVerified && !provider.trustEmails ? "emailUnverified"
+      : !claims.emailVerified && first.emailVerifiedAt == null ? "localUnconfirmed"
       : first.disabled ? "disabled"
       : "alreadyLinked";
     return { reason, localUsername: first.username };

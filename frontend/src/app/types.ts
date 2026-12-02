@@ -104,6 +104,7 @@ export interface OidcProviderView {
   readonly enabled: boolean;
   readonly allowInsecureHttp: boolean;
   readonly linkByVerifiedEmail: boolean;
+  readonly trustEmails: boolean;
   readonly mappings: readonly { readonly externalGroup: string; readonly groupId: string }[];
 }
 

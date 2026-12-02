@@ -35,12 +35,13 @@ interface ProviderForm {
   enabled: boolean;
   allowInsecureHttp: boolean;
   linkByVerifiedEmail: boolean;
+  trustEmails: boolean;
 }
 
 const EMPTY: ProviderForm = {
   slug: "", displayName: "", issuer: "", clientId: "", clientSecret: "", scopes: "openid profile email",
   groupsClaim: "groups", usernameClaim: "preferred_username", enabled: true, allowInsecureHttp: false,
-  linkByVerifiedEmail: false,
+  linkByVerifiedEmail: false, trustEmails: false,
 };
 
 function formFor(provider: OidcProviderView): ProviderForm {
@@ -48,6 +49,7 @@ function formFor(provider: OidcProviderView): ProviderForm {
     slug: provider.slug, displayName: provider.displayName, issuer: provider.issuer, clientId: provider.clientId, clientSecret: "",
     scopes: provider.scopes, groupsClaim: provider.groupsClaim, usernameClaim: provider.usernameClaim, enabled: provider.enabled,
     allowInsecureHttp: provider.allowInsecureHttp, linkByVerifiedEmail: provider.linkByVerifiedEmail,
+    trustEmails: provider.trustEmails,
   };
 }
 
@@ -171,6 +173,8 @@ function ProviderDialog(props: { readonly form: ProviderForm; readonly isNew: bo
       <label className="inline"><input type="checkbox" checked={form.allowInsecureHttp} onChange={(event) => { onChange({ ...form, allowInsecureHttp: event.target.checked }); }} /> {t("settings.providers.fields.insecure")}</label>
       <label className="inline"><input type="checkbox" checked={form.linkByVerifiedEmail} onChange={(event) => { onChange({ ...form, linkByVerifiedEmail: event.target.checked }); }} /> {t("settings.providers.fields.link")}</label>
       <p className="muted">{t("settings.providers.fields.linkHelp")}</p>
+      <label className="inline"><input type="checkbox" disabled={!form.linkByVerifiedEmail} checked={form.trustEmails} onChange={(event) => { onChange({ ...form, trustEmails: event.target.checked }); }} /> {t("settings.providers.fields.trust")}</label>
+      <p className="muted">{t("settings.providers.fields.trustHelp")}</p>
     </Dialog>
   );
 }
