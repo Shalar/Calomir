@@ -572,7 +572,9 @@
       "addressFormat": "Enter an address like http://sonarr.lan:8989.",
       "addressParts": "Leave out user names, passwords, ? and # in the address.",
       "secretRequired": "Choose the secret to use with this service.",
-      "signedOutVisitors": "(signed-out visitors)"
+      "signedOutVisitors": "(signed-out visitors)",
+      "secretAllowsAddress": "{{name}} (allows this address)",
+      "addressChoices": "Choose one of the addresses {{name}} allows, or add a path below it."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

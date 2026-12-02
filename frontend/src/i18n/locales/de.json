@@ -572,7 +572,9 @@
       "addressFormat": "Gib eine Adresse wie http://sonarr.lan:8989 ein.",
       "addressParts": "Lass Benutzernamen, Passwörter, ? und # in der Adresse weg.",
       "secretRequired": "Wähle das Geheimnis für diesen Dienst.",
-      "signedOutVisitors": "(abgemeldete Besucher)"
+      "signedOutVisitors": "(abgemeldete Besucher)",
+      "secretAllowsAddress": "{{name}} (erlaubt diese Adresse)",
+      "addressChoices": "Wähle eine der Adressen, die {{name}} erlaubt, oder ergänze einen Pfad darunter."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

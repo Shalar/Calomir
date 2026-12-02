@@ -102,6 +102,8 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   await expect(editor.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
   await editor.getByLabel("Name").fill("Sonarr");
   await editor.getByLabel("Secret").selectOption({ label: "Sonarr key" });
+  // The secret allows one address, so choosing it fills the address in.
+  await expect(editor.getByLabel("Address")).toHaveValue(new URL(sonarr.url).origin);
   // The server's refusal of an address shows under the address, not as validator text.
   await editor.getByLabel("Address").fill("ftp://sonarr.lan");
   await editor.getByRole("button", { name: "Save" }).click();

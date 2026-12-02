@@ -32,7 +32,7 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
-- **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, its address and the secret to use. **Test** checks the address and secret and shows only whether it worked.
+- **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
   - Seeing a widget means **read-only** access. For a widget whose package has actions that change data (marked `write`, such as submitting a request), the table has a second column, **Can change data**, for the groups that may also use those. Guest can never be given it.

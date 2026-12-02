@@ -8,7 +8,9 @@
  * Dependencies: react, react-i18next, ../../api/http, ../../ui/Dialog, ../../ui/Field, ../../ui/form-errors,
  *               ./WidgetAccessTable, ./ScopeRulesTable,
  *               ./widget-admin-types
- * Notes: Required fields are checked before saving and the server's refusals are shown next to their field (see
+ * Notes: The secret comes first: choosing it fills the address from the addresses it allows (one), or offers them
+ *        (several); a typed address lists the secrets that allow it first. The server still checks the origin.
+ *        Required fields are checked before saving and the server's refusals are shown next to their field (see
  *        ui/form-errors); the tab holding the first problem opens and its field takes focus.
  *        Secrets are chosen by name; their values never reach the browser. A secret can only be used with an address
  *        it allows, which the form points out before the server refuses it. A new widget's tags can only be listed
@@ -142,6 +144,20 @@ export function WidgetEditor(props: Props): JSX.Element {
   const setEntry = (index: number, change: Partial<ServiceEntry>): void => {
     setDraft({ ...draft, services: draft.services.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) });
   };
+  /**
+   * Choosing a secret fills the address from it: its only allowed address, or nothing to replace when the address
+   * already fits. With several, the address field offers them (a path below one can still be typed).
+   */
+  const chooseSecret = (index: number, entry: ServiceEntry, secretId: string): void => {
+    const chosen = props.secrets.find((candidate) => candidate.id === secretId);
+    const current = originOf(entry.url);
+    const fits = chosen !== undefined && current !== undefined && chosen.allowedOrigins.includes(current);
+    const only = chosen?.allowedOrigins.length === 1 ? chosen.allowedOrigins[0] : undefined;
+    setEntry(index, { secretId, ...(!fits && only !== undefined ? { url: only } : {}) });
+  };
+  /** Secrets that allow `origin` first, so the address points at the right ones. */
+  const secretsFor = (origin: string | undefined): SecretChoice[] => (origin === undefined ? [...props.secrets]
+    : [...props.secrets.filter((candidate) => candidate.allowedOrigins.includes(origin)), ...props.secrets.filter((candidate) => !candidate.allowedOrigins.includes(origin))]);
   const test = (entry: ServiceEntry): void => {
     setTests({ ...tests, [entry.id]: t("settings.widgetEditor.testing") });
     postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId }).then(
@@ -275,15 +291,26 @@ export function WidgetEditor(props: Props): JSX.Element {
                           </Field>
                         </div>
                         <div className="row service-fields">
-                          <Field id={`service-${entry.id}-url`} label={t("settings.widgetEditor.address")} hideLabel required error={errors.fields[servicePath(index, "url")]}>
-                            {(control) => <input {...control} type="text" placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />}
-                          </Field>
                           <Field id={`service-${entry.id}-secret`} label={t("settings.widgetEditor.secret")} hideLabel required error={errors.fields[servicePath(index, "secretId")]}>
                             {(control) => (
-                              <select {...control} value={entry.secretId} onChange={(event) => { setEntry(index, { secretId: event.target.value }); }}>
+                              <select {...control} value={entry.secretId} onChange={(event) => { chooseSecret(index, entry, event.target.value); }}>
                                 <option value="">{t("settings.widgetEditor.chooseSecret")}</option>
-                                {props.secrets.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                                {secretsFor(origin).map((candidate) => (
+                                  <option key={candidate.id} value={candidate.id}>
+                                    {origin !== undefined && candidate.allowedOrigins.includes(origin) ? t("settings.widgetEditor.secretAllowsAddress", { name: candidate.name }) : candidate.name}
+                                  </option>
+                                ))}
                               </select>
+                            )}
+                          </Field>
+                          <Field id={`service-${entry.id}-url`} label={t("settings.widgetEditor.address")} hideLabel required error={errors.fields[servicePath(index, "url")]}
+                            {...((secret?.allowedOrigins.length ?? 0) > 1 ? { help: t("settings.widgetEditor.addressChoices", { name: secret?.name ?? "" }) } : {})}>
+                            {(control) => (
+                              <>
+                                <input {...control} type="text" placeholder="http://sonarr.lan:8989" list={secret === undefined ? undefined : `service-${entry.id}-origins`}
+                                  value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />
+                                {secret === undefined ? null : <datalist id={`service-${entry.id}-origins`}>{secret.allowedOrigins.map((allowed) => <option key={allowed} value={allowed} />)}</datalist>}
+                              </>
                             )}
                           </Field>
                         </div>
