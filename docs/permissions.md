@@ -38,7 +38,7 @@ For example, someone in a group with Manage groups and Manage users can create a
 ## How groups combine
 
 - **Membership.** A user has every permission of every group they're a member of.
-- **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop.
+- **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop. To see inheritance at a glance, switch the Groups screen to **Graph**. Each group appears once, below the groups it inherits from. Selecting a group highlights what it inherits from and what inherits from it, and you can move along the lines with the arrow keys. Administrators are marked as holding everything. Guest isn't drawn, because it takes no part in inheritance.
 - **Allow only.** Permissions only add up. Nothing takes a permission away; to remove access, take the user out of the group or the grant off the group.
 - **Explain.** *Check a user's access* (in Settings → Users & Groups → Groups) shows the path of groups that gives a user a permission, or says that nothing does.
 

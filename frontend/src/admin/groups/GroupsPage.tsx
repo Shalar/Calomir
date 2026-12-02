@@ -17,6 +17,7 @@ import type { PasswordPolicy } from "../../app/types.js";
 import { useResource } from "../use-resource.js";
 import { AccessCheck } from "./AccessCheck.js";
 import { carriedBy, loadGroupsData, viewerHolds } from "./group-data.js";
+import { GroupGraph } from "./GroupGraph.js";
 import { GroupHeader } from "./GroupHeader.js";
 import { GroupInheritance } from "./GroupInheritance.js";
 import { GroupList } from "./GroupList.js";
@@ -31,6 +32,7 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
   const [params, setParams] = useSearchParams();
   const data = resource.data;
   const checking = params.has("check");
+  const graph = params.get("view") === "graph";
   const selected = data?.groups.find((group) => group.id === params.get("group")) ?? (checking ? undefined : data?.groups.find((group) => group.key !== "guest") ?? data?.groups[0]);
   const select = (id: string): void => { setParams({ group: id }); };
   const base = selected === undefined ? "" : `/api/admin/groups/${selected.id}`;
@@ -40,7 +42,12 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
       <h1>{t("settings.pages.groups")}</h1>
       <p className="muted">{t("settings.groups.intro")}</p>
       {resource.error === undefined ? null : <p className="error" role="alert">{resource.error}</p>}
-      {data === undefined ? null : (
+      <div className="row view-switch" role="group" aria-label={t("settings.groups.view")}>
+        <button type="button" className={graph ? "secondary" : ""} aria-pressed={!graph} onClick={() => { setParams(selected === undefined ? {} : { group: selected.id }); }}>{t("settings.groups.viewList")}</button>
+        <button type="button" className={graph ? "" : "secondary"} aria-pressed={graph} onClick={() => { setParams({ view: "graph" }); }}>{t("settings.groups.viewGraph")}</button>
+      </div>
+      {data !== undefined && graph ? <GroupGraph groups={data.groups} onOpen={select} /> : null}
+      {data === undefined || graph ? null : (
         <div className="master-detail">
           <GroupList data={data} selectedId={checking ? undefined : selected?.id} onSelect={select}
             onCreate={async (key, name) => {

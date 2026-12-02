@@ -372,3 +372,17 @@ button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }
 .icon-card { display: grid; gap: 6px; justify-items: start; }
 .icon-card img { object-fit: contain; }
 .custom-icon-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; } .custom-icon-picker button { margin: 0; display: inline-flex; gap: 6px; align-items: center; }
+/* Groups → Graph (GroupGraph): theme colours, calm fades, no motion when reduced motion is asked for. */
+.view-switch button { margin-top: 0; }
+.group-graph-scroll { overflow: auto; max-width: 100%; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: var(--color-surface); }
+.group-graph svg { display: block; }
+.graph-edge { fill: none; stroke: var(--color-border-strong); stroke-width: 1.5; transition: opacity 150ms ease, stroke 150ms ease; }
+.graph-edge.lit { stroke: var(--color-accent); stroke-width: 2; }
+.graph-node { cursor: pointer; transition: opacity 150ms ease; outline: none; }
+.graph-node rect { fill: var(--color-surface-strong); stroke: var(--color-border-strong); stroke-width: 1; }
+.graph-node.admin rect { stroke: var(--color-warning); }
+.graph-node.selected rect, .graph-node:focus-visible rect { stroke: var(--color-accent); stroke-width: 2.5; }
+.graph-node .graph-name { fill: var(--color-text-primary); font-weight: 600; font-size: 14px; }
+.graph-node .graph-meta { fill: var(--color-text-muted); font-size: 12px; }
+.graph-node.faded, .graph-edge.faded { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) { .graph-edge, .graph-node { transition: none; } }

@@ -473,7 +473,20 @@
       "nameRequired": "Enter a name for the group.",
       "keyRequired": "Enter a key, e.g. family.",
       "keyFormat": "Use lowercase letters, digits and - only.",
-      "keyTaken": "Another group already has this key."
+      "keyTaken": "Another group already has this key.",
+      "view": "How to show groups",
+      "viewList": "List",
+      "viewGraph": "Graph",
+      "graphLabel": "Group inheritance",
+      "graphHelp": "Each group sits below the groups it inherits from. Select one to highlight what it inherits from and what inherits from it; double-click it, press Enter or use Open to edit it. Use the arrow keys to move along the lines.",
+      "graphEmpty": "There are no groups to show yet.",
+      "graphAll": "Holds every permission",
+      "graphCounts": "{{permissions}} permissions · {{members}} members",
+      "graphNode": "{{name}}: {{summary}}. Inherits from {{parents}}. Inherited by {{children}}.",
+      "graphNothing": "nothing",
+      "graphNobody": "no group",
+      "graphOpen": "Open {{name}}",
+      "graphGuest": "{{name}} isn't shown: it applies only to signed-out visitors and takes no part in inheritance."
     },
     "packages": {
       "intro": "A package is a widget's code. It runs sandboxed in the viewer's browser and never sees secrets; it can only make the calls it lists, and Calomir filters what each viewer gets. New packages stay off until you've reviewed and approved them.",

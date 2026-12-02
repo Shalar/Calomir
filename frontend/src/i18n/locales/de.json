@@ -473,7 +473,20 @@
       "nameRequired": "Gib einen Namen für die Gruppe ein.",
       "keyRequired": "Gib einen Schlüssel ein, z. B. familie.",
       "keyFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
-      "keyTaken": "Eine andere Gruppe hat schon diesen Schlüssel."
+      "keyTaken": "Eine andere Gruppe hat schon diesen Schlüssel.",
+      "view": "Darstellung der Gruppen",
+      "viewList": "Liste",
+      "viewGraph": "Graph",
+      "graphLabel": "Gruppenvererbung",
+      "graphHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt. Wähle eine aus, um hervorzuheben, wovon sie erbt und was von ihr erbt; doppelklicke sie, drücke Enter oder nutze Öffnen, um sie zu bearbeiten. Mit den Pfeiltasten bewegst du dich entlang der Linien.",
+      "graphEmpty": "Es gibt noch keine Gruppen zum Anzeigen.",
+      "graphAll": "Hat alle Berechtigungen",
+      "graphCounts": "{{permissions}} Berechtigungen · {{members}} Mitglieder",
+      "graphNode": "{{name}}: {{summary}}. Erbt von {{parents}}. Geerbt von {{children}}.",
+      "graphNothing": "nichts",
+      "graphNobody": "keiner Gruppe",
+      "graphOpen": "{{name}} öffnen",
+      "graphGuest": "{{name}} wird nicht gezeigt: Gilt nur für abgemeldete Besucher und nimmt nicht an der Vererbung teil."
     },
     "packages": {
       "intro": "Ein Paket ist der Code eines Widgets. Es läuft abgeschottet im Browser und sieht nie Geheimnisse; es kann nur die aufgeführten Aufrufe machen, und Calomir filtert, was jede Person erhält. Neue Pakete bleiben aus, bis du sie geprüft und freigegeben hast.",
