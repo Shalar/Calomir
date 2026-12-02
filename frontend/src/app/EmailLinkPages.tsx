@@ -2,8 +2,9 @@
  * Purpose: The pages reached from email: asking for a password reset, choosing a new password, confirming an address.
  * Responsibilities: ForgotPasswordPage asks for a username or email and always shows the same answer;
  *                   ResetPasswordPage sets a new password from the link's token (the user's policy applies);
- *                   ConfirmEmailPage confirms the address in the link as soon as it opens.
- * Public APIs: ForgotPasswordPage, ResetPasswordPage, ConfirmEmailPage
+ *                   ConfirmEmailPage confirms the address in the link as soon as it opens; LinkAccountPage and
+ *                   LinkAccountConfirmPage finish a first single sign-on held for an emailed account link.
+ * Public APIs: ForgotPasswordPage, ResetPasswordPage, ConfirmEmailPage, LinkAccountPage, LinkAccountConfirmPage
  * Dependencies: react, react-i18next, react-router, ../api/http, ../ui (Field, PasswordInput, form-errors)
  * Notes: The token comes from the address (?token=) and is sent once; it's never stored in the browser.
  */
@@ -108,6 +109,54 @@ export function ConfirmEmailPage(props: { readonly onConfirmed?: () => void }): 
         : state === "done" ? <p role="status">{t("emailLinks.confirmed")}</p>
         : <p className="error" role="alert">{state}</p>}
       <p><Link to="/">{t("emailLinks.toHome")}</Link></p>
+    </section>
+  );
+}
+
+/** After a first single sign-on whose email matches a local account: a link went to that account's address. */
+export function LinkAccountPage(): JSX.Element {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [error, setError] = useState<string | undefined>(undefined);
+  const continueAsNew = async (): Promise<void> => {
+    try {
+      const result = await postJson<{ returnTo: string }>("/api/auth/oidc-link/new", {});
+      window.location.assign(result.returnTo);
+    } catch (caught: unknown) {
+      setError(errorText(caught));
+    }
+  };
+  return (
+    <section className="page narrow">
+      <h1>{t("emailLinks.linkTitle")}</h1>
+      <p role="status">{t("emailLinks.linkSent", { email: params.get("to") ?? "" })}</p>
+      <p className="muted">{t("emailLinks.linkHelp")}</p>
+      {error === undefined ? null : <p className="error" role="alert">{error}</p>}
+      <button type="button" className="secondary" onClick={() => { void continueAsNew(); }}>{t("emailLinks.continueAsNew")}</button>
+    </section>
+  );
+}
+
+/** The emailed link: links the accounts and signs in (only in the browser that signed in). */
+export function LinkAccountConfirmPage(): JSX.Element {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [error, setError] = useState<string | undefined>(undefined);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current) {
+      return;
+    }
+    sent.current = true;
+    postJson<{ returnTo: string }>("/api/auth/oidc-link/confirm", { token })
+      .then((result) => { window.location.assign(result.returnTo); }, (caught: unknown) => { setError(errorText(caught)); });
+  }, [token]);
+  return (
+    <section className="page narrow">
+      <h1>{t("emailLinks.linkTitle")}</h1>
+      {error === undefined ? <p aria-busy="true">{t("emailLinks.linking")}</p> : <p className="error" role="alert">{error}</p>}
+      <p><Link to="/signin">{t("emailLinks.backToSignIn")}</Link></p>
     </section>
   );
 }

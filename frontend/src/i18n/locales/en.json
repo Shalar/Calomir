@@ -1018,6 +1018,11 @@
     "signIn": "Sign in",
     "confirmTitle": "Confirm your email address",
     "confirmed": "Your email address is confirmed.",
-    "toHome": "Go to Home"
+    "toHome": "Go to Home",
+    "linkTitle": "Link your accounts",
+    "linkSent": "This email address belongs to an existing account here. To link your sign-in to it, open the link we sent to {{email}}, in this browser, within 30 minutes.",
+    "linkHelp": "Linking hands the account to your sign-in provider: its local password and two-factor sign-in are removed. If it isn't your account, continue as a new user.",
+    "continueAsNew": "Continue as a new user instead",
+    "linking": "Linking your accounts…"
   }
 }

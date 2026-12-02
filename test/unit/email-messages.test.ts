@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { EMAIL_LANGUAGES, emailMessage, type EmailKind } from "../../src/email/email-messages.js";
 import { SUPPORTED_LANGUAGES } from "../../src/i18n/languages.js";
 
-const KINDS: readonly EmailKind[] = ["verify", "change", "changedNotice", "reset", "test"];
+const KINDS: readonly EmailKind[] = ["verify", "change", "changedNotice", "reset", "test", "link"];
 
 describe("email messages", () => {
   it("exist in every supported language, with the link and names filled in", () => {
@@ -18,7 +18,7 @@ describe("email messages", () => {
         const message = emailMessage(kind, code, { name: "Ann", instance: "Home Lab", link: "https://dash.example.com/x?token=abc", email: "new@example.com" });
         expect(message.subject).toContain("Home Lab");
         expect(message.text).toContain("Ann");
-        if (kind === "verify" || kind === "change" || kind === "reset") {
+        if (kind === "verify" || kind === "change" || kind === "reset" || kind === "link") {
           expect(message.text).toContain("https://dash.example.com/x?token=abc");
         }
       }

@@ -1018,6 +1018,11 @@
     "signIn": "Anmelden",
     "confirmTitle": "Bestätige deine E-Mail-Adresse",
     "confirmed": "Deine E-Mail-Adresse ist bestätigt.",
-    "toHome": "Zur Startseite"
+    "toHome": "Zur Startseite",
+    "linkTitle": "Konten verknüpfen",
+    "linkSent": "Diese E-Mail-Adresse gehört hier zu einem bestehenden Konto. Um deine Anmeldung damit zu verknüpfen, öffne den Link, den wir an {{email}} geschickt haben, in diesem Browser innerhalb von 30 Minuten.",
+    "linkHelp": "Beim Verknüpfen geht das Konto an deinen Anmeldeanbieter über: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt. Ist es nicht dein Konto, mach als neuer Benutzer weiter.",
+    "continueAsNew": "Stattdessen als neuer Benutzer weitermachen",
+    "linking": "Konten werden verknüpft …"
   }
 }

@@ -128,6 +128,47 @@ export class IdpAccountSync {
     return candidate;
   }
 
+  /**
+   * For a first sign-in the provider can't vouch for (email not verified), with linking by email on: the one local
+   * user who could link through an emailed confirmation instead. They must have this exact address confirmed in
+   * Calomir, be enabled, and have no account at this provider; and the provider account must be new.
+   */
+  public async emailLinkCandidate(provider: OidcProvider, claims: IdentityClaims): Promise<User | undefined> {
+    if (!provider.linkByVerifiedEmail || claims.emailVerified || claims.email === undefined) {
+      return undefined;
+    }
+    const em = this.database.fork();
+    if ((await em.count(UserIdentity, { provider: provider.id, subject: claims.subject })) > 0) {
+      return undefined;
+    }
+    const matches = (await em.find(User, { source: "local", email: { $ne: null } })).filter((user) => sameEmail(user.email, claims.email));
+    const [match] = matches;
+    if (matches.length !== 1 || match === undefined || match.disabled || match.emailVerifiedAt == null
+      || (await em.count(UserIdentity, { user: match.id, provider: provider.id })) > 0) {
+      return undefined;
+    }
+    return match;
+  }
+
+  /**
+   * Links a provider account to a local user whose owner just proved they receive mail at its confirmed address (the
+   * emailed link). Checks again that nothing changed meanwhile, then hands the account to the provider.
+   */
+  public async linkConfirmed(localUserId: string, provider: OidcProvider, claims: IdentityClaims): Promise<User> {
+    return this.database.fork().transactional(async (em) => {
+      await this.version.bumpLocked(em);
+      const user = await em.findOne(User, { id: localUserId });
+      if (user?.source !== "local" || user.disabled || user.emailVerifiedAt == null || !sameEmail(user.email, claims.email)
+        || (await em.count(UserIdentity, { provider: provider.id, subject: claims.subject })) > 0) {
+        throw new ConflictError("This account can't be linked any more. Sign in again.");
+      }
+      await this.handOverToIdp(em, user.id, { displayName: claims.displayName, email: claims.email });
+      await em.insert(UserIdentity, { id: randomUUID(), user: user.id, provider: provider.id, subject: claims.subject, lastLoginAt: new Date() });
+      await this.replaceIdpMemberships(em, provider.id, user.id, claims.groups);
+      return em.findOneOrFail(User, { id: user.id });
+    });
+  }
+
   /** For a just-created user: whether a local user has the same email, and why the two weren't linked. */
   private async whyNotLinked(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<SyncedAccount["linkSkipped"]> {
     if (claims.email === undefined) {

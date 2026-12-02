@@ -11,7 +11,8 @@ import { randomUUID } from "node:crypto";
 import { defineEntity, p } from "@mikro-orm/core";
 import { User } from "./user.entity.js";
 
-export type EmailTokenPurpose = "verify" | "change" | "reset";
+/** link: a first single sign-on waiting for the owner of a local account's confirmed address to link the two. */
+export type EmailTokenPurpose = "verify" | "change" | "reset" | "link";
 
 export const EmailTokenSchema = defineEntity({
   name: "EmailToken",
@@ -23,6 +24,10 @@ export const EmailTokenSchema = defineEntity({
     purpose: p.string().length(16).$type<EmailTokenPurpose>(),
     /** The address the link went to (for "change", the new address it confirms). */
     email: p.string().length(320),
+    /** link: SHA-256 of the cookie that ties the link to the browser that signed in. */
+    bindingHash: p.string().length(64).nullable().index(),
+    /** link: the pending sign-in (provider, claims, provider tokens), encrypted with the vault. */
+    payloadCiphertext: p.text().nullable(),
     expiresAt: p.datetime(),
     usedAt: p.datetime().nullable(),
     createdAt: p.datetime().onCreate(() => new Date()),

@@ -22,7 +22,7 @@ import { parseInput } from "../../validation/parse-input.js";
 import { writeSessionCookie } from "../session-cookie.js";
 import { AutoSignInFlow } from "./auto-sign-in.js";
 import { BackchannelLogoutService } from "./backchannel-logout.service.js";
-import { clearOidcBinding, issueOidcBinding, readOidcBinding } from "./oidc-browser-binding.js";
+import { clearOidcBinding, issueOidcBinding, readOidcBinding, writeLinkBinding } from "./oidc-browser-binding.js";
 import { OidcLoginService } from "./oidc-login.service.js";
 
 const slugSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
@@ -74,6 +74,13 @@ export class OidcController {
       const binding = readOidcBinding(request, checkedSlug);
       clearOidcBinding(request, response, checkedSlug);
       const result = await this.login.complete(checkedSlug, url, binding, client);
+      if (result.kind === "linkPending") {
+        // A link went to the matching local account's confirmed address; this browser waits for it.
+        writeLinkBinding(request, response, result.binding);
+        await this.audit.record({ actor: { kind: "guest" }, action: "auth.oidc.linkOffered", details: { provider: result.providerSlug }, ...(client.ipAddress === undefined ? {} : { ipAddress: client.ipAddress }) });
+        response.redirect(302, `/link-account?to=${encodeURIComponent(result.maskedEmail)}`);
+        return;
+      }
       writeSessionCookie(request, response, result.token, this.sessions.cookieMaxAgeMs("oidc"));
       await this.audit.record({
         actor: { kind: "system", label: result.username },

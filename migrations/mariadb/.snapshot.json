@@ -181,6 +181,23 @@
     {
       "name": "calomir_email_token",
       "columns": {
+        "binding_hash": {
+          "name": "binding_hash",
+          "type": "varchar(64)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 64,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "created_at": {
           "name": "created_at",
           "type": "datetime",
@@ -248,6 +265,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "string"
+        },
+        "payload_ciphertext": {
+          "name": "payload_ciphertext",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "purpose": {
           "name": "purpose",
@@ -328,6 +362,16 @@
           "keyName": "PRIMARY",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": [
+            "binding_hash"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "calomir_email_token_binding_hash_index",
+          "primary": false,
+          "unique": false
         },
         {
           "columnNames": [

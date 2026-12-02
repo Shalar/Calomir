@@ -19,7 +19,7 @@ import { AdminArea, adminSections } from "../admin/AdminArea.js";
 import { signOut as endSession } from "../app/auto-sign-in.js";
 import { useTranslation } from "react-i18next";
 import { AccountArea } from "../app/AccountArea.js";
-import { ConfirmEmailPage, ForgotPasswordPage, ResetPasswordPage } from "../app/EmailLinkPages.js";
+import { ConfirmEmailPage, ForgotPasswordPage, LinkAccountConfirmPage, LinkAccountPage, ResetPasswordPage } from "../app/EmailLinkPages.js";
 import { LoginForm } from "../app/LoginForm.js";
 import { NoticesBanner } from "../app/NoticesBanner.js";
 import { PreviewBanner, PreviewContext } from "../app/preview.js";
@@ -193,6 +193,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/confirm-email" element={<ConfirmEmailPage onConfirmed={props.reloadMe} />} />
+                <Route path="/link-account" element={<LinkAccountPage />} />
+                <Route path="/link-account/confirm" element={<LinkAccountConfirmPage />} />
                 <Route path="/app/:id" element={null} />
                 <Route path="*" element={<section className="page"><h1>{t("shell.notFoundTitle")}</h1><p className="muted">{t("shell.notFoundText")}</p></section>} />
               </Routes>

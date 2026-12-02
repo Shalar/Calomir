@@ -37,13 +37,14 @@ export class EmailService {
    * Sends `kind` to `to` (defaults to the recipient's own address). `link` is a path and token, e.g.
    * { path: "/reset-password", token }, turned into an address under the configured public URL.
    */
-  public async send(kind: EmailKind, recipient: Recipient, options: { readonly to?: string; readonly link?: { readonly path: string; readonly token: string }; readonly email?: string } = {}): Promise<void> {
+  public async send(kind: EmailKind, recipient: Recipient, options: { readonly to?: string; readonly link?: { readonly path: string; readonly token: string }; readonly email?: string; readonly provider?: string } = {}): Promise<void> {
     const config = await this.requireConfig();
     const language = (await this.preferences.stored(recipient.id)).language ?? (await this.preferences.defaults()).language;
     const instance = (await this.appearance.branding()).instanceName;
     const link = options.link === undefined ? undefined : `${config.publicUrl}${options.link.path}?token=${encodeURIComponent(options.link.token)}`;
     const message = emailMessage(kind, language, {
       name: recipient.displayName, instance, ...(link === undefined ? {} : { link }), ...(options.email === undefined ? {} : { email: options.email }),
+      ...(options.provider === undefined ? {} : { provider: options.provider }),
     });
     await this.transport.send(config, { to: options.to ?? recipient.email, ...message });
   }
