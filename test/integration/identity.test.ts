@@ -48,6 +48,7 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
   describe("TOTP", () => {
     let secret = "";
     let recoveryCodes: string[] = [];
+    let enrolmentCode = "";
     let browser: supertest.Agent;
 
     it("enrols and confirms with a current code", async () => {
@@ -59,7 +60,8 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       secret = enrollment.secret;
       expect(enrollment.otpauthUri).toMatch(/^otpauth:\/\/totp\//);
       expect((await browser.post("/api/me/mfa/confirmation").send({ code: "000000" })).status).toBe(400);
-      const confirmed = await browser.post("/api/me/mfa/confirmation").send({ code: await generate({ secret }) });
+      enrolmentCode = await generate({ secret });
+      const confirmed = await browser.post("/api/me/mfa/confirmation").send({ code: enrolmentCode });
       expect(confirmed.status).toBe(201);
       recoveryCodes = (confirmed.body as { recoveryCodes: string[] }).recoveryCodes;
       expect(recoveryCodes).toHaveLength(8);
@@ -74,8 +76,9 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       expect(mfaRequired).toBe(true);
       expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
 
-      // The code used to confirm enrolment is in the current time step, so it counts as used.
-      const replayed = await client.post("/api/auth/login/mfa").send({ challenge, code: await generate({ secret }) });
+      // The exact code used to confirm enrolment counts as used. (Generating it again could land in the next time step
+      // and give a fresh, valid code, which made this test flaky.)
+      const replayed = await client.post("/api/auth/login/mfa").send({ challenge, code: enrolmentCode });
       expect(replayed.status).toBe(401);
       const next = await generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
       const accepted = await client.post("/api/auth/login/mfa").send({ challenge, code: next });
