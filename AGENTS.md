@@ -59,7 +59,7 @@ npm run check                     # typecheck, lint, unit tests, build
 npm run db:up && npm run test:matrix   # integration suite on SQLite, Postgres 15 and MariaDB 10.11
 npm run test:e2e                  # build, then Playwright browser tests (without @oidc)
 npm run oidc:up && npm run test:e2e:oidc   # browser tests against real Keycloak and Authentik
-npm run arr:up && npm run test:arr          # contract tests against real Sonarr and Radarr
+npm run arr:up && npm run test:arr          # contract tests against real Sonarr, Radarr and Lidarr
 npm run migrations:generate -- --name add_something
 ```
 
