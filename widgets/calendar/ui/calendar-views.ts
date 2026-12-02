@@ -25,6 +25,8 @@ const SVG = "http://www.w3.org/2000/svg";
 const ICONS: Readonly<Record<Entry["kind"], string>> = {
   episode: "M2 3h12v8H2zM5 13h6",
   movie: "M2 2h12v12H2zM5 2v12M11 2v12M2 5h3M2 8h3M2 11h3M11 5h3M11 8h3M11 11h3",
+  // A music note.
+  album: "M6 12V3l7-1v9M6 12a2 2 0 1 1-2-2 2 2 0 0 1 2 2zM13 11a2 2 0 1 1-2-2 2 2 0 0 1 2 2z",
 };
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {

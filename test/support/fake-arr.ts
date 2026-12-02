@@ -1,12 +1,14 @@
 /**
- * Purpose: An in-process fake Sonarr or Radarr for integration tests, following their real /api/v3 contract.
+ * Purpose: An in-process fake Sonarr, Radarr or Lidarr for tests, following their real API contract (/api/v3, and
+ *          /api/v1 for Lidarr).
  * Responsibilities: Check the X-Api-Key header, serve system/status, tag and calendar (filtered by start/end and the
  *                   optional tags parameter), count requests, record what was asked, and misbehave on demand
  *                   (an error status, a redirect, or never answering).
  * Public APIs: FakeArr, FakeArrOptions, FakeTag
  * Dependencies: node:http
  * Notes: Shapes follow the projects' OpenAPI files: Sonarr's calendar returns episodes with series.tags (when
- *        includeSeries=true), Radarr's returns movies with tags and inCinemas/digitalRelease/physicalRelease.
+ *        includeSeries=true), Radarr's returns movies with tags and inCinemas/digitalRelease/physicalRelease, Lidarr's
+ *        returns albums with releaseDate and artist.tags (when includeArtist=true).
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -17,10 +19,10 @@ export interface FakeTag {
 }
 
 export interface FakeArrOptions {
-  readonly kind: "sonarr" | "radarr";
+  readonly kind: "sonarr" | "radarr" | "lidarr";
   readonly apiKey: string;
   readonly tags: readonly FakeTag[];
-  /** Episodes (Sonarr) or movies (Radarr), in the real API's shape. */
+  /** Episodes (Sonarr), movies (Radarr) or albums (Lidarr), in the real API's shape. */
   readonly items: readonly Record<string, unknown>[];
 }
 
@@ -85,17 +87,19 @@ export class FakeArr {
       return;
     }
     const json = (body: unknown): void => { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body)); };
+    const api = this.options.kind === "lidarr" ? "/api/v1" : "/api/v3";
+    const about = { sonarr: { appName: "Sonarr", version: "4.0.20.3014" }, radarr: { appName: "Radarr", version: "6.4.4.10685" }, lidarr: { appName: "Lidarr", version: "3.1.6.5079" } };
     switch (url.pathname) {
-      case "/api/v3/system/status":
-        json({ appName: this.options.kind === "sonarr" ? "Sonarr" : "Radarr", version: this.options.kind === "sonarr" ? "4.0.20.3014" : "6.4.4.10685" });
+      case `${api}/system/status`:
+        json(about[this.options.kind]);
         return;
-      case "/api/v3/tag":
+      case `${api}/tag`:
         json(this.tags);
         return;
-      case "/api/v3/calendar":
+      case `${api}/calendar`:
         json(this.calendar(url.searchParams));
         return;
-      case "/api/v3/command":
+      case `${api}/command`:
         if (request.method === "POST") {
           json({ id: 1, name: "fake", status: "queued" });
           return;
@@ -112,10 +116,13 @@ export class FakeArr {
     const end = Date.parse(query.get("end") ?? "2999-01-01T00:00:00Z");
     const wanted = (query.get("tags") ?? "").split(",").filter((tag) => tag !== "").map(Number);
     return this.options.items.filter((item) => {
-      const dates = this.options.kind === "sonarr" ? [item["airDateUtc"]] : [item["inCinemas"], item["digitalRelease"], item["physicalRelease"]];
+      const kind = this.options.kind;
+      const dates = kind === "sonarr" ? [item["airDateUtc"]] : kind === "lidarr" ? [item["releaseDate"]] : [item["inCinemas"], item["digitalRelease"], item["physicalRelease"]];
       const inRange = dates.some((date) => typeof date === "string" && Date.parse(date) >= start && Date.parse(date) < end);
-      const tags = (this.options.kind === "sonarr" ? (item["series"] as { tags?: number[] } | undefined)?.tags : item["tags"] as number[] | undefined) ?? [];
+      const owner = kind === "sonarr" ? item["series"] : kind === "lidarr" ? item["artist"] : item;
+      const tags = (owner as { tags?: number[] } | undefined)?.tags ?? [];
       return inRange && (wanted.length === 0 || tags.some((tag) => wanted.includes(tag)));
-    }).map((item) => (this.options.kind === "sonarr" && query.get("includeSeries") !== "true" ? { ...item, series: undefined } : item));
+    }).map((item) => (this.options.kind === "sonarr" && query.get("includeSeries") !== "true" ? { ...item, series: undefined }
+      : this.options.kind === "lidarr" && query.get("includeArtist") !== "true" ? { ...item, artist: undefined } : item));
   }
 }

@@ -1,8 +1,8 @@
 /**
- * Purpose: The calendar's data: fetch episodes and movie releases for a date range and turn them into entries.
- * Responsibilities: Ask each Sonarr service for episodes and each Radarr service for movies (through the Calomir
- *                   SDK), make one dated entry per episode and per movie release in the range, and give each a status
- *                   (downloaded, missing, upcoming or unmonitored) for colour coding.
+ * Purpose: The calendar's data: fetch episodes, movie and album releases for a date range and turn them into entries.
+ * Responsibilities: Ask each Sonarr service for episodes, each Radarr service for movies and each Lidarr service for
+ *                   albums (through the Calomir SDK), make one dated entry per episode, movie release and album in
+ *                   the range, and give each a status (downloaded, missing, upcoming or unmonitored) for colour coding.
  * Public APIs: Entry, EntryStatus, loadEntries, startOfLocalDay, addDays
  * Dependencies: ../../../widget-sdk, ./strings
  * Notes: Data arrives already filtered by Calomir for the viewer's groups. A failing service only adds a problem line;
@@ -15,7 +15,7 @@ export type EntryStatus = "downloaded" | "missing" | "upcoming" | "unmonitored";
 
 export interface Entry {
   readonly key: string;
-  readonly kind: "episode" | "movie";
+  readonly kind: "episode" | "movie" | "album";
   readonly date: Date;
   readonly allDay: boolean;
   readonly title: string;
@@ -44,6 +44,21 @@ interface Movie {
   readonly physicalRelease?: string;
   readonly hasFile?: boolean;
   readonly monitored?: boolean;
+}
+
+interface Album {
+  readonly id?: number;
+  readonly title?: string;
+  readonly releaseDate?: string;
+  readonly monitored?: boolean;
+  readonly statistics?: { readonly percentOfTracks?: number };
+  readonly artist?: { readonly artistName?: string };
+}
+
+/** A release date is a calendar date: show it on that date wherever the viewer is. */
+function calendarDay(at: number): Date {
+  const day = new Date(at);
+  return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
 }
 
 export function startOfLocalDay(date: Date): Date {
@@ -97,14 +112,24 @@ export async function loadEntries(host: WidgetHost, text: CalendarStrings, from:
             if (Number.isNaN(at) || at < from.getTime() || at >= to.getTime()) {
               continue;
             }
-            // Release dates are calendar dates: show them on that date wherever the viewer is.
-            const day = new Date(at);
             entries.push({
-              key: `${service.id}:m:${String(movie.id)}:${label}`, kind: "movie", date: new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()), allDay: true,
+              key: `${service.id}:m:${String(movie.id)}:${label}`, kind: "movie", date: calendarDay(at), allDay: true,
               source: service.name, title: movie.year === undefined ? movie.title ?? "" : `${movie.title ?? ""} (${String(movie.year)})`, detail: label,
               status: statusOf(movie.hasFile, movie.monitored, at, now),
             });
           }
+        }
+      } else if (service.kind === "lidarr") {
+        for (const album of await host.call<Album[]>("albums", service.id, { query })) {
+          const at = album.releaseDate === undefined ? Number.NaN : Date.parse(album.releaseDate);
+          if (Number.isNaN(at) || at < from.getTime() || at >= to.getTime()) {
+            continue;
+          }
+          entries.push({
+            key: `${service.id}:a:${String(album.id)}`, kind: "album", date: calendarDay(at), allDay: true, source: service.name,
+            title: album.artist?.artistName === undefined ? album.title ?? "" : `${album.artist.artistName} – ${album.title ?? ""}`, detail: text.album,
+            status: statusOf((album.statistics?.percentOfTracks ?? 0) >= 100, album.monitored, at, now),
+          });
         }
       }
     } catch (error: unknown) {

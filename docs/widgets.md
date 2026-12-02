@@ -1,6 +1,6 @@
 # Widgets
 
-Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr and movie releases from Radarr). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
+Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr and album releases from Lidarr). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
 
 Widgets are treated as **untrusted code**, even the ones you install yourself. They never see API keys, can't reach the network or your session, and can't widen what Calomir lets them see.
 
@@ -32,7 +32,7 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
-- **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
+- **Services:** for the calendar, one entry per Sonarr, Radarr or Lidarr. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
   - Seeing a widget means **read-only** access. For a widget whose package has actions that change data (marked `write`, such as submitting a request), the table has a second column, **Can change data**, for the groups that may also use those. Guest can never be given it.
@@ -145,13 +145,13 @@ Calomir never posts to a widget unprompted; a theme or language change restarts 
 
 ### The built-in calendar
 - **Source:** `widgets/calendar/` (`manifest.json` and `ui/`). It's built by `npm run build:widgets` into `dist/widgets/calendar/`, which Calomir loads at start-up.
-- **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, checked against Sonarr 4.0.20 and Radarr 6.4.4 by `npm run arr:up && npm run test:arr`.
+- **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, and Lidarr's `/api/v1/calendar` (albums, with the artist's tags for data filters) and `/api/v1/tag`. These are checked against Sonarr 4.0.20, Radarr 6.4.4 and Lidarr 3.1.6 by `npm run arr:up && npm run test:arr`.
 - **Views:** **Month**, **Week**, **Day** and **List**, with previous/next and **Today**. The admin chooses the view it opens on (*Opens on*, month by default) and how many days the list shows; a viewer's switch lasts until the page reloads. Weeks start on the viewer's locale's first day.
 - **Colours:** each release is coloured by status, with a legend under the calendar:
-  - **Downloaded** (green, the theme's success colour): the episode or movie has a file.
+  - **Downloaded** (green, the theme's success colour): the episode or movie has a file, or the album has all its tracks.
   - **Missing** (red, the danger colour): it's out (aired or released) and monitored, but there's no file.
   - **Not out yet** (blue, the info colour): monitored and still to come.
-  - **Unmonitored** (grey): Sonarr or Radarr isn't monitoring it (only listed when *Include unmonitored* is ticked).
+  - **Unmonitored** (grey): Sonarr, Radarr or Lidarr isn't monitoring it (only listed when *Include unmonitored* is ticked).
 - **Narrow spaces:** the calendar is a wide widget (it takes Home's full width). When it's still narrow, as on a phone, the month shows a coloured dot per release and tapping a day opens that day; the week lists its days one under another.
 
 ## Linked accounts

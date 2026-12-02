@@ -13,6 +13,7 @@ export interface CalendarStrings {
   readonly cinema: string;
   readonly digital: string;
   readonly physical: string;
+  readonly album: string;
   readonly downloaded: string;
   readonly allDay: string;
   readonly noServices: string;
@@ -37,6 +38,7 @@ const EN: CalendarStrings = {
   cinema: "In cinemas",
   digital: "Digital release",
   physical: "Physical release",
+  album: "Album release",
   downloaded: "Downloaded",
   allDay: "All day",
   noServices: "No Sonarr or Radarr is set up for this calendar.",
@@ -61,6 +63,7 @@ const DE: CalendarStrings = {
   cinema: "Im Kino",
   digital: "Digitale Veröffentlichung",
   physical: "Auf Disc",
+  album: "Album-Veröffentlichung",
   downloaded: "Heruntergeladen",
   allDay: "Ganztägig",
   noServices: "Für diesen Kalender ist kein Sonarr oder Radarr eingerichtet.",
