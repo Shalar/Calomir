@@ -232,7 +232,12 @@
       "usernameTaken": "Dieser Benutzername ist schon vergeben.",
       "emailTaken": "Ein anderer Benutzer hat schon diese E-Mail-Adresse.",
       "passwordRequired": "Gib ein Passwort ein.",
-      "displayNameRequired": "Gib einen Anzeigenamen ein."
+      "displayNameRequired": "Gib einen Anzeigenamen ein.",
+      "sameEmailAs": "Beim ersten Single Sign-on angelegt, aber der lokale Benutzer {{name}} hat dieselbe E-Mail-Adresse.",
+      "mergeInto": "Mit {{name}} zusammenführen",
+      "merge": "Zusammenführen",
+      "mergeTitle": "{{from}} mit {{into}} zusammenführen?",
+      "mergeText": "{{into}} übernimmt das Single-Sign-on-Konto von {{from}} und behält die eigenen Gruppen und Einstellungen; {{from}} wird gelöscht. {{into}} meldet sich danach nur noch über den Anbieter an: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt, und die Sitzungen enden. Ist {{into}} deine einzige lokale Administration, funktioniert die Notfall-Anmeldung (/signin?local) für dieses Konto nicht mehr; behalte also eine weitere lokale Administration."
     },
     "signIn": {
       "modeTitle": "Wie man sich anmeldet",
@@ -293,7 +298,7 @@
         "enabled": "Aktiviert",
         "insecure": "Unverschlüsseltes HTTP erlauben (nur in vertrauenswürdigen Netzen: Tokens werden unverschlüsselt übertragen)",
         "link": "Mit einem vorhandenen lokalen Benutzer gleicher bestätigter E-Mail verknüpfen",
-        "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust."
+        "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust. Die Standard-E-Mail-Zuordnung von Authentik meldet E-Mails immer als unbestätigt; es wird also nichts verknüpft, bis du eine Scope-Zuordnung ergänzt, die \"email_verified\": True liefert (nur wenn du den Adressen in Authentik vertraust). Ohne sie legt die erste Anmeldung einen neuen Benutzer an, den du unter Benutzer mit dem lokalen zusammenführen kannst."
       },
       "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:",
       "slugFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",

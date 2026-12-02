@@ -87,6 +87,8 @@ export interface UserView {
   readonly hasPassword: boolean;
   readonly mfaEnabled: boolean;
   readonly groups: readonly { readonly groupId: string; readonly source: string }[];
+  /** A single sign-on user with the same email as one local user (a first sign-in that didn't link). */
+  readonly sameEmailAs: { readonly id: string; readonly username: string } | null;
 }
 
 export interface OidcProviderView {

@@ -234,6 +234,27 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     }
   });
 
+  it("says why a first sign-in didn't link, and merges the new user into the local one", async () => {
+    const frankId = await createLocal("frank", "frank@example.test");
+    const first = await signIn(idp.addUser({ sub: "sub-frank", preferredUsername: "frank-idp", email: "frank@example.test", emailVerified: false, groups: ["idp-ops"] }));
+    const newId = await userIdOf(first.client);
+    expect(newId).not.toBe(frankId);
+    const audit = (await admin.get("/api/admin/audit")).body as { action: string; target: string | null; details: Record<string, unknown> | null }[];
+    expect(audit.find((event) => event.action === "auth.login" && event.target === newId)?.details).toMatchObject({ firstSignIn: true, linkSkipped: "linkingOff", sameEmailAs: "frank" });
+    const users = (await admin.get("/api/admin/users")).body as { id: string; sameEmailAs: { id: string; username: string } | null }[];
+    expect(users.find((user) => user.id === newId)?.sameEmailAs).toEqual({ id: frankId, username: "frank" });
+    expect(users.find((user) => user.id === frankId)?.sameEmailAs).toBeNull();
+
+    expect((await admin.post(`/api/admin/users/${frankId}/merge`).send({ intoUserId: newId })).status).toBe(409); // a local user can't be merged
+    expect((await admin.post(`/api/admin/users/${newId}/merge`).send({ intoUserId: frankId })).status).toBe(204);
+    expect((await first.client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
+    const again = await signIn(idp.users.get("sub-frank") ?? idp.addUser({ sub: "sub-frank", preferredUsername: "frank-idp", email: "frank@example.test", emailVerified: false, groups: ["idp-ops"] }));
+    expect((await again.client.get("/api/me")).body).toMatchObject({ principal: { id: frankId, username: "frank", sessionMethod: "oidc" }, permissions: ["audit.read"] });
+    const after = (await admin.get("/api/admin/users")).body as { id: string }[];
+    expect(after.some((user) => user.id === newId)).toBe(false);
+    expect((await admin.get("/api/admin/audit")).body).toEqual(expect.arrayContaining([expect.objectContaining({ action: "users.merge", target: frankId })]));
+  });
+
   it("refuses to link a disabled local user, and keeps local users' emails unique", async () => {
     const daveId = await createLocal("dave", "dave@example.test");
     expect((await admin.post("/api/admin/users").send({ username: "dave2", email: "DAVE@example.test", password: "Quiet-kettle-orbit-42" })).status).toBe(409);

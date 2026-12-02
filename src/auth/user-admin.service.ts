@@ -32,6 +32,11 @@ export interface UserView {
   readonly mfaEnabled: boolean;
   readonly groups: readonly { readonly groupId: string; readonly source: string }[];
   readonly identities: readonly { readonly id: string; readonly providerId: string; readonly subject: string }[];
+  /**
+   * For a single sign-on user: the one local user with the same email address, if any. Their first sign-in made a
+   * new account instead of linking (see IdpAccountSync); an admin can merge it into this local user.
+   */
+  readonly sameEmailAs: { readonly id: string; readonly username: string } | null;
 }
 
 export interface NewLocalUser {
@@ -62,6 +67,11 @@ export class UserAdminService {
       em.find(UserIdentity, {}),
       em.find(UserMfa, { confirmedAt: { $ne: null } }),
     ]);
+    const locals = users.filter((user) => user.source === "local" && user.email != null);
+    const localWithEmail = (email: string | null | undefined): { id: string; username: string } | null => {
+      const matches = locals.filter((local) => sameEmail(local.email, email));
+      return matches.length === 1 && matches[0] !== undefined ? { id: matches[0].id, username: matches[0].username } : null;
+    };
     return users.map((user) => ({
       id: user.id,
       username: user.username,
@@ -73,6 +83,7 @@ export class UserAdminService {
       mfaEnabled: factors.some((factor) => factor.user === user.id),
       groups: members.filter((member) => member.user === user.id).map((member) => ({ groupId: member.group, source: member.source })),
       identities: identities.filter((identity) => identity.user === user.id).map((identity) => ({ id: identity.id, providerId: identity.provider, subject: identity.subject })),
+      sameEmailAs: user.source === "oidc" ? localWithEmail(user.email) : null,
     }));
   }
 

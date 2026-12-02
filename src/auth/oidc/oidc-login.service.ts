@@ -17,7 +17,7 @@ import { OidcLoginState } from "../../db/entities/index.js";
 import { ForbiddenError, UnauthenticatedError } from "../../errors/app-errors.js";
 import { IdentityModeStore } from "../identity-mode.js";
 import { SessionService, type SessionClientInfo } from "../session-service.js";
-import { IdpAccountSync } from "./idp-account-sync.js";
+import { IdpAccountSync, type SyncedAccount } from "./idp-account-sync.js";
 import { OIDC_CLIENT_FACTORY, type OidcClientFactory } from "./oidc-client.js";
 import { readIdentityClaims } from "./oidc-claims.js";
 import { OidcProviderService } from "./oidc-provider.service.js";
@@ -32,6 +32,7 @@ export interface OidcCallbackResult {
   readonly username: string;
   readonly created: boolean;
   readonly linkedByEmail: boolean;
+  readonly linkSkipped?: SyncedAccount["linkSkipped"];
   readonly providerSlug: string;
   readonly returnTo: string;
 }
@@ -153,7 +154,8 @@ export class OidcLoginService {
       method: "oidc",
       oidc: { providerId: provider.id, subject: claims.subject, idpSessionId: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken, idToken: tokens.idToken },
     });
-    return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail, providerSlug: slug, returnTo: pending.returnTo };
+    return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail,
+      ...(synced.linkSkipped === undefined ? {} : { linkSkipped: synced.linkSkipped }), providerSlug: slug, returnTo: pending.returnTo };
   }
 
   private async usableProvider(slug: string): Promise<Awaited<ReturnType<OidcProviderService["findBySlug"]>>> {

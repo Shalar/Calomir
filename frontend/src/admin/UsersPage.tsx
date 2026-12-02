@@ -29,7 +29,8 @@ type Open =
   | { readonly kind: "edit"; readonly user: UserView }
   | { readonly kind: "password"; readonly user: UserView }
   | { readonly kind: "resetMfa"; readonly user: UserView }
-  | { readonly kind: "delete"; readonly user: UserView };
+  | { readonly kind: "delete"; readonly user: UserView }
+  | { readonly kind: "merge"; readonly user: UserView; readonly into: { readonly id: string; readonly username: string } };
 
 /** `canResetPasswords`: the viewer holds users.manage.passwords (the server checks it too). */
 export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.Element {
@@ -65,7 +66,10 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
           <tbody>
             {(users.data ?? []).map((user) => (
               <tr key={user.id}>
-                <td><strong>{user.displayName}</strong> <span className="muted">{user.username}{user.email === null ? "" : ` · ${user.email}`}</span></td>
+                <td>
+                  <strong>{user.displayName}</strong> <span className="muted">{user.username}{user.email === null ? "" : ` · ${user.email}`}</span>
+                  {user.sameEmailAs === null ? null : <span className="detail-line warning-text">{t("settings.users.sameEmailAs", { name: user.sameEmailAs.username })}</span>}
+                </td>
                 <td>{user.source === "local" ? t("settings.users.local") : user.source}</td>
                 <td>{signIn(user)}</td>
                 <td>
@@ -76,6 +80,11 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                     </button>
                     {user.source !== "local" || !props.canResetPasswords ? null : <button type="button" className="secondary" aria-label={t("settings.users.setPasswordFor", { name: user.username })} onClick={() => { setOpen({ kind: "password", user }); }}>{t("settings.users.setPassword")}</button>}
                     {!user.mfaEnabled || !props.canResetPasswords ? null : <button type="button" className="secondary" onClick={() => { setOpen({ kind: "resetMfa", user }); }}>{t("settings.users.resetMfa")}</button>}
+                    {user.sameEmailAs === null ? null : (
+                      <button type="button" className="secondary" onClick={() => { if (user.sameEmailAs !== null) { setOpen({ kind: "merge", user, into: user.sameEmailAs }); } }}>
+                        {t("settings.users.mergeInto", { name: user.sameEmailAs.username })}
+                      </button>
+                    )}
                     <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
                       onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
                     <button type="button" className="secondary" aria-label={t("settings.users.deleteUser", { name: user.username })} onClick={() => { setOpen({ kind: "delete", user }); }}>{t("common.delete")}</button>
@@ -92,6 +101,11 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
       {open?.kind === "resetMfa" ? (
         <ConfirmDialog title={t("settings.users.resetMfaTitle", { name: open.user.displayName })} message={t("settings.users.resetMfaText")}
           confirmLabel={t("settings.users.resetMfa")} error={error} onCancel={close} onConfirm={() => run(() => deleteJson(`/api/admin/users/${open.user.id}/mfa`))} />
+      ) : null}
+      {open?.kind === "merge" ? (
+        <ConfirmDialog title={t("settings.users.mergeTitle", { from: open.user.username, into: open.into.username })} message={t("settings.users.mergeText", { from: open.user.username, into: open.into.username })}
+          confirmLabel={t("settings.users.merge")} error={error} onCancel={close}
+          onConfirm={() => run(() => postJson(`/api/admin/users/${open.user.id}/merge`, { intoUserId: open.into.id }))} />
       ) : null}
       {open?.kind === "delete" ? (
         <ConfirmDialog title={t("settings.users.deleteTitle", { name: open.user.displayName })} message={t("settings.users.deleteText")}

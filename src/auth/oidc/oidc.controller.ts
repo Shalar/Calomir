@@ -79,7 +79,11 @@ export class OidcController {
         actor: { kind: "system", label: result.username },
         action: "auth.login",
         target: result.userId,
-        details: { method: "oidc", provider: result.providerSlug, firstSignIn: result.created, ...(result.linkedByEmail ? { linkedExistingUserByEmail: true } : {}) },
+        details: {
+          method: "oidc", provider: result.providerSlug, firstSignIn: result.created, ...(result.linkedByEmail ? { linkedExistingUserByEmail: true } : {}),
+          // A new user although a local user has this email: say why they weren't linked, so an admin can merge them.
+          ...(result.linkSkipped === undefined ? {} : { linkSkipped: result.linkSkipped.reason, sameEmailAs: result.linkSkipped.localUsername }),
+        },
         ...(client.ipAddress === undefined ? {} : { ipAddress: client.ipAddress }),
       });
       response.redirect(302, result.returnTo);

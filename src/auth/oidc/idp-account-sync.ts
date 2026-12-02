@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
 import { GroupMember, IdpGroupMapping, LoginChallenge, Session, User, UserIdentity, UserMfa, type OidcProvider } from "../../db/entities/index.js";
-import { ForbiddenError } from "../../errors/app-errors.js";
+import { ConflictError, ForbiddenError } from "../../errors/app-errors.js";
 import { AuthzVersion } from "../../permissions/authz-version.js";
 import { sameEmail } from "../email-address.js";
 import type { IdentityClaims } from "./oidc-claims.js";
@@ -25,7 +25,12 @@ export interface SyncedAccount {
   readonly created: boolean;
   /** An existing local user was linked by email at this sign-in (their old sessions were ended). */
   readonly linkedByEmail: boolean;
+  /** A new user was created although a local user has the same email: why they weren't linked (for the audit log). */
+  readonly linkSkipped?: { readonly reason: LinkSkipReason; readonly localUsername: string };
 }
+
+/** Why a first sign-in didn't link to a local user with the same email. */
+export type LinkSkipReason = "linkingOff" | "emailUnverified" | "severalMatches" | "alreadyLinked" | "disabled";
 
 @Injectable()
 export class IdpAccountSync {
@@ -39,12 +44,14 @@ export class IdpAccountSync {
       const identity = await em.findOne(UserIdentity, { provider: provider.id, subject: claims.subject });
       let created = false;
       let linkedByEmail = false;
+      let skipped: SyncedAccount["linkSkipped"];
       let userId: string;
       if (identity === null) {
         const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider.id, claims) : undefined;
         if (match === undefined) {
           userId = await this.createUser(em, claims);
           created = true;
+          skipped = await this.whyNotLinked(em, provider, claims);
         } else {
           if (match.disabled) {
             throw new ForbiddenError("This account is disabled.");
@@ -64,7 +71,7 @@ export class IdpAccountSync {
         throw new ForbiddenError("This account is disabled.");
       }
       await this.replaceIdpMemberships(em, provider.id, userId, claims.groups);
-      return { user, created, linkedByEmail };
+      return { user, created, linkedByEmail, ...(skipped === undefined ? {} : { linkSkipped: skipped }) };
     });
   }
 
@@ -121,8 +128,59 @@ export class IdpAccountSync {
     return candidate;
   }
 
+  /** For a just-created user: whether a local user has the same email, and why the two weren't linked. */
+  private async whyNotLinked(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<SyncedAccount["linkSkipped"]> {
+    if (claims.email === undefined) {
+      return undefined;
+    }
+    const matches = (await em.find(User, { source: "local", email: { $ne: null } })).filter((user) => sameEmail(user.email, claims.email));
+    const [first] = matches;
+    if (first === undefined) {
+      return undefined;
+    }
+    const reason: LinkSkipReason = matches.length > 1 ? "severalMatches"
+      : !provider.linkByVerifiedEmail ? "linkingOff"
+      : !claims.emailVerified ? "emailUnverified"
+      : first.disabled ? "disabled"
+      : "alreadyLinked";
+    return { reason, localUsername: first.username };
+  }
+
+  /**
+   * Merges a single sign-on user (typically made at a first sign-in that didn't link) into a local user: the
+   * provider accounts move over, the local user becomes a single sign-on account (no local password or two-factor
+   * sign-in, sessions ended, name and email from the provider) and keeps their groups and settings, gaining the
+   * provider's group memberships; the other user is deleted.
+   */
+  public async merge(sourceId: string, targetId: string): Promise<void> {
+    await this.database.fork().transactional(async (em) => {
+      await this.version.bumpLocked(em);
+      const source = await em.findOne(User, { id: sourceId });
+      const target = await em.findOne(User, { id: targetId });
+      if (source?.source !== "oidc") {
+        throw new ConflictError("Only a single sign-on user can be merged into a local user.");
+      }
+      if (target?.source !== "local" || sourceId === targetId) {
+        throw new ConflictError("Choose a local user to merge into.");
+      }
+      const providers = (await em.find(UserIdentity, { user: sourceId })).map((identity) => identity.provider);
+      if (providers.length > 0 && (await em.count(UserIdentity, { user: targetId, provider: { $in: providers } })) > 0) {
+        throw new ConflictError("The local user already has an account at that provider.");
+      }
+      await this.handOverToIdp(em, targetId, { displayName: source.displayName, email: source.email ?? undefined });
+      await em.nativeUpdate(UserIdentity, { user: sourceId }, { user: targetId });
+      for (const member of await em.find(GroupMember, { user: sourceId, source: "idp" })) {
+        if ((await em.count(GroupMember, { user: targetId, group: member.group })) === 0) {
+          await em.insert(GroupMember, { id: randomUUID(), group: member.group, user: targetId, source: "idp" });
+        }
+      }
+      await em.nativeDelete(Session, { user: sourceId });
+      await em.nativeDelete(User, { id: sourceId });
+    });
+  }
+
   /** Makes a local user an IdP account: no local password or two-factor, sessions ended, details from the IdP. */
-  private async handOverToIdp(em: Em, userId: string, claims: IdentityClaims): Promise<void> {
+  private async handOverToIdp(em: Em, userId: string, claims: Pick<IdentityClaims, "displayName" | "email">): Promise<void> {
     await em.nativeUpdate(User, { id: userId }, {
       source: "oidc",
       passwordHash: null,

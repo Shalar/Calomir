@@ -232,7 +232,12 @@
       "usernameTaken": "This username is already taken.",
       "emailTaken": "Another user already has this email address.",
       "passwordRequired": "Enter a password.",
-      "displayNameRequired": "Enter a display name."
+      "displayNameRequired": "Enter a display name.",
+      "sameEmailAs": "Created at a first single sign-on, but the local user {{name}} has the same email.",
+      "mergeInto": "Merge into {{name}}",
+      "merge": "Merge",
+      "mergeTitle": "Merge {{from}} into {{into}}?",
+      "mergeText": "{{into}} takes over {{from}}'s single sign-on account and keeps their own groups and settings; {{from}} is deleted. {{into}} then signs in only through the provider: their local password and two-factor sign-in are removed, and their sessions end. If {{into}} is your only local administrator, the break-glass sign-in (/signin?local) stops working for them, so keep another local administrator."
     },
     "signIn": {
       "modeTitle": "How people sign in",
@@ -293,7 +298,7 @@
         "enabled": "Enabled",
         "insecure": "Allow plain HTTP (trusted networks only: tokens travel unencrypted)",
         "link": "Link to an existing local user with the same verified email",
-        "linkHelp": "At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses."
+        "linkHelp": "At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses. Authentik's default email mapping always says emails are unverified, so nothing links until you add a scope mapping that returns \"email_verified\": True (only if you trust the addresses in Authentik). Without it, a first sign-in makes a new user, which you can merge into the local one under Users."
       },
       "postLogoutUri": "Post-logout redirect URI:",
       "slugFormat": "Use lowercase letters, digits and - only.",

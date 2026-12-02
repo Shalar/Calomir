@@ -16,6 +16,8 @@ import type { UserPrincipal } from "../permissions/principal.js";
 import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { PrincipalResolver } from "./principal-resolver.js";
+import { IdpAccountSync } from "./oidc/idp-account-sync.js";
+import { SessionService } from "./session-service.js";
 import { UserAdminService, type UserView } from "./user-admin.service.js";
 import { emailAddressSchema } from "./email-address.js";
 
@@ -32,6 +34,7 @@ const updateSchema = z.object({
   disabled: z.boolean().optional(),
 }).strict();
 const passwordSchema = z.object({ password: z.string().min(1).max(1024) }).strict();
+const mergeSchema = z.object({ intoUserId: z.uuid() }).strict();
 const linkSchema = z.object({ providerId: z.uuid(), subject: z.string().min(1).max(255) }).strict();
 
 @Controller("api/admin/users")
@@ -41,7 +44,23 @@ export class UsersController {
     @Inject(UserAdminService) private readonly users: UserAdminService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(IdpAccountSync) private readonly accounts: IdpAccountSync,
+    @Inject(SessionService) private readonly sessions: SessionService,
   ) {}
+
+  /**
+   * Merges a single sign-on user into a local user (e.g. after a first sign-in made a second account): the local user
+   * takes over the provider account and keeps their groups and settings; the other user is deleted.
+   */
+  @Post(":id/merge")
+  @HttpCode(204)
+  public async merge(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const source = parseInput(id, userId);
+    const input = parseInput(mergeSchema, body);
+    await this.accounts.merge(source, input.intoUserId);
+    await this.sessions.revokeAllFor(input.intoUserId);
+    await this.record(request, "users.merge", input.intoUserId, { mergedUser: source });
+  }
 
   @Get()
   public async list(): Promise<UserView[]> {
