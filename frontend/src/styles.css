@@ -358,3 +358,4 @@ button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }
 /* Form fields (ui/Field): help and error under the control; an invalid control gets the danger colour. */
 .field-help, .field-error { margin: 4px 0 0; font-size: 13px; }
 .field [aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.job-head { justify-content: space-between; align-items: center; }

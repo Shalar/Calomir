@@ -12,6 +12,7 @@ import { GroupPasswordPolicy } from "./group-password-policy.entity.js";
 import { GroupPermission } from "./group-permission.entity.js";
 import { Group } from "./group.entity.js";
 import { IdpGroupMapping } from "./idp-group-mapping.entity.js";
+import { Job } from "./job.entity.js";
 import { LoginChallenge } from "./login-challenge.entity.js";
 import { MenuItemGroup } from "./menu-item-group.entity.js";
 import { MenuItem } from "./menu-item.entity.js";
@@ -33,7 +34,7 @@ import { UserMfa } from "./user-mfa.entity.js";
 import { User } from "./user.entity.js";
 
 export {
-  AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, LoginChallenge,
+  AuditEvent, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, Job, LoginChallenge,
   LinkedAccount, MenuItem, MenuItemGroup, OidcLoginState, OidcProvider, Preference, ScopeRule, Secret, Session,
   SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage,
 };
@@ -42,5 +43,5 @@ export const entities = [
   User, Group, GroupEdge, GroupPermission, GroupMember, Session, AuditEvent, SystemState,
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
   MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
-  Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount,
+  Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount, Job,
 ];

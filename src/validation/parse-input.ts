@@ -38,6 +38,7 @@ function codeOf(issue: ZodIssue): { code: FieldIssueCode; limit?: number } {
       }
       return { code: issue.format === "url" ? "invalid_url" : issue.format === "email" ? "invalid_email" : "invalid_format" };
     case "invalid_value":
+    case "invalid_union": // None of the allowed shapes or values matched, e.g. a schedule that isn't offered.
       return { code: "invalid_choice" };
     case "unrecognized_keys":
       return { code: "unknown_field" };

@@ -48,6 +48,8 @@ export interface TestInstanceOptions {
   readonly widgetsDir?: string;
   /** Receives every server log line (the key-leak test greps them). */
   readonly logger?: LoggerService;
+  /** How often the job scheduler looks for due jobs (default one minute, so jobs don't run during tests). */
+  readonly jobTickMs?: number;
 }
 
 export class TestInstance {
@@ -82,6 +84,7 @@ export class TestInstance {
       setupToken: SetupToken.fromValue(TEST_SETUP_TOKEN),
       ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
       frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
+      ...(options.jobTickMs === undefined ? {} : { jobTickMs: options.jobTickMs }),
       iconFetcher: options.iconFetcher ?? new IconFetcher({ store: new MemoryIconStore(), fetch: async (): Promise<Response> => Promise.reject(new Error("no network in tests")) }),
     }).start();
     return new TestInstance(server, dataDir, settings, options.dataDir === undefined);

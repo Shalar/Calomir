@@ -137,3 +137,19 @@ test("Automatic says which language it gives, and a choice reaches the browser's
   await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
   await expect(other.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
 });
+
+test("background jobs are listed, rescheduled, switched off and run on request", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/jobs`);
+  const job = page.getByRole("article", { name: "Refresh the icon cache" });
+  await expect(job.getByText("Hasn't run yet")).toBeVisible();
+  await job.getByLabel("Runs").selectOption({ label: "Every day" });
+  await expect(page.getByText("Saved how often Refresh the icon cache runs.")).toBeVisible();
+  await job.getByRole("switch", { name: "Run Refresh the icon cache on its schedule" }).click();
+  await expect(job.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await job.getByRole("button", { name: "Run now" }).click();
+  // No menu icons come from other sites here, so there's nothing to fetch.
+  await expect(job.getByText("0 refreshed, 0 couldn't be fetched (kept the cached copy)", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(job.getByLabel("Runs")).toHaveValue("24");
+});

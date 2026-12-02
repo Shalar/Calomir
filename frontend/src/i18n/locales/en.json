@@ -176,7 +176,8 @@
       "themes": "Themes",
       "signIn": "Sign-in",
       "providers": "Single sign-on",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "jobs": "Jobs"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -666,6 +667,34 @@
       "listLabel": "Sign-in methods",
       "drag": "Drag {{name}}",
       "dragHelp": "Press Space to pick up a method, use the arrow keys to move it, and press Space again to drop it. Press Escape to cancel."
+    },
+    "jobs": {
+      "intro": "Work Calomir does in the background, on a schedule. Only one Calomir runs a job at a time, even when several share a database. Every run and every change is in the audit log.",
+      "schedule": "Runs",
+      "lastRun": "Last run",
+      "nextRun": "Next run",
+      "off": "Off",
+      "runNow": "Run now",
+      "running": "Running…",
+      "neverRan": "Hasn't run yet",
+      "ok": "Done",
+      "failed": "Failed: {{error}}",
+      "turnOn": "Run {{name}} on its schedule",
+      "turnedOn": "{{name}} is on.",
+      "turnedOff": "{{name}} is off. It won't run on its schedule, but Run now still works.",
+      "scheduleSaved": "Saved how often {{name}} runs.",
+      "started": "{{name}} started.",
+      "intervals": {
+        "hourly": "Every hour",
+        "sixHours": "Every 6 hours",
+        "daily": "Every day",
+        "weekly": "Every week"
+      },
+      "iconsRefresh": {
+        "title": "Refresh the icon cache",
+        "description": "Fetches menu icons and the logo from other sites again, so changed favicons and icon sets show. If a site can't be reached, the cached copy is kept.",
+        "result": "{{refreshed}} refreshed, {{failed}} couldn't be fetched (kept the cached copy)"
+      }
     }
   },
   "password": {
@@ -755,8 +784,8 @@
       "description": "Create, rename and delete groups; set what they inherit; grant and revoke permissions; add and remove local members; explain a user's access. Only permissions you hold yourself can be handed out or revoked."
     },
     "settings_manage": {
-      "title": "Manage sign-in settings",
-      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies."
+      "title": "Manage system settings",
+      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs."
     },
     "menu_manage": {
       "title": "Manage the menu",

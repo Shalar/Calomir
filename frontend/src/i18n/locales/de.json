@@ -176,7 +176,8 @@
       "themes": "Designs",
       "signIn": "Anmeldung",
       "providers": "Single Sign-on",
-      "audit": "Prüfprotokoll"
+      "audit": "Prüfprotokoll",
+      "jobs": "Aufgaben"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -666,6 +667,34 @@
       "listLabel": "Anmeldemethoden",
       "drag": "{{name}} ziehen",
       "dragHelp": "Leertaste nimmt eine Methode auf, Pfeiltasten verschieben sie, erneut Leertaste legt sie ab. Escape bricht ab."
+    },
+    "jobs": {
+      "intro": "Arbeit, die Calomir nach Zeitplan im Hintergrund erledigt. Eine Aufgabe läuft immer nur in einem Calomir, auch wenn sich mehrere eine Datenbank teilen. Jeder Lauf und jede Änderung steht im Prüfprotokoll.",
+      "schedule": "Läuft",
+      "lastRun": "Letzter Lauf",
+      "nextRun": "Nächster Lauf",
+      "off": "Aus",
+      "runNow": "Jetzt ausführen",
+      "running": "Läuft …",
+      "neverRan": "Noch nicht gelaufen",
+      "ok": "Erledigt",
+      "failed": "Fehlgeschlagen: {{error}}",
+      "turnOn": "{{name}} nach Zeitplan ausführen",
+      "turnedOn": "{{name}} ist an.",
+      "turnedOff": "{{name}} ist aus. Die Aufgabe läuft nicht mehr nach Zeitplan, „Jetzt ausführen“ geht aber weiterhin.",
+      "scheduleSaved": "Gespeichert, wie oft {{name}} läuft.",
+      "started": "{{name}} gestartet.",
+      "intervals": {
+        "hourly": "Jede Stunde",
+        "sixHours": "Alle 6 Stunden",
+        "daily": "Jeden Tag",
+        "weekly": "Jede Woche"
+      },
+      "iconsRefresh": {
+        "title": "Symbol-Zwischenspeicher auffrischen",
+        "description": "Lädt Menüsymbole und das Logo erneut von anderen Websites, damit geänderte Favicons und Symbolsätze erscheinen. Ist eine Website nicht erreichbar, bleibt die gespeicherte Kopie.",
+        "result": "{{refreshed}} aufgefrischt, {{failed}} nicht abrufbar (gespeicherte Kopie behalten)"
+      }
     }
   },
   "password": {
@@ -755,8 +784,8 @@
       "description": "Gruppen anlegen, umbenennen und löschen; Vererbung festlegen; Berechtigungen gewähren und entziehen; lokale Mitglieder hinzufügen und entfernen; den Zugriff einer Person erklären. Nur selbst gehaltene Berechtigungen können vergeben oder entzogen werden."
     },
     "settings_manage": {
-      "title": "Anmeldeeinstellungen verwalten",
-      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen."
+      "title": "Systemeinstellungen verwalten",
+      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen."
     },
     "menu_manage": {
       "title": "Menü verwalten",

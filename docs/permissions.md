@@ -10,7 +10,7 @@ Calomir decides what people can do with **groups**. A group holds **permissions*
 | `users.manage` | Manage users | List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts. Also needed to add members to a group from the Groups screen. |
 | `users.manage.passwords` | Reset passwords and two-factor sign-in | Set a new password for another user, or turn off their two-factor sign-in. A refinement of Manage users (see below): it comes with it by default and can be removed. |
 | `groups.manage` | Manage groups | Create, rename and delete groups; set what they inherit from; grant and revoke permissions; add and remove local members; check why a user has a permission. Limited to permissions the person holds (see below). |
-| `settings.manage` | Manage sign-in settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies. |
+| `settings.manage` | Manage system settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies; schedule, switch off and run background jobs (Settings → System → Jobs). |
 | `menu.manage` | Manage the menu | Add, edit, reorder and delete menu folders and items, and choose which groups see each item. |
 | `appearance.manage` | Manage appearance | Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Everyone still picks their own theme and mode (no permission needed). |
 | `widgets.manage` | Manage widgets | Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (for example which Sonarr tags) each group sees; point a widget at a secret by name. It never shows secret values, and a widget can only send a secret to the addresses that secret allows. |
@@ -23,7 +23,7 @@ Everything a signed-in user does for their own account (changing their password,
 
 ## You can only give what you hold
 
-Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage sign-in settings, for provider mappings), they can't:
+Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage system settings, for provider mappings), they can't:
 
 - **grant or revoke** a permission they don't hold;
 - **add a member** to a group, or **make a group inherit** from another, when that group carries a permission they don't hold (counting what it inherits);

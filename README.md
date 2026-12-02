@@ -106,6 +106,12 @@ The menu on the left is edited under **Settings → Menu** by anyone with the `m
 
 The menu only decides what people see. Hiding an item doesn't protect the service behind it: give each service its own sign-in.
 
+## Background jobs
+
+**Settings → System → Jobs** (the `settings.manage` permission) lists the work Calomir does on a schedule: for each job, how often it runs, whether it's on, how its last run went and when it runs next, with a **Run now** button. Only one Calomir runs a given job at a time, even when several containers share a database (a lease in the database). A failed run is shown on the page and in the server log, and never stops Calomir. Runs and changes are in the audit log.
+
+- **Refresh the icon cache** (weekly by default) fetches menu icons and the logo from other sites again, so changed favicons and icon sets show. If a site can't be reached, the cached copy is kept.
+
 ## Recovery
 
 **Signing in with a local account:** open `https://<dashboard>/signin?local`. That address always shows the local sign-in form and never signs you in automatically, so a local account works even while automatic sign-in is on.

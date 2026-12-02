@@ -16,6 +16,7 @@ const schema = z.object({
   email: z.email().optional(),
   count: z.number().int().min(1).max(10).optional(),
   mode: z.enum(["a", "b"]).optional(),
+  every: z.union([z.literal(1), z.literal(24)]).optional(),
   tags: z.array(z.string()).min(1).optional(),
   services: z.array(z.object({ name: z.string().min(1) })).optional(),
 }).strict();
@@ -51,6 +52,7 @@ describe("parseInput field issues", () => {
     expect(failure({ name: "ok", url: "not a url" }).fields).toEqual([{ path: "url", code: "invalid_url" }]);
     expect(failure({ name: "ok", email: "nope" }).fields).toEqual([{ path: "email", code: "invalid_email" }]);
     expect(failure({ name: "ok", mode: "c" }).fields).toEqual([{ path: "mode", code: "invalid_choice" }]);
+    expect(failure({ name: "ok", every: 5 }).fields).toEqual([{ path: "every", code: "invalid_choice" }]);
     expect(failure({ name: 42 }).fields).toEqual([{ path: "name", code: "invalid" }]);
     expect(failure({ name: "ok", extra: true }).fields).toEqual([{ path: "", code: "unknown_field" }]);
   });

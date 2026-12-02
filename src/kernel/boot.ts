@@ -55,6 +55,8 @@ export interface BootOptions {
   readonly frameProbe?: FrameProbe;
   /** Replaces the icon grab-and-cache fetcher (tests). Defaults to a file cache under DATA_DIR. */
   readonly iconFetcher?: IconFetcher;
+  /** How often the job scheduler looks for due jobs (tests). Defaults to one minute. */
+  readonly jobTickMs?: number;
 }
 
 export class Boot {
@@ -125,6 +127,7 @@ export class Boot {
     const app = await factory.create(NormalModeModule.forRoot({
       database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, themes, widgetsDir: this.options.settings.widgetsDir,
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
+      ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
     }));
     const appearance = app.get(AppearanceService);
     host.swap({
