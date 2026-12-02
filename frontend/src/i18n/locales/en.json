@@ -92,9 +92,10 @@
     "sessionSingleUser": "Signed in automatically (single-user mode)",
     "detailsNote": "An administrator can change your name and email. Single sign-on accounts take them from the provider.",
     "language": "Language",
-    "automaticLanguage": "Automatic (my device's language)",
-    "languageHint": "Automatic uses your device's language when Calomir has it, and otherwise the instance's default language. Only you see this choice. Some screens, such as Settings, are only in English for now.",
-    "saved": "Saved."
+    "languageHint": "Automatic uses the first language in your device's list that Calomir has, and otherwise this Calomir's default language. Only you see this choice.",
+    "saved": "Saved.",
+    "automaticFromDevice": "Automatic: {{language}} (your device's language)",
+    "automaticFromDefault": "Automatic: {{language}} (this Calomir's default; your device's languages aren't available)"
   },
   "security": {
     "password": "Password",

@@ -19,7 +19,7 @@
 
 ## Choosing a language
 
-Each user picks their language under **Account → Profile → Language**: a specific language, or *Automatic* (the default). The choice is saved with their account and applies at once, without a reload.
+Each user picks their language under **Account → Profile → Language**: a specific language, or *Automatic* (the default). The choice is saved with their account and applies at once, without a reload, in every Calomir tab open in that browser. The *Automatic* option says what it gives on this device and why, for example "Automatic: Deutsch (your device's language)". A device that lists German before English gets German.
 
 *Automatic*, and every visitor who isn't signed in, gets the device's language (the browser's `Accept-Language`) when Calomir has it, and otherwise the instance's **default language**, which administrators set in Settings → Appearance → Branding and defaults (English unless changed). Like the other defaults, it's stored as Guest's preference.
 

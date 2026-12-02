@@ -19,7 +19,7 @@ import { InstalledTheme, User } from "../db/entities/index.js";
 import { GUEST_PREFERENCE_OWNER } from "../db/entities/preference.entity.js";
 import { ConflictError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import { IconCache } from "../icons/icon-cache.js";
-import { parseAcceptLanguage, pickLanguage, type LanguageCode } from "../i18n/languages.js";
+import { parseAcceptLanguage, resolveLanguage, type LanguageCode } from "../i18n/languages.js";
 import type { Principal } from "../permissions/principal.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { SystemStateStore } from "../system/system-state-store.js";
@@ -123,7 +123,7 @@ export class AppearanceService implements OnModuleInit {
     const principal = await this.principals.resolve(request);
     const view = await this.viewFor(principal);
     const own = principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language : undefined;
-    const language = own ?? pickLanguage(parseAcceptLanguage(request.get("accept-language")), (await this.preferences.defaults()).language);
+    const language = resolveLanguage(own ?? null, parseAcceptLanguage(request.get("accept-language")), (await this.preferences.defaults()).language).code;
     return { theme: view.effective.theme, mode: view.effective.mode, title: view.instanceName, language };
   }
 

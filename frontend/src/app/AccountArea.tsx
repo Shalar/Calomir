@@ -26,7 +26,7 @@ export function AccountArea(props: { readonly me: Me; readonly reloadMe: () => v
     return <section className="page" />;
   }
   const sections: TabSection[] = [
-    { key: "profile", label: t("account.profile"), render: () => <ProfilePage onLanguageChanged={props.reloadMe} /> },
+    { key: "profile", label: t("account.profile"), render: () => <ProfilePage defaultLanguage={props.me.defaultLanguage} onLanguageChanged={props.reloadMe} /> },
     {
       key: "security",
       label: t("account.security"),

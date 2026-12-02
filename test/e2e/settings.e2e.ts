@@ -117,3 +117,23 @@ test("Settings follows a German browser", async ({ browser }) => {
   await page.goto(`${server.baseUrl}/settings/people/groups`);
   await expect(page.getByText("Prüfprotokoll lesen")).toBeVisible();
 });
+
+test("Automatic says which language it gives, and a choice reaches the browser's other tabs", async ({ browser }) => {
+  const page = await signIn(browser, AUDITOR);
+  const other = await page.context().newPage();
+  await other.goto(`${server.baseUrl}/settings`);
+  await expect(other.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+
+  await page.goto(`${server.baseUrl}/account/profile`);
+  const language = page.getByLabel("Language");
+  await expect(language.getByRole("option", { name: "Automatic: English (your device's language)" })).toHaveCount(1);
+  await language.selectOption("de");
+  await expect(page.getByRole("heading", { name: "Profil", level: 1 })).toBeVisible();
+  // The other tab follows without a reload.
+  await expect(other.getByRole("heading", { name: "Prüfprotokoll", level: 1 })).toBeVisible();
+
+  // Back to Automatic: the device's language (English) again, here and in the other tab.
+  await page.getByLabel("Sprache").selectOption("");
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+});
