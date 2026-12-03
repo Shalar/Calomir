@@ -12,6 +12,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -28,7 +29,7 @@ const PAGE = (title: string): string => `<!doctype html><title>${title}</title><
 const VIEWPORT = { width: 1280, height: 1100 };
 
 async function signIn(browser: Browser, user: { username: string; password: string }): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: VIEWPORT })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
@@ -127,10 +128,7 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   const first = await signIn(browser, ADMIN);
   // Same session, same window size: in a default 720-pixel window the drop target sits at the bottom edge, and the
   // drag selects text instead of moving anything.
-  const second = await (await first.context().browser()?.newContext({ storageState: await first.context().storageState(), viewport: VIEWPORT }))?.newPage();
-  if (second === undefined) {
-    throw new Error("no second page");
-  }
+  const second = await (await pinnedContext(browser, { storageState: await first.context().storageState(), viewport: VIEWPORT })).newPage();
   await first.goto(`${server.baseUrl}/settings/menu/editor`);
   await second.goto(`${server.baseUrl}/settings/menu/editor`);
   const treeOf = (page: Page): Locator => page.getByRole("list", { name: "Menu entries" });
@@ -230,7 +228,7 @@ test("permission changes remove items live, and Guest items only show to signed-
   await expect(sidebarLabels(viewer)).toHaveCount(3);
   await expect(viewer.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lobby" })).toHaveCount(0);
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await pinnedContext(browser)).newPage();
   await guest.goto(server.baseUrl);
   await expect(sidebarLabels(guest)).toHaveText(["Lobby"]);
 
@@ -245,7 +243,7 @@ test("a user whose password no longer meets their group's policy must change it 
   const policy = { minLength: 24, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 0, disallowUsername: true, requireMfa: false };
   expect((await admin.put(`/api/admin/password-policy/groups/${strict}`, { data: policy })).status()).toBe(200);
 
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 1100 } })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill("erin");
   await page.getByLabel("Password", { exact: true }).fill("staple horse battery");
@@ -277,7 +275,7 @@ test("About opens from the account menu for users and guests, and only admins ge
   await about.getByRole("button", { name: "Close" }).click();
   await expect(about).toBeHidden();
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await pinnedContext(browser)).newPage();
   await guest.goto(server.baseUrl);
   await guest.getByRole("button", { name: "Guest", exact: true }).click();
   await guest.getByRole("menuitem", { name: "About" }).click();

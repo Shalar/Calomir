@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -23,7 +24,7 @@ let admin: APIRequestContext;
 test.describe.configure({ mode: "serial" });
 
 async function signIn(browser: Browser, user: { username: string; password: string }, colorScheme: "dark" | "light" = "dark"): Promise<Page> {
-  const page = await (await browser.newContext({ colorScheme })).newPage();
+  const page = await (await pinnedContext(browser, { colorScheme })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);

@@ -10,6 +10,7 @@
 import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Frame, type Locator, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
 import { packageBase64, writerManifest } from "../support/widget-packages.js";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -29,7 +30,7 @@ const episode = (id: number, series: string, tags: number[], days: number): Reco
 });
 
 async function signIn(browser: Browser, user: { username: string; password: string }, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Page> {
-  const page = await (await browser.newContext(options)).newPage();
+  const page = await (await pinnedContext(browser, options)).newPage();
   await page.goto(`${server.baseUrl}/signin`);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
@@ -193,7 +194,7 @@ test("a guest allowed a widget gets a Home page, and can still sign in", async (
   const calendar = widgets.find((widget) => widget.title === "Calendar");
   expect((await admin.put(`/api/admin/widgets/${calendar?.id ?? ""}`, { data: { version: calendar?.version, allowGroups: [ids["family"], ids["grown"], groups.find((group) => group.key === "guest")?.id] } })).status()).toBe(204);
 
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await pinnedContext(browser)).newPage();
   await page.goto(server.baseUrl);
   await expect(page.getByRole("region", { name: "Calendar" })).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);

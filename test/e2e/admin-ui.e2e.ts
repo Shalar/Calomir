@@ -7,6 +7,7 @@
  */
 import { expect, request as playwrightRequest, test } from "@playwright/test";
 import { generate } from "otplib";
+import { pinNavigation } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -23,6 +24,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await server.stop();
+});
+
+test.beforeEach(async ({ context }) => {
+  await pinNavigation(context);
 });
 
 test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ page }) => {

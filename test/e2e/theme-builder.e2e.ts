@@ -8,6 +8,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -17,7 +18,7 @@ let admin: APIRequestContext;
 test.describe.configure({ mode: "serial" });
 
 async function signIn(browser: Browser): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 900 } })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(ADMIN.username);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);

@@ -7,6 +7,7 @@
  * Dependencies: @playwright/test, ./server-process
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -15,7 +16,7 @@ let server: ServerProcess;
 let admin: APIRequestContext;
 
 async function signIn(browser: Browser, user: { username: string; password: string }, locale = "en-US"): Promise<Page> {
-  const context = await browser.newContext({ locale, viewport: { width: 1280, height: 900 } });
+  const context = await pinnedContext(browser, { locale, viewport: { width: 1280, height: 900 } });
   expect((await context.request.post(`${server.baseUrl}/api/auth/login`, { data: user })).status()).toBe(200);
   return context.newPage();
 }
@@ -197,7 +198,7 @@ test("email is set up in Settings, and then sign-in offers a password reset that
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved\.$/ })).toBeVisible();
 
-  const visitor = await (await browser.newContext()).newPage();
+  const visitor = await (await pinnedContext(browser)).newPage();
   await visitor.goto(`${server.baseUrl}/signin`);
   await visitor.getByRole("link", { name: "Forgot your password?" }).click();
   await visitor.getByLabel("Username or email").fill("someone-who-does-not-exist");

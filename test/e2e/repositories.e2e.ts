@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { expect, request as playwrightRequest, test, type Browser, type Page } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
 import { writerManifest, zipPackage } from "../support/widget-packages.js";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -46,7 +47,7 @@ function publish(widgetVersion: string, generatedAt: string): void {
 }
 
 async function signIn(browser: Browser): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 900 } })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(ADMIN.username);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
