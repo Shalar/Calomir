@@ -60,6 +60,8 @@ export interface BootOptions {
   readonly jobTickMs?: number;
   /** Replaces fetch for the update checker's request to GitHub (tests). */
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces fetch for package repository requests (tests). */
+  readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Replaces the SMTP transport (tests). */
   readonly mailTransport?: MailTransport;
 }
@@ -134,6 +136,7 @@ export class Boot {
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
       ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
       ...(this.options.releasesFetch === undefined ? {} : { releasesFetch: this.options.releasesFetch }),
+      ...(this.options.repositoryFetch === undefined ? {} : { repositoryFetch: this.options.repositoryFetch }),
       ...(this.options.mailTransport === undefined ? {} : { mailTransport: this.options.mailTransport }),
     }));
     const appearance = app.get(AppearanceService);

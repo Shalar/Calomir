@@ -6,8 +6,8 @@
  * Dependencies: @mikro-orm/core defineEntity
  * Notes: Package code is untrusted: it runs only in a sandboxed iframe and reaches services only through the
  *        manifest's declared actions. Built-in packages (the calendar) have a row too, for enable/approval; their
- *        files come from dist/widgets. sourceRepo and sha256 prepare for package repositories after release; uploads
- *        record the zip's sha256.
+ *        files come from dist/widgets. sourceRepo is the id of the repository it was installed from (null for an
+ *        upload); both record the zip's sha256.
  */
 import { defineEntity, p } from "@mikro-orm/core";
 

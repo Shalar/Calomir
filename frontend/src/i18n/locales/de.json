@@ -195,7 +195,8 @@
       "jobs": "Aufgaben",
       "updates": "Aktualisierungen",
       "email": "E-Mail",
-      "icons": "Symbole"
+      "icons": "Symbole",
+      "repositories": "Paketquellen"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -904,6 +905,11 @@
         "description": "Fragt bei GitHub, ob im unter „Aktualisierungen“ gewählten Kanal ein neueres Calomir erschienen ist. Sendet nichts über dieses Calomir.",
         "found": "Eine Aktualisierung ist verfügbar",
         "none": "Keine Aktualisierung verfügbar"
+      },
+      "repositoriesRefresh": {
+        "title": "Paketquellen aktualisieren",
+        "description": "Lädt den signierten Index jeder Paketquelle neu, damit neue Widget- und Theme-Versionen erscheinen. Installiert oder aktualisiert wird dabei nichts.",
+        "result": "{{refreshed}} aktualisiert, {{failed}} fehlgeschlagen (letzter gültiger Index bleibt)"
       }
     },
     "updates": {
@@ -985,6 +991,57 @@
       "deleteTitle": "{{name}} löschen?",
       "deleteText": "Nichts verwendet dieses Symbol.",
       "deleteUsed": "Diese Einträge verwenden es und zeigen stattdessen ihren Anfangsbuchstaben: {{names}}."
+    },
+    "repositories": {
+      "intro": "Paketquellen bieten Widgets und Themes zum Installieren mit einem Klick an. Eine Paketquelle ist ein Ordner mit Dateien auf einer beliebigen https-Seite, und ihre Liste ist signiert: Calomir prüft jede Liste mit dem hier angegebenen Schlüssel und jeden Download mit der signierten Liste. Widgets aus einer Paketquelle müssen weiterhin freigegeben werden, bevor sie laufen.",
+      "add": "Paketquelle hinzufügen",
+      "addTitle": "Paketquelle hinzufügen",
+      "addButton": "Prüfen und hinzufügen",
+      "checking": "Wird geprüft…",
+      "trust": "Füge nur Paketquellen hinzu, deren Herausgeber du vertraust: Alles, was ihr Schlüssel signiert, kann hier installiert werden.",
+      "url": "Index-Adresse",
+      "urlHelp": "Die https-Adresse der index.json der Paketquelle, wie ihr Herausgeber sie angibt.",
+      "key": "Öffentlicher Schlüssel",
+      "keyHelp": "Der Schlüssel, den der Herausgeber zur Adresse angibt (ed25519:…). Er wird gespeichert, damit eine Paketquelle ihn später nicht austauschen kann.",
+      "urlRequired": "Gib die Index-Adresse ein.",
+      "urlFormat": "Gib eine https-Adresse ein, die auf /index.json endet.",
+      "urlTaken": "Diese Paketquelle ist schon hinzugefügt.",
+      "keyRequired": "Gib den öffentlichen Schlüssel der Paketquelle ein.",
+      "keyFormat": "Ein Schlüssel sieht aus wie ed25519: gefolgt von 44 Zeichen.",
+      "none": "Noch keine Paketquellen.",
+      "name": "Paketquelle",
+      "offers": "Angebot",
+      "checked": "Zuletzt geprüft",
+      "counts": "{{widgets}} Widgets, {{themes}} Themes",
+      "validUntil": "Signierte Liste gültig bis {{date}}",
+      "lastFailed": "Letzte Aktualisierung fehlgeschlagen: {{reason}}",
+      "refresh": "Aktualisieren",
+      "refreshOne": "{{name}} aktualisieren",
+      "removeOne": "{{name}} entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeText": "Daraus installierte Widgets und Themes bleiben installiert, bekommen aber keine Updates mehr angeboten.",
+      "added": "{{name}} hinzugefügt.",
+      "refreshed": "{{name}} ist aktuell.",
+      "fromRepositories": "Aus Paketquellen",
+      "nothingOffered": "Noch nichts im Angebot. Paketquellen werden unter Einstellungen → System → Paketquellen hinzugefügt.",
+      "versionFrom": "{{version}} aus {{repository}}",
+      "installedVersion": "Installiert: {{version}}",
+      "upToDate": "Installiert, aktuell",
+      "builtIn": "Eingebaut",
+      "installing": "Wird installiert…",
+      "action": {
+        "install": "Installieren",
+        "installNamed": "{{title}} installieren",
+        "update": "Aktualisieren",
+        "updateNamed": "{{title}} aktualisieren",
+        "elsewhere": "Ersetzen",
+        "elsewhereNamed": "{{title}} durch die Version der Paketquelle ersetzen"
+      },
+      "replaceTitle": "{{title}} ersetzen?",
+      "replaceText": "Ein Paket mit diesem Namen ist bereits aus einer anderen Quelle installiert. Es wird durch die Version aus {{repository}} ersetzt.",
+      "installedWidget": "{{title}} {{version}} ist installiert. Prüfe und aktiviere es oben, bevor seine Widgets laufen können.",
+      "installedTheme": "{{title}} {{version}} ist installiert.",
+      "keyPlaceholder": "ed25519:…"
     }
   },
   "password": {
@@ -1075,7 +1132,7 @@
     },
     "settings_manage": {
       "title": "Systemeinstellungen verwalten",
-      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen; E-Mail einrichten."
+      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen; E-Mail einrichten; Paketquellen hinzufügen und entfernen (das legt fest, wessen Widgets und Themes daraus installiert werden können)."
     },
     "menu_manage": {
       "title": "Menü verwalten",
@@ -1083,11 +1140,11 @@
     },
     "appearance_manage": {
       "title": "Darstellung verwalten",
-      "description": "Name und Logo festlegen, Standarddesign und -modus wählen sowie Designs installieren, ersetzen und entfernen. Benutzer wählen ihr Design weiterhin selbst."
+      "description": "Name und Logo festlegen, Standarddesign und -modus wählen sowie Designs installieren (aus Dateien oder Paketquellen), ersetzen und entfernen. Benutzer wählen ihr Design weiterhin selbst."
     },
     "widgets_manage": {
       "title": "Widgets verwalten",
-      "description": "Widget-Pakete hochladen, freigeben und entfernen; Widgets auf der Startseite hinzufügen, bearbeiten, umsortieren und entfernen; festlegen, welche Gruppen jedes Widget und welche Daten (etwa welche Sonarr-Tags) sehen; Widgets per Name auf Geheimnisse verweisen (ohne deren Werte zu sehen)."
+      "description": "Widget-Pakete hochladen, freigeben und entfernen und aus Paketquellen installieren; Widgets auf der Startseite hinzufügen, bearbeiten, umsortieren und entfernen; festlegen, welche Gruppen jedes Widget und welche Daten (etwa welche Sonarr-Tags) sehen; Widgets per Name auf Geheimnisse verweisen (ohne deren Werte zu sehen)."
     },
     "secrets_manage": {
       "title": "Geheimnisse verwalten",
@@ -1143,6 +1200,19 @@
       "allowedOrigins": "Erlaubte Adressen",
       "services": "Dienste",
       "version": "Version"
+    },
+    "repository": {
+      "unreachable": "Die Paketquelle ist nicht erreichbar.",
+      "http_status": "Die Paketquelle hat mit einem Fehler geantwortet.",
+      "redirect": "Die Paketquelle hat mit einer Weiterleitung geantwortet; nutze die endgültige Adresse.",
+      "too_big": "Eine Datei der Paketquelle ist größer als erlaubt.",
+      "bad_index": "Die Liste der Paketquelle ist nicht im Calomir-Paketquellenformat.",
+      "bad_signature": "Die Liste der Paketquelle ist nicht mit ihrem Schlüssel signiert.",
+      "expired": "Die signierte Liste der Paketquelle ist abgelaufen; ihr Herausgeber muss eine neue signieren.",
+      "rollback": "Die Liste der Paketquelle ist älter als die, die Calomir schon hat.",
+      "checksum": "Der Download passt nicht zur signierten Liste der Paketquelle.",
+      "mismatch": "Das Paket ist nicht das, das die Paketquelle auflistet.",
+      "bad_package": "Das Paket besteht die Prüfungen nicht."
     }
   },
   "about": {

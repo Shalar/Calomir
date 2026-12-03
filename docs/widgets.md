@@ -179,5 +179,5 @@ Calomir never posts to a widget unprompted; a theme or language change restarts 
 ## Linked accounts
 Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No built-in widget uses this yet; it's there for widgets that will need per-user service accounts.
 
-## Packages from repositories (later)
-Packages record a `sourceRepo` (empty for uploads) and a `sha256`, ready for installing from package repositories after the first full release.
+## Packages from repositories
+Packages can also be installed and updated from signed package repositories (Settings → Widgets → Installation → From repositories); they still need reviewing and approving like an upload. Each package records the repository it came from (`sourceRepo`, empty for uploads) and its zip's `sha256`. See [repositories.md](repositories.md).

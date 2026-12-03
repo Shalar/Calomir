@@ -19,6 +19,7 @@ import { IconsPage } from "./IconsPage.js";
 import { JobsPage } from "./JobsPage.js";
 import { MenuEditor } from "./menu/MenuEditor.js";
 import { ProvidersPage } from "./ProvidersPage.js";
+import { RepositoriesPage } from "./repositories/RepositoriesPage.js";
 import { SecretsPage } from "./SecretsPage.js";
 import { SignInPage } from "./SignInPage.js";
 import { ThemesPage } from "./ThemesPage.js";
@@ -28,7 +29,7 @@ import { WidgetPackagesPage } from "./widgets/WidgetPackagesPage.js";
 import { WidgetsAdminPage } from "./widgets/WidgetsAdminPage.js";
 
 type SectionKey = "people" | "menu" | "widgets" | "appearance" | "system";
-type PageKey = "users" | "groups" | "menu" | "widgets" | "packages" | "secrets" | "branding" | "themes" | "icons" | "signIn" | "providers" | "email" | "jobs" | "updates" | "audit";
+type PageKey = "users" | "groups" | "menu" | "widgets" | "packages" | "secrets" | "branding" | "themes" | "icons" | "signIn" | "providers" | "email" | "repositories" | "jobs" | "updates" | "audit";
 
 export interface AdminSection {
   readonly section: SectionKey;
@@ -60,6 +61,7 @@ const PAGES: readonly AdminSection[] = [
   { section: "system", key: "signIn", path: "sign-in", permission: "settings.manage", render: () => <SignInPage /> },
   { section: "system", key: "providers", path: "single-sign-on", permission: "settings.manage", render: () => <ProvidersPage /> },
   { section: "system", key: "email", path: "email", permission: "settings.manage", render: () => <EmailPage /> },
+  { section: "system", key: "repositories", path: "repositories", permission: "settings.manage", render: () => <RepositoriesPage /> },
   { section: "system", key: "jobs", path: "jobs", permission: "settings.manage", render: () => <JobsPage /> },
   { section: "system", key: "updates", path: "updates", permission: "settings.manage", render: () => <UpdatesPage /> },
   { section: "system", key: "audit", path: "audit-log", permission: "audit.read", render: () => <AuditPage /> },

@@ -107,6 +107,22 @@ export class ServiceCallError extends AppError {
   public readonly code = "service_error";
 }
 
+/** Why a package repository couldn't be used; the interface words each reason. */
+export type RepositoryFailure =
+  | "unreachable" | "http_status" | "redirect" | "too_big" | "bad_index" | "bad_signature" | "expired" | "rollback"
+  | "checksum" | "mismatch" | "bad_package";
+
+/** A package repository couldn't be read or trusted. The message never carries the repository's response. */
+export class RepositoryError extends AppError {
+  public readonly httpStatus = 502;
+  public readonly code: `repository_${RepositoryFailure}`;
+
+  public constructor(public readonly reason: RepositoryFailure, message: string) {
+    super(message);
+    this.code = `repository_${reason}`;
+  }
+}
+
 /** The saved configuration file exists but is unreadable or invalid. */
 export class ConfigFileError extends Error {
   public constructor(message: string, options?: ErrorOptions) {

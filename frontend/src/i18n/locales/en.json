@@ -195,7 +195,8 @@
       "jobs": "Jobs",
       "updates": "Updates",
       "email": "Email",
-      "icons": "Icons"
+      "icons": "Icons",
+      "repositories": "Repositories"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -904,6 +905,11 @@
         "description": "Asks GitHub whether a newer Calomir is out on the release channel chosen under Updates. Sends nothing about this Calomir.",
         "found": "An update is available",
         "none": "No update available"
+      },
+      "repositoriesRefresh": {
+        "title": "Refresh package repositories",
+        "description": "Fetches every package repository's signed index again, so new widget and theme versions show. Nothing is installed or updated by itself.",
+        "result": "{{refreshed}} refreshed, {{failed}} failed (kept the last good index)"
       }
     },
     "updates": {
@@ -985,6 +991,57 @@
       "deleteTitle": "Delete {{name}}?",
       "deleteText": "Nothing uses this icon.",
       "deleteUsed": "These entries use it and will show their first letter instead: {{names}}."
+    },
+    "repositories": {
+      "intro": "Package repositories offer widgets and themes to install with one click. A repository is a folder of files on any https site, and its list is signed: Calomir checks every list against the key you give here, and every download against the signed list. Widgets from a repository still need approving before they run.",
+      "add": "Add repository",
+      "addTitle": "Add a package repository",
+      "addButton": "Check and add",
+      "checking": "Checking…",
+      "trust": "Only add repositories whose publisher you trust: whatever their key signs can be installed here.",
+      "url": "Index address",
+      "urlHelp": "The https address of the repository's index.json, as its publisher gives it.",
+      "key": "Public key",
+      "keyHelp": "The key the publisher gives with the address (ed25519:…). It's kept, so a repository can't swap it later.",
+      "urlRequired": "Enter the index address.",
+      "urlFormat": "Enter an https address that ends in /index.json.",
+      "urlTaken": "That repository is already added.",
+      "keyRequired": "Enter the repository's public key.",
+      "keyFormat": "A key looks like ed25519: followed by 44 characters.",
+      "none": "No repositories yet.",
+      "name": "Repository",
+      "offers": "Offers",
+      "checked": "Last checked",
+      "counts": "{{widgets}} widgets, {{themes}} themes",
+      "validUntil": "Signed list valid until {{date}}",
+      "lastFailed": "Last refresh failed: {{reason}}",
+      "refresh": "Refresh",
+      "refreshOne": "Refresh {{name}}",
+      "removeOne": "Remove {{name}}",
+      "removeTitle": "Remove {{name}}?",
+      "removeText": "Widgets and themes installed from it stay installed, but won't be offered updates.",
+      "added": "Added {{name}}.",
+      "refreshed": "{{name}} is up to date.",
+      "fromRepositories": "From repositories",
+      "nothingOffered": "Nothing offered yet. Repositories are added under Settings → System → Repositories.",
+      "versionFrom": "{{version}} from {{repository}}",
+      "installedVersion": "Installed: {{version}}",
+      "upToDate": "Installed, up to date",
+      "builtIn": "Built in",
+      "installing": "Installing…",
+      "action": {
+        "install": "Install",
+        "installNamed": "Install {{title}}",
+        "update": "Update",
+        "updateNamed": "Update {{title}}",
+        "elsewhere": "Replace",
+        "elsewhereNamed": "Replace {{title}} with the repository's version"
+      },
+      "replaceTitle": "Replace {{title}}?",
+      "replaceText": "A package with this name is already installed from somewhere else. It's replaced with the version from {{repository}}.",
+      "installedWidget": "{{title}} {{version}} is installed. Review and enable it above before its widgets can run.",
+      "installedTheme": "{{title}} {{version}} is installed.",
+      "keyPlaceholder": "ed25519:…"
     }
   },
   "password": {
@@ -1075,7 +1132,7 @@
     },
     "settings_manage": {
       "title": "Manage system settings",
-      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email."
+      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email; add and remove package repositories (which decides whose widgets and themes can be installed from them)."
     },
     "menu_manage": {
       "title": "Manage the menu",
@@ -1083,11 +1140,11 @@
     },
     "appearance_manage": {
       "title": "Manage appearance",
-      "description": "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Users still pick their own theme."
+      "description": "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes, from files or package repositories. Users still pick their own theme."
     },
     "widgets_manage": {
       "title": "Manage widgets",
-      "description": "Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values)."
+      "description": "Upload, approve and remove widget packages, and install them from package repositories; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values)."
     },
     "secrets_manage": {
       "title": "Manage secrets",
@@ -1143,6 +1200,19 @@
       "allowedOrigins": "Allowed addresses",
       "services": "Services",
       "version": "Version"
+    },
+    "repository": {
+      "unreachable": "The repository couldn't be reached.",
+      "http_status": "The repository answered with an error.",
+      "redirect": "The repository answered with a redirect; use the final address.",
+      "too_big": "A repository file is larger than allowed.",
+      "bad_index": "The repository's list isn't in the Calomir repository format.",
+      "bad_signature": "The repository's list isn't signed with its key.",
+      "expired": "The repository's signed list has expired; its publisher needs to sign a new one.",
+      "rollback": "The repository's list is older than the one Calomir already has.",
+      "checksum": "The download doesn't match the repository's signed list.",
+      "mismatch": "The package isn't the one the repository lists.",
+      "bad_package": "The package doesn't pass the checks."
     }
   },
   "about": {

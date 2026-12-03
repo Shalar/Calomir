@@ -87,9 +87,15 @@ export class WidgetPackagesService implements OnModuleInit {
     }).sort((a, b) => a.manifest.title.localeCompare(b.manifest.title));
   }
 
-  /** Installs (or replaces) an uploaded package. */
-  public async install(zip: Uint8Array, actorId: string): Promise<{ readonly manifest: WidgetManifest; readonly replaced: boolean }> {
+  /**
+   * Installs (or replaces) an uploaded package, or one from a repository (`sourceRepo`, its id). `expected` is what
+   * the repository's index says the zip holds; a package that differs is refused.
+   */
+  public async install(zip: Uint8Array, actorId: string, sourceRepo: string | null = null, expected?: { readonly id: string; readonly version: string }): Promise<{ readonly manifest: WidgetManifest; readonly replaced: boolean }> {
     const read = readWidgetPackage(zip);
+    if (expected !== undefined && (read.manifest.id !== expected.id || read.manifest.version !== expected.version)) {
+      throw new InvalidInputError(`The package holds ${read.manifest.id} ${read.manifest.version}, not ${expected.id} ${expected.version} as its repository lists.`);
+    }
     const existing = this.loaded.get(read.manifest.id);
     if (existing?.builtin === true) {
       throw new ConflictError(`"${read.manifest.id}" is a built-in widget and can't be replaced.`);
@@ -99,10 +105,10 @@ export class WidgetPackagesService implements OnModuleInit {
       if (row === null) {
         await em.insert(WidgetPackage, {
           id: read.manifest.id, version: read.manifest.version, manifest: read.manifest, builtin: false, enabled: false,
-          installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo: null,
+          installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo,
         });
       } else {
-        await em.nativeUpdate(WidgetPackage, { id: read.manifest.id }, { version: read.manifest.version, manifest: read.manifest, installedBy: actorId, installedAt: new Date(), sha256: read.sha256 });
+        await em.nativeUpdate(WidgetPackage, { id: read.manifest.id }, { version: read.manifest.version, manifest: read.manifest, installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo });
       }
       await em.nativeDelete(WidgetFile, { package: read.manifest.id });
       for (const [path, file] of read.files) {

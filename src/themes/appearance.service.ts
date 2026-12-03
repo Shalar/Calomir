@@ -4,7 +4,7 @@
  * Responsibilities: Load stored themes into the catalog at startup (skipping any that no longer pass), install and
  *                   remove themes, read and save branding and the defaults, save a user's theme and mode, and work
  *                   out the effective theme, mode, title and language for a request (the server-rendered first paint).
- * Public APIs: AppearanceService, AppearanceView, PageContext, InstalledThemeView
+ * Public APIs: AppearanceService, AppearanceView, PageContext, InstalledThemeView, ThemeSource
  * Dependencies: @nestjs/common, ../db, ../system/system-state-store, ../auth/principal-resolver, ../icons/icon-cache,
  *               ../preferences/preference.service, ../i18n/languages, ./theme-catalog, ./appearance-settings
  * Notes: The defaults are Guest's preferences: a user without their own value gets Guest's. Branding is cached in
@@ -27,6 +27,12 @@ import { BRANDING_KEY, brandingSchema, DEFAULT_BRANDING, type AppearanceSettings
 import { readThemeBundle } from "@diademwom/theme-engine/bundle";
 import { DEFAULT_THEME, ThemeCatalog, type ModeChoice, type ThemeCheck, type ThemeImages, type ThemeSummary } from "./theme-catalog.js";
 import { ThemeImageStore } from "./theme-images.js";
+
+/** The repository (its id) and version a theme was installed from. */
+export interface ThemeSource {
+  readonly repository: string;
+  readonly version: string;
+}
 
 export interface PageContext {
   readonly theme: string;
@@ -160,12 +166,14 @@ export class AppearanceService implements OnModuleInit {
   }
 
   /** Installs or replaces a theme. Returns the check; nothing is stored unless it passed. */
-  public async installTheme(name: string, document: unknown, installedBy: string, images?: ThemeImages): Promise<ThemeCheck & { readonly replaced: boolean }> {
+  public async installTheme(name: string, document: unknown, installedBy: string, images?: ThemeImages, source?: ThemeSource): Promise<ThemeCheck & { readonly replaced: boolean }> {
     this.assertReplaceable(name);
     const replaced = this.catalog.has(name);
     const result = await this.catalog.install(name, document, images);
     if (result.ok) {
-      await this.database.fork().upsert(InstalledTheme, { name, displayName: result.displayName, document, installedBy, installedAt: new Date() });
+      await this.database.fork().upsert(InstalledTheme, {
+        name, displayName: result.displayName, document, installedBy, installedAt: new Date(), sourceRepo: source?.repository ?? null, sourceVersion: source?.version ?? null,
+      });
       await this.images.save(name, result.images, result.staleImages);
     }
     return { ok: result.ok, errors: result.errors, warnings: result.warnings, displayName: result.displayName, modes: result.modes, previewCss: result.previewCss, replaced };
@@ -178,10 +186,16 @@ export class AppearanceService implements OnModuleInit {
   }
 
   /** Installs or replaces a theme from a bundle; its images are stored with it. */
-  public async installBundle(name: string, bytes: Uint8Array, installedBy: string): Promise<ThemeCheck & { readonly replaced: boolean }> {
+  public async installBundle(name: string, bytes: Uint8Array, installedBy: string, source?: ThemeSource): Promise<ThemeCheck & { readonly replaced: boolean }> {
     this.assertReplaceable(name);
     const bundle = AppearanceService.unpack(name, bytes);
-    return bundle.ok ? this.installTheme(name, bundle.document, installedBy, bundle.images) : { ...bundle.failed, replaced: false };
+    return bundle.ok ? this.installTheme(name, bundle.document, installedBy, bundle.images, source) : { ...bundle.failed, replaced: false };
+  }
+
+  /** Where each installed theme came from (themes from repositories only). */
+  public async themeSources(): Promise<Map<string, ThemeSource>> {
+    const rows = await this.database.fork().find(InstalledTheme, { sourceRepo: { $ne: null } });
+    return new Map(rows.map((row) => [row.name, { repository: row.sourceRepo ?? "", version: row.sourceVersion ?? "" }]));
   }
 
   public async removeTheme(name: string): Promise<void> {

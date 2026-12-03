@@ -5,7 +5,8 @@
  *                   theme or a copy of one (?builder=<theme> in the address, so Back works).
  * Public APIs: ThemesPage
  * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../app/appearance, ../app/AppearancePage,
- *               ../ui/ConfirmDialog, ./ThemeInstaller, ./theme-builder/ThemeBuilder
+ *               ../ui/ConfirmDialog, ./ThemeInstaller, ./theme-builder/ThemeBuilder,
+ *               ./repositories/RepositoryPackages
  * Notes: Needs appearance.manage. People using a removed theme, and the default if it was that theme, move to the
  *        built-in Calomir theme.
  */
@@ -18,6 +19,7 @@ import { ThemeSwatch } from "../app/AppearancePage.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { ThemeBuilder } from "./theme-builder/ThemeBuilder.js";
 import { ThemeInstaller } from "./ThemeInstaller.js";
+import { RepositoryPackages } from "./repositories/RepositoryPackages.js";
 import { useResource } from "./use-resource.js";
 
 interface InstalledTheme extends ThemeSummary {
@@ -87,6 +89,7 @@ export function ThemesPage(): JSX.Element {
         {themes.error === undefined ? null : <p className="error" role="alert">{themes.error}</p>}
       </div>
       <ThemeInstaller installed={list} onInstalled={changed} />
+      <RepositoryPackages kind="themes" onInstalled={changed} />
       {removing === undefined ? null : (
         <ConfirmDialog title={t("settings.themes.removeTitle", { name: removing.displayName })} message={effect(removing)} confirmLabel={t("common.remove")} error={error}
           onCancel={() => { setRemoving(undefined); setError(undefined); }}

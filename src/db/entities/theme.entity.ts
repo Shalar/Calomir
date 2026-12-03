@@ -1,6 +1,7 @@
 /**
  * Purpose: MikroORM entity for themes an administrator installed (the built-in theme isn't stored).
- * Responsibilities: Define the calomir_theme table: the theme's name, display name and its DTCG document.
+ * Responsibilities: Define the calomir_theme table: the theme's name, display name and its DTCG document, and the
+ *                   repository and version it came from (null for an upload or the builder).
  * Public APIs: InstalledTheme, InstalledThemeSchema
  * Dependencies: @mikro-orm/core defineEntity
  * Notes: The document is untrusted JSON. It's validated by the theme engine on install and again on every load
@@ -17,6 +18,8 @@ export const InstalledThemeSchema = defineEntity({
     displayName: p.string().length(128),
     document: p.json<unknown>(),
     installedBy: p.uuid().nullable(),
+    sourceRepo: p.uuid().nullable(),
+    sourceVersion: p.string().length(32).nullable(),
     installedAt: p.datetime().onCreate(() => new Date()),
   },
 });

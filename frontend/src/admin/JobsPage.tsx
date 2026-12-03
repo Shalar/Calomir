@@ -32,7 +32,7 @@ const INTERVALS = [1, 6, 24, 168] as const;
 const INTERVAL_KEYS = { 1: "hourly", 6: "sixHours", 24: "daily", 168: "weekly" } as const;
 
 /** Jobs the interface knows how to describe; unknown keys show their key. */
-const KNOWN = { "icons.refresh": "iconsRefresh", "updates.check": "updatesCheck" } as const;
+const KNOWN = { "icons.refresh": "iconsRefresh", "updates.check": "updatesCheck", "repositories.refresh": "repositoriesRefresh" } as const;
 type KnownJob = (typeof KNOWN)[keyof typeof KNOWN];
 const known = (key: string): KnownJob | undefined => (Object.hasOwn(KNOWN, key) ? KNOWN[key as keyof typeof KNOWN] : undefined);
 
@@ -76,7 +76,7 @@ export function JobsPage(): JSX.Element {
     const result = job.lastStatus === "failed" ? t("settings.jobs.failed", { error: job.lastError ?? "" })
       : name === undefined ? t("settings.jobs.ok")
       : name === "updatesCheck" ? t((job.lastResult?.["available"] ?? 0) > 0 ? "settings.jobs.updatesCheck.found" : "settings.jobs.updatesCheck.none")
-      : t("settings.jobs.iconsRefresh.result", { refreshed: job.lastResult?.["refreshed"] ?? 0, failed: job.lastResult?.["failed"] ?? 0 });
+      : t(`settings.jobs.${name}.result`, { refreshed: job.lastResult?.["refreshed"] ?? 0, failed: job.lastResult?.["failed"] ?? 0 });
     return `${when(job.lastFinishedAt)}: ${result}`;
   };
 

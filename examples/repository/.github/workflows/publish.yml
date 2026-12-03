@@ -1,0 +1,41 @@
+# Builds, signs and publishes this Calomir package repository to GitHub Pages.
+# Runs on every push to main and weekly, so the signed index is renewed before it expires.
+# Needs: the CALOMIR_REPO_KEY secret (from `node calomir-repo.mjs keygen`) and Pages set to "GitHub Actions".
+name: Publish repository
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node calomir-repo.mjs build
+      - run: node calomir-repo.mjs sign
+        env:
+          CALOMIR_REPO_KEY: ${{ secrets.CALOMIR_REPO_KEY }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4

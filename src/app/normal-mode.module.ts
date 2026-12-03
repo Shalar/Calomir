@@ -71,6 +71,10 @@ import { OidcLinkController } from "../auth/oidc/oidc-link.controller.js";
 import { PreviewController } from "../permissions/preview.controller.js";
 import { UpdateCheckJob } from "../updates/update-check.job.js";
 import { RELEASES_FETCH, UpdateCheckService } from "../updates/update-check.service.js";
+import { RepositoriesController } from "../repositories/repositories.controller.js";
+import { REPOSITORY_FETCH } from "../repositories/repository-http.js";
+import { RepositoryRefreshJob } from "../repositories/repository-refresh.job.js";
+import { RepositoryService } from "../repositories/repository.service.js";
 import { UpdatesController } from "../updates/updates.controller.js";
 import { IconsController } from "../icons/icons.controller.js";
 import { FRAME_PROBE, HttpFrameProbe, type FrameProbe } from "../menu/frame-probe.js";
@@ -123,6 +127,8 @@ export interface NormalModeOptions {
   readonly jobTickMs?: number;
   /** Replaces fetch for the update checker's request to GitHub (tests). */
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces fetch for package repository requests (tests). */
+  readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Replaces the SMTP transport (tests capture messages instead). */
   readonly mailTransport?: MailTransport;
 }
@@ -141,7 +147,7 @@ export class NormalModeModule {
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
-        JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController,
+        JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [
         { provide: DatabaseHandle, useValue: options.database },
@@ -157,13 +163,17 @@ export class NormalModeModule {
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
-        { provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob): JobDefinition[] => [icons, updates], inject: [IconRefreshJob, UpdateCheckJob] },
+        {
+          provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],
+          inject: [IconRefreshJob, UpdateCheckJob, RepositoryRefreshJob],
+        },
         { provide: RELEASES_FETCH, useValue: options.releasesFetch },
+        { provide: REPOSITORY_FETCH, useValue: options.repositoryFetch },
         { provide: JOB_TICK_MS, useValue: options.jobTickMs },
         { provide: EMAIL_TRANSPORT, useValue: options.mailTransport ?? new SmtpMailTransport() },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore,
+        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore, RepositoryService, RepositoryRefreshJob,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,

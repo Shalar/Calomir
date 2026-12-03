@@ -53,6 +53,7 @@ export interface TestInstanceOptions {
   readonly jobTickMs?: number;
   /** Answers the update checker's request to GitHub; by default it fails (no network in tests). */
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Captures email instead of sending it. */
   readonly mailTransport?: MailTransport;
 }
@@ -91,6 +92,7 @@ export class TestInstance {
       frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
       ...(options.jobTickMs === undefined ? {} : { jobTickMs: options.jobTickMs }),
       ...(options.mailTransport === undefined ? {} : { mailTransport: options.mailTransport }),
+      repositoryFetch: options.repositoryFetch ?? (async (): Promise<Response> => Promise.reject(new Error("no network in tests"))),
       releasesFetch: options.releasesFetch ?? (async (): Promise<Response> => Promise.reject(new Error("no network in tests"))),
       iconFetcher: options.iconFetcher ?? new IconFetcher({ store: new MemoryIconStore(), fetch: async (): Promise<Response> => Promise.reject(new Error("no network in tests")) }),
     }).start();
