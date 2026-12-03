@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** 1.0.0-beta.2 is the current beta: everything planned for 1.0 is in, and only fixes go into it. The next release, **1.1.0-alpha.1**, adds the job scheduler, update checker, theme builder, package repositories and more calendar sources. It's an alpha, for testers. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
+**Status:** alpha (1.1.0-alpha.1). There won't be a 1.0.0 release: what the 1.0 betas found, together with the new features, went into 1.1, whose first stable release will be 1.1.0. This alpha adds the job scheduler, update checker, theme builder, package repositories and more calendar sources; expect rough edges. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
 
 What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
@@ -14,11 +14,11 @@ What's included:
 ## Run with Docker
 
 ```sh
-docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:beta
+docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.1
 docker logs calomir    # shows the one-time setup token
 ```
 
-Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.2`). Alpha releases only get their own tag (`:1.1.0-alpha.1`); there is no `:alpha`. To build one yourself instead: `docker build -t calomir:local .`
+Images are published for linux/amd64 and linux/arm64. Each release has its own tag (`:1.1.0-alpha.1`). Alphas get only that tag, with no `:alpha`. `:beta` follows the newest beta, which is still 1.0.0-beta.2 until 1.1 reaches beta, and `:latest` will be the newest stable release once there is one. To build one yourself instead: `docker build -t calomir:local .`
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:
 

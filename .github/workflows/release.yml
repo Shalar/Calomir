@@ -1,5 +1,5 @@
 # Purpose: Publishes a release: the Docker image on ghcr.io (linux/amd64 and linux/arm64) and a GitHub release.
-# Runs on a version tag (v1.2.3, v1.0.0-beta.1) or by hand for an existing tag. Image tags: the version, plus
+# Runs on a version tag (v1.2.3, v1.1.0-beta.1, v1.1.0-alpha.1) or by hand for an existing tag. Image tags: the version, plus
 # "beta" for beta releases and "latest" for full releases. The tag must match package.json's version.
 name: Release
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag to release, e.g. v1.0.0-beta.1"
+        description: "Existing version tag to release, e.g. v1.1.0-alpha.1"
         required: true
 
 permissions:

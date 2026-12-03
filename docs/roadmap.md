@@ -2,11 +2,9 @@
 
 Where Calomir is, what has been done since the last release, and what comes next. Each step links to its issue, where the details and the discussion live.
 
-## Now: 1.0 beta and 1.1 alpha
+## Now: 1.1 alpha
 
-**1.0.0-beta.2** is the current beta (beta.2 adds automatic sign-in through your identity provider). Everything planned for 1.0 is in, and the beta is feature-frozen: it only gets bug fixes.
-
-New features go into **1.1.0**, released first as **1.1.0-alpha.1** on the cutting-edge channel. It has everything under "In 1.1.0-alpha.1" below. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.1** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -14,11 +12,11 @@ Releases are tagged so the update checker can sort them by channel:
 
 | Channel | Tags | For |
 |---|---|---|
-| **Stable** | `v1.2.3` | Everyone. The first one will be 1.0.0. |
-| **Semi-stable** | `-beta`, `-rc` (e.g. `v1.0.0-beta.1`) | Feature-frozen releases on their way to stable |
-| **Cutting edge** | `-alpha` | Features in progress; for testers, not general use |
+| **Stable** | `v1.2.3` | Everyone. The first one will be 1.1.0. |
+| **Semi-stable** | `-beta`, `-rc` (e.g. `v1.1.0-beta.1`) | Feature-frozen releases on their way to stable |
+| **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
-Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta, and `:latest` for the newest stable release once there is one.
+Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
 ## In 1.1.0-alpha.1
 
