@@ -27,6 +27,8 @@ const serviceKindSchema = z.object({
   secretPlacement: z.enum(["header", "url"]).default("header"),
   /** The header Calomir puts the secret in, e.g. X-Api-Key (header placement only). */
   secretHeader: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/).optional(),
+  /** Sent before the secret in its header, e.g. "Bearer" for "Authorization: Bearer <token>" (header placement only). */
+  secretScheme: z.enum(["Bearer"]).optional(),
   /** A GET path for the admin's "Test" button (only the status is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
 }).strict();
@@ -74,7 +76,8 @@ const actionSchema = z.object({
   service: key,
   access: z.enum(["read", "write"]).default("read"),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  path: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/, "Paths are fixed: no query, no parameters."),
+  /** Added to the service address; "" calls the address itself (a service whose address names the resource). */
+  path: z.string().regex(/^(\/[A-Za-z0-9/_.-]*)?$/, "Paths are fixed: no query, no parameters."),
   query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
   body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
@@ -116,6 +119,9 @@ export const widgetManifestSchema = z.object({
   for (const [name, kind] of Object.entries(manifest.services)) {
     if (kind.secretPlacement === "header" && kind.secretHeader === undefined) {
       issue(`Service "${name}" needs a secretHeader.`);
+    }
+    if (kind.secretPlacement === "url" && kind.secretScheme !== undefined) {
+      issue(`Service "${name}" takes its address from the secret, so it can't have a secretScheme.`);
     }
     if (kind.secretPlacement === "url" && kind.testPath !== undefined) {
       issue(`Service "${name}" takes its address from the secret, so it can't have a testPath.`);

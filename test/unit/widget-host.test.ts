@@ -43,6 +43,15 @@ describe("widget manifest", () => {
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api?apikey=1", fields: [] }] })).toContain("Paths are fixed");
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api", fields: ["id"], scope: { kind: "tags", itemTagsPath: "tags", tagSource: { action: "nope", idField: "id", labelField: "label" }, untagged: true } }] })).toContain("which isn't in its fields");
     expect(issues({ ...base, extra: true })).not.toBe("");
+    expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "calendar", fields: [] }] })).toContain("Paths are fixed");
+    const services = base["services"] as Record<string, Record<string, unknown>>;
+    expect(issues({ ...base, services: { ...services, ics: { ...services["ics"], secretScheme: "Bearer" } } })).toContain("can't have a secretScheme");
+    expect(issues({ ...base, services: { ...services, sonarr: { ...services["sonarr"], secretScheme: "Basic" } } })).not.toBe("");
+  });
+
+  it("lets an action call the service address itself, with a Bearer token (Home Assistant)", () => {
+    expect(action(calendar, "haEvents").path).toBe("");
+    expect(calendar.services["homeassistant"]).toMatchObject({ secretHeader: "Authorization", secretScheme: "Bearer", secretPlacement: "header" });
   });
 
   it("builds a settings schema from the manifest, with defaults and service entries", () => {

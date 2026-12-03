@@ -311,7 +311,9 @@ export function WidgetEditor(props: Props): JSX.Element {
                             )}
                           </Field>
                           <Field id={`service-${entry.id}-url`} label={t("settings.widgetEditor.address")} hideLabel required error={errors.fields[servicePath(index, "url")]}
-                            {...((secret?.allowedOrigins.length ?? 0) > 1 ? { help: t("settings.widgetEditor.addressChoices", { name: secret?.name ?? "" }) } : {})}>
+                            {...(pkg?.manifest.actions.some((action) => action.service === entry.kind && action.path === "") === true
+                              ? { help: t("settings.widgetEditor.addressIsResource") }
+                              : (secret?.allowedOrigins.length ?? 0) > 1 ? { help: t("settings.widgetEditor.addressChoices", { name: secret?.name ?? "" }) } : {})}>
                             {(control) => (
                               <>
                                 <input {...control} type="text" placeholder="http://sonarr.lan:8989" list={secret === undefined ? undefined : `service-${entry.id}-origins`}

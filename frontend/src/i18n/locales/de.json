@@ -766,7 +766,8 @@
       "addPerson": "Person hinzufügen",
       "addPersonPlaceholder": "Person hinzufügen …",
       "personRow": "{{name}} ({{username}})",
-      "groupsHeading": "Gruppen"
+      "groupsHeading": "Gruppen",
+      "addressIsResource": "Füge die vollständige Adresse dessen ein, womit verbunden wird, für einen Home-Assistant-Kalender z. B. https://ha.lan:8123/api/calendars/calendar.family. Sein Geheimnis muss diese Seite erlauben."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

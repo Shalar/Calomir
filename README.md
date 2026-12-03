@@ -8,7 +8,7 @@ What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
 - **Permissions:** groups that inherit from each other, with an access check that explains who gets what.
 - **The menu:** apps open inside Calomir or in a new tab, shown per group and updated live in every open session.
-- **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only visitors, and a built-in Sonarr/Radarr calendar.
+- **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only visitors, and a built-in calendar for Sonarr, Radarr, Lidarr, calendar feeds (ICS) and Home Assistant.
 - **Look and language:** themes with light and dark modes, branding, and English and German.
 
 ## Run with Docker

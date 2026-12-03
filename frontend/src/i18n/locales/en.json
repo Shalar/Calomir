@@ -766,7 +766,8 @@
       "addPerson": "Add a person",
       "addPersonPlaceholder": "Add a person…",
       "personRow": "{{name}} ({{username}})",
-      "groupsHeading": "Groups"
+      "groupsHeading": "Groups",
+      "addressIsResource": "Paste the full address of what this connects to, for a Home Assistant calendar e.g. https://ha.lan:8123/api/calendars/calendar.family. Its secret must allow that site."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

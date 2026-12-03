@@ -1,8 +1,9 @@
 /**
  * Purpose: The calendar's data: fetch episodes, movie and album releases and feed events for a date range, as entries.
- * Responsibilities: Ask each Sonarr service for episodes, each Radarr service for movies and each Lidarr service for
- *                   albums and each calendar feed for events (through the Calomir SDK), make one dated entry per
- *                   episode, movie release, album and event in the range, and give each a status (downloaded, missing, upcoming or unmonitored) for colour coding.
+ * Responsibilities: Ask each Sonarr service for episodes, each Radarr service for movies, each Lidarr service for
+ *                   albums, and each calendar feed and Home Assistant calendar for events (through the Calomir SDK),
+ *                   make one dated entry per episode, movie release, album and event in the range, and give each a
+ *                   status (downloaded, missing, upcoming or unmonitored) for colour coding.
  * Public APIs: Entry, EntryStatus, loadEntries, startOfLocalDay, addDays
  * Dependencies: ../../../widget-sdk, ./strings
  * Notes: Data arrives already filtered by Calomir for the viewer's groups. A failing service only adds a problem line;
@@ -61,6 +62,14 @@ interface FeedEvent {
   readonly summary?: string;
   readonly start?: string;
   readonly allDay?: boolean;
+  readonly location?: string | null;
+}
+
+/** A Home Assistant calendar event: a timed one has dateTime, an all-day one date ("2030-01-15"). */
+interface HomeAssistantEvent {
+  readonly uid?: string;
+  readonly summary?: string;
+  readonly start?: { readonly dateTime?: string; readonly date?: string };
   readonly location?: string | null;
 }
 
@@ -142,6 +151,18 @@ export async function loadEntries(host: WidgetHost, text: CalendarStrings, from:
           entries.push({
             key: `${service.id}:i:${event.uid ?? event.start}`, kind: "event", date: event.allDay === true ? localDay(event.start) : new Date(event.start),
             allDay: event.allDay === true, source: service.name, title: event.summary ?? "", detail: event.location ?? service.name, status: "event",
+          });
+        }
+      } else if (service.kind === "homeassistant") {
+        for (const event of await host.call<HomeAssistantEvent[]>("haEvents", service.id, { query: { start: query.start, end: query.end } })) {
+          const allDay = event.start?.dateTime === undefined;
+          const start = event.start?.dateTime ?? event.start?.date;
+          if (start === undefined) {
+            continue;
+          }
+          entries.push({
+            key: `${service.id}:h:${event.uid ?? start}:${start}`, kind: "event", date: allDay ? localDay(start) : new Date(start),
+            allDay, source: service.name, title: event.summary ?? "", detail: event.location ?? service.name, status: "event",
           });
         }
       } else if (service.kind === "lidarr") {

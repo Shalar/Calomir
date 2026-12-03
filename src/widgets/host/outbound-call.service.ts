@@ -95,17 +95,19 @@ export class OutboundCallService {
       // 4. The secret, only for an address it may go to; 5. the call; 6. only the declared fields.
       const secret = await this.secrets.valueFor(entry.secretId, entry.url);
       const kind = manifest.services[entry.kind];
+      // "Authorization: Bearer <token>" for services that want a scheme before the secret.
+      const headerValue = kind?.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}`;
       let data: unknown;
       if (action.format === "ics") {
         // The host parses the feed; its range comes from the query and isn't sent on.
         const url = kind?.secretPlacement === "url" ? secretFeedUrl(secret, entry.url, entry.name) : `${entry.url}${action.path}`;
         const text = await this.http.requestText({ service: entry.name, url, accept: "text/calendar",
-          ...(kind?.secretPlacement === "url" ? {} : { secretHeader: kind?.secretHeader ?? "X-Api-Key", secret }) });
+          ...(kind?.secretPlacement === "url" ? {} : { secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue }) });
         data = feedEvents(text, entry.name, query);
       } else {
         data = await this.http.requestJson({
           service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query,
-          secretHeader: kind?.secretHeader ?? "X-Api-Key", secret, ...(body === undefined ? {} : { body }),
+          secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue, ...(body === undefined ? {} : { body }),
         });
       }
       full = projectFields(data, action.fields);

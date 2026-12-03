@@ -232,7 +232,7 @@ export class WidgetAdminService {
       throw new InvalidInputError("This kind of service has no test.");
     }
     const secret = await this.secrets.valueFor(input.secretId, entry.url);
-    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader ?? "X-Api-Key", secret });
+    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader ?? "X-Api-Key", secret: kind.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}` });
     return { ok: true };
   }
 
