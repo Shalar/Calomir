@@ -96,8 +96,8 @@ These are optional. Without them a theme gets the values in brackets:
 | `backdrop.image` | `"backdrop"` to use the bundle's backdrop image, or `"none"` (`$type: "string"`; `none`) |
 | `backdrop.layout` | `tile` (repeat it), `cover` (fill the screen, cropping) or `contain` (fit inside it) (`$type: "string"`; `cover`) |
 | `backdrop.tile-size` | The tile width for `tile`; `0` means the image's own size (`$type: "dimension"`; `0px`) |
-| `brand.icon` | `"icon"` to use the bundle's icon, or `"none"` (`$type: "string"`; `none`) |
+| `brand.icon` | The header logo (also above the sign-in form): `"icon"` to use the bundle's icon, or `"none"` for the built-in Calomir logo in the `brand.logo` variant. A logo set under Branding and defaults still wins (`$type: "string"`; `none`) |
 
-Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
+Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode, or use its icon in dark mode and the Calomir logo in light mode. A bundle holds one backdrop and one icon, so both modes that use them get the same file. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
 
 Adding a required token means every installed theme must provide it, so the list changes rarely and deliberately; new tokens get a default instead, like the backdrop's.

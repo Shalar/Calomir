@@ -22,8 +22,8 @@ describe("theme catalog", () => {
     const result = await catalog.install("harbor", HARBOR);
     expect(result).toMatchObject({ ok: true, displayName: "Harbor", modes: ["dark", "light"] });
     expect(catalog.summaries()).toEqual([
-      { name: "calomir", displayName: "Calomir", builtin: true, modes: ["dark", "light"], logos: { dark: "color", light: "light" } },
-      { name: "harbor", displayName: "Harbor", builtin: false, modes: ["dark", "light"], logos: { dark: "color", light: "light" } },
+      { name: "calomir", displayName: "Calomir", builtin: true, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null } },
+      { name: "harbor", displayName: "Harbor", builtin: false, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null } },
     ]);
     // No choice → the default; a choice that isn't installed (e.g. removed) → the built-in theme, not the default.
     expect(catalog.select(null, "light", "harbor").theme).toBe("harbor");

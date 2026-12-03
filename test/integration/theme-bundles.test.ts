@@ -1,6 +1,6 @@
 /**
  * Purpose: Integration tests for theme bundles (a .zip with theme.json and a backdrop or icon), on every database.
- * Responsibilities: A bundle is checked and installed with its images, which are served from Calomir with sandboxing
+ * Responsibilities: A bundle is checked and installed with its images (an icon becomes the header logo per mode), which are served from Calomir with sandboxing
  *                   headers and an ETag and survive a restart; a hostile archive is refused and stores nothing; a
  *                   theme that drops its image or is removed takes the image with it; themes may leave out the new
  *                   backdrop and icon tokens, but not the ones every theme always had.
@@ -132,6 +132,24 @@ describe(`theme bundles on ${testDialect}`, () => {
     expect((await admin.post("/api/admin/themes").send({ name: "calomir-base", document: JSON.parse(HARBOR_TEXT) as unknown })).status).toBe(409);
     expect(((await admin.get("/api/appearance")).body as { themes: { name: string }[] }).themes.map((theme) => theme.name)).not.toContain("calomir-base");
     expect((await admin.put("/api/me/appearance").send({ theme: "calomir-base", mode: null })).status).toBe(400);
+  });
+
+  it("gives a theme's icon to the header logo per mode", async () => {
+    const document = JSON.parse(HARBOR_TEXT) as {
+      sets: { base: { sources: Record<string, unknown>[] } };
+      modifiers: { mode: { contexts: { light: { brand: Record<string, unknown> }[] } } };
+    };
+    document.sets.base.sources.push({ brand: { icon: { $type: "string", $value: "icon" } } });
+    const light = document.modifiers.mode.contexts.light[0];
+    if (light !== undefined) {
+      light.brand["icon"] = { $type: "string", $value: "none" };
+    }
+    const data = bundle({ "theme.json": strToU8(JSON.stringify(document)), "icon.svg": strToU8(BACKDROP) });
+    expect((await admin.post("/api/admin/themes/bundle").send({ name: "badge", data })).status).toBe(201);
+    const view = (await instance.agent().get("/api/appearance")).body as { themes: { name: string; icons: Record<string, string | null> }[] };
+    expect(view.themes.find((theme) => theme.name === "badge")?.icons).toEqual({ dark: "/api/themes/images/theme-badge-icon", light: null });
+    expect(view.themes.find((theme) => theme.name === "calomir")?.icons).toEqual({ dark: null, light: null });
+    expect((await instance.agent().get("/api/themes/images/theme-badge-icon")).status).toBe(200);
   });
 
   it("drops the image when the theme no longer uses it, and when the theme is removed", async () => {

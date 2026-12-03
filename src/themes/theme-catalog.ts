@@ -49,6 +49,8 @@ export interface ThemeSummary {
   readonly modes: readonly string[];
   /** Which built-in logo suits each mode ("default" for a theme without modes). */
   readonly logos: Readonly<Record<string, LogoVariant>>;
+  /** The theme's own icon for the header logo in each mode (its address), or null where it has none. */
+  readonly icons: Readonly<Record<string, string | null>>;
 }
 
 export interface ThemeProblem {
@@ -224,9 +226,13 @@ export class ThemeCatalog {
   private summary(name: string): ThemeSummary {
     const modes = themeModes(this.engine.getTheme(name));
     const logos: Record<string, LogoVariant> = {};
+    const icons: Record<string, string | null> = {};
     for (const mode of modes.length === 0 ? ["default"] : modes) {
-      logos[mode] = this.engine.getToken(name, "brand.logo", mode === "default" ? {} : { mode });
+      const input = mode === "default" ? {} : { mode };
+      logos[mode] = this.engine.getToken(name, "brand.logo", input);
+      const icon = this.engine.getToken(name, "brand.icon", input).name;
+      icons[mode] = icon === null ? null : themeImageUrl(icon);
     }
-    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos };
+    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos, icons };
   }
 }

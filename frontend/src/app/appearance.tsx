@@ -2,7 +2,7 @@
  * Purpose: The dashboard's look in the browser: instance branding, the theme list, and the visitor's theme.
  * Responsibilities: Load /api/appearance, apply the effective theme and mode to <html> (fetching another theme's
  *                   CSS from /api/themes/:name/css when needed), save the user's choice, and pick the logo.
- * Public APIs: AppearanceProvider, useAppearance, applyTheme, logoFor, resolvedMode, AppearanceView, ThemeSummary,
+ * Public APIs: AppearanceProvider, useAppearance, applyTheme, logoFor, themeIconFor, resolvedMode, AppearanceView, ThemeSummary,
  *              ModeChoice
  * Dependencies: react, ../api/http
  * Notes: The server already rendered the right theme into the page for the first paint; this only follows changes.
@@ -20,6 +20,8 @@ export interface ThemeSummary {
   readonly builtin: boolean;
   readonly modes: readonly string[];
   readonly logos: Readonly<Record<string, LogoVariant>>;
+  /** The theme's own icon (an address on this server) per mode, or null where it has none. */
+  readonly icons: Readonly<Record<string, string | null>>;
 }
 
 export interface AppearanceView {
@@ -75,6 +77,17 @@ export function logoFor(view: AppearanceView, theme: string, mode: ModeChoice): 
   const summary = view.themes.find((candidate) => candidate.name === theme);
   const variant = summary?.logos[resolvedMode(mode)] ?? summary?.logos["default"] ?? "color";
   return `/brand/calomir-logo-${variant}.svg`;
+}
+
+/** The theme's own icon for the header logo in this mode, if it has one. */
+export function themeIconFor(view: AppearanceView, theme: string, mode: ModeChoice): string | null {
+  const summary = view.themes.find((candidate) => candidate.name === theme);
+  const icons = summary?.icons;
+  if (icons === undefined) {
+    return null;
+  }
+  const own = icons[resolvedMode(mode)];
+  return own !== undefined ? own : icons["default"] ?? null;
 }
 
 interface AppearanceContextValue {

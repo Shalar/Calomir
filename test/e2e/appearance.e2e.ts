@@ -3,7 +3,8 @@
  * Responsibilities: An admin checks, previews and installs a theme file and renames the instance in Settings →
  *                   Appearance; a user switches theme and mode from the account menu and the page follows at once;
  *                   after a reload the server has already rendered their choice; "Follow my device" follows the
- *                   browser's colour scheme; a theme bundle's tiled backdrop shows behind the page.
+ *                   browser's colour scheme; a theme bundle's tiled backdrop shows behind the page, and its icon is the
+ *                   header logo in the modes that set it.
  * Dependencies: @playwright/test, fflate, ./server-process, examples/themes/harbor.theme.json
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
@@ -156,4 +157,31 @@ test("an admin installs a theme bundle and its tiled backdrop shows behind the p
   expect(style.repeat).toContain("repeat");
   expect((await page.request.get(`${server.baseUrl}/api/themes/images/theme-tiles-backdrop`)).status()).toBe(200);
   await page.screenshot({ path: "test-results/theme-bundle-backdrop.png" });
+});
+
+test("a theme's own icon is the header logo in the modes that set it", async ({ browser }) => {
+  const theme = JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) as {
+    name: string;
+    sets: { base: { sources: Record<string, unknown>[] } };
+    modifiers: { mode: { contexts: { light: { brand: Record<string, unknown> }[] } } };
+  };
+  theme.name = "Badge";
+  theme.sets.base.sources.push({ brand: { icon: { $type: "string", $value: "icon" } } });
+  const light = theme.modifiers.mode.contexts.light[0];
+  if (light !== undefined) {
+    light.brand["icon"] = { $type: "string", $value: "none" };
+  }
+  const icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" rx="6" fill="#4fc3cf"/></svg>';
+  const data = Buffer.from(zipSync({ "theme.json": strToU8(JSON.stringify(theme)), "icon.svg": strToU8(icon) })).toString("base64");
+  expect((await admin.post("/api/admin/themes/bundle", { data: { name: "badge", data } })).status()).toBe(201);
+
+  const page = await signIn(browser, VIEWER);
+  await page.goto(`${server.baseUrl}/account/appearance`);
+  await page.getByRole("radio", { name: "Badge" }).check();
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
+  const logo = page.locator(".headerbar .brand-logo");
+  await expect(logo).toHaveAttribute("src", "/api/themes/images/theme-badge-icon");
+  await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole("radio", { name: "Light", exact: true }).check();
+  await expect(logo).toHaveAttribute("src", "/brand/calomir-logo-light.svg");
 });
