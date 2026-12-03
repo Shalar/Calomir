@@ -4,7 +4,7 @@
  *                   Appearance; a user switches theme and mode from the account menu and the page follows at once;
  *                   after a reload the server has already rendered their choice; "Follow my device" follows the
  *                   browser's colour scheme; a theme bundle's tiled backdrop shows behind the page, and its icon is the
- *                   header logo in the modes that set it.
+ *                   header logo, a different file in dark and light mode.
  * Dependencies: @playwright/test, fflate, ./server-process, examples/themes/harbor.theme.json
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
@@ -159,20 +159,20 @@ test("an admin installs a theme bundle and its tiled backdrop shows behind the p
   await page.screenshot({ path: "test-results/theme-bundle-backdrop.png" });
 });
 
-test("a theme's own icon is the header logo in the modes that set it", async ({ browser }) => {
+test("a theme's own icons are the header logo, one per mode", async ({ browser }) => {
   const theme = JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) as {
     name: string;
     sets: { base: { sources: Record<string, unknown>[] } };
     modifiers: { mode: { contexts: { light: { brand: Record<string, unknown> }[] } } };
   };
   theme.name = "Badge";
-  theme.sets.base.sources.push({ brand: { icon: { $type: "string", $value: "icon" } } });
+  theme.sets.base.sources.push({ brand: { icon: { $type: "string", $value: "icon-dark" } } });
   const light = theme.modifiers.mode.contexts.light[0];
   if (light !== undefined) {
-    light.brand["icon"] = { $type: "string", $value: "none" };
+    light.brand["icon"] = { $type: "string", $value: "icon-light" };
   }
-  const icon = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" rx="6" fill="#4fc3cf"/></svg>';
-  const data = Buffer.from(zipSync({ "theme.json": strToU8(JSON.stringify(theme)), "icon.svg": strToU8(icon) })).toString("base64");
+  const icon = (fill: string): Uint8Array => strToU8(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" rx="6" fill="${fill}"/></svg>`);
+  const data = Buffer.from(zipSync({ "theme.json": strToU8(JSON.stringify(theme)), "icon-dark.svg": icon("#4fc3cf"), "icon-light.svg": icon("#0e7c86") })).toString("base64");
   expect((await admin.post("/api/admin/themes/bundle", { data: { name: "badge", data } })).status()).toBe(201);
 
   const page = await signIn(browser, VIEWER);
@@ -180,8 +180,9 @@ test("a theme's own icon is the header logo in the modes that set it", async ({ 
   await page.getByRole("radio", { name: "Badge" }).check();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   const logo = page.locator(".headerbar .brand-logo");
-  await expect(logo).toHaveAttribute("src", "/api/themes/images/theme-badge-icon");
+  await expect(logo).toHaveAttribute("src", "/api/themes/images/theme-badge-icon-dark");
   await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("radio", { name: "Light", exact: true }).check();
-  await expect(logo).toHaveAttribute("src", "/brand/calomir-logo-light.svg");
+  await expect(logo).toHaveAttribute("src", "/api/themes/images/theme-badge-icon-light");
+  await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });

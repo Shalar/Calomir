@@ -43,8 +43,8 @@ export const themeInstallSchema = z.object({
   document: z.unknown(),
 }).strict();
 
-/** A theme bundle upload: the .zip as base64 (theme-engine allows up to 3 MiB, about 4.1 MB as base64). */
+/** A theme bundle upload: the .zip as base64 (theme-engine allows up to 6 MiB, about 8.4 MB as base64). */
 export const themeBundleSchema = z.object({
   name: PREFERENCES.theme.schema,
-  data: z.base64().max(4_200_000),
+  data: z.base64().max(8_400_000),
 }).strict();

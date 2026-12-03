@@ -29,7 +29,7 @@ interface ThemeCheck {
 
 const MAX_FILE_BYTES = 200 * 1024;
 /** theme-engine's bundle limit. */
-const MAX_BUNDLE_BYTES = 3 * 1024 * 1024;
+const MAX_BUNDLE_BYTES = 6 * 1024 * 1024;
 
 /** A bundle chosen for upload: its file name and its bytes as base64. */
 interface Bundle {

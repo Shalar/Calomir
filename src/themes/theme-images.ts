@@ -25,8 +25,8 @@ export interface StoredThemeImage {
   readonly sha256: string;
 }
 
-/** Engine image names: theme-<lowercase theme name>-<slot>. */
-const IMAGE_NAME = /^theme-[a-z0-9][a-z0-9-]{0,63}-(backdrop|icon)$/;
+/** Engine image names: theme-<lowercase theme name>-<slot>, or -<slot>-<mode> for a mode's own image. */
+const IMAGE_NAME = /^theme-[a-z0-9][a-z0-9-]{0,63}-(backdrop|icon)(-(light|dark))?$/;
 
 @Injectable()
 export class ThemeImageStore {

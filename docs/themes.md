@@ -48,7 +48,7 @@ Installed themes' images are stored in the database too (`calomir_theme_image`) 
 
 ### Theme bundles
 
-A bundle is a `.zip` (3 MB at most) holding `theme.json` and, optionally, one backdrop (`backdrop.svg`, `.png`, `.jpg` or `.webp`) and one icon (`icon.svg`, `.png` or `.webp`), all at the top level. Nothing else is allowed: no folders and no other files, so create it with `zip -X` (macOS adds a `__MACOSX` folder otherwise). Calomir reads the archive in memory and refuses:
+A bundle is a `.zip` (6 MB at most) holding `theme.json` and, optionally, up to six images, all at the top level: a backdrop (`backdrop.svg`, `.png`, `.jpg` or `.webp`) and an icon (`icon.svg`, `.png` or `.webp`) shared by every mode, and each mode's own backdrop and icon (`backdrop-dark.*`, `backdrop-light.*`, `icon-dark.*`, `icon-light.*`). There's at most one file per name. Nothing else is allowed: no folders and no other files, so create it with `zip -X` (macOS adds a `__MACOSX` folder otherwise). Calomir reads the archive in memory and refuses:
 
 - encrypted, ZIP64, multi-disk and damaged archives;
 - links, odd names, duplicates, overlapping entries, and data hidden before or between entries;
@@ -93,11 +93,11 @@ These are optional. Without them a theme gets the values in brackets:
 | `backdrop.gradient` | The page background under the backdrop image: a DTCG `gradient` of 2 to 16 `{ "color", "position" }` stops; stops may be aliases such as `"{color.background}"`, so each mode gets its own (a flat `color.background`) |
 | `backdrop.gradient-shape` | `linear` or `radial` (`$type: "string"`; `linear`) |
 | `backdrop.gradient-angle` | The angle of a linear gradient in degrees, 0 to 360 (`$type: "number"`; `180`, top to bottom) |
-| `backdrop.image` | `"backdrop"` to use the bundle's backdrop image, or `"none"` (`$type: "string"`; `none`) |
+| `backdrop.image` | `"backdrop"` to use the bundle's shared backdrop, `"backdrop-dark"` or `"backdrop-light"` for a mode's own, or `"none"` (`$type: "string"`; `none`) |
 | `backdrop.layout` | `tile` (repeat it), `cover` (fill the screen, cropping) or `contain` (fit inside it) (`$type: "string"`; `cover`) |
 | `backdrop.tile-size` | The tile width for `tile`; `0` means the image's own size (`$type: "dimension"`; `0px`) |
-| `brand.icon` | The header logo (also above the sign-in form): `"icon"` to use the bundle's icon, or `"none"` for the built-in Calomir logo in the `brand.logo` variant. A logo set under Branding and defaults still wins (`$type: "string"`; `none`) |
+| `brand.icon` | The header logo (also above the sign-in form): `"icon"` to use the bundle's shared icon, `"icon-dark"` or `"icon-light"` for a mode's own, or `"none"` for the built-in Calomir logo in the `brand.logo` variant. A logo set under Branding and defaults still wins (`$type: "string"`; `none`) |
 
-Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode, or use its icon in dark mode and the Calomir logo in light mode. A bundle holds one backdrop and one icon, so both modes that use them get the same file. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
+Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode, or give each mode its own icon: set `brand.icon` to `"icon-dark"` in the dark mode and `"icon-light"` in the light mode, and put `icon-dark.svg` and `icon-light.svg` in the bundle. A plain `icon` or `backdrop` is the same file in every mode that uses it. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
 
 Adding a required token means every installed theme must provide it, so the list changes rarely and deliberately; new tokens get a default instead, like the backdrop's.

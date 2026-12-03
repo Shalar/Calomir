@@ -42,8 +42,8 @@ export class NestAppFactory {
     instance.use(PACKAGE_UPLOAD_PATH, express.json({ limit: "4mb" }));
     // Icon uploads too (an image up to 1 MB, as base64).
     instance.use(ICON_UPLOAD_PATH, express.json({ limit: "2mb" }));
-    // And theme bundles (a zip up to 3 MiB, as base64).
-    instance.use(THEME_BUNDLE_PATH, express.json({ limit: "5mb" }));
+    // And theme bundles (a zip up to 6 MiB, as base64).
+    instance.use(THEME_BUNDLE_PATH, express.json({ limit: "9mb" }));
     const app = await NestFactory.create<NestExpressApplication>(module, new ExpressAdapter(instance), {
       logger: this.logger,
       bodyParser: false,

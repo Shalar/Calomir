@@ -395,7 +395,7 @@
         "tooBig": "That file is too big for a theme (200 KB at most).",
         "bundle": "Bundle: {{file}}",
         "clearBundle": "Remove",
-        "bundleTooBig": "That file is too big for a theme bundle (3 MB at most)."
+        "bundleTooBig": "That file is too big for a theme bundle (6 MB at most)."
       }
     },
     "audit": {

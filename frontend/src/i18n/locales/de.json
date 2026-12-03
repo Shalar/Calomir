@@ -395,7 +395,7 @@
         "tooBig": "Die Datei ist zu groß für ein Design (höchstens 200 KB).",
         "bundle": "Paket: {{file}}",
         "clearBundle": "Entfernen",
-        "bundleTooBig": "Diese Datei ist für ein Theme-Paket zu groß (höchstens 3 MB)."
+        "bundleTooBig": "Diese Datei ist für ein Theme-Paket zu groß (höchstens 6 MB)."
       }
     },
     "audit": {

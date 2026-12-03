@@ -152,6 +152,39 @@ describe(`theme bundles on ${testDialect}`, () => {
     expect((await instance.agent().get("/api/themes/images/theme-badge-icon")).status).toBe(200);
   });
 
+  it("gives each mode its own icon and backdrop files", async () => {
+    const document = JSON.parse(HARBOR_TEXT) as {
+      sets: { base: { sources: Record<string, unknown>[] } };
+      modifiers: { mode: { contexts: { light: { brand: Record<string, unknown> }[] } } };
+    };
+    document.sets.base.sources.push({
+      brand: { icon: { $type: "string", $value: "icon-dark" } },
+      backdrop: { image: { $type: "string", $value: "backdrop-dark" } },
+    });
+    const light = document.modifiers.mode.contexts.light[0];
+    if (light !== undefined) {
+      light.brand["icon"] = { $type: "string", $value: "icon-light" };
+    }
+    const data = bundle({
+      "theme.json": strToU8(JSON.stringify(document)),
+      "icon-dark.svg": strToU8(BACKDROP),
+      "icon-light.svg": strToU8(BACKDROP.replace("#123456", "#abcdef")),
+      "backdrop-dark.svg": strToU8(BACKDROP),
+    });
+    const installed = await admin.post("/api/admin/themes/bundle").send({ name: "duo", data });
+    expect(installed.status, JSON.stringify(installed.body)).toBe(201);
+    const view = (await instance.agent().get("/api/appearance")).body as { themes: { name: string; icons: Record<string, string | null> }[] };
+    expect(view.themes.find((theme) => theme.name === "duo")?.icons).toEqual({ dark: "/api/themes/images/theme-duo-icon-dark", light: "/api/themes/images/theme-duo-icon-light" });
+    const dark = await instance.agent().get("/api/themes/images/theme-duo-icon-dark");
+    const lightIcon = await instance.agent().get("/api/themes/images/theme-duo-icon-light");
+    expect([dark.status, lightIcon.status]).toEqual([200, 200]);
+    expect(dark.headers["etag"]).not.toBe(lightIcon.headers["etag"]);
+    // The dark backdrop is used in every mode the theme doesn't override: here both, since light doesn't change it.
+    expect((await instance.agent().get("/api/themes/duo/css")).text).toContain('url("/api/themes/images/theme-duo-backdrop-dark")');
+    expect((await admin.delete("/api/admin/themes/duo").send({})).status).toBe(204);
+    expect((await instance.agent().get("/api/themes/images/theme-duo-icon-light")).status).toBe(404);
+  });
+
   it("drops the image when the theme no longer uses it, and when the theme is removed", async () => {
     expect((await admin.post("/api/admin/themes").send({ name: "tiles", document: JSON.parse(HARBOR_TEXT) as unknown })).status).toBe(201);
     expect((await instance.agent().get(IMAGE)).status).toBe(404);
