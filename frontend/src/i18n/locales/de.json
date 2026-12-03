@@ -371,7 +371,7 @@
       "removeDefault_other": "Es ist der Standard und wird von {{count}} Benutzern verwendet; sie und der Standard wechseln zum eingebauten Calomir-Design.",
       "install": {
         "title": "Design installieren",
-        "intro": "Ein Design ist eine JSON-Datei mit Design-Tokens (siehe docs/themes.md). Calomir prüft jeden Wert und lehnt unlesbaren Kontrast ab; Designs können keine Skripte ausführen und nichts nachladen.",
+        "intro": "Ein Theme ist eine JSON-Design-Token-Datei oder ein .zip-Paket mit dem Theme und optional einem Hintergrundbild und Symbol (siehe docs/themes.md). Calomir prüft jeden Wert und jedes Bild und lehnt unlesbaren Kontrast ab; Themes können keine Skripte ausführen und nichts von anderswo laden.",
         "file": "Design-Datei",
         "paste": "Oder hier einfügen",
         "name": "Name",
@@ -392,7 +392,10 @@
         "installed": "{{name}} installiert. Benutzer können es unter Konto → Darstellung wählen.",
         "replaced": "{{name}} ersetzt. Benutzer können es unter Konto → Darstellung wählen.",
         "notJson": "Das ist kein gültiges JSON.",
-        "tooBig": "Die Datei ist zu groß für ein Design (höchstens 200 KB)."
+        "tooBig": "Die Datei ist zu groß für ein Design (höchstens 200 KB).",
+        "bundle": "Paket: {{file}}",
+        "clearBundle": "Entfernen",
+        "bundleTooBig": "Diese Datei ist für ein Theme-Paket zu groß (höchstens 3 MB)."
       }
     },
     "audit": {

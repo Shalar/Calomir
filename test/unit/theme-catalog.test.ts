@@ -1,5 +1,6 @@
 /**
- * Purpose: Unit tests for ThemeCatalog and its CSS: fallbacks, install and remove, system mode, previews.
+ * Purpose: Unit tests for ThemeCatalog and its CSS: fallbacks, install and remove, system mode, previews, and the
+ *          hidden base (themes keep their own modes, or their single look).
  * Dependencies: vitest, src/themes/theme-catalog, examples/themes/harbor.theme.json
  */
 import { readFileSync } from "node:fs";
@@ -47,5 +48,22 @@ describe("theme catalog", () => {
     expect(ThemeCatalog.isValidName("harbor-2_x")).toBe(true);
     expect(ThemeCatalog.isValidName("Harbor")).toBe(false);
     expect(ThemeCatalog.isValidName("../x")).toBe(false);
+  });
+
+  it("keeps a theme without modes a single look, with the base's backdrop in its own colours", async () => {
+    const catalog = await ThemeCatalog.create();
+    const single = JSON.parse(JSON.stringify(HARBOR)) as { modifiers?: unknown; resolutionOrder: { $ref: string }[] };
+    delete single.modifiers;
+    single.resolutionOrder = single.resolutionOrder.filter((entry) => entry.$ref.startsWith("#/sets/"));
+    const result = await catalog.install("single", single);
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+    expect(result.modes).toEqual([]);
+    const css = catalog.cssFor("single");
+    expect(css).not.toContain('data-mode="light"');
+    expect(css).toMatch(/--backdrop-layers: linear-gradient\(180deg, rgb\(14\.994 27\.999 36\.006\) 0%/);
+    expect(catalog.summaries().map((theme) => theme.name)).toEqual(["calomir", "single"]);
+    expect(catalog.has("calomir-base")).toBe(false);
+    expect(catalog.isBuiltin("calomir-base")).toBe(true);
+    expect(catalog.select("calomir-base", null).theme).toBe("calomir");
   });
 });

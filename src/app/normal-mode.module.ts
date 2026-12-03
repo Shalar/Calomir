@@ -83,6 +83,7 @@ import { SESSION_LIFETIME, type SessionLifetime } from "../config/session-lifeti
 import { AppearanceAdminController } from "../themes/appearance-admin.controller.js";
 import { AppearanceController } from "../themes/appearance.controller.js";
 import { AppearanceService } from "../themes/appearance.service.js";
+import { ThemeImagesController, ThemeImageStore } from "../themes/theme-images.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { ThemeCatalog } from "../themes/theme-catalog.js";
 import { SecretsController } from "../secrets/secrets.controller.js";
@@ -138,7 +139,7 @@ export class NormalModeModule {
       controllers: [
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
-        MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ProfileController,
+        MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
         WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController,
       ],
@@ -162,7 +163,7 @@ export class NormalModeModule {
         { provide: EMAIL_TRANSPORT, useValue: options.mailTransport ?? new SmtpMailTransport() },
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
-        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService,
+        AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore,
         LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,

@@ -2,8 +2,9 @@
  * Purpose: Admin routes for the instance's look: branding, default theme and mode, and installing themes.
  * Responsibilities: GET/PUT /api/admin/appearance (settings), GET /api/admin/themes (installed themes and usage),
  *                   POST /api/admin/themes/check (validate and preview without storing), POST /api/admin/themes
- *                   (install or replace), DELETE /api/admin/themes/:name. Every change is audited.
- * Public APIs: AppearanceAdminController
+ *                   (install or replace), POST /api/admin/themes/bundle/check and /api/admin/themes/bundle (the same
+ *                   for a .zip bundle with images, base64 in JSON), DELETE /api/admin/themes/:name. Every change is audited.
+ * Public APIs: AppearanceAdminController, THEME_BUNDLE_PATH
  * Dependencies: @nestjs/common, zod, ./appearance.service, ./appearance-settings, ../audit, ../permissions
  * Notes: All routes need appearance.manage. Theme documents are untrusted and go only to the theme engine; they
  *        are never logged or audited (only the name is).
@@ -18,9 +19,12 @@ import { Permissions } from "../permissions/permission-catalog.js";
 import type { UserPrincipal } from "../permissions/principal.js";
 import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
-import { appearanceSettingsSchema, themeInstallSchema, type AppearanceSettings } from "./appearance-settings.js";
+import { appearanceSettingsSchema, themeBundleSchema, themeInstallSchema, type AppearanceSettings } from "./appearance-settings.js";
 import { AppearanceService, type InstalledThemeView } from "./appearance.service.js";
 import { ThemeCatalog, type ThemeCheck } from "./theme-catalog.js";
+
+/** The bundle routes, which get a larger JSON body limit (nest-app-factory). */
+export const THEME_BUNDLE_PATH = "/api/admin/themes/bundle";
 
 @Controller("api/admin")
 @RequirePermission(Permissions.appearanceManage)
@@ -67,6 +71,25 @@ export class AppearanceAdminController {
       throw new InvalidInputError("The theme didn't pass the checks, so it wasn't installed.", result.errors.map((error) => (error.pointer === undefined ? error.message : `${error.pointer}: ${error.message}`)));
     }
     await this.audit.record({ actor, action: result.replaced ? "theme.replace" : "theme.install", target: input.name, details: { displayName: result.displayName } });
+    return result;
+  }
+
+  @Post("themes/bundle/check")
+  @HttpCode(200)
+  public async checkBundle(@Body() body: unknown): Promise<ThemeCheck> {
+    const input = parseInput(themeBundleSchema, body);
+    return this.appearance.checkBundle(input.name, Buffer.from(input.data, "base64"));
+  }
+
+  @Post("themes/bundle")
+  public async installBundle(@Body() body: unknown, @CurrentRequest() request: Request): Promise<ThemeCheck> {
+    const input = parseInput(themeBundleSchema, body);
+    const actor = await this.user(request);
+    const result = await this.appearance.installBundle(input.name, Buffer.from(input.data, "base64"), actor.userId);
+    if (!result.ok) {
+      throw new InvalidInputError("The theme didn't pass the checks, so it wasn't installed.", result.errors.map((error) => (error.pointer === undefined ? error.message : `${error.pointer}: ${error.message}`)));
+    }
+    await this.audit.record({ actor, action: result.replaced ? "theme.replace" : "theme.install", target: input.name, details: { displayName: result.displayName, bundle: true } });
     return result;
   }
 

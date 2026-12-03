@@ -7,6 +7,7 @@
  * Notes: The outer server (AppHost) owns the port; inner apps only handle requests passed to them.
  */
 import { ICON_UPLOAD_PATH } from "../icons/custom-icons.controller.js";
+import { THEME_BUNDLE_PATH } from "../themes/appearance-admin.controller.js";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter, type NestExpressApplication } from "@nestjs/platform-express";
 import type { DynamicModule, LoggerService, LogLevel } from "@nestjs/common";
@@ -41,6 +42,8 @@ export class NestAppFactory {
     instance.use(PACKAGE_UPLOAD_PATH, express.json({ limit: "4mb" }));
     // Icon uploads too (an image up to 1 MB, as base64).
     instance.use(ICON_UPLOAD_PATH, express.json({ limit: "2mb" }));
+    // And theme bundles (a zip up to 3 MiB, as base64).
+    instance.use(THEME_BUNDLE_PATH, express.json({ limit: "5mb" }));
     const app = await NestFactory.create<NestExpressApplication>(module, new ExpressAdapter(instance), {
       logger: this.logger,
       bodyParser: false,

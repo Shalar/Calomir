@@ -1,10 +1,10 @@
 /**
  * Purpose: The "Install a theme" panel in Settings → Appearance → Themes.
- * Responsibilities: Take a theme file (or pasted JSON) and a name, have the server check it, show every problem it
+ * Responsibilities: Take a theme file (JSON, or a .zip bundle with a backdrop and icon), or pasted JSON, and a name, have the server check it, show every problem it
  *                   found or a preview in each of its modes, then install it (replacing a theme of the same name).
  * Public APIs: ThemeInstaller
  * Dependencies: react, react-i18next, ../api/http, ../app/appearance
- * Notes: The browser only parses the JSON to send it; the server's theme engine does every check again on install.
+ * Notes: The browser only parses the JSON (or base64-encodes the bundle) to send it; the server's theme engine does every check again on install.
  *        Preview CSS comes from the server and is scoped to [data-theme-preview]; it's set as text, never as HTML.
  */
 import { useTranslation } from "react-i18next";
@@ -28,11 +28,28 @@ interface ThemeCheck {
 }
 
 const MAX_FILE_BYTES = 200 * 1024;
+/** theme-engine's bundle limit. */
+const MAX_BUNDLE_BYTES = 3 * 1024 * 1024;
+
+/** A bundle chosen for upload: its file name and its bytes as base64. */
+interface Bundle {
+  readonly file: string;
+  readonly data: string;
+}
+
+async function base64Of(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(binary);
+}
 const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** A theme name from a file name or display name: "Harbor Night.theme.json" → "harbor-night". */
 function suggestName(text: string): string {
-  return text.toLowerCase().replace(/\.theme\.json$|\.json$/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return text.toLowerCase().replace(/\.theme\.json$|\.json$|\.theme\.zip$|\.zip$/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
 }
 
 function describe(problem: ThemeProblem): string {
@@ -43,6 +60,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
+  const [bundle, setBundle] = useState<Bundle | undefined>(undefined);
   const [check, setCheck] = useState<ThemeCheck | undefined>(undefined);
   const [checkedFor, setCheckedFor] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
@@ -70,6 +88,13 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
     }
   };
   const runCheck = (): Promise<void> => run(async () => {
+    if (bundle !== undefined) {
+      const chosen = name !== "" ? name : suggestName(bundle.file) || "theme";
+      setName(chosen);
+      setCheck(await postJson<ThemeCheck>("/api/admin/themes/bundle/check", { name: chosen, data: bundle.data }));
+      setCheckedFor(`${chosen}\n${bundle.file}`);
+      return;
+    }
     const document = parsed();
     const own = typeof document === "object" && document !== null && "name" in document && typeof document.name === "string" ? suggestName(document.name) : "";
     const chosen = name !== "" ? name : own !== "" ? own : "theme";
@@ -79,10 +104,13 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
     setCheckedFor(`${chosen}\n${source}`);
   });
   const install = (): Promise<void> => run(async () => {
-    const result = await postJson<ThemeCheck>("/api/admin/themes", { name, document: parsed() });
+    const result = bundle === undefined
+      ? await postJson<ThemeCheck>("/api/admin/themes", { name, document: parsed() })
+      : await postJson<ThemeCheck>("/api/admin/themes/bundle", { name, data: bundle.data });
     setDone(t(existing === undefined ? "settings.themes.install.installed" : "settings.themes.install.replaced", { name: result.displayName }));
     setCheck(undefined);
     setSource("");
+    setBundle(undefined);
     setName("");
     await props.onInstalled();
   });
@@ -90,11 +118,24 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
     if (file === undefined) {
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
-      setError(t("settings.themes.install.tooBig"));
+    const zip = /\.zip$/i.test(file.name);
+    if (file.size > (zip ? MAX_BUNDLE_BYTES : MAX_FILE_BYTES)) {
+      setError(t(zip ? "settings.themes.install.bundleTooBig" : "settings.themes.install.tooBig"));
+      return;
+    }
+    if (zip) {
+      void base64Of(file).then((data) => {
+        setBundle({ file: file.name, data });
+        setSource("");
+        setCheck(undefined);
+        if (name === "") {
+          setName(suggestName(file.name));
+        }
+      });
       return;
     }
     void file.text().then((text) => {
+      setBundle(undefined);
       setSource(text);
       setCheck(undefined);
       if (name === "") {
@@ -102,7 +143,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
       }
     });
   };
-  const current = check !== undefined && checkedFor === `${name}\n${source}`;
+  const current = check !== undefined && checkedFor === `${name}\n${bundle?.file ?? source}`;
   const previewName = checkedFor.split("\n")[0] ?? name;
 
   return (
@@ -110,9 +151,18 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
       <h2>{t("settings.themes.install.title")}</h2>
       <p className="muted">{t("settings.themes.install.intro")}</p>
       <label htmlFor="themeFile">{t("settings.themes.install.file")}</label>
-      <input id="themeFile" type="file" accept=".json,application/json" onChange={(event) => { readFile(event.target.files?.[0]); }} />
-      <label htmlFor="themeSource">{t("settings.themes.install.paste")}</label>
-      <textarea id="themeSource" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />
+      <input id="themeFile" type="file" accept=".json,application/json,.zip,application/zip" onChange={(event) => { readFile(event.target.files?.[0]); }} />
+      {bundle === undefined ? (
+        <>
+          <label htmlFor="themeSource">{t("settings.themes.install.paste")}</label>
+          <textarea id="themeSource" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />
+        </>
+      ) : (
+        <p className="muted">
+          {t("settings.themes.install.bundle", { file: bundle.file })}{" "}
+          <button type="button" className="link" onClick={() => { setBundle(undefined); setCheck(undefined); }}>{t("settings.themes.install.clearBundle")}</button>
+        </p>
+      )}
       <label htmlFor="themeName">{t("settings.themes.install.name")}</label>
       <input id="themeName" type="text" autoCapitalize="none" spellCheck={false} placeholder={t("settings.themes.install.namePlaceholder")} value={name} onChange={(event) => { setName(event.target.value.trim()); }} />
       {name !== "" && !NAME.test(name) ? <p className="error">{t("settings.themes.install.badName")}</p> : null}
@@ -120,7 +170,7 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
         ? <p className="error">{t("settings.themes.install.builtIn", { name: existing.displayName })}</p>
         : <p className="muted">{t("settings.themes.install.replaces", { name: existing.displayName })}</p>}
       <div className="row">
-        <button type="button" className="secondary" disabled={busy || source.trim() === ""} onClick={() => { void runCheck(); }}>{t("settings.themes.install.check")}</button>
+        <button type="button" className="secondary" disabled={busy || (bundle === undefined && source.trim() === "")} onClick={() => { void runCheck(); }}>{t("settings.themes.install.check")}</button>
         <button type="submit" disabled={busy || !current || !check.ok || !NAME.test(name) || existing?.builtin === true}>{existing === undefined ? t("settings.themes.install.install") : t("settings.themes.install.replace")}</button>
       </div>
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}

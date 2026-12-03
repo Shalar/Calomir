@@ -31,16 +31,30 @@ Every change is recorded in the audit log.
 
 ## Installing themes (administrators)
 
-In Settings → Appearance → Themes → **Install a theme**, choose a theme file (or paste it) and give it a name (lowercase letters, digits, `-` and `_`). **Check** runs every check and shows a preview of each mode, or lists every problem with where it is in the file. **Install** stores it; installing under an existing name replaces that theme, and users who chose it keep it.
+In Settings → Appearance → Themes → **Install a theme**, choose a theme file (a `.json` theme, or a `.zip` bundle with images; or paste the JSON) and give it a name (lowercase letters, digits, `-` and `_`). **Check** runs every check and shows a preview of each mode, or lists every problem with where it is in the file. **Install** stores it; installing under an existing name replaces that theme, and users who chose it keep it.
 
 Calomir treats every theme as untrusted, even one an administrator installs without reading:
 
 - A theme is data only: design tokens in JSON. It can't contain scripts, CSS, URLs or anything that loads; Calomir builds the CSS itself from validated values, with `@diademwom/theme-engine`.
-- It must provide **every** token below, with the right type, and nothing else.
+- It must provide **every** token below, with the right type, and nothing else. The backdrop and icon tokens are the exception: leave them out and the theme gets a plain background in its own background colour and no icon.
 - **Contrast is enforced:** a theme whose text would be hard to read is refused (WCAG AA, 4.5:1) for these pairs in every mode: primary text on the page background and on surfaces; secondary and muted text on surfaces; text on the accent colour.
+- **Contrast against the backdrop:** primary text must also be readable on every stop of the backdrop gradient (translucent stops are laid over the page background first).
 - Size, nesting and value limits stop oversized or deeply nested files.
+- **Bundle images are checked too** (see below), and are served from Calomir itself: visitors' browsers never load anything from elsewhere.
 
 The built-in theme **Calomir** is protected: it can't be replaced or removed, and it's what everyone falls back to. Removing a theme switches everyone who used it, including the instance default if it was the default, to Calomir. A theme that can't be found for any other reason gives Calomir too. Installed themes are stored in the database (`calomir_theme`) and checked again at every start; one that no longer passes (for example after a token is added in an upgrade) is skipped and logged, and its users see Calomir until it's fixed.
+
+Installed themes' images are stored in the database too (`calomir_theme_image`) and served at `/api/themes/images/<name>`. They're deleted when their theme is removed or a new version stops using them.
+
+### Theme bundles
+
+A bundle is a `.zip` (3 MB at most) holding `theme.json` and, optionally, one backdrop (`backdrop.svg`, `.png`, `.jpg` or `.webp`) and one icon (`icon.svg`, `.png` or `.webp`), all at the top level. Nothing else is allowed: no folders and no other files, so create it with `zip -X` (macOS adds a `__MACOSX` folder otherwise). Calomir reads the archive in memory and refuses:
+
+- encrypted, ZIP64, multi-disk and damaged archives;
+- links, odd names, duplicates, overlapping entries, and data hidden before or between entries;
+- zip bombs, and any file or image over its size limit (`theme.json` 256 KB, each image 1 MB and 8192 pixels a side);
+- images whose bytes don't match their extension, and SVGs with scripts, event handlers, external references or other active content;
+- an image the theme doesn't use, or a theme that names an image the bundle doesn't have.
 
 An example to start from is [`examples/themes/harbor.theme.json`](../examples/themes/harbor.theme.json), which the demo installs.
 
@@ -72,4 +86,18 @@ In CSS they appear as custom properties, for example `color.surface-raised` → 
 | `scheme` | `light` or `dark`: tells the browser which built-in controls and scrollbars to use |
 | `brand.logo` | Which built-in Calomir logo suits the background: `color` (the full-colour logo, for dark backgrounds), `light` (dark lines, for light backgrounds) or `dark` (white lines, for dark backgrounds) |
 
-Adding a token means every installed theme must provide it, so the list changes rarely and deliberately.
+These are optional. Without them a theme gets the values in brackets:
+
+| Token | Used for |
+|---|---|
+| `backdrop.gradient` | The page background under the backdrop image: a DTCG `gradient` of 2 to 16 `{ "color", "position" }` stops; stops may be aliases such as `"{color.background}"`, so each mode gets its own (a flat `color.background`) |
+| `backdrop.gradient-shape` | `linear` or `radial` (`$type: "string"`; `linear`) |
+| `backdrop.gradient-angle` | The angle of a linear gradient in degrees, 0 to 360 (`$type: "number"`; `180`, top to bottom) |
+| `backdrop.image` | `"backdrop"` to use the bundle's backdrop image, or `"none"` (`$type: "string"`; `none`) |
+| `backdrop.layout` | `tile` (repeat it), `cover` (fill the screen, cropping) or `contain` (fit inside it) (`$type: "string"`; `cover`) |
+| `backdrop.tile-size` | The tile width for `tile`; `0` means the image's own size (`$type: "dimension"`; `0px`) |
+| `brand.icon` | `"icon"` to use the bundle's icon, or `"none"` (`$type: "string"`; `none`) |
+
+Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
+
+Adding a required token means every installed theme must provide it, so the list changes rarely and deliberately; new tokens get a default instead, like the backdrop's.

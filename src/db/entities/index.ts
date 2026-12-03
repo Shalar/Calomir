@@ -25,6 +25,7 @@ import { Preference } from "./preference.entity.js";
 import { Session } from "./session.entity.js";
 import { SystemState } from "./system-state.entity.js";
 import { InstalledTheme } from "./theme.entity.js";
+import { ThemeImage } from "./theme-image.entity.js";
 import { LinkedAccount } from "./linked-account.entity.js";
 import { ScopeRule } from "./scope-rule.entity.js";
 import { ScopeRuleUser } from "./scope-rule-user.entity.js";
@@ -41,7 +42,7 @@ import { User } from "./user.entity.js";
 export {
   AuditEvent, CustomIcon, EmailToken, Group, GroupEdge, GroupMember, GroupPasswordPolicy, GroupPermission, IdpGroupMapping, InstalledTheme, Job, LoginChallenge,
   LinkedAccount, MenuItem, MenuItemGroup, MenuItemUser, OidcLoginState, OidcProvider, Preference, ScopeRule, ScopeRuleUser, Secret, Session,
-  SystemState, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage, WidgetUser,
+  SystemState, ThemeImage, User, UserIdentity, UserMfa, Widget, WidgetFile, WidgetGroup, WidgetPackage, WidgetUser,
 };
 
 export const entities = [
@@ -49,5 +50,5 @@ export const entities = [
   OidcProvider, UserIdentity, IdpGroupMapping, OidcLoginState, UserMfa, LoginChallenge,
   MenuItem, MenuItemGroup, GroupPasswordPolicy, InstalledTheme, Preference,
   Secret, WidgetPackage, WidgetFile, Widget, WidgetGroup, ScopeRule, LinkedAccount, Job,
-  MenuItemUser, WidgetUser, ScopeRuleUser, EmailToken, CustomIcon,
+  MenuItemUser, WidgetUser, ScopeRuleUser, EmailToken, CustomIcon, ThemeImage,
 ];

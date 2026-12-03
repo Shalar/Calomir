@@ -371,7 +371,7 @@
       "removeDefault_other": "It's the default and is used by {{count}} users; they and the default switch to the built-in Calomir theme.",
       "install": {
         "title": "Install a theme",
-        "intro": "A theme is a JSON design-token file (see docs/themes.md). Calomir checks every value and refuses unreadable contrast; themes can't run scripts or load anything.",
+        "intro": "A theme is a JSON design-token file, or a .zip bundle with the theme and an optional backdrop image and icon (see docs/themes.md). Calomir checks every value and image and refuses unreadable contrast; themes can't run scripts or load anything from elsewhere.",
         "file": "Theme file",
         "paste": "Or paste it",
         "name": "Name",
@@ -392,7 +392,10 @@
         "installed": "Installed {{name}}. Users can pick it under Account → Appearance.",
         "replaced": "Replaced {{name}}. Users can pick it under Account → Appearance.",
         "notJson": "That isn't valid JSON.",
-        "tooBig": "That file is too big for a theme (200 KB at most)."
+        "tooBig": "That file is too big for a theme (200 KB at most).",
+        "bundle": "Bundle: {{file}}",
+        "clearBundle": "Remove",
+        "bundleTooBig": "That file is too big for a theme bundle (3 MB at most)."
       }
     },
     "audit": {

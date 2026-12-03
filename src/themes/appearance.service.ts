@@ -24,7 +24,9 @@ import type { Principal } from "../permissions/principal.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { SystemStateStore } from "../system/system-state-store.js";
 import { BRANDING_KEY, brandingSchema, DEFAULT_BRANDING, type AppearanceSettings, type Branding } from "./appearance-settings.js";
-import { DEFAULT_THEME, ThemeCatalog, type ModeChoice, type ThemeCheck, type ThemeSummary } from "./theme-catalog.js";
+import { readThemeBundle } from "@diademwom/theme-engine/bundle";
+import { DEFAULT_THEME, ThemeCatalog, type ModeChoice, type ThemeCheck, type ThemeImages, type ThemeSummary } from "./theme-catalog.js";
+import { ThemeImageStore } from "./theme-images.js";
 
 export interface PageContext {
   readonly theme: string;
@@ -66,12 +68,13 @@ export class AppearanceService implements OnModuleInit {
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(IconCache) private readonly icons: IconCache,
     @Inject(PreferenceService) private readonly preferences: PreferenceService,
+    @Inject(ThemeImageStore) private readonly images: ThemeImageStore,
   ) {}
 
   public async onModuleInit(): Promise<void> {
     const rows = await this.database.fork().find(InstalledTheme, {}, { orderBy: { name: "asc" } });
     for (const row of rows) {
-      const result = await this.catalog.install(row.name, row.document);
+      const result = await this.catalog.install(row.name, row.document, "installed");
       if (!result.ok) {
         this.logger.warn(`Installed theme "${row.name}" no longer passes the checks and was skipped: ${result.errors.map((error) => error.message).join("; ")}`);
       }
@@ -151,20 +154,34 @@ export class AppearanceService implements OnModuleInit {
     return views;
   }
 
-  public async checkTheme(name: string, document: unknown): Promise<ThemeCheck> {
+  public async checkTheme(name: string, document: unknown, images?: ThemeImages): Promise<ThemeCheck> {
     this.assertReplaceable(name);
-    return this.catalog.check(name, document);
+    return this.catalog.check(name, document, images);
   }
 
   /** Installs or replaces a theme. Returns the check; nothing is stored unless it passed. */
-  public async installTheme(name: string, document: unknown, installedBy: string): Promise<ThemeCheck & { readonly replaced: boolean }> {
+  public async installTheme(name: string, document: unknown, installedBy: string, images?: ThemeImages): Promise<ThemeCheck & { readonly replaced: boolean }> {
     this.assertReplaceable(name);
     const replaced = this.catalog.has(name);
-    const result = await this.catalog.install(name, document);
+    const result = await this.catalog.install(name, document, images);
     if (result.ok) {
       await this.database.fork().upsert(InstalledTheme, { name, displayName: result.displayName, document, installedBy, installedAt: new Date() });
+      await this.images.save(name, result.images, result.staleImages);
     }
-    return { ...result, replaced };
+    return { ok: result.ok, errors: result.errors, warnings: result.warnings, displayName: result.displayName, modes: result.modes, previewCss: result.previewCss, replaced };
+  }
+
+  /** Checks a theme bundle (a .zip with theme.json and optional images) without storing anything. */
+  public async checkBundle(name: string, bytes: Uint8Array): Promise<ThemeCheck> {
+    const bundle = AppearanceService.unpack(name, bytes);
+    return bundle.ok ? this.checkTheme(name, bundle.document, bundle.images) : bundle.failed;
+  }
+
+  /** Installs or replaces a theme from a bundle; its images are stored with it. */
+  public async installBundle(name: string, bytes: Uint8Array, installedBy: string): Promise<ThemeCheck & { readonly replaced: boolean }> {
+    this.assertReplaceable(name);
+    const bundle = AppearanceService.unpack(name, bytes);
+    return bundle.ok ? this.installTheme(name, bundle.document, installedBy, bundle.images) : { ...bundle.failed, replaced: false };
   }
 
   public async removeTheme(name: string): Promise<void> {
@@ -176,6 +193,24 @@ export class AppearanceService implements OnModuleInit {
     // Everyone who used it, the instance default (Guest) included, moves to the built-in theme.
     await this.preferences.replaceValue("theme", name, DEFAULT_THEME);
     this.catalog.remove(name);
+    await this.images.removeUnused(name, this.catalog.imagesInUse());
+  }
+
+  /** Reads a bundle; a broken archive becomes a failed check with the engine's (inert) messages. */
+  private static unpack(name: string, bytes: Uint8Array):
+    | { readonly ok: true; readonly document: unknown; readonly images: ThemeImages }
+    | { readonly ok: false; readonly failed: ThemeCheck } {
+    const bundle = readThemeBundle(bytes, { file: `${name}.zip` });
+    if (!bundle.ok) {
+      return { ok: false, failed: { ok: false, errors: bundle.errors.map((error) => ({ message: error.message, ...(error.pointer === undefined ? {} : { pointer: error.pointer }) })), warnings: [], displayName: name, modes: [], previewCss: "" } };
+    }
+    let document: unknown;
+    try {
+      document = JSON.parse(bundle.theme);
+    } catch {
+      return { ok: false, failed: { ok: false, errors: [{ message: "theme.json isn't valid JSON." }], warnings: [], displayName: name, modes: [], previewCss: "" } };
+    }
+    return { ok: true, document, images: bundle.images };
   }
 
   private assertReplaceable(name: string): void {

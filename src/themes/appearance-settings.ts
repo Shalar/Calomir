@@ -2,7 +2,7 @@
  * Purpose: Shapes for the instance's look: branding (name, logo) and the admin form that also sets the defaults.
  * Responsibilities: The stored branding schema, the admin input schema, user appearance input, theme install input.
  * Public APIs: Branding, brandingSchema, DEFAULT_BRANDING, BRANDING_KEY, AppearanceSettings, appearanceSettingsSchema,
- *              userAppearanceSchema, themeInstallSchema
+ *              userAppearanceSchema, themeInstallSchema, themeBundleSchema
  * Dependencies: zod, ../preferences/preference-catalog
  * Notes: Branding is an instance setting (system state). The default theme, mode and language are Guest's
  *        preferences (src/preferences): admins edit them here as "defaults". The logo is an icon resolver string
@@ -41,4 +41,10 @@ export const userAppearanceSchema = z.object({
 export const themeInstallSchema = z.object({
   name: PREFERENCES.theme.schema,
   document: z.unknown(),
+}).strict();
+
+/** A theme bundle upload: the .zip as base64 (theme-engine allows up to 3 MiB, about 4.1 MB as base64). */
+export const themeBundleSchema = z.object({
+  name: PREFERENCES.theme.schema,
+  data: z.base64().max(4_200_000),
 }).strict();
