@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** beta (1.0.0-beta.2). Everything planned for 1.0 is in; expect fixes, not big changes. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
+**Status:** 1.0.0-beta.2 is the current beta: everything planned for 1.0 is in, and only fixes go into it. The next release, **1.1.0-alpha.1**, adds the job scheduler, update checker, theme builder, package repositories and more calendar sources. It's an alpha, for testers. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
 
 What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
@@ -18,7 +18,7 @@ docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/c
 docker logs calomir    # shows the one-time setup token
 ```
 
-Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.2`). To build one yourself instead: `docker build -t calomir:local .`
+Images are published for linux/amd64 and linux/arm64: `:beta` follows the latest beta, and each release has its own tag (`:1.0.0-beta.2`). Alpha releases only get their own tag (`:1.1.0-alpha.1`); there is no `:alpha`. To build one yourself instead: `docker build -t calomir:local .`
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:
 
