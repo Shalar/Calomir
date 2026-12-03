@@ -1,45 +1,65 @@
 /**
- * Purpose: Who can see a widget, and who may also change data through it, as one table of groups.
- * Responsibilities: A row per group with a "Sees it" box and, for widgets that can change data, a "Can change data"
- *                   box (ticking it also ticks "Sees it"; unticking "Sees it" clears it). Guest's write box is never
- *                   available: visitors can only look.
+ * Purpose: Who can see a widget, and who may also change data through it: groups and individual people, as one table.
+ * Responsibilities: A row per group, and per person added, with a "Sees it" box and, for widgets that can change data, a
+ *                   "Can change data" box (ticking it also ticks "Sees it"; unticking "Sees it" clears it and, for a
+ *                   person, removes their row). Guest's write box is never available: visitors can only look. People
+ *                   are added from a list.
  * Public APIs: WidgetAccessTable, WidgetAccess
- * Dependencies: react, ../../app/types
+ * Dependencies: react, react-i18next, ../../app/types
  * Notes: Unticked groups don't see the widget. Group inheritance counts (a member of a group inheriting a ticked
- *        group sees it too).
+ *        group sees it too). A person's own access counts like one more group of theirs.
  */
 import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
-import type { GroupName } from "../../app/types.js";
+import type { GroupName, PersonName } from "../../app/types.js";
 
 export interface WidgetAccess {
   readonly allowGroups: readonly string[];
   readonly writeGroups: readonly string[];
+  readonly allowUsers: readonly string[];
+  readonly writeUsers: readonly string[];
 }
 
 interface Props {
   readonly groups: readonly GroupName[];
+  readonly people: readonly PersonName[];
   readonly access: WidgetAccess;
   /** Show the "Can change data" column (the widget has write actions). */
   readonly writes: boolean;
   readonly onChange: (access: WidgetAccess) => void;
 }
 
+type Kind = "Groups" | "Users";
+
 export function WidgetAccessTable(props: Props): JSX.Element {
   const { t } = useTranslation();
   const { access } = props;
-  const sees = (id: string): boolean => access.allowGroups.includes(id);
-  const writes = (id: string): boolean => access.writeGroups.includes(id);
-  const setSees = (id: string, on: boolean): void => {
+  const allow = (kind: Kind): readonly string[] => access[`allow${kind}`];
+  const write = (kind: Kind): readonly string[] => access[`write${kind}`];
+  const setSees = (kind: Kind, id: string, on: boolean): void => {
     props.onChange(on
-      ? { ...access, allowGroups: [...access.allowGroups, id] }
-      : { allowGroups: access.allowGroups.filter((group) => group !== id), writeGroups: access.writeGroups.filter((group) => group !== id) });
+      ? { ...access, [`allow${kind}`]: [...allow(kind), id] }
+      : { ...access, [`allow${kind}`]: allow(kind).filter((entry) => entry !== id), [`write${kind}`]: write(kind).filter((entry) => entry !== id) });
   };
-  const setWrites = (id: string, on: boolean): void => {
+  const setWrites = (kind: Kind, id: string, on: boolean): void => {
     props.onChange(on
-      ? { allowGroups: sees(id) ? access.allowGroups : [...access.allowGroups, id], writeGroups: [...access.writeGroups, id] }
-      : { ...access, writeGroups: access.writeGroups.filter((group) => group !== id) });
+      ? { ...access, [`allow${kind}`]: allow(kind).includes(id) ? allow(kind) : [...allow(kind), id], [`write${kind}`]: [...write(kind), id] }
+      : { ...access, [`write${kind}`]: write(kind).filter((entry) => entry !== id) });
   };
+  const row = (kind: Kind, id: string, name: string, note: string | null, guest: boolean): JSX.Element => (
+    <tr key={`${kind}:${id}`}>
+      <th scope="row">{name}{note === null ? null : <span className="muted"> {note}</span>}</th>
+      <td><input type="checkbox" aria-label={t("settings.widgetEditor.groupSees", { name })} checked={allow(kind).includes(id)} onChange={(event) => { setSees(kind, id, event.target.checked); }} /></td>
+      {props.writes ? (
+        <td>
+          <input type="checkbox" aria-label={t("settings.widgetEditor.groupCanChange", { name })} disabled={guest} title={guest ? t("settings.widgetEditor.visitorsLook") : undefined}
+            checked={!guest && write(kind).includes(id)} onChange={(event) => { setWrites(kind, id, event.target.checked); }} />
+        </td>
+      ) : null}
+    </tr>
+  );
+  const chosen = props.people.filter((person) => access.allowUsers.includes(person.id));
+  const others = props.people.filter((person) => !access.allowUsers.includes(person.id));
   return (
     <div className="table-wrap">
       <table className="access-table" aria-label={t("settings.widgetEditor.accessTable")}>
@@ -51,23 +71,16 @@ export function WidgetAccessTable(props: Props): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          {props.groups.map((group) => {
-            const guest = group.key === "guest";
-            return (
-              <tr key={group.id}>
-                <th scope="row">{group.name}{guest ? <span className="muted"> (signed-out visitors)</span> : null}</th>
-                <td><input type="checkbox" aria-label={t("settings.widgetEditor.groupSees", { name: group.name })} checked={sees(group.id)} onChange={(event) => { setSees(group.id, event.target.checked); }} /></td>
-                {props.writes ? (
-                  <td>
-                    <input type="checkbox" aria-label={t("settings.widgetEditor.groupCanChange", { name: group.name })} disabled={guest} title={guest ? t("settings.widgetEditor.visitorsLook") : undefined}
-                      checked={!guest && writes(group.id)} onChange={(event) => { setWrites(group.id, event.target.checked); }} />
-                  </td>
-                ) : null}
-              </tr>
-            );
-          })}
+          {props.groups.map((group) => row("Groups", group.id, group.name, group.key === "guest" ? t("settings.widgetEditor.signedOutVisitors") : null, group.key === "guest"))}
+          {chosen.map((person) => row("Users", person.id, person.displayName, t("settings.widgetEditor.personNote", { username: person.username }), false))}
         </tbody>
       </table>
+      {others.length === 0 ? null : (
+        <select aria-label={t("settings.widgetEditor.addPerson")} value="" onChange={(event) => { if (event.target.value !== "") { setSees("Users", event.target.value, true); } }}>
+          <option value="">{t("settings.widgetEditor.addPersonPlaceholder")}</option>
+          {others.map((person) => <option key={person.id} value={person.id}>{person.displayName} ({person.username})</option>)}
+        </select>
+      )}
     </div>
   );
 }

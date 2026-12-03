@@ -23,7 +23,12 @@
     "openInNewTab": "In neuem Tab öffnen",
     "openItemInNewTab": "{{label}} in neuem Tab öffnen",
     "notFoundTitle": "Nicht gefunden",
-    "notFoundText": "Unter dieser Adresse gibt es nichts."
+    "notFoundText": "Unter dieser Adresse gibt es nichts.",
+    "frameBlockedLabel": "{{label}} kann hier nicht angezeigt werden",
+    "frameBlockedTitle": "{{label}} kann nicht im Dashboard angezeigt werden",
+    "frameBlockedText": "Die Website erlaubt nicht, in eine andere Seite eingebettet zu werden.",
+    "frameBlockedOpen": "{{label}} in einem neuen Tab öffnen",
+    "serverDown": "Der Server antwortet nicht. Lade die Seite neu, um es noch einmal zu versuchen."
   },
   "home": {
     "welcome": "Willkommen, {{name}}",
@@ -38,7 +43,9 @@
   "notices": {
     "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer dieses Dashboard aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
     "recoverySession": "Du bist mit einem Wiederherstellungslink angemeldet. Diese kurze Sitzung wird nicht verlängert; korrigiere die Anmeldeeinstellungen und melde dich dann ab.",
-    "dismiss": "Ausblenden"
+    "dismiss": "Ausblenden",
+    "updateAvailable": "Calomir {{version}} ist verfügbar.",
+    "seeUpdate": "Neuigkeiten ansehen"
   },
   "signin": {
     "title": "Anmelden",
@@ -58,7 +65,8 @@
     "errorSso": "Single Sign-on ist fehlgeschlagen. Versuche es erneut oder bitte einen Administrator, die Anbietereinstellungen zu prüfen.",
     "orProviders": "oder mit Single Sign-on",
     "signedOut": "Du bist abgemeldet.",
-    "adminsOnly": "Nur Single Sign-on ist aktiv: Hier können sich nur Administratoren mit einem lokalen Passwort anmelden. Alle anderen melden sich beim Identitätsanbieter an."
+    "adminsOnly": "Nur Single Sign-on ist aktiv: Hier können sich nur Administratoren mit einem lokalen Passwort anmelden. Alle anderen melden sich beim Identitätsanbieter an.",
+    "forgot": "Passwort vergessen?"
   },
   "recover": {
     "busy": "Anmeldung mit dem Wiederherstellungslink…",
@@ -87,9 +95,22 @@
     "sessionSingleUser": "Automatisch angemeldet (Einzelbenutzermodus)",
     "detailsNote": "Ein Administrator kann deinen Namen und deine E-Mail ändern. Single-Sign-on-Konten übernehmen sie vom Anbieter.",
     "language": "Sprache",
-    "automaticLanguage": "Automatisch (Sprache meines Geräts)",
-    "languageHint": "Automatisch verwendet die Sprache deines Geräts, wenn Calomir sie anbietet, sonst die Standardsprache der Instanz. Nur du siehst diese Auswahl. Manche Bereiche, etwa die Einstellungen, gibt es vorerst nur auf Englisch.",
-    "saved": "Gespeichert."
+    "languageHint": "Automatisch verwendet die erste Sprache in der Liste deines Geräts, die Calomir anbietet, sonst die Standardsprache dieses Calomir. Nur du siehst diese Auswahl.",
+    "saved": "Gespeichert.",
+    "automaticFromDevice": "Automatisch: {{language}} (Sprache deines Geräts)",
+    "automaticFromDefault": "Automatisch: {{language}} (Standard dieses Calomir; die Sprachen deines Geräts sind nicht verfügbar)",
+    "emailConfirmed": "bestätigt",
+    "emailUnconfirmed": "nicht bestätigt",
+    "sendConfirmation": "Bestätigungslink senden",
+    "verificationSent": "Ein Bestätigungslink ist unterwegs. Er gilt 24 Stunden.",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "changeEmailHelp": "Wir schicken einen Bestätigungslink an die neue Adresse; sie gilt, sobald du ihn öffnest. Deine bisherige Adresse wird über die Änderung informiert.",
+    "newEmail": "Neue E-Mail-Adresse",
+    "newEmailRequired": "Gib die neue E-Mail-Adresse ein.",
+    "newEmailFormat": "Gib eine Adresse wie name@example.com ein.",
+    "newEmailTaken": "Ein anderer Benutzer hat schon diese Adresse.",
+    "currentPasswordRequired": "Gib dein aktuelles Passwort ein.",
+    "changeSent": "Ein Bestätigungslink ist unterwegs an {{email}}."
   },
   "security": {
     "password": "Passwort",
@@ -113,7 +134,10 @@
     "showSecret": "Scannen klappt nicht? Geheimnis anzeigen",
     "secret": "In die App einzugebendes Geheimnis:",
     "setupLink": "Einrichtungslink (otpauth-URI)",
-    "confirm": "Bestätigen"
+    "confirm": "Bestätigen",
+    "managedTitle": "Anmeldung und Sicherheit",
+    "managedBy": "Deine Anmeldung wird von {{providers}} verwaltet. Ändere dort dein Passwort und die Zwei-Faktor-Anmeldung.",
+    "managedByProvider": "Deine Anmeldung wird von deinem Single-Sign-on-Anbieter verwaltet. Ändere dort dein Passwort und die Zwei-Faktor-Anmeldung."
   },
   "appearance": {
     "title": "Darstellung",
@@ -167,7 +191,12 @@
       "themes": "Designs",
       "signIn": "Anmeldung",
       "providers": "Single Sign-on",
-      "audit": "Prüfprotokoll"
+      "audit": "Prüfprotokoll",
+      "jobs": "Aufgaben",
+      "updates": "Aktualisierungen",
+      "email": "E-Mail",
+      "icons": "Symbole",
+      "repositories": "Paketquellen"
     },
     "users": {
       "intro": "Lokale Benutzer melden sich mit einem hier gesetzten Passwort an. Benutzer eines Anmeldeanbieters werden bei ihrer ersten Anmeldung angelegt und dort verwaltet.",
@@ -199,7 +228,18 @@
       "resetMfaText": "Authenticator-App und Wiederherstellungscodes funktionieren nicht mehr. Verlangt die Richtlinie Zwei-Faktor-Anmeldung, wird sie bei der nächsten Anmeldung neu eingerichtet.",
       "deleteTitle": "{{name}} löschen?",
       "deleteText": "Konto, Sitzungen und Gruppenmitgliedschaften werden entfernt. Das lässt sich nicht rückgängig machen.",
-      "hasPassword": "Passwort"
+      "hasPassword": "Passwort",
+      "usernameRequired": "Gib einen Benutzernamen ein.",
+      "usernameFormat": "Verwende nur Buchstaben, Ziffern und . _ @ -.",
+      "usernameTaken": "Dieser Benutzername ist schon vergeben.",
+      "emailTaken": "Ein anderer Benutzer hat schon diese E-Mail-Adresse.",
+      "passwordRequired": "Gib ein Passwort ein.",
+      "displayNameRequired": "Gib einen Anzeigenamen ein.",
+      "sameEmailAs": "Beim ersten Single Sign-on angelegt, aber der lokale Benutzer {{name}} hat dieselbe E-Mail-Adresse.",
+      "mergeInto": "Mit {{name}} zusammenführen",
+      "merge": "Zusammenführen",
+      "mergeTitle": "{{from}} mit {{into}} zusammenführen?",
+      "mergeText": "{{into}} übernimmt das Single-Sign-on-Konto von {{from}} und behält die eigenen Gruppen und Einstellungen; {{from}} wird gelöscht. {{into}} meldet sich danach nur noch über den Anbieter an: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt, und die Sitzungen enden. Ist {{into}} deine einzige lokale Administration, funktioniert die Notfall-Anmeldung (/signin?local) für dieses Konto nicht mehr; behalte also eine weitere lokale Administration."
     },
     "signIn": {
       "modeTitle": "Wie man sich anmeldet",
@@ -260,9 +300,15 @@
         "enabled": "Aktiviert",
         "insecure": "Unverschlüsseltes HTTP erlauben (nur in vertrauenswürdigen Netzen: Tokens werden unverschlüsselt übertragen)",
         "link": "Mit einem vorhandenen lokalen Benutzer gleicher bestätigter E-Mail verknüpfen",
-        "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust."
+        "linkHelp": "Meldet sich jemand erstmals über diesen Anbieter an, bestätigt dieser die E-Mail und hat genau ein lokaler Benutzer diese Adresse, erhält die Person dieses Konto statt eines neuen. Das Konto gehört dann dem Anbieter: Lokales Passwort und Zwei-Faktor-Anmeldung werden entfernt. Nur einschalten, wenn du den E-Mail-Adressen dieses Anbieters vertraust. Die Standard-E-Mail-Zuordnung von Authentik meldet E-Mails immer als unbestätigt; es wird also nichts verknüpft, bis du eine Scope-Zuordnung ergänzt, die \"email_verified\": True liefert (nur wenn du den Adressen in Authentik vertraust). Ohne sie legt die erste Anmeldung einen neuen Benutzer an, den du unter Benutzer mit dem lokalen zusammenführen kannst.",
+        "trust": "E-Mail-Adressen dieses Anbieters vertrauen",
+        "trustHelp": "Wenn aktiv, wird auch eine E-Mail verknüpft, die der Anbieter als unbestätigt meldet, aber nur mit einem lokalen Benutzer, der genau diese Adresse in Calomir bestätigt hat; es wird keine Bestätigungs-E-Mail gesendet. Nur einschalten, wenn du die E-Mail jedes Kontos bei diesem Anbieter kontrollierst (zum Beispiel dein eigenes Authentik, in dem Benutzer ihre Adresse nicht ändern können). Sonst könnte jeder, der dort eine E-Mail eintragen kann, das passende lokale Konto übernehmen."
       },
-      "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:"
+      "postLogoutUri": "Weiterleitungs-URI nach dem Abmelden:",
+      "slugFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "slugTaken": "Ein anderer Anbieter verwendet schon diesen Slug.",
+      "issuerFormat": "Gib die Adresse des Ausstellers ein, z. B. https://auth.example.com/application/o/calomir/.",
+      "scopesFormat": "Nimm openid in die Scopes auf."
     },
     "secrets": {
       "intro": "API-Schlüssel und ähnliche Werte für Widgets. Werte werden verschlüsselt und können nur geschrieben werden: Niemand kann sie hier oder über die API auslesen. Jedes Geheimnis wird nur an die dafür eingetragenen Adressen gesendet, egal wer ein Widget einrichtet.",
@@ -282,7 +328,12 @@
       "usedBy": "Verwendet von",
       "inUse": "Wird von einem Widget verwendet",
       "deleteTitle": "{{name}} löschen?",
-      "deleteText": "Der Wert wird vernichtet und lässt sich nicht wiederherstellen."
+      "deleteText": "Der Wert wird vernichtet und lässt sich nicht wiederherstellen.",
+      "nameRequired": "Gib einen Namen für das Geheimnis ein.",
+      "valueRequired": "Gib den Wert des Geheimnisses ein, z. B. den API-Schlüssel.",
+      "originsRequired": "Füge mindestens eine Adresse hinzu, an die dieses Geheimnis gesendet werden darf.",
+      "originFormat": "Gib jede Adresse wie http://sonarr.lan:8989 ein: Schema, Host und Port, ohne Pfad.",
+      "nameTaken": "Es gibt schon ein Geheimnis mit diesem Namen."
     },
     "branding": {
       "intro": "Name und Logo erscheinen für alle in der Kopfzeile, auf der Anmeldeseite und im Browser-Tab. Die Standardwerte gelten für Besucher und für Benutzer ohne eigene Wahl.",
@@ -321,7 +372,7 @@
       "removeDefault_other": "Es ist der Standard und wird von {{count}} Benutzern verwendet; sie und der Standard wechseln zum eingebauten Calomir-Design.",
       "install": {
         "title": "Design installieren",
-        "intro": "Ein Design ist eine JSON-Datei mit Design-Tokens (siehe docs/themes.md). Calomir prüft jeden Wert und lehnt unlesbaren Kontrast ab; Designs können keine Skripte ausführen und nichts nachladen.",
+        "intro": "Ein Theme ist eine JSON-Design-Token-Datei oder ein .zip-Paket mit dem Theme und optional einem Hintergrundbild und Symbol (siehe docs/themes.md). Calomir prüft jeden Wert und jedes Bild und lehnt unlesbaren Kontrast ab; Themes können keine Skripte ausführen und nichts von anderswo laden.",
         "file": "Design-Datei",
         "paste": "Oder hier einfügen",
         "name": "Name",
@@ -342,7 +393,157 @@
         "installed": "{{name}} installiert. Benutzer können es unter Konto → Darstellung wählen.",
         "replaced": "{{name}} ersetzt. Benutzer können es unter Konto → Darstellung wählen.",
         "notJson": "Das ist kein gültiges JSON.",
-        "tooBig": "Die Datei ist zu groß für ein Design (höchstens 200 KB)."
+        "tooBig": "Die Datei ist zu groß für ein Design (höchstens 200 KB).",
+        "bundle": "Paket: {{file}}",
+        "clearBundle": "Entfernen",
+        "bundleTooBig": "Diese Datei ist für ein Theme-Paket zu groß (höchstens 6 MB)."
+      },
+      "builder": {
+        "new": "Neues Theme",
+        "copy": "Kopie bearbeiten",
+        "copyTheme": "Kopie von {{name}} bearbeiten",
+        "title": "Theme-Baukasten",
+        "back": "Zurück zu den Themes",
+        "displayName": "Anzeigename",
+        "nameHelp": "Kleinbuchstaben, Ziffern, - und _. Unter einem vorhandenen Namen ersetzt die Installation dieses Theme.",
+        "nameNeeded": "Gib dem Theme einen Namen, um es zu installieren.",
+        "modes": "Modi",
+        "twoModes": "Dunkel und hell",
+        "oneLook": "Ein Aussehen",
+        "editing": "Bearbeiteter Modus",
+        "editMode": "{{mode}} bearbeiten",
+        "groups": {
+          "surfaces": "Seite und Flächen",
+          "text": "Text",
+          "accent": "Akzent und Fokus",
+          "status": "Statusfarben",
+          "shape": "Ecken und Schatten",
+          "browser": "Browser und Logo",
+          "backdrop": "Hintergrund",
+          "icon": "Symbol"
+        },
+        "tokens": {
+          "color": {
+            "background": "Seitenhintergrund",
+            "surface": "Karten und Bereiche",
+            "surface-strong": "Eingaben und Hover",
+            "surface-raised": "Kopfzeile und Menüs",
+            "border-subtle": "Trennlinien",
+            "border-strong": "Eingaberahmen",
+            "overlay": "Hinter Dialogen",
+            "text-primary": "Haupttext",
+            "text-secondary": "Beschriftungen",
+            "text-muted": "Hinweise",
+            "accent": "Schaltflächen und Links",
+            "accent-soft": "Hervorhebungen",
+            "on-accent": "Text auf Schaltflächen",
+            "focus": "Tastaturfokus",
+            "danger": "Fehler",
+            "danger-soft": "Fehlerhintergrund",
+            "warning": "Warnungen",
+            "warning-soft": "Warnungshintergrund",
+            "success": "Erfolg",
+            "success-soft": "Erfolgshintergrund",
+            "info": "Information",
+            "info-soft": "Informationshintergrund"
+          },
+          "shadow": {
+            "raised": "Erhabene Karten"
+          },
+          "radius": {
+            "card": "Kartenecken",
+            "control": "Ecken von Schaltflächen und Eingaben"
+          },
+          "scheme": "Browser-Bedienelemente",
+          "brand": {
+            "logo": "Variante des Calomir-Logos",
+            "icon": "Theme-Symbol"
+          },
+          "backdrop": {
+            "gradient": "Verlauf",
+            "gradient-shape": "Verlaufsform",
+            "gradient-angle": "Verlaufswinkel",
+            "image": "Hintergrundbild",
+            "layout": "Bildanordnung",
+            "tile-size": "Kachelbreite"
+          }
+        },
+        "choices": {
+          "dark": "Dunkel",
+          "light": "Hell",
+          "color": "Vollfarbig",
+          "linear": "Linear",
+          "radial": "Radial",
+          "none": "Keins",
+          "backdrop": "Gemeinsamer Hintergrund",
+          "backdrop-dark": "Hintergrund des dunklen Modus",
+          "backdrop-light": "Hintergrund des hellen Modus",
+          "cover": "Bildschirm füllen",
+          "contain": "Einpassen",
+          "tile": "Kacheln",
+          "icon": "Gemeinsames Symbol",
+          "icon-dark": "Symbol des dunklen Modus",
+          "icon-light": "Symbol des hellen Modus"
+        },
+        "opacityOf": "Deckkraft von {{label}}",
+        "percent": "{{value}} %",
+        "unitOf": "Einheit von {{label}}",
+        "noShadow": "Kein Schatten",
+        "moreLayers_one": "und {{count}} weitere Ebene, unverändert",
+        "moreLayers_other": "und {{count}} weitere Ebenen, unverändert",
+        "shadow": {
+          "offsetX": "Seitlich",
+          "offsetY": "Nach unten",
+          "blur": "Unschärfe",
+          "spread": "Ausdehnung"
+        },
+        "degrees": "{{value}}°",
+        "preview": "Vorschau",
+        "previewBrand": "Home Lab",
+        "previewTitle": "Eine Karte",
+        "previewSecondary": "Eine Beschriftung",
+        "previewInput": "Hier tippen …",
+        "previewSoft": "Hervorhebung",
+        "status": {
+          "danger": "Fehler",
+          "warning": "Warnung",
+          "success": "Erledigt",
+          "info": "Hinweis"
+        },
+        "checking": "Wird geprüft …",
+        "passes": "Dieses Theme besteht alle Prüfungen.",
+        "problems_one": "{{count}} Problem vor der Installation beheben.",
+        "problems_other": "{{count}} Probleme vor der Installation beheben.",
+        "replaceTitle": "{{name}} ersetzen?",
+        "replaceMessage": "Das installierte Theme mit diesem Namen wird ersetzt. Wer es gewählt hat, behält es und sieht die neue Version.",
+        "newName": "Mein Theme",
+        "copyOf": "{{name}} (Kopie)",
+        "lowContrast": "Zu wenig Kontrast zu {{other}}: {{ratio}}:1, nötig sind {{minimum}}:1.",
+        "invalidValue": "Dieser Wert besteht die Theme-Prüfungen nicht.",
+        "background": "Hintergrund",
+        "plain": "Einfarbiger Hintergrund",
+        "gradient": "Verlauf",
+        "stop": "Farbstopp {{number}}",
+        "stopColor": "Farbe von Farbstopp {{number}}",
+        "ownColor": "Eigene Farbe",
+        "stopOwnColor": "Eigene Farbe von Farbstopp {{number}}",
+        "stopPosition": "Position von Farbstopp {{number}}",
+        "removeStop": "Farbstopp {{number}} entfernen",
+        "addStop": "Farbstopp hinzufügen",
+        "imageChosen": "Ein Bild",
+        "imageShared": "Dasselbe Bild in beiden Modi",
+        "imageOwn": "Ein Bild nur für {{mode}}",
+        "chooseImage": "Bild auswählen…",
+        "replaceImage": "Ersetzen…",
+        "thumbnail": "Das gewählte Bild",
+        "chooseFile": "Wähle eine Bilddatei.",
+        "badType": {
+          "backdrop": "Ein Hintergrundbild muss ein SVG-, PNG-, JPEG- oder WebP-Bild sein.",
+          "icon": "Ein Symbol muss ein SVG-, PNG- oder WebP-Bild sein."
+        },
+        "tooBig": "Das Bild ist zu groß (höchstens 1 MB).",
+        "iconHelp": "Wird als Logo in der Kopfzeile gezeigt, außer ein Admin hat unter Branding ein Logo gesetzt.",
+        "export": "Als .zip herunterladen"
       }
     },
     "audit": {
@@ -371,7 +572,7 @@
       "create": "Gruppe anlegen",
       "name": "Name",
       "key": "Schlüssel",
-      "keyHelp": "(feste ID; Kleinbuchstaben, Ziffern, „-“)",
+      "keyHelp": "Eine feste Kennung: Kleinbuchstaben, Ziffern und „-“.",
       "description": "Beschreibung",
       "checkAccess": "Zugriff einer Person prüfen",
       "checkHelp": "Zeigt, warum eine Person eine Berechtigung hat und über welche Gruppen.",
@@ -421,7 +622,24 @@
       "policyTitle": "Passwortrichtlinie",
       "policyHelp": "Standard für alle: {{policy}} Eine Gruppe kann mehr verlangen. Mitglieder müssen die strengste Regel all ihrer Gruppen (auch geerbter) erfüllen, geprüft bei jedem Setzen oder Ändern eines Passworts.",
       "stricter": "Strengere Richtlinie für {{name}} verlangen",
-      "removePolicy": "Richtlinie entfernen"
+      "removePolicy": "Richtlinie entfernen",
+      "nameRequired": "Gib einen Namen für die Gruppe ein.",
+      "keyRequired": "Gib einen Schlüssel ein, z. B. familie.",
+      "keyFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "keyTaken": "Eine andere Gruppe hat schon diesen Schlüssel.",
+      "view": "Darstellung der Gruppen",
+      "viewList": "Liste",
+      "viewGraph": "Graph",
+      "graphLabel": "Gruppenvererbung",
+      "graphHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt. Wähle eine aus, um hervorzuheben, wovon sie erbt und was von ihr erbt; doppelklicke sie, drücke Enter oder nutze Öffnen, um sie zu bearbeiten. Mit den Pfeiltasten bewegst du dich entlang der Linien.",
+      "graphEmpty": "Es gibt noch keine Gruppen zum Anzeigen.",
+      "graphAll": "Hat alle Berechtigungen",
+      "graphCounts": "{{permissions}} Berechtigungen · {{members}} Mitglieder",
+      "graphNode": "{{name}}: {{summary}}. Erbt von {{parents}}. Geerbt von {{children}}.",
+      "graphNothing": "nichts",
+      "graphNobody": "keiner Gruppe",
+      "graphOpen": "{{name}} öffnen",
+      "graphGuest": "{{name}} wird nicht gezeigt: Gilt nur für abgemeldete Besucher und nimmt nicht an der Vererbung teil."
     },
     "packages": {
       "intro": "Ein Paket ist der Code eines Widgets. Es läuft abgeschottet im Browser und sieht nie Geheimnisse; es kann nur die aufgeführten Aufrufe machen, und Calomir filtert, was jede Person erhält. Neue Pakete bleiben aus, bis du sie geprüft und freigegeben hast.",
@@ -455,7 +673,8 @@
       "disabledDone": "{{name}} deaktiviert.",
       "removedDone": "{{name}} entfernt.",
       "removeTitle": "{{name}} entfernen?",
-      "removeText": "Code und Dateien werden gelöscht. Du kannst es später erneut hochladen."
+      "removeText": "Code und Dateien werden gelöscht. Du kannst es später erneut hochladen.",
+      "serviceFeedLine": "{{service}}: Das Geheimnis ist die Adresse des Feeds selbst und wird nur an einem Ursprung abgerufen, den das Geheimnis erlaubt"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -478,7 +697,11 @@
       "over": "{{name}} ist über {{other}}.",
       "notOver": "{{name}} ist über keinem Widget mehr.",
       "dropped": "{{name}} abgelegt.",
-      "cancelled": "Verschieben von {{name}} abgebrochen."
+      "cancelled": "Verschieben von {{name}} abgebrochen.",
+      "showWidget": "{{name}} anzeigen",
+      "turnedOn": "{{name}} wird angezeigt.",
+      "turnedOff": "{{name}} ist ausgeblendet.",
+      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal."
     },
     "widgetEditor": {
       "addTitle": "Widget hinzufügen",
@@ -510,7 +733,7 @@
       "accessHelp": "Wer das Widget auf der Startseite sieht. Nicht angehakte Gruppen sehen es nicht. Eine angehakte Gruppe schließt erbende Gruppen ein. Gast steht für abgemeldete Besucher, die nur schauen können.",
       "accessWriteHelp": "Gruppen, die es sehen, können nur schauen, außer „Darf Daten ändern“ ist angehakt.",
       "accessTable": "Wer dieses Widget sehen kann",
-      "group": "Gruppe",
+      "group": "Gruppe oder Person",
       "sees": "Sieht es",
       "canChange": "Darf Daten ändern",
       "groupSees": "{{name}} sieht es",
@@ -526,10 +749,25 @@
       "groupSeesTag": "{{name}} sieht {{tag}} ({{section}})",
       "removeFromFilter": "{{name}} aus {{section}} entfernen",
       "addToFilter": "Gruppe zu {{section}} hinzufügen",
-      "addGroupPlaceholder": "Gruppe hinzufügen…",
+      "addGroupPlaceholder": "Gruppe oder Person hinzufügen …",
       "filterLabel": "Filter {{section}}",
       "tagsLabel": "Tags von {{section}}",
-      "noTag": "Kein Tag"
+      "noTag": "Kein Tag",
+      "titleRequired": "Gib einen Titel für das Widget ein.",
+      "serviceNameRequired": "Gib einen Namen für diesen Dienst ein.",
+      "addressRequired": "Gib die Adresse des Dienstes ein.",
+      "addressFormat": "Gib eine Adresse wie http://sonarr.lan:8989 ein.",
+      "addressParts": "Lass Benutzernamen, Passwörter, ? und # in der Adresse weg.",
+      "secretRequired": "Wähle das Geheimnis für diesen Dienst.",
+      "signedOutVisitors": "(abgemeldete Besucher)",
+      "secretAllowsAddress": "{{name}} (erlaubt diese Adresse)",
+      "addressChoices": "Wähle eine der Adressen, die {{name}} erlaubt, oder ergänze einen Pfad darunter.",
+      "personNote": "(Person: {{username}})",
+      "addPerson": "Person hinzufügen",
+      "addPersonPlaceholder": "Person hinzufügen …",
+      "personRow": "{{name}} ({{username}})",
+      "groupsHeading": "Gruppen",
+      "addressIsResource": "Füge die vollständige Adresse dessen ein, womit verbunden wird, für einen Home-Assistant-Kalender z. B. https://ha.lan:8123/api/calendars/calendar.family. Sein Geheimnis muss diese Seite erlauben."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -609,7 +847,22 @@
       },
       "filterPicker": "{{label}} filtern",
       "guestNote": "(abgemeldete Besucher)",
-      "noMatch": "Keine passenden Gruppen."
+      "noMatch": "Keine passenden Gruppen.",
+      "showEntry": "{{name}} anzeigen",
+      "turnedOn": "{{name}} ist an.",
+      "turnedOff": "{{name}} ist aus.",
+      "staleToggle": "Jemand anderes hat {{name}} inzwischen geändert. Die Liste zeigt jetzt diese Änderungen; versuch es noch einmal.",
+      "nameRequired": "Gib einen Namen für den Eintrag ein.",
+      "urlRequired": "Gib die Adresse der App ein.",
+      "urlFormat": "Gib eine Adresse ein, die mit http:// oder https:// beginnt, z. B. https://app.example.com/.",
+      "filterPeoplePlaceholder": "Gruppen filtern oder einen Namen eingeben, um Personen zu finden",
+      "people": "Personen für {{label}}",
+      "peopleHeading": "Personen",
+      "personDisabled": "deaktiviert",
+      "typeForPeople": "Gib einen Namen ein, um Personen zu finden.",
+      "noPeopleMatch": "Niemand passt.",
+      "deletedPerson": "(gelöschte Person)",
+      "yourIcons": "Eigene Symbole"
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
@@ -620,6 +873,176 @@
       "listLabel": "Anmeldemethoden",
       "drag": "{{name}} ziehen",
       "dragHelp": "Leertaste nimmt eine Methode auf, Pfeiltasten verschieben sie, erneut Leertaste legt sie ab. Escape bricht ab."
+    },
+    "jobs": {
+      "intro": "Arbeit, die Calomir nach Zeitplan im Hintergrund erledigt. Eine Aufgabe läuft immer nur in einem Calomir, auch wenn sich mehrere eine Datenbank teilen. Jeder Lauf und jede Änderung steht im Prüfprotokoll.",
+      "schedule": "Läuft",
+      "lastRun": "Letzter Lauf",
+      "nextRun": "Nächster Lauf",
+      "off": "Aus",
+      "runNow": "Jetzt ausführen",
+      "running": "Läuft …",
+      "neverRan": "Noch nicht gelaufen",
+      "ok": "Erledigt",
+      "failed": "Fehlgeschlagen: {{error}}",
+      "turnOn": "{{name}} nach Zeitplan ausführen",
+      "turnedOn": "{{name}} ist an.",
+      "turnedOff": "{{name}} ist aus. Die Aufgabe läuft nicht mehr nach Zeitplan, „Jetzt ausführen“ geht aber weiterhin.",
+      "scheduleSaved": "Gespeichert, wie oft {{name}} läuft.",
+      "started": "{{name}} gestartet.",
+      "intervals": {
+        "hourly": "Jede Stunde",
+        "sixHours": "Alle 6 Stunden",
+        "daily": "Jeden Tag",
+        "weekly": "Jede Woche"
+      },
+      "iconsRefresh": {
+        "title": "Symbol-Zwischenspeicher auffrischen",
+        "description": "Lädt Menüsymbole und das Logo erneut von anderen Websites, damit geänderte Favicons und Symbolsätze erscheinen. Ist eine Website nicht erreichbar, bleibt die gespeicherte Kopie.",
+        "result": "{{refreshed}} aufgefrischt, {{failed}} nicht abrufbar (gespeicherte Kopie behalten)"
+      },
+      "updatesCheck": {
+        "title": "Nach Aktualisierungen suchen",
+        "description": "Fragt bei GitHub, ob im unter „Aktualisierungen“ gewählten Kanal ein neueres Calomir erschienen ist. Sendet nichts über dieses Calomir.",
+        "found": "Eine Aktualisierung ist verfügbar",
+        "none": "Keine Aktualisierung verfügbar"
+      },
+      "repositoriesRefresh": {
+        "title": "Paketquellen aktualisieren",
+        "description": "Lädt den signierten Index jeder Paketquelle neu, damit neue Widget- und Theme-Versionen erscheinen. Installiert oder aktualisiert wird dabei nichts.",
+        "result": "{{refreshed}} aktualisiert, {{failed}} fehlgeschlagen (letzter gültiger Index bleibt)"
+      }
+    },
+    "updates": {
+      "intro": "Calomir fragt täglich bei GitHub nach einer neueren Version im gewählten Kanal. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über dieses Calomir. Calomir aktualisiert sich nie selbst.",
+      "current": "Laufende Version",
+      "channel": "Versionskanal",
+      "lastChecked": "Zuletzt geprüft",
+      "checking": "Wird geprüft …",
+      "checkFailed": "Die letzte Prüfung ist fehlgeschlagen: {{error}}",
+      "checkNow": "Jetzt prüfen",
+      "automatic": "Täglich automatisch prüfen",
+      "channels": {
+        "stable": "Stabil",
+        "semiStable": "Halbstabil",
+        "cuttingEdge": "Neueste Entwicklung"
+      },
+      "channelHelp": {
+        "stable": "Nur vollständige Versionen. Für alle.",
+        "semiStable": "Auch Betas und Release-Kandidaten, deren Funktionen feststehen. Für alle, die die nächste Version früh möchten.",
+        "cuttingEdge": "Auch Alphas und laufende Arbeit. Für Testende; nicht für den allgemeinen Einsatz gedacht."
+      },
+      "upToDate": "Du verwendest die neueste Version dieses Kanals.",
+      "available": "Calomir {{version}} ist verfügbar",
+      "availableLabel": "Aktualisierung auf {{version}}",
+      "published": "Veröffentlicht am {{date}}.",
+      "releasePage": "Versionsseite",
+      "pull": "Zum Aktualisieren das neue Image laden und den Container neu starten:",
+      "notes": "Versionshinweise"
+    },
+    "email": {
+      "intro": "Calomir verschickt E-Mails zum Zurücksetzen von Passwörtern und zum Bestätigen von Adressen. Gib die Daten deines Mailservers ein; das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.",
+      "enabled": "E-Mails senden",
+      "host": "Mailserver (SMTP-Host)",
+      "port": "Port",
+      "security": "Sicherheit",
+      "starttls": "STARTTLS (meist Port 587)",
+      "tls": "TLS von Anfang an (meist Port 465)",
+      "none": "Keine (nur in einem vertrauenswürdigen Netz)",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "passwordKeep": "Neues Passwort (leer lassen, um das gespeicherte zu behalten)",
+      "from": "Absenderadresse",
+      "fromFormat": "Gib eine Adresse wie calomir@example.com ein.",
+      "publicUrl": "Adresse von Calomir",
+      "publicUrlHelp": "Links in E-Mails beginnen mit dieser Adresse, z. B. https://dash.example.com.",
+      "publicUrlFormat": "Gib eine Adresse wie https://dash.example.com ein.",
+      "test": "Test-E-Mail senden",
+      "testing": "Wird gesendet …",
+      "testSent": "An deine eigene Adresse gesendet."
+    },
+    "icons": {
+      "intro": "Eigene Symbole für Apps, die in den Symbolsätzen keines haben. Verwende eines überall, wo ein Symbol gefragt ist, als custom:<Name>, zum Beispiel in einem Menüeintrag.",
+      "upload": "Symbol hochladen",
+      "file": "Datei",
+      "fileHelp": "SVG, PNG, WebP, JPEG, GIF oder ICO, bis 1 MB und 1024×1024 Pixel.",
+      "name": "Name",
+      "nameHelp": "Kleinbuchstaben, Ziffern und -.",
+      "nameRequired": "Gib einen Namen für das Symbol ein.",
+      "nameFormat": "Verwende nur Kleinbuchstaben, Ziffern und -.",
+      "nameTaken": "Es gibt schon ein Symbol mit diesem Namen.",
+      "uploadButton": "Hochladen",
+      "uploaded": "{{name}} hochgeladen.",
+      "replaced": "{{name}} ersetzt.",
+      "none": "Noch keine Symbole hochgeladen.",
+      "copy": "Kopieren",
+      "copyFor": "custom:{{name}} kopieren",
+      "copied": "Kopiert.",
+      "unused": "Noch nicht verwendet",
+      "usedBy": "Verwendet von: {{names}}",
+      "logo": "dem Logo",
+      "replace": "Ersetzen",
+      "replaceFor": "{{name}} ersetzen",
+      "rename": "Umbenennen",
+      "renameTitle": "{{name}} umbenennen",
+      "updateEntries": "Einträge aktualisieren, die es verwenden",
+      "renamed_one": "In {{name}} umbenannt; {{count}} Eintrag aktualisiert.",
+      "renamed_other": "In {{name}} umbenannt; {{count}} Einträge aktualisiert.",
+      "deleteFor": "{{name}} löschen",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteText": "Nichts verwendet dieses Symbol.",
+      "deleteUsed": "Diese Einträge verwenden es und zeigen stattdessen ihren Anfangsbuchstaben: {{names}}."
+    },
+    "repositories": {
+      "intro": "Paketquellen bieten Widgets und Themes zum Installieren mit einem Klick an. Eine Paketquelle ist ein Ordner mit Dateien auf einer beliebigen https-Seite, und ihre Liste ist signiert: Calomir prüft jede Liste mit dem hier angegebenen Schlüssel und jeden Download mit der signierten Liste. Widgets aus einer Paketquelle müssen weiterhin freigegeben werden, bevor sie laufen.",
+      "add": "Paketquelle hinzufügen",
+      "addTitle": "Paketquelle hinzufügen",
+      "addButton": "Prüfen und hinzufügen",
+      "checking": "Wird geprüft…",
+      "trust": "Füge nur Paketquellen hinzu, deren Herausgeber du vertraust: Alles, was ihr Schlüssel signiert, kann hier installiert werden.",
+      "url": "Index-Adresse",
+      "urlHelp": "Die https-Adresse der index.json der Paketquelle, wie ihr Herausgeber sie angibt.",
+      "key": "Öffentlicher Schlüssel",
+      "keyHelp": "Der Schlüssel, den der Herausgeber zur Adresse angibt (ed25519:…). Er wird gespeichert, damit eine Paketquelle ihn später nicht austauschen kann.",
+      "urlRequired": "Gib die Index-Adresse ein.",
+      "urlFormat": "Gib eine https-Adresse ein, die auf /index.json endet.",
+      "urlTaken": "Diese Paketquelle ist schon hinzugefügt.",
+      "keyRequired": "Gib den öffentlichen Schlüssel der Paketquelle ein.",
+      "keyFormat": "Ein Schlüssel sieht aus wie ed25519: gefolgt von 44 Zeichen.",
+      "none": "Noch keine Paketquellen.",
+      "name": "Paketquelle",
+      "offers": "Angebot",
+      "checked": "Zuletzt geprüft",
+      "counts": "{{widgets}} Widgets, {{themes}} Themes",
+      "validUntil": "Signierte Liste gültig bis {{date}}",
+      "lastFailed": "Letzte Aktualisierung fehlgeschlagen: {{reason}}",
+      "refresh": "Aktualisieren",
+      "refreshOne": "{{name}} aktualisieren",
+      "removeOne": "{{name}} entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeText": "Daraus installierte Widgets und Themes bleiben installiert, bekommen aber keine Updates mehr angeboten.",
+      "added": "{{name}} hinzugefügt.",
+      "refreshed": "{{name}} ist aktuell.",
+      "fromRepositories": "Aus Paketquellen",
+      "nothingOffered": "Noch nichts im Angebot. Paketquellen werden unter Einstellungen → System → Paketquellen hinzugefügt.",
+      "versionFrom": "{{version}} aus {{repository}}",
+      "installedVersion": "Installiert: {{version}}",
+      "upToDate": "Installiert, aktuell",
+      "builtIn": "Eingebaut",
+      "installing": "Wird installiert…",
+      "action": {
+        "install": "Installieren",
+        "installNamed": "{{title}} installieren",
+        "update": "Aktualisieren",
+        "updateNamed": "{{title}} aktualisieren",
+        "elsewhere": "Ersetzen",
+        "elsewhereNamed": "{{title}} durch die Version der Paketquelle ersetzen"
+      },
+      "replaceTitle": "{{title}} ersetzen?",
+      "replaceText": "Ein Paket mit diesem Namen ist bereits aus einer anderen Quelle installiert. Es wird durch die Version aus {{repository}} ersetzt.",
+      "installedWidget": "{{title}} {{version}} ist installiert. Prüfe und aktiviere es oben, bevor seine Widgets laufen können.",
+      "installedTheme": "{{title}} {{version}} ist installiert.",
+      "keyPlaceholder": "ed25519:…"
     }
   },
   "password": {
@@ -709,8 +1132,8 @@
       "description": "Gruppen anlegen, umbenennen und löschen; Vererbung festlegen; Berechtigungen gewähren und entziehen; lokale Mitglieder hinzufügen und entfernen; den Zugriff einer Person erklären. Nur selbst gehaltene Berechtigungen können vergeben oder entzogen werden."
     },
     "settings_manage": {
-      "title": "Anmeldeeinstellungen verwalten",
-      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen."
+      "title": "Systemeinstellungen verwalten",
+      "description": "Die Anmeldeart wählen (lokal, Single Sign-on oder beides); Anmeldeanbieter und ihre Gruppenzuordnungen hinzufügen, bearbeiten und entfernen; Passwortrichtlinien festlegen; Hintergrundaufgaben planen, ausschalten und ausführen; E-Mail einrichten; Paketquellen hinzufügen und entfernen (das legt fest, wessen Widgets und Themes daraus installiert werden können)."
     },
     "menu_manage": {
       "title": "Menü verwalten",
@@ -718,11 +1141,11 @@
     },
     "appearance_manage": {
       "title": "Darstellung verwalten",
-      "description": "Name und Logo festlegen, Standarddesign und -modus wählen sowie Designs installieren, ersetzen und entfernen. Benutzer wählen ihr Design weiterhin selbst."
+      "description": "Name und Logo festlegen, Standarddesign und -modus wählen sowie Designs installieren (aus Dateien oder Paketquellen), ersetzen und entfernen. Benutzer wählen ihr Design weiterhin selbst."
     },
     "widgets_manage": {
       "title": "Widgets verwalten",
-      "description": "Widget-Pakete hochladen, freigeben und entfernen; Widgets auf der Startseite hinzufügen, bearbeiten, umsortieren und entfernen; festlegen, welche Gruppen jedes Widget und welche Daten (etwa welche Sonarr-Tags) sehen; Widgets per Name auf Geheimnisse verweisen (ohne deren Werte zu sehen)."
+      "description": "Widget-Pakete hochladen, freigeben und entfernen und aus Paketquellen installieren; Widgets auf der Startseite hinzufügen, bearbeiten, umsortieren und entfernen; festlegen, welche Gruppen jedes Widget und welche Daten (etwa welche Sonarr-Tags) sehen; Widgets per Name auf Geheimnisse verweisen (ohne deren Werte zu sehen)."
     },
     "secrets_manage": {
       "title": "Geheimnisse verwalten",
@@ -731,6 +1154,150 @@
     "audit_read": {
       "title": "Prüfprotokoll lesen",
       "description": "Sehen, wer wann was geändert hat, einschließlich fehlgeschlagener Anmeldungen."
+    },
+    "icons_manage": {
+      "title": "Symbole verwalten",
+      "description": "Die eigenen Symbole der Instanz (custom:<Name>) hochladen, ersetzen, umbenennen und löschen, die Menüeinträge verwenden können. Um ein vorhandenes Symbol in einem Menüeintrag zu verwenden, genügt „Menü verwalten“."
     }
+  },
+  "errors": {
+    "generic": "Etwas ist schiefgelaufen.",
+    "invalidInput": "Einige Felder brauchen deine Aufmerksamkeit.",
+    "wholeRequest": "Formular",
+    "fieldIssue": "{{field}}: {{message}}",
+    "field": {
+      "required": "Bitte ausfüllen.",
+      "too_short": "Verwende mindestens {{limit}} Zeichen.",
+      "too_long": "Verwende höchstens {{limit}} Zeichen.",
+      "too_small": "Gib {{limit}} oder mehr ein.",
+      "too_big": "Gib {{limit}} oder weniger ein.",
+      "invalid_url": "Gib eine Adresse wie https://example.com ein.",
+      "invalid_email": "Gib eine E-Mail-Adresse wie name@example.com ein.",
+      "invalid_format": "Das hat nicht das erwartete Format.",
+      "invalid_choice": "Wähle eine der Optionen.",
+      "unknown_field": "Das wird hier nicht erwartet.",
+      "duplicate": "Das wird schon verwendet.",
+      "invalid": "Dieser Wert ist ungültig."
+    },
+    "fieldNames": {
+      "name": "Name",
+      "title": "Titel",
+      "label": "Bezeichnung",
+      "url": "Adresse",
+      "icon": "Symbol",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "displayName": "Anzeigename",
+      "email": "E-Mail",
+      "secretId": "Geheimnis",
+      "kind": "Typ",
+      "slug": "Kurzname",
+      "issuer": "Aussteller",
+      "clientId": "Client-ID",
+      "clientSecret": "Client-Geheimnis",
+      "key": "Schlüssel",
+      "value": "Wert",
+      "scope": "Bereich",
+      "allowedOrigins": "Erlaubte Adressen",
+      "services": "Dienste",
+      "version": "Version"
+    },
+    "repository": {
+      "unreachable": "Die Paketquelle ist nicht erreichbar.",
+      "http_status": "Die Paketquelle hat mit einem Fehler geantwortet.",
+      "redirect": "Die Paketquelle hat mit einer Weiterleitung geantwortet; nutze die endgültige Adresse.",
+      "too_big": "Eine Datei der Paketquelle ist größer als erlaubt.",
+      "bad_index": "Die Liste der Paketquelle ist nicht im Calomir-Paketquellenformat.",
+      "bad_signature": "Die Liste der Paketquelle ist nicht mit ihrem Schlüssel signiert.",
+      "expired": "Die signierte Liste der Paketquelle ist abgelaufen; ihr Herausgeber muss eine neue signieren.",
+      "rollback": "Die Liste der Paketquelle ist älter als die, die Calomir schon hat.",
+      "checksum": "Der Download passt nicht zur signierten Liste der Paketquelle.",
+      "mismatch": "Das Paket ist nicht das, das die Paketquelle auflistet.",
+      "bad_package": "Das Paket besteht die Prüfungen nicht."
+    }
+  },
+  "about": {
+    "title": "Über Calomir",
+    "close": "Schließen",
+    "tagline": "Calomir {{version}}: ein selbst gehostetes Dashboard für deine Apps und Dienste.",
+    "freeSoftware": "Calomir ist freie Software unter der <licence>GNU Affero General Public License 3.0</licence> oder später. Der Quellcode liegt unter <repo>github.com/Shalar/Calomir</repo>.",
+    "iconCredits": "Symbol-Nachweise",
+    "icons": "Symbole",
+    "iconsIntro": "Menüsymbole stammen aus diesen Projekten. <strong>Symbole von <site>selfh.st/icons</site></strong>, verwendet unter CC BY 4.0.",
+    "iconSets": "Symbolsätze",
+    "openSourceCredits": "Open-Source-Nachweise",
+    "openSource": "Open-Source-Software",
+    "openSourceIntro": "Calomir baut unter anderem auf diesen Projekten auf. Danke an alle, die daran arbeiten.",
+    "libraries": "Bibliotheken",
+    "ownLibraries": "Calomirs eigene Bibliotheken: @diademwom/db, @diademwom/icon-resolver, @diademwom/react-icon-resolver und @diademwom/theme-engine. Das Format der Symbolangaben folgt dem von Dashy.",
+    "project": "Projekt",
+    "usedFor": "Verwendet für",
+    "licence": "Lizenz",
+    "uses": {
+      "selfhst": "Symbole für selbst gehostete Apps (sh-)",
+      "dashboardIcons": "Symbole für selbst gehostete Apps (hl-)",
+      "mdi": "Allgemeine Symbole (mdi-)",
+      "simpleIcons": "Markenlogos (si-)",
+      "fontAwesome": "Oberflächensymbole und fa--Symbole",
+      "react": "Oberfläche",
+      "router": "Seitennavigation",
+      "dndKit": "Ziehen und Ablegen im Menü-Editor",
+      "zxcvbn": "Passwortstärke",
+      "uqr": "QR-Codes für die Zwei-Faktor-Einrichtung",
+      "nest": "Server-Framework",
+      "express": "HTTP-Server",
+      "mikroOrm": "Datenbankzugriff",
+      "openid": "Single Sign-on (OpenID Connect)",
+      "otplib": "Zwei-Faktor-Codes",
+      "argon2": "Passwort-Hashing",
+      "zod": "Eingabeprüfung",
+      "rxjs": "Live-Aktualisierungen",
+      "fractional": "Menüreihenfolge"
+    }
+  },
+  "required": {
+    "title": "Bevor es weitergeht",
+    "password": "Dein Passwort erfüllt die Passwortrichtlinie nicht mehr. Wähle ein neues.",
+    "passwordGroups": "Dein Passwort erfüllt die Passwortrichtlinie von {{groups}} nicht mehr. Wähle ein neues.",
+    "mfa": "Dein Konto erfordert die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
+    "mfaGroups": "Deine Gruppen ({{groups}}) erfordern die Zwei-Faktor-Anmeldung. Richte eine Authenticator-App ein.",
+    "continue": "Eingerichtet: weiter"
+  },
+  "preview": {
+    "seeing": "Du siehst das Dashboard als {{who}}.",
+    "readOnly": "Dies ist eine Vorschau zum Ansehen: Nichts kann geändert werden, und Widgets laufen nicht.",
+    "stop": "Vorschau beenden",
+    "group": "Mitglied von {{name}}",
+    "user": "{{name}}",
+    "guest": "abgemeldeter Besucher",
+    "seeAsGroup": "Als Mitglied ansehen",
+    "seeAsVisitor": "Als Besucher ansehen",
+    "seeAsUser": "Ansehen als",
+    "seeAsUserNamed": "Das Dashboard als {{name}} ansehen",
+    "widgetPlaceholder": "Wird hier angezeigt. In der Vorschau laufen Widgets nicht."
+  },
+  "emailLinks": {
+    "forgotTitle": "Passwort vergessen?",
+    "forgotHelp": "Gib deinen Benutzernamen oder deine E-Mail-Adresse ein. Hat dein Konto eine bestätigte E-Mail-Adresse, schicken wir dorthin einen Link, um ein neues Passwort zu wählen.",
+    "forgotSent": "Wenn ein Konto passt, ist ein Link unterwegs. Er gilt eine Stunde.",
+    "login": "Benutzername oder E-Mail",
+    "loginRequired": "Gib deinen Benutzernamen oder deine E-Mail-Adresse ein.",
+    "sendLink": "Link senden",
+    "backToSignIn": "Zurück zur Anmeldung",
+    "resetTitle": "Neues Passwort wählen",
+    "newPassword": "Neues Passwort",
+    "confirmPassword": "Neues Passwort bestätigen",
+    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "setPassword": "Passwort festlegen",
+    "resetDone": "Dein Passwort ist geändert, und deine anderen Sitzungen sind abgemeldet.",
+    "signIn": "Anmelden",
+    "confirmTitle": "Bestätige deine E-Mail-Adresse",
+    "confirmed": "Deine E-Mail-Adresse ist bestätigt.",
+    "toHome": "Zur Startseite",
+    "linkTitle": "Konten verknüpfen",
+    "linkSent": "Diese E-Mail-Adresse gehört hier zu einem bestehenden Konto. Um deine Anmeldung damit zu verknüpfen, öffne den Link, den wir an {{email}} geschickt haben, in diesem Browser innerhalb von 30 Minuten.",
+    "linkHelp": "Beim Verknüpfen geht das Konto an deinen Anmeldeanbieter über: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt. Ist es nicht dein Konto, mach als neuer Benutzer weiter.",
+    "continueAsNew": "Stattdessen als neuer Benutzer weitermachen",
+    "linking": "Konten werden verknüpft …"
   }
 }

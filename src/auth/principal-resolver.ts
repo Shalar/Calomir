@@ -56,6 +56,7 @@ export class PrincipalResolver {
         displayName: active.user.displayName,
         sessionId: active.sessionId,
         sessionMethod: active.session.method,
+        ...(active.session.previewKind == null ? {} : { preview: { kind: active.session.previewKind, id: active.session.previewTarget ?? null } }),
       };
     }
     return this.autoLogin(request);

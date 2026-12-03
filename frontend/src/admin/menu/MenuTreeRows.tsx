@@ -1,9 +1,10 @@
 /**
  * Purpose: The draggable rows of the menu editor.
- * Responsibilities: A sortable row per entry (drag handle, name, badges, who can see it, edit and delete
- *                   with confirmation) and a folder block holding its own sortable list plus a drop zone.
+ * Responsibilities: A sortable row per entry (drag handle, name, badges, who can see it, an on/off switch that
+ *                   saves at once, edit and delete with confirmation) and a folder block holding its own sortable
+ *                   list plus a drop zone.
  * Public APIs: EntryRow, FolderBlock, dropZoneId, DropHint, RowActions
- * Dependencies: react, @dnd-kit/core, @dnd-kit/sortable, ../../app/types, ../../shell/EntryGlyph
+ * Dependencies: react, @dnd-kit/core, @dnd-kit/sortable, ../../app/types, ../../shell/EntryGlyph, ../../ui/Switch
  * Notes: The drag handle is a real button, so keyboard users can pick up an entry with Space and move it
  *        with the arrow keys (dnd-kit's keyboard sensor).
  */
@@ -13,6 +14,7 @@ import type { JSX, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { AdminMenuEntry } from "../../app/types.js";
 import { EntryGlyph } from "../../shell/EntryGlyph.js";
+import { Switch } from "../../ui/Switch.js";
 
 export const dropZoneId = (folderId: string): string => `drop:${folderId}`;
 
@@ -32,8 +34,13 @@ function hintClass(id: string, hint: DropHint | undefined): string {
 
 export interface RowActions {
   readonly groupName: (id: string) => string;
+  readonly personName: (id: string) => string;
   readonly onEdit: (entry: AdminMenuEntry) => void;
   readonly onDelete: (entry: AdminMenuEntry) => void;
+  /** Turns the entry on or off at once (saved with its version). */
+  readonly onToggle: (entry: AdminMenuEntry, enabled: boolean) => void;
+  /** The entry whose switch is being saved, if any. */
+  readonly toggling: string | undefined;
 }
 
 function useSortableRow(id: string): { setNodeRef: (node: HTMLElement | null) => void; handle: Record<string, unknown>; dragging: boolean } {
@@ -47,8 +54,8 @@ function Summary(props: { readonly entry: AdminMenuEntry; readonly actions: RowA
   if (entry.kind === "folder") {
     return <span className="muted">{t("settings.menu.folderSummary")}</span>;
   }
-  const allowed = entry.allowGroups.map(actions.groupName);
-  const denied = entry.denyGroups.map(actions.groupName);
+  const allowed = [...entry.allowGroups.map(actions.groupName), ...entry.allowUsers.map(actions.personName)];
+  const denied = [...entry.denyGroups.map(actions.groupName), ...entry.denyUsers.map(actions.personName)];
   return (
     <span className="muted">
       {allowed.length === 0 ? t("settings.menu.nobody") : t("settings.menu.allowed", { groups: allowed.join(", ") })}
@@ -73,6 +80,8 @@ function RowBody(props: { readonly entry: AdminMenuEntry; readonly actions: RowA
         <Summary entry={entry} actions={actions} />
       </div>
       <div className="row">
+        <Switch checked={entry.enabled} label={t("settings.menu.showEntry", { name: entry.label })} disabled={actions.toggling === entry.id}
+          onChange={(enabled) => { actions.onToggle(entry, enabled); }} />
         <button type="button" className="secondary" aria-label={t("settings.menu.editEntry", { name: entry.label })} onClick={() => { actions.onEdit(entry); }}>{t("common.edit")}</button>
         <button type="button" className="secondary" aria-label={t("settings.menu.deleteEntry", { name: entry.label })} onClick={() => { actions.onDelete(entry); }}>{t("common.delete")}</button>
       </div>

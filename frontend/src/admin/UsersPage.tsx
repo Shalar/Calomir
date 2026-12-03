@@ -4,17 +4,22 @@
  *                   in a dialog; enable/disable; reset two-factor sign-in and delete, each after a confirmation.
  * Public APIs: UsersPage
  * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../app/types, ../ui (Dialog, ConfirmDialog,
- *               PasswordInput, StrengthMeter)
+ *               PasswordInput, StrengthMeter, Field, use-form-errors)
  * Notes: IdP users are created at first sign-in; their name, email and groups come from the IdP, so only local users
  *        can be edited here. Local users' emails are unique, and passwords must meet the user's policy: the server
- *        checks both and its message is shown in the dialog.
+ *        checks both and its message is shown in the dialog, next to the field it concerns where it names one.
  */
 import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteJson, getJson, patchJson, postJson, putJson } from "../api/http.js";
+import { deleteJson, errorText, getJson, patchJson, postJson, putJson } from "../api/http.js";
+import type { FieldIssue } from "../api/field-issues.js";
+import { startPreview } from "../app/preview.js";
 import type { UserView } from "../app/types.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
+import { Field } from "../ui/Field.js";
+import { NO_ERRORS, type FormErrors } from "../ui/form-errors.js";
+import { useFormErrors, type Failure } from "../ui/use-form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { StrengthMeter } from "../ui/StrengthMeter.js";
 import { useResource } from "./use-resource.js";
@@ -24,19 +29,22 @@ type Open =
   | { readonly kind: "edit"; readonly user: UserView }
   | { readonly kind: "password"; readonly user: UserView }
   | { readonly kind: "resetMfa"; readonly user: UserView }
-  | { readonly kind: "delete"; readonly user: UserView };
+  | { readonly kind: "delete"; readonly user: UserView }
+  | { readonly kind: "merge"; readonly user: UserView; readonly into: { readonly id: string; readonly username: string } };
 
 /** `canResetPasswords`: the viewer holds users.manage.passwords (the server checks it too). */
 export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.Element {
   const { t } = useTranslation();
   const users = useResource(useCallback(() => getJson<UserView[]>("/api/admin/users"), []));
   const [open, setOpen] = useState<Open | undefined>(undefined);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const close = (): void => { setOpen(undefined); setError(undefined); };
+  const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [previewError, setPreviewError] = useState<string | undefined>(undefined);
+  const error = failure === undefined ? undefined : errorText(failure.caught);
+  const close = (): void => { setOpen(undefined); setFailure(undefined); };
   /** Runs a dialog's action: closes it when it worked, otherwise shows the error inside it. */
   const run = async (work: () => Promise<unknown>): Promise<boolean> => {
-    const failed = await users.attempt(work);
-    setError(failed);
+    const failed = await users.tryRun(work);
+    setFailure(failed);
     if (failed === undefined) {
       setOpen(undefined);
     }
@@ -50,6 +58,7 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
       <h1>{t("settings.pages.users")}</h1>
       <p className="muted">{t("settings.users.intro")}</p>
       {users.error === undefined ? null : <p className="error" role="alert">{users.error}</p>}
+      {previewError === undefined ? null : <p className="error" role="alert">{previewError}</p>}
       <div className="row"><button type="button" onClick={() => { setOpen({ kind: "add" }); }}>{t("settings.users.add")}</button></div>
       <div className="table-wrap">
         <table className="stack-on-phone">
@@ -57,7 +66,10 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
           <tbody>
             {(users.data ?? []).map((user) => (
               <tr key={user.id}>
-                <td><strong>{user.displayName}</strong> <span className="muted">{user.username}{user.email === null ? "" : ` · ${user.email}`}</span></td>
+                <td>
+                  <strong>{user.displayName}</strong> <span className="muted">{user.username}{user.email === null ? "" : ` · ${user.email}`}</span>
+                  {user.sameEmailAs === null ? null : <span className="detail-line warning-text">{t("settings.users.sameEmailAs", { name: user.sameEmailAs.username })}</span>}
+                </td>
                 <td>{user.source === "local" ? t("settings.users.local") : user.source}</td>
                 <td>{signIn(user)}</td>
                 <td>
@@ -68,6 +80,13 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                     </button>
                     {user.source !== "local" || !props.canResetPasswords ? null : <button type="button" className="secondary" aria-label={t("settings.users.setPasswordFor", { name: user.username })} onClick={() => { setOpen({ kind: "password", user }); }}>{t("settings.users.setPassword")}</button>}
                     {!user.mfaEnabled || !props.canResetPasswords ? null : <button type="button" className="secondary" onClick={() => { setOpen({ kind: "resetMfa", user }); }}>{t("settings.users.resetMfa")}</button>}
+                    {user.sameEmailAs === null ? null : (
+                      <button type="button" className="secondary" onClick={() => { if (user.sameEmailAs !== null) { setOpen({ kind: "merge", user, into: user.sameEmailAs }); } }}>
+                        {t("settings.users.mergeInto", { name: user.sameEmailAs.username })}
+                      </button>
+                    )}
+                    <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
+                      onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
                     <button type="button" className="secondary" aria-label={t("settings.users.deleteUser", { name: user.username })} onClick={() => { setOpen({ kind: "delete", user }); }}>{t("common.delete")}</button>
                   </div>
                 </td>
@@ -76,12 +95,17 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
           </tbody>
         </table>
       </div>
-      {open?.kind === "add" ? <AddUserDialog error={error} onCancel={close} onSave={(body) => run(() => postJson("/api/admin/users", body))} /> : null}
-      {open?.kind === "edit" ? <EditUserDialog user={open.user} error={error} onCancel={close} onSave={(body) => run(() => patchJson(`/api/admin/users/${open.user.id}`, body))} /> : null}
-      {open?.kind === "password" ? <SetPasswordDialog user={open.user} error={error} onCancel={close} onSave={(password) => run(() => putJson(`/api/admin/users/${open.user.id}/password`, { password }))} /> : null}
+      {open?.kind === "add" ? <AddUserDialog failure={failure} onCancel={close} onSave={(body) => run(() => postJson("/api/admin/users", body))} /> : null}
+      {open?.kind === "edit" ? <EditUserDialog user={open.user} failure={failure} onCancel={close} onSave={(body) => run(() => patchJson(`/api/admin/users/${open.user.id}`, body))} /> : null}
+      {open?.kind === "password" ? <SetPasswordDialog user={open.user} failure={failure} onCancel={close} onSave={(password) => run(() => putJson(`/api/admin/users/${open.user.id}/password`, { password }))} /> : null}
       {open?.kind === "resetMfa" ? (
         <ConfirmDialog title={t("settings.users.resetMfaTitle", { name: open.user.displayName })} message={t("settings.users.resetMfaText")}
           confirmLabel={t("settings.users.resetMfa")} error={error} onCancel={close} onConfirm={() => run(() => deleteJson(`/api/admin/users/${open.user.id}/mfa`))} />
+      ) : null}
+      {open?.kind === "merge" ? (
+        <ConfirmDialog title={t("settings.users.mergeTitle", { from: open.user.username, into: open.into.username })} message={t("settings.users.mergeText", { from: open.user.username, into: open.into.username })}
+          confirmLabel={t("settings.users.merge")} error={error} onCancel={close}
+          onConfirm={() => run(() => postJson(`/api/admin/users/${open.user.id}/merge`, { intoUserId: open.into.id }))} />
       ) : null}
       {open?.kind === "delete" ? (
         <ConfirmDialog title={t("settings.users.deleteTitle", { name: open.user.displayName })} message={t("settings.users.deleteText")}
@@ -91,8 +115,12 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
   );
 }
 
+/** Dialog's focus cue: the errors object, unless there are none. */
+const failureOf = (errors: FormErrors): FormErrors | undefined => (errors === NO_ERRORS ? undefined : errors);
+
 interface DialogProps<T> {
-  readonly error: string | undefined;
+  /** The last save's failure (a new object each time). */
+  readonly failure: Failure | undefined;
   readonly onCancel: () => void;
   readonly onSave: (value: T) => Promise<boolean>;
 }
@@ -103,23 +131,34 @@ function AddUserDialog(props: DialogProps<{ username: string; password: string; 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const valid = username.trim() !== "" && password !== "";
+  const { errors, check } = useFormErrors({
+    username: { required: t("settings.users.usernameRequired"), invalid_format: t("settings.users.usernameFormat"), duplicate: t("settings.users.usernameTaken") },
+    displayName: {}, email: { duplicate: t("settings.users.emailTaken") }, password: { required: t("settings.users.passwordRequired") },
+  }, props.failure);
+  const submit = (): void => {
+    const missing: FieldIssue[] = [
+      ...(username.trim() === "" ? [{ path: "username", code: "required" } as const] : []),
+      ...(password === "" ? [{ path: "password", code: "required" } as const] : []),
+    ];
+    if (check(missing)) {
+      void props.onSave({ username: username.trim(), password, ...(displayName.trim() === "" ? {} : { displayName: displayName.trim() }), ...(email.trim() === "" ? {} : { email: email.trim() }) });
+    }
+  };
   return (
-    <Dialog title={t("settings.users.addTitle")} error={props.error} onCancel={props.onCancel}
-      onSubmit={() => {
-        if (valid) {
-          void props.onSave({ username: username.trim(), password, ...(displayName.trim() === "" ? {} : { displayName: displayName.trim() }), ...(email.trim() === "" ? {} : { email: email.trim() }) });
-        }
-      }}
-      actions={<><button type="submit" disabled={!valid}>{t("settings.users.add")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
-      <label htmlFor="user-username">{t("settings.users.username")}</label>
-      <input id="user-username" type="text" autoComplete="off" value={username} onChange={(event) => { setUsername(event.target.value); }} />
-      <label htmlFor="user-display-name">{t("common.optional", { label: t("settings.users.displayName") })}</label>
-      <input id="user-display-name" type="text" value={displayName} onChange={(event) => { setDisplayName(event.target.value); }} />
-      <label htmlFor="user-email">{t("common.optional", { label: t("settings.users.email") })}</label>
-      <input id="user-email" type="email" autoComplete="off" value={email} onChange={(event) => { setEmail(event.target.value); }} />
-      <label htmlFor="user-password">{t("settings.users.password")}</label>
-      <PasswordInput id="user-password" autoComplete="new-password" value={password} onChange={setPassword} />
+    <Dialog title={t("settings.users.addTitle")} error={errors.general} failure={failureOf(errors)} onCancel={props.onCancel} onSubmit={submit}
+      actions={<><button type="submit">{t("settings.users.add")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
+      <Field id="user-username" label={t("settings.users.username")} required error={errors.fields["username"]}>
+        {(control) => <input {...control} type="text" autoComplete="off" value={username} onChange={(event) => { setUsername(event.target.value); }} />}
+      </Field>
+      <Field id="user-display-name" label={t("settings.users.displayName")} optional error={errors.fields["displayName"]}>
+        {(control) => <input {...control} type="text" value={displayName} onChange={(event) => { setDisplayName(event.target.value); }} />}
+      </Field>
+      <Field id="user-email" label={t("settings.users.email")} optional error={errors.fields["email"]}>
+        {(control) => <input {...control} type="email" autoComplete="off" value={email} onChange={(event) => { setEmail(event.target.value); }} />}
+      </Field>
+      <Field id="user-password" label={t("settings.users.password")} required error={errors.fields["password"]}>
+        {(control) => <PasswordInput control={control} autoComplete="new-password" value={password} onChange={setPassword} />}
+      </Field>
       <StrengthMeter password={password} userInputs={[username, displayName, email]} />
       <p className="muted">{t("settings.users.policyNote")}</p>
     </Dialog>
@@ -130,14 +169,23 @@ function EditUserDialog(props: DialogProps<{ displayName: string; email: string 
   const { t } = useTranslation();
   const [displayName, setDisplayName] = useState(props.user.displayName);
   const [email, setEmail] = useState(props.user.email ?? "");
+  const { errors, check } = useFormErrors({
+    displayName: { required: t("settings.users.displayNameRequired") }, email: { duplicate: t("settings.users.emailTaken") },
+  }, props.failure);
+  const submit = (): void => {
+    if (check(displayName.trim() === "" ? [{ path: "displayName", code: "required" }] : [])) {
+      void props.onSave({ displayName: displayName.trim(), email: email.trim() === "" ? null : email.trim() });
+    }
+  };
   return (
-    <Dialog title={t("settings.users.editTitle", { name: props.user.username })} error={props.error} onCancel={props.onCancel}
-      onSubmit={() => { if (displayName.trim() !== "") { void props.onSave({ displayName: displayName.trim(), email: email.trim() === "" ? null : email.trim() }); } }}
-      actions={<><button type="submit" disabled={displayName.trim() === ""}>{t("common.save")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
-      <label htmlFor="user-display-name">{t("settings.users.displayName")}</label>
-      <input id="user-display-name" type="text" value={displayName} onChange={(event) => { setDisplayName(event.target.value); }} />
-      <label htmlFor="user-email">{t("common.optional", { label: t("settings.users.email") })}</label>
-      <input id="user-email" type="email" autoComplete="off" value={email} onChange={(event) => { setEmail(event.target.value); }} />
+    <Dialog title={t("settings.users.editTitle", { name: props.user.username })} error={errors.general} failure={failureOf(errors)} onCancel={props.onCancel} onSubmit={submit}
+      actions={<><button type="submit">{t("common.save")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
+      <Field id="user-display-name" label={t("settings.users.displayName")} required error={errors.fields["displayName"]}>
+        {(control) => <input {...control} type="text" value={displayName} onChange={(event) => { setDisplayName(event.target.value); }} />}
+      </Field>
+      <Field id="user-email" label={t("settings.users.email")} optional error={errors.fields["email"]}>
+        {(control) => <input {...control} type="email" autoComplete="off" value={email} onChange={(event) => { setEmail(event.target.value); }} />}
+      </Field>
     </Dialog>
   );
 }
@@ -145,12 +193,18 @@ function EditUserDialog(props: DialogProps<{ displayName: string; email: string 
 function SetPasswordDialog(props: DialogProps<string> & { readonly user: UserView }): JSX.Element {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
+  const { errors, check } = useFormErrors({ password: { required: t("settings.users.passwordRequired") } }, props.failure);
+  const submit = (): void => {
+    if (check(password === "" ? [{ path: "password", code: "required" }] : [])) {
+      void props.onSave(password);
+    }
+  };
   return (
-    <Dialog title={t("settings.users.setPasswordTitle", { name: props.user.username })} error={props.error} onCancel={props.onCancel}
-      onSubmit={() => { if (password !== "") { void props.onSave(password); } }}
-      actions={<><button type="submit" disabled={password === ""}>{t("settings.users.setPassword")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
-      <label htmlFor="user-new-password">{t("settings.users.newPassword")}</label>
-      <PasswordInput id="user-new-password" autoComplete="new-password" value={password} onChange={setPassword} />
+    <Dialog title={t("settings.users.setPasswordTitle", { name: props.user.username })} error={errors.general} failure={failureOf(errors)} onCancel={props.onCancel} onSubmit={submit}
+      actions={<><button type="submit">{t("settings.users.setPassword")}</button><button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button></>}>
+      <Field id="user-new-password" label={t("settings.users.newPassword")} required error={errors.fields["password"]}>
+        {(control) => <PasswordInput control={control} autoComplete="new-password" value={password} onChange={setPassword} />}
+      </Field>
       <StrengthMeter password={password} userInputs={[props.user.username, props.user.displayName, props.user.email ?? ""]} />
       <p className="muted">{t("settings.users.policyNote")}</p>
     </Dialog>

@@ -20,6 +20,7 @@ export const Permissions = {
   appearanceManage: "appearance.manage",
   widgetsManage: "widgets.manage",
   secretsManage: "secrets.manage",
+  iconsManage: "icons.manage",
 } as const;
 
 export type PermissionName = (typeof Permissions)[keyof typeof Permissions];
@@ -62,8 +63,8 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   },
   {
     name: Permissions.settingsManage,
-    title: "Manage sign-in settings",
-    description: "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies.",
+    title: "Manage system settings",
+    description: "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email; add and remove package repositories (which decides whose widgets and themes can be installed from them).",
   },
   {
     name: Permissions.menuManage,
@@ -73,17 +74,22 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   {
     name: Permissions.appearanceManage,
     title: "Manage appearance",
-    description: "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Users still pick their own theme.",
+    description: "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes, from files or package repositories. Users still pick their own theme.",
   },
   {
     name: Permissions.widgetsManage,
     title: "Manage widgets",
-    description: "Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values).",
+    description: "Upload, approve and remove widget packages, and install them from package repositories; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values).",
   },
   {
     name: Permissions.secretsManage,
     title: "Manage secrets",
     description: "Add, replace and delete the secrets (API keys) widgets use, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back.",
+  },
+  {
+    name: Permissions.iconsManage,
+    title: "Manage icons",
+    description: "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu.",
   },
   {
     name: Permissions.auditRead,

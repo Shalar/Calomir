@@ -50,7 +50,7 @@ export class WidgetsService {
   ) {}
 
   public async visible(principal: Principal): Promise<WidgetSummary[]> {
-    const groups = await this.permissions.groupsOf(principal);
+    const groups = await this.permissions.audienceOf(principal);
     const result: WidgetSummary[] = [];
     for (const widget of (await this.store.all()).filter((candidate) => isWidgetVisible(candidate, groups))) {
       const manifest = await this.approved(widget);
@@ -77,7 +77,7 @@ export class WidgetsService {
         plain[field.key] = value;
       }
     }
-    const groups = await this.permissions.groupsOf(principal);
+    const groups = await this.permissions.audienceOf(principal);
     return { widget: { id: widget.id, title: widget.title }, settings: plain, services, readonly: !canWrite(widget, groups, principal.kind === "guest") };
   }
 
@@ -88,7 +88,7 @@ export class WidgetsService {
 
   private async require(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest }> {
     const widget = await this.store.get(id).catch(() => undefined);
-    const groups = await this.permissions.groupsOf(principal);
+    const groups = await this.permissions.audienceOf(principal);
     const manifest = widget === undefined || !isWidgetVisible(widget, groups) ? undefined : await this.approved(widget);
     if (widget === undefined || manifest === undefined) {
       throw new NotFoundError("Widget not found.");

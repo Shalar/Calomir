@@ -1,49 +1,39 @@
 # Roadmap
 
-Where Calomir is, and what comes next, in the order it will be built. Each step links to its issue, where the details and the discussion live.
+Where Calomir is, what has been done since the last release, and what comes next. Each step links to its issue, where the details and the discussion live.
 
-## Now: 1.0 beta
+## Now: 1.1 alpha
 
-**1.0.0-beta.2** is out (beta.2 adds automatic sign-in through your identity provider). Everything planned for 1.0 is in, and the beta is feature-frozen. The focus now is testing it in real use and fixing bugs and friction. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.1** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
-Releases are tagged so the update checker (step 2) can sort them by channel:
+Releases are tagged so the update checker can sort them by channel:
 
 | Channel | Tags | For |
 |---|---|---|
-| **Stable** | `v1.2.3` | Everyone. The first one will be 1.0.0. |
-| **Semi-stable** | `-beta`, `-rc` (e.g. `v1.0.0-beta.1`) | Feature-frozen releases on their way to stable |
-| **Cutting edge** | `-alpha` | Features in progress; for testers, not general use |
+| **Stable** | `v1.2.3` | Everyone. The first one will be 1.1.0. |
+| **Semi-stable** | `-beta`, `-rc` (e.g. `v1.1.0-beta.1`) | Feature-frozen releases on their way to stable |
+| **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
-Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta, and `:latest` for the newest stable release once there is one.
+Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
-## Next, in order
+## In 1.1.0-alpha.1
 
-### 1. Job scheduler ([#1](https://github.com/Shalar/Calomir/issues/1))
-Background jobs on a schedule, with a Jobs page under Settings → System. The first job refreshes the icon cache.
+Done since beta.2, in the order it was built:
 
-**Why first:** the update checker and repository refreshes are jobs, so they need this.
+- **Job scheduler** ([#1](https://github.com/Shalar/Calomir/issues/1)): background jobs under Settings → System → Jobs, with one instance running each job even when several share a database. Jobs refresh the icon cache, check for updates and refresh package repositories.
+- **Update checker with release channels** ([#2](https://github.com/Shalar/Calomir/issues/2)): tells admins when a newer Calomir is out on the chosen channel. It never updates by itself, and it can be turned off.
+- **Theme backdrops, icons and gradients** ([theme-engine#1](https://github.com/Shalar/theme-engine/issues/1)): themes can be .zip bundles with a backdrop image, gradient backgrounds checked for contrast, and their own header icon, separately for dark and light mode.
+- **Theme builder** ([#3](https://github.com/Shalar/Calomir/issues/3)): make and edit themes in Settings with a live preview and the engine's checks next to each field, including gradients and images. Install the result or download it as a bundle.
+- **Widget and theme repositories** ([#4](https://github.com/Shalar/Calomir/issues/4)): install and update widgets and themes from signed repositories, with a publishing template for GitHub Pages ([docs/repositories.md](repositories.md)).
+- **Calendar sources** ([#14](https://github.com/Shalar/Calomir/issues/14)): calendar feeds (ICS), Lidarr and Home Assistant calendars, next to Sonarr and Radarr.
+- And the smaller issues from testing the beta: custom icons, enabling and disabling menu items and widgets, single sign-on account linking, email password reset, previewing the dashboard as someone else, per-user widget data filters, forms that name their fields, translations, and phone fixes.
 
-### 2. Update checker with release channels ([#2](https://github.com/Shalar/Calomir/issues/2))
-Tells admins when a newer Calomir is out on their chosen channel: stable, semi-stable or cutting edge. It never updates by itself, and it can be turned off.
+## Next
 
-**Why next:** it's small once the scheduler exists, and it lets testers follow new releases as they come.
-
-### 3. Theme backdrops, icons and gradients ([theme-engine#1](https://github.com/Shalar/theme-engine/issues/1))
-Themes can bundle a backdrop image (tiled or fitted; transparent SVGs recommended, wallpapers allowed) and an icon. Installing the theme stores them through the icon resolver. Themes can also have gradient backgrounds, with contrast checked against every stop. This lands in `@diademwom/theme-engine` first, then in Calomir.
-
-**Why here:** it defines the theme bundle format, which the theme builder edits and repositories distribute.
-
-### 4. Theme builder ([#3](https://github.com/Shalar/Calomir/issues/3))
-Make and edit themes in Calomir with a live preview and contrast checks, including the gradient and backdrop from step 3. Install the result, or export the bundle to share.
-
-**Why here:** the colour editing could come sooner, but the full builder needs step 3.
-
-### 5. Widget and theme repositories ([#4](https://github.com/Shalar/Calomir/issues/4))
-Install and update widget packages and themes from signed repositories, modelled on Linux package repositories. Widgets still go through review and approval, and themes through the engine's checks. A blank widget repository template shows how to publish one.
-
-**Why last:** it builds on the scheduler (to refresh indexes) and on the theme bundle format (step 3). It's also the largest step.
+### Editing inheritance in the group graph ([#7](https://github.com/Shalar/Calomir/issues/7))
+The group graph under Settings → Users & Groups → Groups shows inheritance and opens a group from it. Editing inheritance in the graph itself (adding and removing parents there, by mouse and by keyboard, and on phones) waits for a design review of the graph as it is now.
 
 ## Later
 Ideas that aren't scheduled yet become issues first; this page lists them once they have a place in the order.

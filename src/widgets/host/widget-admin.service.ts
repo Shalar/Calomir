@@ -19,7 +19,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { generateKeyBetween } from "fractional-indexing";
 import { z } from "zod";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
-import { Group, Widget, WidgetGroup } from "../../db/entities/index.js";
+import { Group, User, Widget, WidgetGroup, WidgetUser } from "../../db/entities/index.js";
 import { AppError, InvalidInputError, NotFoundError, StaleWriteError } from "../../errors/app-errors.js";
 import type { Principal } from "../../permissions/principal.js";
 import { SecretStoreService } from "../../secrets/secret-store.service.js";
@@ -31,6 +31,7 @@ import { tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
+import { feedEvents, secretFeedUrl } from "./feed-request.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
@@ -97,6 +98,7 @@ export class WidgetAdminService {
         settings, version: 1, createdAt: now, updatedAt: now,
       });
       await WidgetAdminService.replaceGroups(em, id, input.allowGroups, input.writeGroups);
+      await WidgetAdminService.replaceUsers(em, id, input.allowUsers, input.writeUsers);
     });
     return id;
   }
@@ -117,6 +119,10 @@ export class WidgetAdminService {
       if (input.allowGroups !== undefined || input.writeGroups !== undefined) {
         const current = await this.store.get(id, em);
         await WidgetAdminService.replaceGroups(em, id, input.allowGroups ?? current.allowGroups, input.writeGroups ?? current.writeGroups);
+      }
+      if (input.allowUsers !== undefined || input.writeUsers !== undefined) {
+        const current = await this.store.get(id, em);
+        await WidgetAdminService.replaceUsers(em, id, input.allowUsers ?? current.allowUsers, input.writeUsers ?? current.writeUsers);
       }
     });
   }
@@ -215,12 +221,18 @@ export class WidgetAdminService {
   public async testService(input: z.infer<typeof serviceTestSchema>): Promise<{ readonly ok: true }> {
     const manifest = this.packages.manifest(input.type);
     const kind = manifest.services[input.kind];
+    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
+    if (kind?.secretPlacement === "url") {
+      // A feed: fetch it and check it parses.
+      const secret = await this.secrets.valueFor(input.secretId, entry.url);
+      feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(secret, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
+      return { ok: true };
+    }
     if (kind?.testPath === undefined) {
       throw new InvalidInputError("This kind of service has no test.");
     }
-    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
     const secret = await this.secrets.valueFor(input.secretId, entry.url);
-    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader, secret });
+    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader ?? "X-Api-Key", secret: kind.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}` });
     return { ok: true };
   }
 
@@ -228,7 +240,7 @@ export class WidgetAdminService {
 
   private async validSettings(type: string, raw: unknown): Promise<WidgetSettings> {
     const manifest = this.packages.manifest(type);
-    const settings = parseInput(settingsSchemaFor(manifest), raw);
+    const settings = parseInput(settingsSchemaFor(manifest), raw, ["settings"]);
     for (const entry of serviceEntriesOf(manifest, settings)) {
       await this.secrets.assertUsable(entry.secretId, entry.url);
     }
@@ -251,6 +263,20 @@ export class WidgetAdminService {
       throw new StaleWriteError("Someone else changed this widget. The current widgets are attached.", await this.store.all(em));
     }
     return widget;
+  }
+
+  /** Individual users, like groups: read-only unless also listed in `write`. */
+  private static async replaceUsers(em: Em, widgetId: string, allow: readonly string[], write: readonly string[]): Promise<void> {
+    const allowSet = new Set([...allow, ...write]);
+    const writeSet = new Set(write);
+    const wanted = [...allowSet];
+    if (wanted.length > 0 && (await em.count(User, { id: { $in: wanted } })) !== wanted.length) {
+      throw new NotFoundError("A selected person doesn't exist.");
+    }
+    await em.nativeDelete(WidgetUser, { widget: widgetId });
+    for (const user of allowSet) {
+      await em.insert(WidgetUser, { id: randomUUID(), widget: widgetId, user, rule: writeSet.has(user) ? "write" : "allow" });
+    }
   }
 
   /** Allowed groups get read-only access unless also listed in `write`. Guest can't be given write. */

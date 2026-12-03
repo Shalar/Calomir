@@ -16,6 +16,7 @@ Icon strings are resolved by `@diademwom/icon-resolver`, the same way on the ser
 | An emoji, or `U+1F680` | Your system's emoji font | `🚪`, `🎬` | Full colour | None |
 | `favicon` | The item's own site | `favicon` | As the site has it | Fetched once by the server from the item's URL |
 | `generative` | A pattern generated from the item's address | `generative` | Generated | None |
+| `custom:<name>` | Your own icons, uploaded under **Settings → Appearance → Icons** | `custom:my-app` | As uploaded | None (stored in Calomir's database) |
 
 Names are lowercase words joined by hyphens, as on each project's site. Anything else (for example a full URL) shows a placeholder icon, and the editor explains why.
 
@@ -39,7 +40,16 @@ These work in the icon library but are switched off in Calomir for now:
 | Third-party favicon services | `favicon-google`, `favicon-duckduckgo`, … | They tell a third party which sites you use. Same switch, planned for stage 4. |
 | Emoji shortcodes | `:rocket:` | Needs an extra data set. Paste the emoji itself instead. |
 | Font Awesome Pro | `fal`, `fad`, `fa-light`, `fa-duotone`, … | Needs your Font Awesome kit code; planned as an instance setting. |
-| Your own icons | uploaded files, `custom:…`, local folders | Planned for stage 4 (upload, then pick). |
+| An icon folder | icons from a folder on the data volume | Planned, for bulk imports. Upload icons one by one meanwhile (see below). |
+
+## Your own icons
+
+For apps with no icon in the sets above, or only an outdated one, upload your own under **Settings → Appearance → Icons** (the `icons.manage` permission; administrators have it).
+
+- **Files:** SVG, PNG, WebP, JPEG, GIF or ICO, up to 1 MB and 1024×1024 pixels. The type comes from the file's bytes, never its name. SVGs get the same safety check as downloaded icons: nothing that could run code or load other resources.
+- **Names:** lowercase letters, digits and `-`, unique, suggested from the file name. Use an icon as `custom:<name>` anywhere an icon string is asked for. The menu entry dialog also lists your icons under **Your icons**, and using one only needs Manage the menu.
+- **Changing them:** **Replace** swaps the file under the same name, and every entry using it shows the new one at once. **Rename** can update the entries that use it. **Delete** says which entries use it; they then show their first letter.
+- Icons are stored in Calomir's database, so they're part of its backup and shared by every instance. They're served at `/api/icons/custom/<name>` with the same sandboxing headers as other icons. Uploads, replacements, renames and deletions are audited.
 
 ## Licences and attribution
 

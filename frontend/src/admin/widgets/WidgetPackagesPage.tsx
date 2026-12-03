@@ -5,15 +5,16 @@
  *                   dialog, and enable (approve), disable or remove it there (removing asks first).
  * Public APIs: WidgetPackagesPage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ./widget-admin-types, ../../ui (Dialog,
- *               ConfirmDialog)
+ *               ConfirmDialog), ../repositories/RepositoryPackages
  * Notes: Enabling approves the shown version; an updated package needs approving again before its widgets run.
- *        Needs widgets.manage. A package repository comes later.
+ *        Needs widgets.manage. Packages from repositories are listed below the installed ones (RepositoryPackages).
  */
 import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { Dialog } from "../../ui/Dialog.js";
+import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
 import type { PackageView } from "./widget-admin-types.js";
 
@@ -119,7 +120,7 @@ export function WidgetPackagesPage(): JSX.Element {
           <p>{reviewed.manifest.description}</p>
           {reviewed.sha256 === null ? null : <p className="muted">SHA-256 <code>{reviewed.sha256}</code></p>}
           <h3>{t("settings.packages.services")}</h3>
-          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => <li key={kind}>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secretHeader}</code></li>)}</ul>
+          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => <li key={kind}>{service.secretPlacement === "url" ? t("settings.packages.serviceFeedLine", { service: service.label }) : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secretHeader}</code></>}</li>)}</ul>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">
             {reviewed.manifest.actions.map((action) => (
@@ -133,6 +134,7 @@ export function WidgetPackagesPage(): JSX.Element {
           </ul>
         </Dialog>
       )}
+      <RepositoryPackages kind="widgets" onInstalled={packages.reload} />
       {removing === undefined ? null : (
         <ConfirmDialog title={t("settings.packages.removeTitle", { name: removing.manifest.title })} message={t("settings.packages.removeText")} confirmLabel={t("common.remove")}
           error={dialogError} onCancel={() => { setRemoving(undefined); setDialogError(undefined); }}

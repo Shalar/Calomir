@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Session, User } from "../../src/db/entities/index.js";
+import type { MailMessage } from "../../src/email/email-transport.js";
 import { FakeIdp, type FakeIdpUser } from "../support/fake-idp.js";
 import { createFreshDatabase, testDialect, withAppDatabase, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
@@ -44,6 +45,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     return String(finished.headers["location"]);
   };
 
+  const mail: MailMessage[] = [];
   const signIn = async (user: FakeIdpUser, client = browser()): Promise<{ client: supertest.Agent; location: string }> => {
     idp.currentUser = user;
     const location = await finishAt(client, await idp.authorize(await startAt(client)));
@@ -61,7 +63,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     alice = idp.addUser({ sub: "sub-alice", preferredUsername: "alice", email: "alice@example.test", groups: ["idp-ops"] });
     boss = idp.addUser({ sub: "sub-boss", preferredUsername: "boss", groups: ["idp-admins"] });
     database = await createFreshDatabase();
-    instance = await TestInstance.start();
+    instance = await TestInstance.start({ mailTransport: { send: async (_config, message): Promise<void> => { mail.push(message); return Promise.resolve(); } } });
     await instance.completeSetup(database.url, ADMIN);
     server = createServer(instance.server.host.requestListener);
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
@@ -98,7 +100,7 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     const { client, location } = await signIn(alice);
     expect(location).toBe("/after");
     const me = (await client.get("/api/me")).body as { principal: Record<string, unknown>; permissions: string[] };
-    expect(me.principal).toMatchObject({ kind: "user", username: "alice", sessionMethod: "oidc" });
+    expect(me.principal).toMatchObject({ kind: "user", username: "alice", sessionMethod: "oidc", source: "oidc", providers: ["Fake IdP"] });
     expect(me.permissions).toEqual(["audit.read"]);
     const stored = await withAppDatabase(database.url, async (handle) => handle.fork().findOne(User, { username: "alice" }));
     expect(stored).toMatchObject({ source: "oidc", email: "alice@example.test" });
@@ -184,9 +186,9 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     expect((await client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
   });
 
-  const setLinkByEmail = async (on: boolean): Promise<void> => {
+  const setLinkByEmail = async (on: boolean, trustEmails = false): Promise<void> => {
     const updated = await admin.put(`/api/admin/oidc-providers/${providerId}`).send({
-      slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, allowInsecureHttp: true, linkByVerifiedEmail: on,
+      slug: SLUG, displayName: "Fake IdP", issuer: idp.issuer, clientId: idp.clientId, allowInsecureHttp: true, linkByVerifiedEmail: on, trustEmails,
     });
     expect(updated.status, JSON.stringify(updated.body)).toBe(204);
   };
@@ -229,6 +231,91 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
       expect(users.find((user) => user.id === carolId)?.identities.map((identity) => identity.subject)).toEqual(["sub-carol-3"]);
       // Its name and email now come from the IdP.
       expect((await admin.patch(`/api/admin/users/${carolId}`).send({ email: "other@example.test" })).status).toBe(409);
+    } finally {
+      await setLinkByEmail(false);
+    }
+  });
+
+  it("says why a first sign-in didn't link, and merges the new user into the local one", async () => {
+    const frankId = await createLocal("frank", "frank@example.test");
+    const first = await signIn(idp.addUser({ sub: "sub-frank", preferredUsername: "frank-idp", email: "frank@example.test", emailVerified: false, groups: ["idp-ops"] }));
+    const newId = await userIdOf(first.client);
+    expect(newId).not.toBe(frankId);
+    const audit = (await admin.get("/api/admin/audit")).body as { action: string; target: string | null; details: Record<string, unknown> | null }[];
+    expect(audit.find((event) => event.action === "auth.login" && event.target === newId)?.details).toMatchObject({ firstSignIn: true, linkSkipped: "linkingOff", sameEmailAs: "frank" });
+    const users = (await admin.get("/api/admin/users")).body as { id: string; sameEmailAs: { id: string; username: string } | null }[];
+    expect(users.find((user) => user.id === newId)?.sameEmailAs).toEqual({ id: frankId, username: "frank" });
+    expect(users.find((user) => user.id === frankId)?.sameEmailAs).toBeNull();
+
+    expect((await admin.post(`/api/admin/users/${frankId}/merge`).send({ intoUserId: newId })).status).toBe(409); // a local user can't be merged
+    expect((await admin.post(`/api/admin/users/${newId}/merge`).send({ intoUserId: frankId })).status).toBe(204);
+    expect((await first.client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
+    const again = await signIn(idp.users.get("sub-frank") ?? idp.addUser({ sub: "sub-frank", preferredUsername: "frank-idp", email: "frank@example.test", emailVerified: false, groups: ["idp-ops"] }));
+    expect((await again.client.get("/api/me")).body).toMatchObject({ principal: { id: frankId, username: "frank", sessionMethod: "oidc" }, permissions: ["audit.read"] });
+    const after = (await admin.get("/api/admin/users")).body as { id: string }[];
+    expect(after.some((user) => user.id === newId)).toBe(false);
+    expect((await admin.get("/api/admin/audit")).body).toEqual(expect.arrayContaining([expect.objectContaining({ action: "users.merge", target: frankId })]));
+  });
+
+  it("offers to link through the local account's confirmed address when the provider can't vouch for the email", async () => {
+    expect((await admin.put("/api/admin/email").send({ enabled: true, host: "smtp.example.test", port: 587, security: "starttls", username: "", from: "calomir@example.test", publicUrl: "https://dash.example.test" })).status).toBe(200);
+    const confirm = async (userId: string): Promise<void> => {
+      await withAppDatabase(database.url, async (handle) => { await handle.fork().nativeUpdate(User, { id: userId }, { emailVerifiedAt: new Date() }); });
+    };
+    const ginaId = await createLocal("gina", "gina@example.test");
+    const unconfirmedId = await createLocal("ivan", "ivan@example.test");
+    await setLinkByEmail(true);
+    try {
+      // The local address isn't confirmed in Calomir: no offer, a new user as before.
+      const plain = await signIn(idp.addUser({ sub: "sub-ivan", preferredUsername: "ivan-idp", email: "ivan@example.test", emailVerified: false, groups: [] }));
+      expect(await userIdOf(plain.client)).not.toBe(unconfirmedId);
+
+      await confirm(ginaId);
+      const held = await signIn(idp.addUser({ sub: "sub-gina", preferredUsername: "gina-idp", email: "gina@example.test", emailVerified: false, groups: ["idp-ops"] }));
+      expect(held.location).toBe("/link-account?to=g***%40example.test");
+      expect((await held.client.get("/api/me")).body).toMatchObject({ principal: { kind: "guest" } });
+      const letter = mail.at(-1);
+      expect(letter?.to).toBe("gina@example.test");
+      const token = decodeURIComponent(/\/link-account\/confirm\?token=([A-Za-z0-9_%-]+)/.exec(letter?.text ?? "")?.[1] ?? "");
+      // Another browser can't use the link.
+      expect((await browser().post("/api/auth/oidc-link/confirm").send({ token })).status).toBe(422);
+      const linked = await held.client.post("/api/auth/oidc-link/confirm").send({ token });
+      expect(linked.status, JSON.stringify(linked.body)).toBe(200);
+      expect((await held.client.get("/api/me")).body).toMatchObject({ principal: { id: ginaId, username: "gina", sessionMethod: "oidc" }, permissions: ["audit.read"] });
+      expect((await held.client.post("/api/auth/oidc-link/confirm").send({ token })).status).toBe(422); // used once
+
+      // Or continue as a new user.
+      const hankId = await createLocal("hank", "hank@example.test");
+      await confirm(hankId);
+      const other = await signIn(idp.addUser({ sub: "sub-hank", preferredUsername: "hank-idp", email: "hank@example.test", emailVerified: false, groups: [] }));
+      expect(other.location).toContain("/link-account");
+      expect((await other.client.post("/api/auth/oidc-link/new").send({})).status).toBe(200);
+      const newId = await userIdOf(other.client);
+      expect(newId).not.toBe(hankId);
+      expect((await other.client.post("/api/auth/oidc-link/new").send({})).status).toBe(422);
+    } finally {
+      await setLinkByEmail(false);
+    }
+  });
+
+  it("links straight away when the provider is trusted for emails and the local address is confirmed", async () => {
+    const julesId = await createLocal("jules", "jules@example.test");
+    const kimId = await createLocal("kim", "kim@example.test");
+    await withAppDatabase(database.url, async (handle) => { await handle.fork().nativeUpdate(User, { id: julesId }, { emailVerifiedAt: new Date() }); });
+    await setLinkByEmail(true, true);
+    try {
+      // Unverified at the provider, confirmed in Calomir: linked, no emailed link.
+      const sent = mail.length;
+      const linked = await signIn(idp.addUser({ sub: "sub-jules", preferredUsername: "jules-idp", email: "jules@example.test", emailVerified: false, groups: [] }));
+      expect((await linked.client.get("/api/me")).body).toMatchObject({ principal: { id: julesId, username: "jules", sessionMethod: "oidc" } });
+      expect(mail.length).toBe(sent);
+
+      // The local address isn't confirmed: a new user, and the audit says why.
+      const plain = await signIn(idp.addUser({ sub: "sub-kim", preferredUsername: "kim-idp", email: "kim@example.test", emailVerified: false, groups: [] }));
+      const newId = await userIdOf(plain.client);
+      expect(newId).not.toBe(kimId);
+      const audit = (await admin.get("/api/admin/audit")).body as { action: string; target: string | null; details: Record<string, unknown> | null }[];
+      expect(audit.find((event) => event.action === "auth.login" && event.target === newId)?.details).toMatchObject({ linkSkipped: "localUnconfirmed", sameEmailAs: "kim" });
     } finally {
       await setLinkByEmail(false);
     }

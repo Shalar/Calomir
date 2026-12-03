@@ -10,11 +10,12 @@ Calomir decides what people can do with **groups**. A group holds **permissions*
 | `users.manage` | Manage users | List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts. Also needed to add members to a group from the Groups screen. |
 | `users.manage.passwords` | Reset passwords and two-factor sign-in | Set a new password for another user, or turn off their two-factor sign-in. A refinement of Manage users (see below): it comes with it by default and can be removed. |
 | `groups.manage` | Manage groups | Create, rename and delete groups; set what they inherit from; grant and revoke permissions; add and remove local members; check why a user has a permission. Limited to permissions the person holds (see below). |
-| `settings.manage` | Manage sign-in settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies. |
+| `settings.manage` | Manage system settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies; schedule, switch off and run background jobs (Settings → System → Jobs); set up email (Settings → System → Email); add and remove package repositories (Settings → System → Repositories), which decides whose widgets and themes can be installed from them. |
 | `menu.manage` | Manage the menu | Add, edit, reorder and delete menu folders and items, and choose which groups see each item. |
-| `appearance.manage` | Manage appearance | Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Everyone still picks their own theme and mode (no permission needed). |
-| `widgets.manage` | Manage widgets | Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (for example which Sonarr tags) each group sees; point a widget at a secret by name. It never shows secret values, and a widget can only send a secret to the addresses that secret allows. |
+| `appearance.manage` | Manage appearance | Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes, from files or package repositories. Everyone still picks their own theme and mode (no permission needed). |
+| `widgets.manage` | Manage widgets | Upload, approve and remove widget packages, and install them from package repositories; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (for example which Sonarr tags) each group sees; point a widget at a secret by name. It never shows secret values, and a widget can only send a secret to the addresses that secret allows. |
 | `secrets.manage` | Manage secrets | Add, replace and delete the secrets (API keys) widgets use, and choose the addresses each may be sent to. Values are write-only: nobody can read them back, in the interface or the API. |
+| `icons.manage` | Manage icons | Upload, replace, rename and delete the instance's own icons (`custom:<name>`, Settings → Appearance → Icons), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu. |
 | `audit.read` | Read the audit log | See who changed what and when, including failed sign-ins. |
 
 **Refinements.** Some permissions refine another one: they're shown indented under it on the Groups screen, only work together with it, and are removed with it. Granting the parent grants its default refinements too, which you can then untick. Reset passwords and two-factor sign-in refines Manage users this way: whoever can reset someone's password can sign in as them, so you may want helpdesk staff to manage accounts without it.
@@ -23,7 +24,7 @@ Everything a signed-in user does for their own account (changing their password,
 
 ## You can only give what you hold
 
-Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage sign-in settings, for provider mappings), they can't:
+Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage system settings, for provider mappings), they can't:
 
 - **grant or revoke** a permission they don't hold;
 - **add a member** to a group, or **make a group inherit** from another, when that group carries a permission they don't hold (counting what it inherits);
@@ -37,7 +38,7 @@ For example, someone in a group with Manage groups and Manage users can create a
 ## How groups combine
 
 - **Membership.** A user has every permission of every group they're a member of.
-- **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop.
+- **Inheritance.** If group *Ops* inherits from *Staff*, Ops has all of Staff's permissions as well as its own, and so do Ops members. Inheritance chains (Ops → Staff → Everyone-at-work) and multiple parents are fine. A group can't end up inheriting from itself; the server refuses changes that would create a loop. To see inheritance at a glance, switch the Groups screen to **Graph**. Each group appears once, below the groups it inherits from. Selecting a group highlights what it inherits from and what inherits from it, and you can move along the lines with the arrow keys. Administrators are marked as holding everything. Guest isn't drawn, because it takes no part in inheritance.
 - **Allow only.** Permissions only add up. Nothing takes a permission away; to remove access, take the user out of the group or the grant off the group.
 - **Explain.** *Check a user's access* (in Settings → Users & Groups → Groups) shows the path of groups that gives a user a permission, or says that nothing does.
 

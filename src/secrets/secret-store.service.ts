@@ -129,7 +129,7 @@ export class SecretStoreService {
   private async assertNameFree(secretName: string, exceptId: string | undefined): Promise<void> {
     const existing = await this.database.fork().findOne(Secret, { name: secretName });
     if (existing !== null && existing.id !== exceptId) {
-      throw new ConflictError(`There's already a secret called "${secretName}".`);
+      throw new ConflictError(`There's already a secret called "${secretName}".`, [{ path: "name", code: "duplicate" }]);
     }
   }
 

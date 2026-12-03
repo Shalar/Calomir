@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 const groups = z.array(z.uuid()).max(200);
+const users = z.array(z.uuid()).max(200);
 
 export const widgetCreateSchema = z.object({
   type: z.string().min(1).max(64),
@@ -19,6 +20,9 @@ export const widgetCreateSchema = z.object({
   allowGroups: groups,
   /** Allowed groups that may also change data (default: none, read only). */
   writeGroups: groups.default([]),
+  /** Individual users who see it, and those who may also change data. */
+  allowUsers: users.default([]),
+  writeUsers: users.default([]),
 }).strict();
 
 export const widgetUpdateSchema = z.object({
@@ -28,6 +32,8 @@ export const widgetUpdateSchema = z.object({
   settings: z.record(z.string(), z.unknown()).optional(),
   allowGroups: groups.optional(),
   writeGroups: groups.optional(),
+  allowUsers: users.optional(),
+  writeUsers: users.optional(),
 }).strict();
 
 /** Put the widget after `afterId` (null: first). */
@@ -37,7 +43,10 @@ export const widgetMoveSchema = z.object({ afterId: z.uuid().nullable() }).stric
 export const widgetTypeSchema = z.object({ enabled: z.boolean() }).strict();
 
 export const scopeRulesSchema = z.object({
-  rules: z.array(z.object({ groupId: z.uuid(), scope: z.string().min(1).max(160) }).strict()).max(2000),
+  rules: z.array(z.union([
+    z.object({ groupId: z.uuid(), scope: z.string().min(1).max(160) }).strict(),
+    z.object({ userId: z.uuid(), scope: z.string().min(1).max(160) }).strict(),
+  ])).max(2000),
 }).strict();
 
 export const linkedAccountSchema = z.object({ widgetId: z.uuid(), serviceEntryId: z.uuid(), externalId: z.string().trim().min(1).max(255) }).strict();

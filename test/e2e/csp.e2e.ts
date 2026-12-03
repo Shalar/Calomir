@@ -10,6 +10,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -23,7 +24,7 @@ let apps: Server;
 
 /** Opens a page that records every CSP violation it or its frames report. */
 async function watchedPage(browser: Browser): Promise<{ page: Page; violations: string[] }> {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 900 } })).newPage();
   const violations: string[] = [];
   page.on("console", (message) => {
     if (/Content[- ]Security[- ]Policy|Refused to (load|execute|apply|frame|connect)/i.test(message.text())) {

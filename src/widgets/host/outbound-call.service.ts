@@ -34,6 +34,7 @@ import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetMani
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetRecord } from "./widget-store.js";
 import { canWrite, isWidgetVisible } from "./widget-visibility.js";
+import { feedEvents, secretFeedUrl } from "./feed-request.js";
 
 /** "view": someone looking at the widget (filtered for them). "configure": an admin setting it up. */
 export type CallPurpose = "view" | "configure";
@@ -80,7 +81,7 @@ export class OutboundCallService {
     const query = buildQuery(action, input.query ?? {});
     const body = action.access === "write" ? buildBody(action, input.body ?? {}) : undefined;
     // 3. Who is asking, from the session, and whether they may see this widget.
-    const groups = await this.permissions.groupsOf(principal);
+    const groups = await this.permissions.audienceOf(principal);
     if (purpose === "view" && !isWidgetVisible(widget, groups)) {
       throw new NotFoundError("Widget not found.");
     }
@@ -94,10 +95,22 @@ export class OutboundCallService {
       // 4. The secret, only for an address it may go to; 5. the call; 6. only the declared fields.
       const secret = await this.secrets.valueFor(entry.secretId, entry.url);
       const kind = manifest.services[entry.kind];
-      full = projectFields(await this.http.requestJson({
-        service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query,
-        secretHeader: kind?.secretHeader ?? "X-Api-Key", secret, ...(body === undefined ? {} : { body }),
-      }), action.fields);
+      // "Authorization: Bearer <token>" for services that want a scheme before the secret.
+      const headerValue = kind?.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}`;
+      let data: unknown;
+      if (action.format === "ics") {
+        // The host parses the feed; its range comes from the query and isn't sent on.
+        const url = kind?.secretPlacement === "url" ? secretFeedUrl(secret, entry.url, entry.name) : `${entry.url}${action.path}`;
+        const text = await this.http.requestText({ service: entry.name, url, accept: "text/calendar",
+          ...(kind?.secretPlacement === "url" ? {} : { secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue }) });
+        data = feedEvents(text, entry.name, query);
+      } else {
+        data = await this.http.requestJson({
+          service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query,
+          secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue, ...(body === undefined ? {} : { body }),
+        });
+      }
+      full = projectFields(data, action.fields);
       if (action.access === "read") {
         this.cache.set(cacheKey, full, action.cacheSeconds);
       }

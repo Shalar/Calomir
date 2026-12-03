@@ -9,6 +9,7 @@
  *        same-origin storage stay allowed so apps work normally.
  */
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import type { MenuItemView } from "../app/types.js";
 
 const SANDBOX = "allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
@@ -21,16 +22,17 @@ interface FrameCanvasProps {
 }
 
 export function FrameCanvas(props: FrameCanvasProps): JSX.Element {
+  const { t } = useTranslation();
   return (
     <div className="frames">
       {props.frames.map((item) => {
         const active = item.id === props.activeId;
         if (item.frameStatus === "blocked") {
           return (
-            <section key={item.id} className="frame-blocked" hidden={!active} aria-label={`${item.label} can't be shown here`}>
-              <h2>{item.label} can't be shown inside the dashboard</h2>
-              <p className="muted">Its site doesn't allow being embedded in another page.</p>
-              <a className="button" href={item.url} target="_blank" rel="noopener noreferrer">Open {item.label} in a new tab</a>
+            <section key={item.id} className="frame-blocked" hidden={!active} aria-label={t("shell.frameBlockedLabel", { label: item.label })}>
+              <h2>{t("shell.frameBlockedTitle", { label: item.label })}</h2>
+              <p className="muted">{t("shell.frameBlockedText")}</p>
+              <a className="button" href={item.url} target="_blank" rel="noopener noreferrer">{t("shell.frameBlockedOpen", { label: item.label })}</a>
             </section>
           );
         }

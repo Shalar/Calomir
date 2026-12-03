@@ -3,7 +3,8 @@
  * Responsibilities: An admin drags entries in Settings → Menu and a second user's sidebar follows without a
  *                   reload; a permission change removes items live; Guest items only show signed out;
  *                   frames stay mounted until closed; a site that refuses framing gets a new-tab message;
- *                   a stale move in a second editor shows the current menu.
+ *                   a stale move in a second editor shows the current menu; an entry's switch in the editor
+ *                   turns it off and on for other users at once; an item can be given to one person by name.
  * Dependencies: @playwright/test, node:http, ./server-process
  * Notes: A small local web server plays the apps: /wiki can be framed (and keeps a counter), /blocked sends
  *        X-Frame-Options: DENY, which the dashboard server detects when the item is saved.
@@ -11,6 +12,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -27,7 +29,7 @@ const PAGE = (title: string): string => `<!doctype html><title>${title}</title><
 const VIEWPORT = { width: 1280, height: 1100 };
 
 async function signIn(browser: Browser, user: { username: string; password: string }): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: VIEWPORT })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
@@ -126,10 +128,7 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   const first = await signIn(browser, ADMIN);
   // Same session, same window size: in a default 720-pixel window the drop target sits at the bottom edge, and the
   // drag selects text instead of moving anything.
-  const second = await (await first.context().browser()?.newContext({ storageState: await first.context().storageState(), viewport: VIEWPORT }))?.newPage();
-  if (second === undefined) {
-    throw new Error("no second page");
-  }
+  const second = await (await pinnedContext(browser, { storageState: await first.context().storageState(), viewport: VIEWPORT })).newPage();
   await first.goto(`${server.baseUrl}/settings/menu/editor`);
   await second.goto(`${server.baseUrl}/settings/menu/editor`);
   const treeOf = (page: Page): Locator => page.getByRole("list", { name: "Menu entries" });
@@ -141,6 +140,54 @@ test("a stale move in a second editor shows the current menu instead", async ({ 
   const order = async (page: Page): Promise<string[]> => treeOf(page).locator(":scope > li").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label") ?? ""));
   const expected = await order(first);
   await expect.poll(async () => order(second)).toEqual(expected);
+});
+
+test("an entry's switch in the menu editor turns it off and on for other users at once", async ({ browser }) => {
+  const viewer = await signIn(browser, VIEWER);
+  const nav = viewer.getByRole("navigation", { name: "Navigation" });
+  await expect(nav.getByRole("link", { name: "Blocked" })).toBeVisible();
+
+  const editor = await signIn(browser, ADMIN);
+  await editor.goto(`${server.baseUrl}/settings/menu/editor`);
+  const toggle = editor.getByRole("switch", { name: "Show Blocked" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(editor.getByText("Blocked is off.")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(nav.getByRole("link", { name: "Blocked" })).toHaveCount(0);
+
+  // The edit dialog agrees with the switch.
+  await editor.getByRole("button", { name: "Edit Blocked" }).click();
+  await expect(editor.getByRole("dialog").getByLabel("Enabled")).not.toBeChecked();
+  await editor.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await toggle.press("Space");
+  await expect(editor.getByText("Blocked is on.")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Blocked" })).toBeVisible();
+});
+
+test("an item can be given to one person, found by name in the allowed picker", async ({ browser }) => {
+  const personal = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Personal", url: `${appsBase}/other`, allowGroups: [] } }));
+  const viewer = await signIn(browser, VIEWER);
+  const nav = viewer.getByRole("navigation", { name: "Navigation" });
+  await expect(nav.getByRole("link", { name: "Wiki" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Personal" })).toHaveCount(0);
+
+  const editor = await signIn(browser, ADMIN);
+  await editor.goto(`${server.baseUrl}/settings/menu/editor`);
+  await editor.getByRole("button", { name: "Edit Personal" }).click();
+  const dialog = editor.getByRole("dialog");
+  const allowed = dialog.getByRole("group", { name: "Allowed groups" });
+  await expect(allowed.getByText("Type a name to find people.")).toBeVisible();
+  await allowed.getByRole("textbox").fill("view");
+  await allowed.getByRole("group", { name: "People for Allowed groups" }).getByLabel("viewer", { exact: false }).check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByText("Saved Personal.", { exact: false })).toBeVisible();
+  await expect(editor.getByRole("listitem", { name: "Menu entry Personal" }).getByText("Allowed: viewer", { exact: false })).toBeVisible();
+  // The viewer's menu follows live, and only they get it.
+  await expect(nav.getByRole("link", { name: "Personal" })).toBeVisible();
+  expect((await admin.delete(`/api/admin/menu/entries/${personal}`, { data: {} })).status()).toBe(204);
+  await expect(nav.getByRole("link", { name: "Personal" })).toHaveCount(0);
 });
 
 test("frames stay mounted until closed, and blocked sites get a new-tab message", async ({ browser }) => {
@@ -181,7 +228,7 @@ test("permission changes remove items live, and Guest items only show to signed-
   await expect(sidebarLabels(viewer)).toHaveCount(3);
   await expect(viewer.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lobby" })).toHaveCount(0);
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await pinnedContext(browser)).newPage();
   await guest.goto(server.baseUrl);
   await expect(sidebarLabels(guest)).toHaveText(["Lobby"]);
 
@@ -196,7 +243,7 @@ test("a user whose password no longer meets their group's policy must change it 
   const policy = { minLength: 24, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 0, disallowUsername: true, requireMfa: false };
   expect((await admin.put(`/api/admin/password-policy/groups/${strict}`, { data: policy })).status()).toBe(200);
 
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1100 } })).newPage();
+  const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 1100 } })).newPage();
   await page.goto(server.baseUrl);
   await page.getByLabel("Username").fill("erin");
   await page.getByLabel("Password", { exact: true }).fill("staple horse battery");
@@ -228,11 +275,33 @@ test("About opens from the account menu for users and guests, and only admins ge
   await about.getByRole("button", { name: "Close" }).click();
   await expect(about).toBeHidden();
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await pinnedContext(browser)).newPage();
   await guest.goto(server.baseUrl);
   await guest.getByRole("button", { name: "Guest", exact: true }).click();
   await guest.getByRole("menuitem", { name: "About" }).click();
   await expect(guest.getByRole("dialog", { name: "About Calomir" })).toBeVisible();
   await guest.keyboard.press("Escape");
   await expect(guest.getByRole("dialog", { name: "About Calomir" })).toBeHidden();
+});
+
+test("Settings stays loaded while an app is open: an open dialog keeps what was typed", async ({ browser }) => {
+  const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
+  const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
+  const lookup = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Lookup", url: `${appsBase}/wiki`, allowGroups: [administrators] } }));
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
+  await page.getByRole("button", { name: "Add a secret" }).click();
+  await page.getByLabel("Name").fill("Half-typed key");
+  // Look something up in an app meanwhile.
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lookup" }).click();
+  await expect(page).toHaveURL(/\/app\//);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\/widgets\/secrets$/);
+  await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Half-typed key");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // Its X closes Settings for good.
+  await page.getByRole("toolbar").getByRole("button", { name: "Close Settings" }).click();
+  await expect(page).toHaveURL(`${server.baseUrl}/`);
+  expect((await admin.delete(`/api/admin/menu/entries/${lookup}`, { data: {} })).status()).toBe(204);
 });

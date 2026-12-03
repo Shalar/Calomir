@@ -1,21 +1,35 @@
 /**
  * Purpose: Holds the loaded themes and answers what a page should render.
- * Responsibilities: Load the protected built-in theme, check and install admin-supplied themes (contrast is
- *                   enforced), remove them, list them with their modes and logo variants, resolve a requested
- *                   theme and mode (falling back safely), and cache each theme's CSS.
+ * Responsibilities: Load the hidden base and the protected built-in theme, check and install admin-supplied themes
+ *                   and theme bundles' images (contrast is enforced), remove them, list them with their modes and
+ *                   logo variants, resolve a requested theme and mode (falling back safely), and cache each theme's CSS.
  * Public APIs: ThemeCatalog, THEME_NAME, ThemeSelection, ThemeSummary, ThemeCheck, ThemeProblem, DEFAULT_THEME, DEFAULT_MODE,
  *              ModeChoice, MODE_CHOICES
- * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./builtin/calomir.theme.json
- * Notes: Theme documents are untrusted; only the engine reads them. Storage is ThemeStore's job; this class is
- *        memory only, shared by the page renderer and the normal-mode app.
+ * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./builtin/calomir.theme.json
+ * Notes: Theme documents are untrusted; only the engine reads them. Storage is AppearanceService's job; this class
+ *        is memory only, shared by the page renderer and the normal-mode app. Every theme, the built-in one
+ *        included, extends the hidden base (BASE_THEME), which gives the tokens a theme leaves out (the backdrop and
+ *        theme icon) neutral values; the base can't be listed, selected, replaced or removed.
  */
 import { readFileSync } from "node:fs";
-import { ThemeEngine, type Diagnostic } from "@diademwom/theme-engine";
+import { ThemeEngine, type Diagnostic, type ThemeImage } from "@diademwom/theme-engine";
+import type { CheckedImage } from "@diademwom/theme-engine/bundle";
+import { BASE_THEME, baseTheme, OPTIONAL_TOKENS } from "./base-theme.js";
+import type { BuilderValues } from "./builder-values.js";
+import { readBuilderValues } from "./builder-values-reader.js";
 import { themeContract, type DashboardTokens } from "./theme-contract.js";
 import { previewCss, SYSTEM_MODE, themeCss, themeModes } from "./theme-css.js";
 
 export const DEFAULT_THEME = "calomir";
 export const DEFAULT_MODE = "dark";
+
+/** Where a theme's images are served from (ThemeImagesController); the engine builds its CSS url() from this. */
+export function themeImageUrl(name: string): string {
+  return `/api/themes/images/${name}`;
+}
+
+/** A bundle's checked images, or "installed" when reloading a stored theme whose images are already stored. */
+export type ThemeImages = readonly CheckedImage[] | "installed";
 
 /** What a user or the instance can ask for: a theme's mode, or follow the device. */
 export const MODE_CHOICES = ["dark", "light", "system"] as const;
@@ -37,6 +51,8 @@ export interface ThemeSummary {
   readonly modes: readonly string[];
   /** Which built-in logo suits each mode ("default" for a theme without modes). */
   readonly logos: Readonly<Record<string, LogoVariant>>;
+  /** The theme's own icon for the header logo in each mode (its address), or null where it has none. */
+  readonly icons: Readonly<Record<string, string | null>>;
 }
 
 export interface ThemeProblem {
@@ -54,6 +70,12 @@ export interface ThemeCheck {
   readonly modes: readonly string[];
   /** CSS scoped to [data-theme-preview="<name>"], for showing the theme before it's installed. */
   readonly previewCss: string;
+}
+
+/** An install that passed: the images to store and the image names nothing uses any more. */
+export interface ThemeInstall extends ThemeCheck {
+  readonly images: readonly ThemeImage[];
+  readonly staleImages: readonly string[];
 }
 
 const MAX_DISPLAY_NAME = 128;
@@ -87,9 +109,13 @@ export class ThemeCatalog {
   private constructor(private readonly engine: ThemeEngine<DashboardTokens>) {}
 
   public static async create(): Promise<ThemeCatalog> {
-    const engine = new ThemeEngine<DashboardTokens>({ contract: themeContract, defaultTheme: DEFAULT_THEME, contrast: "reject" });
+    const engine = new ThemeEngine<DashboardTokens>({ contract: themeContract, defaultTheme: DEFAULT_THEME, contrast: "reject", imageUrl: themeImageUrl });
     const builtin: unknown = JSON.parse(readFileSync(new URL("./builtin/calomir.theme.json", import.meta.url), "utf8"));
-    const result = await engine.load(DEFAULT_THEME, builtin, { protected: true });
+    const base = await engine.load(BASE_THEME, baseTheme(builtin), { protected: true });
+    if (!base.ok) {
+      throw new Error(`The base theme is invalid: ${base.errors.map((error) => error.message).join("; ")}`);
+    }
+    const result = await engine.load(DEFAULT_THEME, builtin, { protected: true, extends: BASE_THEME });
     if (!result.ok) {
       throw new Error(`The built-in theme is invalid: ${result.errors.map((error) => error.message).join("; ")}`);
     }
@@ -102,10 +128,12 @@ export class ThemeCatalog {
     return THEME_NAME.test(name);
   }
 
+  /** Whether a theme by that name can be shown (the hidden base can't). */
   public has(name: string): boolean {
-    return this.engine.has(name);
+    return name !== BASE_THEME && this.engine.has(name);
   }
 
+  /** Built-in themes (and the hidden base) can't be replaced or removed. */
   public isBuiltin(name: string): boolean {
     return this.engine.isProtected(name);
   }
@@ -115,15 +143,21 @@ export class ThemeCatalog {
   }
 
   public summaries(): ThemeSummary[] {
-    return [...this.engine.names()]
+    return [...this.engine.names()].filter((name) => name !== BASE_THEME)
       .sort((a, b) => (this.isBuiltin(a) === this.isBuiltin(b) ? this.displayName(a).localeCompare(this.displayName(b)) : this.isBuiltin(a) ? -1 : 1))
       .map((name) => this.summary(name));
   }
 
   /** Runs every install check without storing anything. */
-  public async check(name: string, document: unknown): Promise<ThemeCheck> {
-    const result = await this.engine.validate(name, document, { file: `${name}.json` });
+  public async check(name: string, document: unknown, images?: ThemeImages): Promise<ThemeCheck> {
     const displayName = displayNameOf(document, name);
+    // On its own, the theme may only lack the optional tokens; the base fills those in.
+    const own = await this.engine.validate(name, document, { file: `${name}.json`, ...(images === undefined ? {} : { images }) });
+    const blocking = own.ok ? [] : own.errors.filter((error) => !(error.code === "missing-token" && error.tokenPath !== undefined && OPTIONAL_TOKENS.has(error.tokenPath)));
+    if (blocking.length > 0) {
+      return { ok: false, errors: blocking.map(problem), warnings: own.warnings.map(problem), displayName, modes: [], previewCss: "" };
+    }
+    const result = await this.engine.validate(name, document, this.loadOptions(name, images));
     if (!result.ok) {
       return { ok: false, errors: result.errors.map(problem), warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
@@ -131,23 +165,23 @@ export class ThemeCatalog {
   }
 
   /** Loads (or replaces) a theme. A failed check leaves any previous version in place. */
-  public async install(name: string, document: unknown): Promise<ThemeCheck> {
-    const check = await this.check(name, document);
+  public async install(name: string, document: unknown, images?: ThemeImages): Promise<ThemeInstall> {
+    const check = await this.check(name, document, images);
     if (!check.ok) {
-      return check;
+      return { ...check, images: [], staleImages: [] };
     }
-    const result = await this.engine.load(name, document, { file: `${name}.json` });
+    const result = await this.engine.load(name, document, this.loadOptions(name, images));
     if (!result.ok) {
-      return { ...check, ok: false, errors: result.errors.map(problem), previewCss: "" };
+      return { ...check, ok: false, errors: result.errors.map(problem), previewCss: "", images: [], staleImages: [] };
     }
     this.displayNames.set(name, check.displayName);
     this.cssCache.delete(name);
-    return check;
+    return { ...check, images: result.images, staleImages: result.staleImages };
   }
 
   /** Removes an installed theme. The built-in theme can't be removed. */
   public remove(name: string): boolean {
-    const removed = this.engine.unload(name);
+    const removed = name !== BASE_THEME && this.engine.unload(name);
     if (removed) {
       this.cssCache.delete(name);
       this.displayNames.delete(name);
@@ -162,7 +196,7 @@ export class ThemeCatalog {
    */
   public select(requestedTheme: string | null | undefined, requestedMode: string | null | undefined, fallbackTheme: string = DEFAULT_THEME): ThemeSelection {
     const wanted = requestedTheme ?? fallbackTheme;
-    const theme = this.engine.has(wanted) ? wanted : DEFAULT_THEME;
+    const theme = this.has(wanted) ? wanted : DEFAULT_THEME;
     const modes = themeModes(this.engine.getTheme(theme));
     const fallbackMode = this.engine.getTheme(theme).modifiers.find((modifier) => modifier.name === "mode")?.defaultContext;
     const mode = MODE_CHOICES.find((choice) => choice === requestedMode && (choice === SYSTEM_MODE || modes.includes(choice)))
@@ -173,7 +207,7 @@ export class ThemeCatalog {
 
   /** The theme's CSS (the built-in theme's for an unknown name). */
   public cssFor(name: string): string {
-    const theme = this.engine.has(name) ? name : DEFAULT_THEME;
+    const theme = this.has(name) ? name : DEFAULT_THEME;
     let css = this.cssCache.get(theme);
     if (css === undefined) {
       css = themeCss(this.engine.getTheme(theme));
@@ -182,12 +216,30 @@ export class ThemeCatalog {
     return css;
   }
 
+  /** A theme's values in the builder's format, or undefined if there's no such theme. */
+  public builderValues(name: string): BuilderValues | undefined {
+    return this.has(name) ? readBuilderValues(this.engine.getTheme(name), this.displayName(name), themeImageUrl) : undefined;
+  }
+
+  /** Image names some loaded theme still uses, for cleaning up after a removal. */
+  public imagesInUse(): ReadonlySet<string> {
+    return new Set(this.engine.imagesInUse());
+  }
+
+  private loadOptions(name: string, images: ThemeImages | undefined): { file: string; extends: string; images?: ThemeImages } {
+    return { file: `${name}.json`, extends: BASE_THEME, ...(images === undefined ? {} : { images }) };
+  }
+
   private summary(name: string): ThemeSummary {
     const modes = themeModes(this.engine.getTheme(name));
     const logos: Record<string, LogoVariant> = {};
+    const icons: Record<string, string | null> = {};
     for (const mode of modes.length === 0 ? ["default"] : modes) {
-      logos[mode] = this.engine.getToken(name, "brand.logo", mode === "default" ? {} : { mode });
+      const input = mode === "default" ? {} : { mode };
+      logos[mode] = this.engine.getToken(name, "brand.logo", input);
+      const icon = this.engine.getToken(name, "brand.icon", input).name;
+      icons[mode] = icon === null ? null : themeImageUrl(icon);
     }
-    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos };
+    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos, icons };
   }
 }

@@ -8,6 +8,7 @@
  *        adds the database URL to it. `oidcClients` swaps in a fake IdP client factory.
  * Notes: Uses the same request listener as production (AppHost), so setup-to-normal swaps are real.
  */
+import type { MailTransport } from "../../src/email/email-transport.js";
 import "reflect-metadata";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,6 +49,13 @@ export interface TestInstanceOptions {
   readonly widgetsDir?: string;
   /** Receives every server log line (the key-leak test greps them). */
   readonly logger?: LoggerService;
+  /** How often the job scheduler looks for due jobs (default one minute, so jobs don't run during tests). */
+  readonly jobTickMs?: number;
+  /** Answers the update checker's request to GitHub; by default it fails (no network in tests). */
+  readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Captures email instead of sending it. */
+  readonly mailTransport?: MailTransport;
 }
 
 export class TestInstance {
@@ -82,6 +90,10 @@ export class TestInstance {
       setupToken: SetupToken.fromValue(TEST_SETUP_TOKEN),
       ...(options.oidcClients === undefined ? {} : { oidcClients: options.oidcClients }),
       frameProbe: options.frameProbe ?? { check: async (): Promise<FrameStatus> => Promise.resolve("unknown") },
+      ...(options.jobTickMs === undefined ? {} : { jobTickMs: options.jobTickMs }),
+      ...(options.mailTransport === undefined ? {} : { mailTransport: options.mailTransport }),
+      repositoryFetch: options.repositoryFetch ?? (async (): Promise<Response> => Promise.reject(new Error("no network in tests"))),
+      releasesFetch: options.releasesFetch ?? (async (): Promise<Response> => Promise.reject(new Error("no network in tests"))),
       iconFetcher: options.iconFetcher ?? new IconFetcher({ store: new MemoryIconStore(), fetch: async (): Promise<Response> => Promise.reject(new Error("no network in tests")) }),
     }).start();
     return new TestInstance(server, dataDir, settings, options.dataDir === undefined);

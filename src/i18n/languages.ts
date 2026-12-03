@@ -2,7 +2,7 @@
  * Purpose: The languages the interface is translated into, shared by the server and the browser.
  * Responsibilities: List supported languages, check a code, and pick the best one from a visitor's preferences.
  * Public APIs: SUPPORTED_LANGUAGES, LanguageCode, DEFAULT_LANGUAGE, isSupportedLanguage, supportedAmong,
- *              pickLanguage, parseAcceptLanguage
+ *              pickLanguage, parseAcceptLanguage, resolveLanguage, ResolvedLanguage, languageName
  * Dependencies: none (the frontend imports this file, so it must stay dependency-free)
  * Notes: Adding a language means a catalog in frontend/src/i18n/locales plus an entry here (docs/translations.md).
  *        Which language a visitor gets: their own choice, else their device's language if supported, else the
@@ -37,6 +37,32 @@ export function supportedAmong(preferred: readonly string[]): LanguageCode | und
 /** The first supported language among `preferred`, else `fallback`. */
 export function pickLanguage(preferred: readonly string[], fallback: LanguageCode = DEFAULT_LANGUAGE): LanguageCode {
   return supportedAmong(preferred) ?? fallback;
+}
+
+/** The language a visitor gets, and why: their own choice, their device's language, or the instance default. */
+export interface ResolvedLanguage {
+  readonly code: LanguageCode;
+  readonly source: "chosen" | "device" | "default";
+}
+
+/**
+ * Resolves `chosen` (null: Automatic) against the device's languages and the instance default. The one rule
+ * used for the page, the interface and the Profile tab's explanation, so they can't disagree.
+ */
+export function resolveLanguage(chosen: unknown, device: readonly string[], fallback: unknown): ResolvedLanguage {
+  if (isSupportedLanguage(chosen)) {
+    return { code: chosen, source: "chosen" };
+  }
+  const fromDevice = supportedAmong(device);
+  if (fromDevice !== undefined) {
+    return { code: fromDevice, source: "device" };
+  }
+  return { code: isSupportedLanguage(fallback) ? fallback : DEFAULT_LANGUAGE, source: "default" };
+}
+
+/** A language's name, written in that language ("Deutsch"). */
+export function languageName(code: LanguageCode): string {
+  return SUPPORTED_LANGUAGES.find((language) => language.code === code)?.name ?? code;
 }
 
 /** Language tags from an Accept-Language header, most preferred first ("de-AT,de;q=0.9,en;q=0.5"). */

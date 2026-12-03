@@ -1,20 +1,27 @@
 /**
  * Purpose: Opens and checks an uploaded widget package (a zip) before anything is stored.
- * Responsibilities: Enforce size and file-count limits (also on the unpacked size, against zip bombs), allow only
- *                   manifest.json and files under ui/ with known types, refuse unsafe paths, validate the manifest,
- *                   check its UI entry exists, and hash the zip.
+ * Responsibilities: Read the zip with the strict reader (safe-zip, the same rules as theme bundles): only
+ *                   manifest.json and files under ui/ with plain names and known types, each within its own size
+ *                   limit (so nothing inflates past it), no links, encryption, hidden or prepended data, duplicates or
+ *                   checksum mismatches. Check that images, SVGs and fonts are what their names say (SVGs must not run
+ *                   code or load anything), validate the manifest, check its UI entry exists, and hash the zip.
  * Public APIs: readWidgetPackage, ReadPackage, PackageFile, contentTypeOf, MAX_PACKAGE_BYTES
- * Dependencies: node:crypto, fflate, ../../errors/app-errors, ./widget-manifest
- * Notes: Pure apart from hashing. Errors list every problem found, for the admin's upload screen.
+ * Dependencies: node:crypto, @diademwom/icon-resolver/server (sniffImageType, findSvgActiveContent),
+ *               ../../errors/app-errors, ./safe-zip, ./widget-manifest
+ * Notes: Pure apart from hashing. Problems come back in plain words for the admin's upload screen.
  */
 import { createHash } from "node:crypto";
-import { unzipSync } from "fflate";
+import { findSvgActiveContent, sniffImageType } from "@diademwom/icon-resolver/server";
 import { InvalidInputError } from "../../errors/app-errors.js";
+import { readZip, ZipError, type ZipEntry } from "./safe-zip.js";
 import { widgetManifestSchema, type WidgetManifest } from "./widget-manifest.js";
 
 export const MAX_PACKAGE_BYTES = 2 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 100;
+const MAX_MANIFEST_BYTES = 256 * 1024;
+/** Unpacked size allowed per file, by type: no single file can inflate past this (zip bombs). */
+const MAX_FILE_BYTES: Readonly<Record<string, number>> = { html: 1024 * 1024, js: 2 * 1024 * 1024, mjs: 2 * 1024 * 1024, css: 1024 * 1024, json: 1024 * 1024, svg: 512 * 1024, png: 1024 * 1024, woff2: 1024 * 1024 };
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   html: "text/html; charset=utf-8",
@@ -55,41 +62,50 @@ export function readWidgetPackage(zip: Uint8Array): ReadPackage {
     throw new InvalidInputError(`The package is larger than ${String(MAX_PACKAGE_BYTES / 1024 / 1024)} MB.`);
   }
   const problems: string[] = [];
-  let unpacked = 0;
-  let count = 0;
-  let entries: Record<string, Uint8Array>;
+  /** Why the allow-list refused a name, for a plain message when the reader stops at it. */
+  let refusedBecause: string | undefined;
+  let entries: readonly ZipEntry[];
   try {
-    entries = unzipSync(zip, {
-      filter: (file) => {
-        count += 1;
-        unpacked += file.originalSize;
-        if (count > MAX_FILES || unpacked > MAX_UNPACKED_BYTES) {
-          throw new InvalidInputError(`The package holds more than ${String(MAX_FILES)} files or ${String(MAX_UNPACKED_BYTES / 1024 / 1024)} MB unpacked.`);
+    entries = readZip(zip, {
+      maxArchiveBytes: MAX_PACKAGE_BYTES,
+      maxEntries: MAX_FILES,
+      maxEntryBytes: (name) => {
+        if (name === "manifest.json") {
+          return MAX_MANIFEST_BYTES;
         }
-        return !file.name.endsWith("/");
+        if (!name.startsWith("ui/") || !safePath(name)) {
+          refusedBecause = `${name}: only manifest.json and files under ui/ with plain names are allowed.`;
+          return undefined;
+        }
+        const limit = MAX_FILE_BYTES[/\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ""];
+        if (limit === undefined) {
+          refusedBecause = `${name}: this file type isn't allowed (html, js, css, json, svg, png, woff2).`;
+        }
+        return limit;
       },
     });
   } catch (error: unknown) {
-    if (error instanceof InvalidInputError) {
-      throw error;
+    if (error instanceof ZipError) {
+      throw new InvalidInputError("The package can't be installed.", [refusedBecause ?? error.message]);
     }
     throw new InvalidInputError("That isn't a readable zip file.");
   }
+  const unpacked = entries.reduce((total, entry) => total + entry.bytes.length, 0);
+  if (unpacked > MAX_UNPACKED_BYTES) {
+    throw new InvalidInputError(`The package holds more than ${String(MAX_UNPACKED_BYTES / 1024 / 1024)} MB unpacked.`);
+  }
   const files = new Map<string, PackageFile>();
   let manifestBytes: Uint8Array | undefined;
-  for (const [name, content] of Object.entries(entries)) {
+  for (const { name, bytes: content } of entries) {
     if (name === "manifest.json") {
       manifestBytes = content;
       continue;
     }
-    if (!name.startsWith("ui/") || !safePath(name)) {
-      problems.push(`${name}: only manifest.json and files under ui/ with plain names are allowed.`);
-      continue;
-    }
     const path = name.slice("ui/".length);
-    const contentType = contentTypeOf(path);
-    if (contentType === undefined) {
-      problems.push(`${name}: this file type isn't allowed (html, js, css, json, svg, png, woff2).`);
+    const contentType = contentTypeOf(path) ?? "";
+    const mismatch = fileProblem(contentType, content);
+    if (mismatch !== undefined) {
+      problems.push(`${name}: ${mismatch}`);
       continue;
     }
     files.set(path, { contentType, content });
@@ -116,4 +132,22 @@ export function readWidgetPackage(zip: Uint8Array): ReadPackage {
     throw new InvalidInputError("The package can't be installed.", problems);
   }
   return { manifest: parsed.data, files, sha256: createHash("sha256").update(zip).digest("hex") };
+}
+
+/** Binary and SVG files must be what their names say, and SVGs must be inert, like icons. */
+function fileProblem(contentType: string, content: Uint8Array): string | undefined {
+    if (contentType === "image/png" && sniffImageType(content) !== "image/png") {
+      return "this isn't a PNG image.";
+    }
+    if (contentType === "image/svg+xml") {
+      if (sniffImageType(content) !== "image/svg+xml") {
+        return "this isn't an SVG image.";
+      }
+      const unsafe = findSvgActiveContent(content);
+      return unsafe === null ? undefined : `this SVG can't be used (${unsafe}).`;
+    }
+    if (contentType === "font/woff2" && String.fromCharCode(...content.subarray(0, 4)) !== "wOF2") {
+      return "this isn't a WOFF2 font.";
+    }
+  return undefined;
 }

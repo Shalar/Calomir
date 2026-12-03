@@ -4,15 +4,20 @@
  *                   dialog (its value changes only if a new one is typed); delete one that nothing uses, after a
  *                   confirmation.
  * Public APIs: SecretsPage
- * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../ui (Dialog, ConfirmDialog, PasswordInput)
+ * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../ui (Dialog, ConfirmDialog, PasswordInput, Field,
+ *               form-errors)
  * Notes: Values are write-only: the server never sends them back, so the form can't show them. A widget can send a
  *        secret only to the addresses listed here, whoever configures the widget. Needs secrets.manage.
+ *        Missing fields and the server's refusals show next to the field they concern.
  */
 import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteJson, getJson, postJson, putJson } from "../api/http.js";
+import type { FieldIssue } from "../api/field-issues.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
+import { Field } from "../ui/Field.js";
+import { errorWithin, formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../ui/form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { useResource } from "./use-resource.js";
 
@@ -40,7 +45,8 @@ export function SecretsPage(): JSX.Element {
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [deleting, setDeleting] = useState<SecretView | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
-  const close = (): void => { setDraft(undefined); setDeleting(undefined); setError(undefined); };
+  const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
+  const close = (): void => { setDraft(undefined); setDeleting(undefined); setError(undefined); setErrors(NO_ERRORS); };
   const run = async (work: () => Promise<unknown>): Promise<boolean> => {
     const failed = await secrets.attempt(work);
     setError(failed);
@@ -50,12 +56,33 @@ export function SecretsPage(): JSX.Element {
     }
     return failed === undefined;
   };
-  const save = (current: Draft): void => {
-    const allowedOrigins = current.origins.split(/\s+/).filter((origin) => origin !== "");
-    const body = { name: current.name.trim(), description: current.description.trim(), allowedOrigins, ...(current.value === "" ? {} : { value: current.value }) };
-    void run(() => (current.id === undefined ? postJson("/api/admin/secrets", body) : putJson(`/api/admin/secrets/${current.id}`, body)));
+  const spec: FormSpec = {
+    name: { required: t("settings.secrets.nameRequired"), duplicate: t("settings.secrets.nameTaken") },
+    description: {},
+    value: { required: t("settings.secrets.valueRequired") },
+    allowedOrigins: { required: t("settings.secrets.originsRequired") },
+    "allowedOrigins.*": { invalid: t("settings.secrets.originFormat"), too_long: t("settings.secrets.originFormat") },
   };
-  const valid = draft !== undefined && draft.name.trim() !== "" && draft.origins.trim() !== "" && (draft.id !== undefined || draft.value !== "");
+  const save = async (current: Draft): Promise<void> => {
+    const allowedOrigins = current.origins.split(/\s+/).filter((origin) => origin !== "");
+    const missing: FieldIssue[] = [
+      ...(current.name.trim() === "" ? [{ path: "name", code: "required" } as const] : []),
+      ...(current.id === undefined && current.value === "" ? [{ path: "value", code: "required" } as const] : []),
+      ...(allowedOrigins.length === 0 ? [{ path: "allowedOrigins", code: "required" } as const] : []),
+    ];
+    if (missing.length > 0) {
+      setErrors(formErrors(missing, spec));
+      return;
+    }
+    const body = { name: current.name.trim(), description: current.description.trim(), allowedOrigins, ...(current.value === "" ? {} : { value: current.value }) };
+    try {
+      await (current.id === undefined ? postJson("/api/admin/secrets", body) : putJson(`/api/admin/secrets/${current.id}`, body));
+      close();
+      await secrets.reload();
+    } catch (caught: unknown) {
+      setErrors(formErrorsFrom(caught, spec));
+    }
+  };
 
   return (
     <section className="page">
@@ -87,18 +114,21 @@ export function SecretsPage(): JSX.Element {
         </div>
       )}
       {draft === undefined ? null : (
-        <Dialog title={draft.id === undefined ? t("settings.secrets.addTitle") : t("settings.secrets.editTitle", { name: draft.name })} error={error} onCancel={close}
-          onSubmit={() => { if (valid) { save(draft); } }}
-          actions={<><button type="submit" disabled={!valid}>{t("common.save")}</button><button type="button" className="secondary" onClick={close}>{t("common.cancel")}</button></>}>
-          <label htmlFor="secret-name">{t("settings.secrets.name")}</label>
-          <input id="secret-name" type="text" maxLength={128} placeholder={t("settings.secrets.namePlaceholder")} value={draft.name} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); }} />
-          <label htmlFor="secret-description">{t("common.optional", { label: t("settings.secrets.description") })}</label>
-          <input id="secret-description" type="text" maxLength={500} value={draft.description} onChange={(event) => { setDraft({ ...draft, description: event.target.value }); }} />
-          <label htmlFor="secret-value">{draft.id === undefined ? t("settings.secrets.value") : t("settings.secrets.newValue")}</label>
-          <PasswordInput id="secret-value" autoComplete="off" value={draft.value} onChange={(value) => { setDraft({ ...draft, value }); }} />
-          <label htmlFor="secret-origins">{t("settings.secrets.origins")}</label>
-          <textarea id="secret-origins" rows={3} spellCheck={false} placeholder="http://sonarr.lan:8989" value={draft.origins} onChange={(event) => { setDraft({ ...draft, origins: event.target.value }); }} />
-          <p className="muted">{t("settings.secrets.originsHelp")}</p>
+        <Dialog title={draft.id === undefined ? t("settings.secrets.addTitle") : t("settings.secrets.editTitle", { name: draft.name })} error={errors.general} failure={errors === NO_ERRORS ? undefined : errors}
+          onCancel={close} onSubmit={() => { void save(draft); }}
+          actions={<><button type="submit">{t("common.save")}</button><button type="button" className="secondary" onClick={close}>{t("common.cancel")}</button></>}>
+          <Field id="secret-name" label={t("settings.secrets.name")} required error={errors.fields["name"]}>
+            {(control) => <input {...control} type="text" maxLength={128} placeholder={t("settings.secrets.namePlaceholder")} value={draft.name} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); }} />}
+          </Field>
+          <Field id="secret-description" label={t("settings.secrets.description")} optional error={errors.fields["description"]}>
+            {(control) => <input {...control} type="text" maxLength={500} value={draft.description} onChange={(event) => { setDraft({ ...draft, description: event.target.value }); }} />}
+          </Field>
+          <Field id="secret-value" label={draft.id === undefined ? t("settings.secrets.value") : t("settings.secrets.newValue")} required={draft.id === undefined} error={errors.fields["value"]}>
+            {(control) => <PasswordInput control={control} autoComplete="off" value={draft.value} onChange={(value) => { setDraft({ ...draft, value }); }} />}
+          </Field>
+          <Field id="secret-origins" label={t("settings.secrets.origins")} required help={t("settings.secrets.originsHelp")} error={errorWithin(errors, "allowedOrigins")}>
+            {(control) => <textarea {...control} rows={3} spellCheck={false} placeholder="http://sonarr.lan:8989" value={draft.origins} onChange={(event) => { setDraft({ ...draft, origins: event.target.value }); }} />}
+          </Field>
         </Dialog>
       )}
       {deleting === undefined ? null : (

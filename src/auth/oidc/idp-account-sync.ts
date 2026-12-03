@@ -6,7 +6,8 @@
  * Public APIs: IdpAccountSync, SyncedAccount
  * Dependencies: ../../db, ../../permissions/authz-version, ./oidc-claims
  * Notes: Never matches by username. Matching by email happens only when the provider has
- *        linkByVerifiedEmail on and says the email is verified, and only to exactly one enabled local user
+ *        linkByVerifiedEmail on and says the email is verified (or is trusted for emails, trustEmails, and the local
+ *        user confirmed that address in Calomir), and only to exactly one enabled local user
  *        with no account at that provider yet. Linking hands the account to the IdP: the local password and
  *        local two-factor sign-in are removed and existing sessions end, so the IdP decides who gets in.
  *        Admins can also link explicitly (UserAdminService.linkIdentity).
@@ -15,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
 import { GroupMember, IdpGroupMapping, LoginChallenge, Session, User, UserIdentity, UserMfa, type OidcProvider } from "../../db/entities/index.js";
-import { ForbiddenError } from "../../errors/app-errors.js";
+import { ConflictError, ForbiddenError } from "../../errors/app-errors.js";
 import { AuthzVersion } from "../../permissions/authz-version.js";
 import { sameEmail } from "../email-address.js";
 import type { IdentityClaims } from "./oidc-claims.js";
@@ -25,7 +26,12 @@ export interface SyncedAccount {
   readonly created: boolean;
   /** An existing local user was linked by email at this sign-in (their old sessions were ended). */
   readonly linkedByEmail: boolean;
+  /** A new user was created although a local user has the same email: why they weren't linked (for the audit log). */
+  readonly linkSkipped?: { readonly reason: LinkSkipReason; readonly localUsername: string };
 }
+
+/** Why a first sign-in didn't link to a local user with the same email. */
+export type LinkSkipReason = "linkingOff" | "emailUnverified" | "severalMatches" | "alreadyLinked" | "disabled" | "localUnconfirmed";
 
 @Injectable()
 export class IdpAccountSync {
@@ -39,12 +45,14 @@ export class IdpAccountSync {
       const identity = await em.findOne(UserIdentity, { provider: provider.id, subject: claims.subject });
       let created = false;
       let linkedByEmail = false;
+      let skipped: SyncedAccount["linkSkipped"];
       let userId: string;
       if (identity === null) {
-        const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider.id, claims) : undefined;
+        const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider, claims) : undefined;
         if (match === undefined) {
           userId = await this.createUser(em, claims);
           created = true;
+          skipped = await this.whyNotLinked(em, provider, claims);
         } else {
           if (match.disabled) {
             throw new ForbiddenError("This account is disabled.");
@@ -64,7 +72,7 @@ export class IdpAccountSync {
         throw new ForbiddenError("This account is disabled.");
       }
       await this.replaceIdpMemberships(em, provider.id, userId, claims.groups);
-      return { user, created, linkedByEmail };
+      return { user, created, linkedByEmail, ...(skipped === undefined ? {} : { linkSkipped: skipped }) };
     });
   }
 
@@ -101,11 +109,13 @@ export class IdpAccountSync {
   }
 
   /**
-   * The one local user whose email matches the verified email in the claims and who has no account at this
-   * provider yet. Several matches (possible in data from before emails were unique) link nobody.
+   * The one local user whose email matches the email in the claims and who has no account at this provider yet.
+   * The email must be verified by the provider, or the provider trusted for emails and the local user's address
+   * confirmed in Calomir. Several matches (possible in data from before emails were unique) link nobody.
    */
-  private async localUserWithEmail(em: Em, providerId: string, claims: IdentityClaims): Promise<User | undefined> {
-    if (claims.email === undefined || !claims.emailVerified) {
+  private async localUserWithEmail(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<User | undefined> {
+    const providerId = provider.id;
+    if (claims.email === undefined || (!claims.emailVerified && !provider.trustEmails)) {
       return undefined;
     }
     // Compared in JS: collations differ between databases, and local users are few.
@@ -115,14 +125,107 @@ export class IdpAccountSync {
       return undefined;
     }
     const [candidate] = candidates;
-    if (candidate === undefined || (await em.count(UserIdentity, { user: candidate.id, provider: providerId })) > 0) {
+    if (candidate === undefined || (!claims.emailVerified && candidate.emailVerifiedAt == null) || (await em.count(UserIdentity, { user: candidate.id, provider: providerId })) > 0) {
       return undefined;
     }
     return candidate;
   }
 
+  /**
+   * For a first sign-in the provider can't vouch for (email not verified), with linking by email on: the one local
+   * user who could link through an emailed confirmation instead. They must have this exact address confirmed in
+   * Calomir, be enabled, and have no account at this provider; and the provider account must be new.
+   */
+  public async emailLinkCandidate(provider: OidcProvider, claims: IdentityClaims): Promise<User | undefined> {
+    if (!provider.linkByVerifiedEmail || claims.emailVerified || provider.trustEmails || claims.email === undefined) {
+      return undefined;
+    }
+    const em = this.database.fork();
+    if ((await em.count(UserIdentity, { provider: provider.id, subject: claims.subject })) > 0) {
+      return undefined;
+    }
+    const matches = (await em.find(User, { source: "local", email: { $ne: null } })).filter((user) => sameEmail(user.email, claims.email));
+    const [match] = matches;
+    if (matches.length !== 1 || match === undefined || match.disabled || match.emailVerifiedAt == null
+      || (await em.count(UserIdentity, { user: match.id, provider: provider.id })) > 0) {
+      return undefined;
+    }
+    return match;
+  }
+
+  /**
+   * Links a provider account to a local user whose owner just proved they receive mail at its confirmed address (the
+   * emailed link). Checks again that nothing changed meanwhile, then hands the account to the provider.
+   */
+  public async linkConfirmed(localUserId: string, provider: OidcProvider, claims: IdentityClaims): Promise<User> {
+    return this.database.fork().transactional(async (em) => {
+      await this.version.bumpLocked(em);
+      const user = await em.findOne(User, { id: localUserId });
+      if (user?.source !== "local" || user.disabled || user.emailVerifiedAt == null || !sameEmail(user.email, claims.email)
+        || (await em.count(UserIdentity, { provider: provider.id, subject: claims.subject })) > 0) {
+        throw new ConflictError("This account can't be linked any more. Sign in again.");
+      }
+      await this.handOverToIdp(em, user.id, { displayName: claims.displayName, email: claims.email });
+      await em.insert(UserIdentity, { id: randomUUID(), user: user.id, provider: provider.id, subject: claims.subject, lastLoginAt: new Date() });
+      await this.replaceIdpMemberships(em, provider.id, user.id, claims.groups);
+      return em.findOneOrFail(User, { id: user.id });
+    });
+  }
+
+  /** For a just-created user: whether a local user has the same email, and why the two weren't linked. */
+  private async whyNotLinked(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<SyncedAccount["linkSkipped"]> {
+    if (claims.email === undefined) {
+      return undefined;
+    }
+    const matches = (await em.find(User, { source: "local", email: { $ne: null } })).filter((user) => sameEmail(user.email, claims.email));
+    const [first] = matches;
+    if (first === undefined) {
+      return undefined;
+    }
+    const reason: LinkSkipReason = matches.length > 1 ? "severalMatches"
+      : !provider.linkByVerifiedEmail ? "linkingOff"
+      : !claims.emailVerified && !provider.trustEmails ? "emailUnverified"
+      : !claims.emailVerified && first.emailVerifiedAt == null ? "localUnconfirmed"
+      : first.disabled ? "disabled"
+      : "alreadyLinked";
+    return { reason, localUsername: first.username };
+  }
+
+  /**
+   * Merges a single sign-on user (typically made at a first sign-in that didn't link) into a local user: the
+   * provider accounts move over, the local user becomes a single sign-on account (no local password or two-factor
+   * sign-in, sessions ended, name and email from the provider) and keeps their groups and settings, gaining the
+   * provider's group memberships; the other user is deleted.
+   */
+  public async merge(sourceId: string, targetId: string): Promise<void> {
+    await this.database.fork().transactional(async (em) => {
+      await this.version.bumpLocked(em);
+      const source = await em.findOne(User, { id: sourceId });
+      const target = await em.findOne(User, { id: targetId });
+      if (source?.source !== "oidc") {
+        throw new ConflictError("Only a single sign-on user can be merged into a local user.");
+      }
+      if (target?.source !== "local" || sourceId === targetId) {
+        throw new ConflictError("Choose a local user to merge into.");
+      }
+      const providers = (await em.find(UserIdentity, { user: sourceId })).map((identity) => identity.provider);
+      if (providers.length > 0 && (await em.count(UserIdentity, { user: targetId, provider: { $in: providers } })) > 0) {
+        throw new ConflictError("The local user already has an account at that provider.");
+      }
+      await this.handOverToIdp(em, targetId, { displayName: source.displayName, email: source.email ?? undefined });
+      await em.nativeUpdate(UserIdentity, { user: sourceId }, { user: targetId });
+      for (const member of await em.find(GroupMember, { user: sourceId, source: "idp" })) {
+        if ((await em.count(GroupMember, { user: targetId, group: member.group })) === 0) {
+          await em.insert(GroupMember, { id: randomUUID(), group: member.group, user: targetId, source: "idp" });
+        }
+      }
+      await em.nativeDelete(Session, { user: sourceId });
+      await em.nativeDelete(User, { id: sourceId });
+    });
+  }
+
   /** Makes a local user an IdP account: no local password or two-factor, sessions ended, details from the IdP. */
-  private async handOverToIdp(em: Em, userId: string, claims: IdentityClaims): Promise<void> {
+  private async handOverToIdp(em: Em, userId: string, claims: Pick<IdentityClaims, "displayName" | "email">): Promise<void> {
     await em.nativeUpdate(User, { id: userId }, {
       source: "oidc",
       passwordHash: null,

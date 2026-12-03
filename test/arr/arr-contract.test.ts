@@ -1,6 +1,6 @@
 /**
- * Purpose: Contract tests against real Sonarr and Radarr (npm run arr:up): the calendar's calls work on the pinned
- *          versions, and Calomir filters their data per group.
+ * Purpose: Contract tests against real Sonarr, Radarr and Lidarr (npm run arr:up): the calendar's calls work on the
+ *          pinned versions, and Calomir filters their data per group.
  * Responsibilities: Check X-Api-Key authentication and the shape of system/status, tag and calendar; add a tagged
  *                   series and movie (needs internet for their metadata; skipped with a reason when offline); then
  *                   read the calendar through Calomir as two users whose groups see different tags.
@@ -16,6 +16,7 @@ import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const SONARR = { url: "http://127.0.0.1:18989", key: "calomirsonarrtestkey0000000000000" };
 const RADARR = { url: "http://127.0.0.1:17878", key: "calomirradarrtestkey0000000000000" };
+const LIDARR = { url: "http://127.0.0.1:18686", key: "calomirlidarrtestkey0000000000000" };
 const ADMIN = { username: "admin", password: "correct horse battery" };
 const FAN = { username: "fan", password: "staple kettle orbit" };
 const OTHER = { username: "other", password: "velvet kettle orbit" };
@@ -65,6 +66,11 @@ describe("Sonarr and Radarr contract", () => {
       expect(list((await api(service, "/api/v3/tag")).body).every((tag) => typeof tag["id"] === "number" && typeof tag["label"] === "string")).toBe(true);
       expect(Array.isArray((await api(service, "/api/v3/calendar?start=2030-01-01T00:00:00Z&end=2030-01-02T00:00:00Z")).body)).toBe(true);
     }
+    // Lidarr speaks API v1, with the same key header, tags and calendar (the calendar's "albums" action).
+    expect((await fetch(`${LIDARR.url}/api/v1/system/status`)).status).toBe(401);
+    expect(((await api(LIDARR, "/api/v1/system/status")).body as { version: string }).version).toMatch(/^3\.1\.6\./);
+    expect(list((await api(LIDARR, "/api/v1/tag")).body).every((tag) => typeof tag["id"] === "number" && typeof tag["label"] === "string")).toBe(true);
+    expect(Array.isArray((await api(LIDARR, "/api/v1/calendar?start=2030-01-01T00:00:00Z&end=2030-01-02T00:00:00Z&includeArtist=true")).body)).toBe(true);
   });
 
   it("filters real calendar data per group through Calomir", async (context) => {

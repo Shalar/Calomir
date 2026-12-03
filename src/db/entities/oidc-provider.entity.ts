@@ -32,6 +32,12 @@ export const OidcProviderSchema = defineEntity({
      * Off by default: only turn it on for a provider whose email addresses you trust.
      */
     linkByVerifiedEmail: p.boolean().default(false),
+    /**
+     * Treat this provider's email addresses as its owners' even when it says they're unverified, so a first
+     * sign-in links straight to a local user whose same address is confirmed in Calomir (no emailed link). Off by
+     * default: only for a provider where the admin controls every account's email.
+     */
+    trustEmails: p.boolean().default(false),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()).onUpdate(() => new Date()),
   },

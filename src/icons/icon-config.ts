@@ -7,10 +7,10 @@
  * Notes: Server and browser must build the resolver the same way, or cache keys won't match.
  *        Providers: the package defaults (Font Awesome Free, dashboard-icons hl-, selfh.st sh-, emoji,
  *        favicon, generative) plus Material Design Icons (mdi-) and Simple Icons (si-) fetched one SVG at a
- *        time. Direct URLs and third-party favicon APIs stay off, so browsers never contact other sites:
+ *        time, and custom:<name> for the instance's own uploaded icons (served from the database). Direct URLs and third-party favicon APIs stay off, so browsers never contact other sites:
  *        remote icons are grabbed by the server when an admin saves an item and served from ICON_ROUTE.
  */
-import { getDefaultProviders, IconResolver, RemoteIconSetProvider } from "@diademwom/icon-resolver";
+import { CustomProvider, getDefaultProviders, IconResolver, RemoteIconSetProvider } from "@diademwom/icon-resolver";
 
 export const ICON_ROUTE = "/api/icons";
 
@@ -21,6 +21,8 @@ export function iconCacheUrl(key: string): string {
 export function createIconResolver(): IconResolver {
   return new IconResolver({
     providers: [
+      // The instance's own uploaded icons (Settings → Appearance → Icons), served by the icon route.
+      new CustomProvider((name) => (/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(name) ? `${ICON_ROUTE}/custom/${name}` : null)),
       ...getDefaultProviders(),
       new RemoteIconSetProvider({ set: "mdi" }),
       new RemoteIconSetProvider({ set: "simple-icons" }),

@@ -30,7 +30,7 @@ function Root(): JSX.Element {
   }, []);
 
   if (failed) {
-    return <main className="center"><p>The server isn't answering. Reload to try again.</p></main>;
+    return <main className="center"><p>{i18n.t("shell.serverDown")}</p></main>;
   }
   if (mode === undefined) {
     return <main className="center" aria-busy="true" />;

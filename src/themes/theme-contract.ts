@@ -40,6 +40,13 @@ export const themeContract = defineContract(
     "radius.control": token.dimension(),
     scheme: token.id(["light", "dark"]),
     "brand.logo": token.id(["color", "light", "dark"]),
+    "backdrop.gradient": token.gradient({ shape: "backdrop.gradient-shape", angle: "backdrop.gradient-angle" }),
+    "backdrop.gradient-shape": token.id(["linear", "radial"]),
+    "backdrop.gradient-angle": token.angle(),
+    "backdrop.image": token.image("backdrop"),
+    "backdrop.layout": token.id(["tile", "cover", "contain"]),
+    "backdrop.tile-size": token.dimension(),
+    "brand.icon": token.image("icon"),
   },
   {
     contrastPairs: [
@@ -48,8 +55,10 @@ export const themeContract = defineContract(
       { foreground: "color.text-secondary", background: "color.surface" },
       { foreground: "color.text-muted", background: "color.surface" },
       { foreground: "color.on-accent", background: "color.accent" },
+      { foreground: "color.text-primary", background: "backdrop.gradient", under: "color.background" },
     ],
     colorScheme: "scheme",
+    backdrop: { image: "backdrop.image", layout: "backdrop.layout", tileSize: "backdrop.tile-size", gradient: "backdrop.gradient" },
   },
 );
 

@@ -23,7 +23,12 @@
     "openInNewTab": "Open in a new tab",
     "openItemInNewTab": "Open {{label}} in a new tab",
     "notFoundTitle": "Not found",
-    "notFoundText": "There's nothing at this address."
+    "notFoundText": "There's nothing at this address.",
+    "frameBlockedLabel": "{{label}} can't be shown here",
+    "frameBlockedTitle": "{{label}} can't be shown inside the dashboard",
+    "frameBlockedText": "Its site doesn't allow being embedded in another page.",
+    "frameBlockedOpen": "Open {{label}} in a new tab",
+    "serverDown": "The server isn't answering. Reload to try again."
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -38,7 +43,9 @@
   "notices": {
     "singleUserAutoLogin": "Single-user mode is on: anyone who can reach this dashboard from an allowed network is signed in as the administrator. Set singleUser.acknowledgeRisk to true in config.json to stop showing this.",
     "recoverySession": "You're signed in with a recovery link. This is a short session that won't be extended; fix the sign-in settings, then sign out.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "updateAvailable": "Calomir {{version}} is available.",
+    "seeUpdate": "See what's new"
   },
   "signin": {
     "title": "Sign in",
@@ -58,7 +65,8 @@
     "errorSso": "Single sign-on failed. Try again, or ask an administrator to check the provider settings.",
     "orProviders": "or with single sign-on",
     "signedOut": "You're signed out.",
-    "adminsOnly": "Single sign-on only is on: only administrators can sign in with a local password here. Everyone else signs in with the identity provider."
+    "adminsOnly": "Single sign-on only is on: only administrators can sign in with a local password here. Everyone else signs in with the identity provider.",
+    "forgot": "Forgot your password?"
   },
   "recover": {
     "busy": "Signing in with the recovery link…",
@@ -87,9 +95,22 @@
     "sessionSingleUser": "Signed in automatically (single-user mode)",
     "detailsNote": "An administrator can change your name and email. Single sign-on accounts take them from the provider.",
     "language": "Language",
-    "automaticLanguage": "Automatic (my device's language)",
-    "languageHint": "Automatic uses your device's language when Calomir has it, and otherwise the instance's default language. Only you see this choice. Some screens, such as Settings, are only in English for now.",
-    "saved": "Saved."
+    "languageHint": "Automatic uses the first language in your device's list that Calomir has, and otherwise this Calomir's default language. Only you see this choice.",
+    "saved": "Saved.",
+    "automaticFromDevice": "Automatic: {{language}} (your device's language)",
+    "automaticFromDefault": "Automatic: {{language}} (this Calomir's default; your device's languages aren't available)",
+    "emailConfirmed": "confirmed",
+    "emailUnconfirmed": "not confirmed",
+    "sendConfirmation": "Send a confirmation link",
+    "verificationSent": "A confirmation link is on its way. It works for 24 hours.",
+    "changeEmail": "Change email address",
+    "changeEmailHelp": "We'll send a confirmation link to the new address; it's used once you open it. Your current address is told about the change.",
+    "newEmail": "New email address",
+    "newEmailRequired": "Enter the new email address.",
+    "newEmailFormat": "Enter an address like name@example.com.",
+    "newEmailTaken": "Another user already has this address.",
+    "currentPasswordRequired": "Enter your current password.",
+    "changeSent": "A confirmation link is on its way to {{email}}."
   },
   "security": {
     "password": "Password",
@@ -113,7 +134,10 @@
     "showSecret": "Can't scan it? Show the secret",
     "secret": "Secret to type into the app:",
     "setupLink": "Setup link (otpauth URI)",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "managedTitle": "Sign-in and security",
+    "managedBy": "Your sign-in is managed by {{providers}}. Change your password and two-factor sign-in there.",
+    "managedByProvider": "Your sign-in is managed by your single sign-on provider. Change your password and two-factor sign-in there."
   },
   "appearance": {
     "title": "Appearance",
@@ -167,7 +191,12 @@
       "themes": "Themes",
       "signIn": "Sign-in",
       "providers": "Single sign-on",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "jobs": "Jobs",
+      "updates": "Updates",
+      "email": "Email",
+      "icons": "Icons",
+      "repositories": "Repositories"
     },
     "users": {
       "intro": "Local users sign in with a password set here. Users from a sign-in provider are created at their first sign-in and managed there.",
@@ -199,7 +228,18 @@
       "resetMfaText": "Their authenticator app and recovery codes stop working. If their policy requires two-factor sign-in, they set it up again at their next sign-in.",
       "deleteTitle": "Delete {{name}}?",
       "deleteText": "Their account, sessions and group memberships are removed. This can't be undone.",
-      "hasPassword": "password"
+      "hasPassword": "password",
+      "usernameRequired": "Enter a username.",
+      "usernameFormat": "Use letters, digits and . _ @ - only.",
+      "usernameTaken": "This username is already taken.",
+      "emailTaken": "Another user already has this email address.",
+      "passwordRequired": "Enter a password.",
+      "displayNameRequired": "Enter a display name.",
+      "sameEmailAs": "Created at a first single sign-on, but the local user {{name}} has the same email.",
+      "mergeInto": "Merge into {{name}}",
+      "merge": "Merge",
+      "mergeTitle": "Merge {{from}} into {{into}}?",
+      "mergeText": "{{into}} takes over {{from}}'s single sign-on account and keeps their own groups and settings; {{from}} is deleted. {{into}} then signs in only through the provider: their local password and two-factor sign-in are removed, and their sessions end. If {{into}} is your only local administrator, the break-glass sign-in (/signin?local) stops working for them, so keep another local administrator."
     },
     "signIn": {
       "modeTitle": "How people sign in",
@@ -260,9 +300,15 @@
         "enabled": "Enabled",
         "insecure": "Allow plain HTTP (trusted networks only: tokens travel unencrypted)",
         "link": "Link to an existing local user with the same verified email",
-        "linkHelp": "At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses."
+        "linkHelp": "At someone's first sign-in with this provider, if it says their email is verified and exactly one local user has that email, they get that account instead of a new one. The account then belongs to the provider: its local password and two-factor sign-in are removed. Only turn this on if you trust this provider's email addresses. Authentik's default email mapping always says emails are unverified, so nothing links until you add a scope mapping that returns \"email_verified\": True (only if you trust the addresses in Authentik). Without it, a first sign-in makes a new user, which you can merge into the local one under Users.",
+        "trust": "Trust this provider's email addresses",
+        "trustHelp": "When on, an email this provider calls unverified still links, but only to a local user who confirmed that same address in Calomir; no confirmation email is sent. Only turn this on if you control every account's email at this provider (for example your own Authentik, where users can't change their address). Otherwise anyone who can set an email there could take over the matching local account."
       },
-      "postLogoutUri": "Post-logout redirect URI:"
+      "postLogoutUri": "Post-logout redirect URI:",
+      "slugFormat": "Use lowercase letters, digits and - only.",
+      "slugTaken": "Another provider already uses this slug.",
+      "issuerFormat": "Enter the issuer's address, like https://auth.example.com/application/o/calomir/.",
+      "scopesFormat": "Include openid in the scopes."
     },
     "secrets": {
       "intro": "API keys and similar values that widgets use. Values are encrypted and write-only: nobody can read them back here or through the API. Each secret is only ever sent to the addresses listed for it, whoever configures a widget.",
@@ -282,7 +328,12 @@
       "usedBy": "Used by",
       "inUse": "In use by a widget",
       "deleteTitle": "Delete {{name}}?",
-      "deleteText": "The value is destroyed and can't be recovered."
+      "deleteText": "The value is destroyed and can't be recovered.",
+      "nameRequired": "Enter a name for the secret.",
+      "valueRequired": "Enter the secret's value, e.g. the API key.",
+      "originsRequired": "Add at least one address this secret may be sent to.",
+      "originFormat": "Enter each address like http://sonarr.lan:8989: scheme, host and port, no path.",
+      "nameTaken": "There's already a secret with this name."
     },
     "branding": {
       "intro": "The name and logo appear in the header, on the sign-in page and in the browser tab, for everyone. The defaults apply to visitors and to users who haven't chosen their own.",
@@ -321,7 +372,7 @@
       "removeDefault_other": "It's the default and is used by {{count}} users; they and the default switch to the built-in Calomir theme.",
       "install": {
         "title": "Install a theme",
-        "intro": "A theme is a JSON design-token file (see docs/themes.md). Calomir checks every value and refuses unreadable contrast; themes can't run scripts or load anything.",
+        "intro": "A theme is a JSON design-token file, or a .zip bundle with the theme and an optional backdrop image and icon (see docs/themes.md). Calomir checks every value and image and refuses unreadable contrast; themes can't run scripts or load anything from elsewhere.",
         "file": "Theme file",
         "paste": "Or paste it",
         "name": "Name",
@@ -342,7 +393,157 @@
         "installed": "Installed {{name}}. Users can pick it under Account → Appearance.",
         "replaced": "Replaced {{name}}. Users can pick it under Account → Appearance.",
         "notJson": "That isn't valid JSON.",
-        "tooBig": "That file is too big for a theme (200 KB at most)."
+        "tooBig": "That file is too big for a theme (200 KB at most).",
+        "bundle": "Bundle: {{file}}",
+        "clearBundle": "Remove",
+        "bundleTooBig": "That file is too big for a theme bundle (6 MB at most)."
+      },
+      "builder": {
+        "new": "New theme",
+        "copy": "Edit a copy",
+        "copyTheme": "Edit a copy of {{name}}",
+        "title": "Theme builder",
+        "back": "Back to themes",
+        "displayName": "Display name",
+        "nameHelp": "Lowercase letters, digits, - and _. Installing under an existing name replaces that theme.",
+        "nameNeeded": "Give the theme a name to install it.",
+        "modes": "Modes",
+        "twoModes": "Dark and light",
+        "oneLook": "One look",
+        "editing": "Mode being edited",
+        "editMode": "Editing {{mode}}",
+        "groups": {
+          "surfaces": "Page and surfaces",
+          "text": "Text",
+          "accent": "Accent and focus",
+          "status": "Status colours",
+          "shape": "Corners and shadow",
+          "browser": "Browser and logo",
+          "backdrop": "Backdrop",
+          "icon": "Icon"
+        },
+        "tokens": {
+          "color": {
+            "background": "Page background",
+            "surface": "Cards and panels",
+            "surface-strong": "Inputs and hover",
+            "surface-raised": "Header and menus",
+            "border-subtle": "Dividers",
+            "border-strong": "Input borders",
+            "overlay": "Behind dialogs",
+            "text-primary": "Main text",
+            "text-secondary": "Labels",
+            "text-muted": "Hints",
+            "accent": "Buttons and links",
+            "accent-soft": "Highlights",
+            "on-accent": "Text on buttons",
+            "focus": "Keyboard focus ring",
+            "danger": "Errors",
+            "danger-soft": "Error background",
+            "warning": "Warnings",
+            "warning-soft": "Warning background",
+            "success": "Success",
+            "success-soft": "Success background",
+            "info": "Information",
+            "info-soft": "Information background"
+          },
+          "shadow": {
+            "raised": "Raised cards"
+          },
+          "radius": {
+            "card": "Card corners",
+            "control": "Button and input corners"
+          },
+          "scheme": "Browser controls",
+          "brand": {
+            "logo": "Calomir logo variant",
+            "icon": "Theme icon"
+          },
+          "backdrop": {
+            "gradient": "Gradient",
+            "gradient-shape": "Gradient shape",
+            "gradient-angle": "Gradient angle",
+            "image": "Backdrop image",
+            "layout": "Image layout",
+            "tile-size": "Tile width"
+          }
+        },
+        "choices": {
+          "dark": "Dark",
+          "light": "Light",
+          "color": "Full colour",
+          "linear": "Linear",
+          "radial": "Radial",
+          "none": "None",
+          "backdrop": "Shared backdrop",
+          "backdrop-dark": "Dark mode's backdrop",
+          "backdrop-light": "Light mode's backdrop",
+          "cover": "Fill the screen",
+          "contain": "Fit inside",
+          "tile": "Tile",
+          "icon": "Shared icon",
+          "icon-dark": "Dark mode's icon",
+          "icon-light": "Light mode's icon"
+        },
+        "opacityOf": "Opacity of {{label}}",
+        "percent": "{{value}}%",
+        "unitOf": "Unit of {{label}}",
+        "noShadow": "No shadow",
+        "moreLayers_one": "and {{count}} more layer, kept as it is",
+        "moreLayers_other": "and {{count}} more layers, kept as they are",
+        "shadow": {
+          "offsetX": "Across",
+          "offsetY": "Down",
+          "blur": "Blur",
+          "spread": "Spread"
+        },
+        "degrees": "{{value}}°",
+        "preview": "Preview",
+        "previewBrand": "Home Lab",
+        "previewTitle": "A card",
+        "previewSecondary": "A label",
+        "previewInput": "Type here…",
+        "previewSoft": "Highlight",
+        "status": {
+          "danger": "Error",
+          "warning": "Warning",
+          "success": "Done",
+          "info": "Note"
+        },
+        "checking": "Checking…",
+        "passes": "This theme passes every check.",
+        "problems_one": "{{count}} problem to fix before installing.",
+        "problems_other": "{{count}} problems to fix before installing.",
+        "replaceTitle": "Replace {{name}}?",
+        "replaceMessage": "The installed theme with this name is replaced. People who chose it keep it and see the new version.",
+        "newName": "My theme",
+        "copyOf": "{{name}} copy",
+        "lowContrast": "Too little contrast with {{other}}: {{ratio}}:1, needs {{minimum}}:1.",
+        "invalidValue": "This value doesn't pass the theme checks.",
+        "background": "Background",
+        "plain": "Plain background colour",
+        "gradient": "Gradient",
+        "stop": "Stop {{number}}",
+        "stopColor": "Colour of stop {{number}}",
+        "ownColor": "Its own colour",
+        "stopOwnColor": "Own colour of stop {{number}}",
+        "stopPosition": "Position of stop {{number}}",
+        "removeStop": "Remove stop {{number}}",
+        "addStop": "Add a stop",
+        "imageChosen": "An image",
+        "imageShared": "Same image in both modes",
+        "imageOwn": "An image for {{mode}} only",
+        "chooseImage": "Choose an image…",
+        "replaceImage": "Replace…",
+        "thumbnail": "The chosen image",
+        "chooseFile": "Choose an image file.",
+        "badType": {
+          "backdrop": "A backdrop must be an SVG, PNG, JPEG or WebP image.",
+          "icon": "An icon must be an SVG, PNG or WebP image."
+        },
+        "tooBig": "That image is too big (1 MB at most).",
+        "iconHelp": "Shown as the logo in the header, unless an admin set a logo under Branding.",
+        "export": "Download as .zip"
       }
     },
     "audit": {
@@ -371,7 +572,7 @@
       "create": "Create group",
       "name": "Name",
       "key": "Key",
-      "keyHelp": "(stable id; lowercase letters, digits, \"-\")",
+      "keyHelp": "A stable id: lowercase letters, digits and \"-\".",
       "description": "Description",
       "checkAccess": "Check a user's access",
       "checkHelp": "Shows why a user has a permission, through which groups.",
@@ -421,7 +622,24 @@
       "policyTitle": "Password policy",
       "policyHelp": "Default for everyone: {{policy}} A group can require more. Members must meet the strictest rule from all their groups (including inherited ones), checked whenever a password is set or changed.",
       "stricter": "Require a stricter policy for {{name}}",
-      "removePolicy": "Remove policy"
+      "removePolicy": "Remove policy",
+      "nameRequired": "Enter a name for the group.",
+      "keyRequired": "Enter a key, e.g. family.",
+      "keyFormat": "Use lowercase letters, digits and - only.",
+      "keyTaken": "Another group already has this key.",
+      "view": "How to show groups",
+      "viewList": "List",
+      "viewGraph": "Graph",
+      "graphLabel": "Group inheritance",
+      "graphHelp": "Each group sits below the groups it inherits from. Select one to highlight what it inherits from and what inherits from it; double-click it, press Enter or use Open to edit it. Use the arrow keys to move along the lines.",
+      "graphEmpty": "There are no groups to show yet.",
+      "graphAll": "Holds every permission",
+      "graphCounts": "{{permissions}} permissions · {{members}} members",
+      "graphNode": "{{name}}: {{summary}}. Inherits from {{parents}}. Inherited by {{children}}.",
+      "graphNothing": "nothing",
+      "graphNobody": "no group",
+      "graphOpen": "Open {{name}}",
+      "graphGuest": "{{name}} isn't shown: it applies only to signed-out visitors and takes no part in inheritance."
     },
     "packages": {
       "intro": "A package is a widget's code. It runs sandboxed in the viewer's browser and never sees secrets; it can only make the calls it lists, and Calomir filters what each viewer gets. New packages stay off until you've reviewed and approved them.",
@@ -455,7 +673,8 @@
       "disabledDone": "Disabled {{name}}.",
       "removedDone": "Removed {{name}}.",
       "removeTitle": "Remove {{name}}?",
-      "removeText": "Its code and files are deleted. You can upload it again later."
+      "removeText": "Its code and files are deleted. You can upload it again later.",
+      "serviceFeedLine": "{{service}}: the secret is the feed's own address, fetched only at an origin the secret allows"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -478,7 +697,11 @@
       "over": "{{name}} is over {{other}}.",
       "notOver": "{{name}} is no longer over a widget.",
       "dropped": "Dropped {{name}}.",
-      "cancelled": "Moving {{name}} was cancelled."
+      "cancelled": "Moving {{name}} was cancelled.",
+      "showWidget": "Show {{name}}",
+      "turnedOn": "{{name}} is shown.",
+      "turnedOff": "{{name}} is hidden.",
+      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again."
     },
     "widgetEditor": {
       "addTitle": "Add a widget",
@@ -510,7 +733,7 @@
       "accessHelp": "Who sees the widget on Home. Unticked groups don't see it. Ticking a group includes the groups that inherit from it. Guest means signed-out visitors, who can only look.",
       "accessWriteHelp": "Groups that see it can only look unless “Can change data” is ticked.",
       "accessTable": "Who can see this widget",
-      "group": "Group",
+      "group": "Group or person",
       "sees": "Sees it",
       "canChange": "Can change data",
       "groupSees": "{{name}} sees it",
@@ -526,10 +749,25 @@
       "groupSeesTag": "{{name}} sees {{tag}} ({{section}})",
       "removeFromFilter": "Remove {{name}} from {{section}}",
       "addToFilter": "Add a group to {{section}}",
-      "addGroupPlaceholder": "Add a group…",
+      "addGroupPlaceholder": "Add a group or person…",
       "filterLabel": "{{section}} filter",
       "tagsLabel": "{{section}} tags",
-      "noTag": "No tag"
+      "noTag": "No tag",
+      "titleRequired": "Enter a title for the widget.",
+      "serviceNameRequired": "Enter a name for this service.",
+      "addressRequired": "Enter the service's address.",
+      "addressFormat": "Enter an address like http://sonarr.lan:8989.",
+      "addressParts": "Leave out user names, passwords, ? and # in the address.",
+      "secretRequired": "Choose the secret to use with this service.",
+      "signedOutVisitors": "(signed-out visitors)",
+      "secretAllowsAddress": "{{name}} (allows this address)",
+      "addressChoices": "Choose one of the addresses {{name}} allows, or add a path below it.",
+      "personNote": "(person: {{username}})",
+      "addPerson": "Add a person",
+      "addPersonPlaceholder": "Add a person…",
+      "personRow": "{{name}} ({{username}})",
+      "groupsHeading": "Groups",
+      "addressIsResource": "Paste the full address of what this connects to, for a Home Assistant calendar e.g. https://ha.lan:8123/api/calendars/calendar.family. Its secret must allow that site."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",
@@ -609,7 +847,22 @@
       },
       "filterPicker": "Filter {{label}}",
       "guestNote": "(signed-out visitors)",
-      "noMatch": "No matching groups."
+      "noMatch": "No matching groups.",
+      "showEntry": "Show {{name}}",
+      "turnedOn": "{{name}} is on.",
+      "turnedOff": "{{name}} is off.",
+      "staleToggle": "Someone else changed {{name}} meanwhile. The list now shows their changes; try again.",
+      "nameRequired": "Enter a name for the entry.",
+      "urlRequired": "Enter the app's address.",
+      "urlFormat": "Enter an address that starts with http:// or https://, like https://app.example.com/.",
+      "filterPeoplePlaceholder": "Filter groups, or type a name to find people",
+      "people": "People for {{label}}",
+      "peopleHeading": "People",
+      "personDisabled": "disabled",
+      "typeForPeople": "Type a name to find people.",
+      "noPeopleMatch": "No one matches.",
+      "deletedPerson": "(deleted person)",
+      "yourIcons": "Your icons"
     },
     "signInOrder": {
       "title": "Sign-in order",
@@ -620,6 +873,176 @@
       "listLabel": "Sign-in methods",
       "drag": "Drag {{name}}",
       "dragHelp": "Press Space to pick up a method, use the arrow keys to move it, and press Space again to drop it. Press Escape to cancel."
+    },
+    "jobs": {
+      "intro": "Work Calomir does in the background, on a schedule. Only one Calomir runs a job at a time, even when several share a database. Every run and every change is in the audit log.",
+      "schedule": "Runs",
+      "lastRun": "Last run",
+      "nextRun": "Next run",
+      "off": "Off",
+      "runNow": "Run now",
+      "running": "Running…",
+      "neverRan": "Hasn't run yet",
+      "ok": "Done",
+      "failed": "Failed: {{error}}",
+      "turnOn": "Run {{name}} on its schedule",
+      "turnedOn": "{{name}} is on.",
+      "turnedOff": "{{name}} is off. It won't run on its schedule, but Run now still works.",
+      "scheduleSaved": "Saved how often {{name}} runs.",
+      "started": "{{name}} started.",
+      "intervals": {
+        "hourly": "Every hour",
+        "sixHours": "Every 6 hours",
+        "daily": "Every day",
+        "weekly": "Every week"
+      },
+      "iconsRefresh": {
+        "title": "Refresh the icon cache",
+        "description": "Fetches menu icons and the logo from other sites again, so changed favicons and icon sets show. If a site can't be reached, the cached copy is kept.",
+        "result": "{{refreshed}} refreshed, {{failed}} couldn't be fetched (kept the cached copy)"
+      },
+      "updatesCheck": {
+        "title": "Check for updates",
+        "description": "Asks GitHub whether a newer Calomir is out on the release channel chosen under Updates. Sends nothing about this Calomir.",
+        "found": "An update is available",
+        "none": "No update available"
+      },
+      "repositoriesRefresh": {
+        "title": "Refresh package repositories",
+        "description": "Fetches every package repository's signed index again, so new widget and theme versions show. Nothing is installed or updated by itself.",
+        "result": "{{refreshed}} refreshed, {{failed}} failed (kept the last good index)"
+      }
+    },
+    "updates": {
+      "intro": "Calomir checks GitHub daily for a newer release on the channel you choose. Only a request for the list of releases is sent, with nothing about this Calomir. Calomir never updates itself.",
+      "current": "Running version",
+      "channel": "Release channel",
+      "lastChecked": "Last checked",
+      "checking": "Checking…",
+      "checkFailed": "The last check failed: {{error}}",
+      "checkNow": "Check now",
+      "automatic": "Check automatically every day",
+      "channels": {
+        "stable": "Stable",
+        "semiStable": "Semi-stable",
+        "cuttingEdge": "Cutting edge"
+      },
+      "channelHelp": {
+        "stable": "Full releases only. For everyone.",
+        "semiStable": "Also betas and release candidates, which are feature-frozen. For people who want the next release early.",
+        "cuttingEdge": "Also alphas and work in progress. For testers; not meant for general use."
+      },
+      "upToDate": "You're running the newest release on this channel.",
+      "available": "Calomir {{version}} is available",
+      "availableLabel": "Update to {{version}}",
+      "published": "Released {{date}}.",
+      "releasePage": "Release page",
+      "pull": "To update, pull the new image and restart the container:",
+      "notes": "Release notes"
+    },
+    "email": {
+      "intro": "Calomir sends email for password resets and to confirm addresses. Enter your mail server's details; the password is stored encrypted and never shown again.",
+      "enabled": "Send email",
+      "host": "Mail server (SMTP host)",
+      "port": "Port",
+      "security": "Security",
+      "starttls": "STARTTLS (usually port 587)",
+      "tls": "TLS from the start (usually port 465)",
+      "none": "None (only on a trusted network)",
+      "username": "User name",
+      "password": "Password",
+      "passwordKeep": "New password (leave empty to keep the stored one)",
+      "from": "Sender address",
+      "fromFormat": "Enter an address like calomir@example.com.",
+      "publicUrl": "Calomir's address",
+      "publicUrlHelp": "Links in emails start with this address, e.g. https://dash.example.com.",
+      "publicUrlFormat": "Enter an address like https://dash.example.com.",
+      "test": "Send a test email",
+      "testing": "Sending…",
+      "testSent": "Sent to your own address."
+    },
+    "icons": {
+      "intro": "Your own icons, for apps that have none in the icon sets. Use one anywhere an icon is asked for as custom:<name>, for example in a menu item.",
+      "upload": "Upload an icon",
+      "file": "File",
+      "fileHelp": "SVG, PNG, WebP, JPEG, GIF or ICO, up to 1 MB and 1024×1024 pixels.",
+      "name": "Name",
+      "nameHelp": "Lowercase letters, digits and -.",
+      "nameRequired": "Enter a name for the icon.",
+      "nameFormat": "Use lowercase letters, digits and - only.",
+      "nameTaken": "There's already an icon with this name.",
+      "uploadButton": "Upload",
+      "uploaded": "Uploaded {{name}}.",
+      "replaced": "Replaced {{name}}.",
+      "none": "No icons uploaded yet.",
+      "copy": "Copy",
+      "copyFor": "Copy custom:{{name}}",
+      "copied": "Copied.",
+      "unused": "Not used yet",
+      "usedBy": "Used by: {{names}}",
+      "logo": "the logo",
+      "replace": "Replace",
+      "replaceFor": "Replace {{name}}",
+      "rename": "Rename",
+      "renameTitle": "Rename {{name}}",
+      "updateEntries": "Update the entries that use it",
+      "renamed_one": "Renamed to {{name}}; {{count}} entry updated.",
+      "renamed_other": "Renamed to {{name}}; {{count}} entries updated.",
+      "deleteFor": "Delete {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteText": "Nothing uses this icon.",
+      "deleteUsed": "These entries use it and will show their first letter instead: {{names}}."
+    },
+    "repositories": {
+      "intro": "Package repositories offer widgets and themes to install with one click. A repository is a folder of files on any https site, and its list is signed: Calomir checks every list against the key you give here, and every download against the signed list. Widgets from a repository still need approving before they run.",
+      "add": "Add repository",
+      "addTitle": "Add a package repository",
+      "addButton": "Check and add",
+      "checking": "Checking…",
+      "trust": "Only add repositories whose publisher you trust: whatever their key signs can be installed here.",
+      "url": "Index address",
+      "urlHelp": "The https address of the repository's index.json, as its publisher gives it.",
+      "key": "Public key",
+      "keyHelp": "The key the publisher gives with the address (ed25519:…). It's kept, so a repository can't swap it later.",
+      "urlRequired": "Enter the index address.",
+      "urlFormat": "Enter an https address that ends in /index.json.",
+      "urlTaken": "That repository is already added.",
+      "keyRequired": "Enter the repository's public key.",
+      "keyFormat": "A key looks like ed25519: followed by 44 characters.",
+      "none": "No repositories yet.",
+      "name": "Repository",
+      "offers": "Offers",
+      "checked": "Last checked",
+      "counts": "{{widgets}} widgets, {{themes}} themes",
+      "validUntil": "Signed list valid until {{date}}",
+      "lastFailed": "Last refresh failed: {{reason}}",
+      "refresh": "Refresh",
+      "refreshOne": "Refresh {{name}}",
+      "removeOne": "Remove {{name}}",
+      "removeTitle": "Remove {{name}}?",
+      "removeText": "Widgets and themes installed from it stay installed, but won't be offered updates.",
+      "added": "Added {{name}}.",
+      "refreshed": "{{name}} is up to date.",
+      "fromRepositories": "From repositories",
+      "nothingOffered": "Nothing offered yet. Repositories are added under Settings → System → Repositories.",
+      "versionFrom": "{{version}} from {{repository}}",
+      "installedVersion": "Installed: {{version}}",
+      "upToDate": "Installed, up to date",
+      "builtIn": "Built in",
+      "installing": "Installing…",
+      "action": {
+        "install": "Install",
+        "installNamed": "Install {{title}}",
+        "update": "Update",
+        "updateNamed": "Update {{title}}",
+        "elsewhere": "Replace",
+        "elsewhereNamed": "Replace {{title}} with the repository's version"
+      },
+      "replaceTitle": "Replace {{title}}?",
+      "replaceText": "A package with this name is already installed from somewhere else. It's replaced with the version from {{repository}}.",
+      "installedWidget": "{{title}} {{version}} is installed. Review and enable it above before its widgets can run.",
+      "installedTheme": "{{title}} {{version}} is installed.",
+      "keyPlaceholder": "ed25519:…"
     }
   },
   "password": {
@@ -709,8 +1132,8 @@
       "description": "Create, rename and delete groups; set what they inherit; grant and revoke permissions; add and remove local members; explain a user's access. Only permissions you hold yourself can be handed out or revoked."
     },
     "settings_manage": {
-      "title": "Manage sign-in settings",
-      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies."
+      "title": "Manage system settings",
+      "description": "Choose the identity mode (local, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set password policies; schedule, switch off and run background jobs; set up email; add and remove package repositories (which decides whose widgets and themes can be installed from them)."
     },
     "menu_manage": {
       "title": "Manage the menu",
@@ -718,11 +1141,11 @@
     },
     "appearance_manage": {
       "title": "Manage appearance",
-      "description": "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes. Users still pick their own theme."
+      "description": "Set the instance name and logo, choose the default theme and mode, and install, replace and remove themes, from files or package repositories. Users still pick their own theme."
     },
     "widgets_manage": {
       "title": "Manage widgets",
-      "description": "Upload, approve and remove widget packages; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values)."
+      "description": "Upload, approve and remove widget packages, and install them from package repositories; add, edit, reorder and remove the widgets on Home; choose which groups see each widget and which data (such as which Sonarr tags) each group sees; point widgets at secrets by name (never seeing their values)."
     },
     "secrets_manage": {
       "title": "Manage secrets",
@@ -731,6 +1154,150 @@
     "audit_read": {
       "title": "Read the audit log",
       "description": "See who changed what and when, including sign-in failures."
+    },
+    "icons_manage": {
+      "title": "Manage icons",
+      "description": "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu."
     }
+  },
+  "errors": {
+    "generic": "Something went wrong.",
+    "invalidInput": "Some fields need attention.",
+    "wholeRequest": "Form",
+    "fieldIssue": "{{field}}: {{message}}",
+    "field": {
+      "required": "Fill this in.",
+      "too_short": "Use at least {{limit}} characters.",
+      "too_long": "Use at most {{limit}} characters.",
+      "too_small": "Enter {{limit}} or more.",
+      "too_big": "Enter {{limit}} or less.",
+      "invalid_url": "Enter an address like https://example.com.",
+      "invalid_email": "Enter an email address like name@example.com.",
+      "invalid_format": "This isn't in the expected format.",
+      "invalid_choice": "Choose one of the options.",
+      "unknown_field": "This isn't expected here.",
+      "duplicate": "This is already in use.",
+      "invalid": "This value isn't valid."
+    },
+    "fieldNames": {
+      "name": "Name",
+      "title": "Title",
+      "label": "Label",
+      "url": "Address",
+      "icon": "Icon",
+      "username": "Username",
+      "password": "Password",
+      "displayName": "Display name",
+      "email": "Email",
+      "secretId": "Secret",
+      "kind": "Type",
+      "slug": "Short name",
+      "issuer": "Issuer",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "key": "Key",
+      "value": "Value",
+      "scope": "Scope",
+      "allowedOrigins": "Allowed addresses",
+      "services": "Services",
+      "version": "Version"
+    },
+    "repository": {
+      "unreachable": "The repository couldn't be reached.",
+      "http_status": "The repository answered with an error.",
+      "redirect": "The repository answered with a redirect; use the final address.",
+      "too_big": "A repository file is larger than allowed.",
+      "bad_index": "The repository's list isn't in the Calomir repository format.",
+      "bad_signature": "The repository's list isn't signed with its key.",
+      "expired": "The repository's signed list has expired; its publisher needs to sign a new one.",
+      "rollback": "The repository's list is older than the one Calomir already has.",
+      "checksum": "The download doesn't match the repository's signed list.",
+      "mismatch": "The package isn't the one the repository lists.",
+      "bad_package": "The package doesn't pass the checks."
+    }
+  },
+  "about": {
+    "title": "About Calomir",
+    "close": "Close",
+    "tagline": "Calomir {{version}}: a self-hosted dashboard for your apps and services.",
+    "freeSoftware": "Calomir is free software under the <licence>GNU Affero General Public License 3.0</licence> or later. Its source code is at <repo>github.com/Shalar/Calomir</repo>.",
+    "iconCredits": "Icon credits",
+    "icons": "Icons",
+    "iconsIntro": "Menu icons come from these projects. <strong>Icons by <site>selfh.st/icons</site></strong>, used under CC BY 4.0.",
+    "iconSets": "Icon sets",
+    "openSourceCredits": "Open-source credits",
+    "openSource": "Open-source software",
+    "openSourceIntro": "Calomir is built on these projects, among others. Thank you to everyone who works on them.",
+    "libraries": "Libraries",
+    "ownLibraries": "Calomir's own libraries: @diademwom/db, @diademwom/icon-resolver, @diademwom/react-icon-resolver and @diademwom/theme-engine. The icon string format follows Dashy's.",
+    "project": "Project",
+    "usedFor": "Used for",
+    "licence": "Licence",
+    "uses": {
+      "selfhst": "Icons for self-hosted apps (sh-)",
+      "dashboardIcons": "Icons for self-hosted apps (hl-)",
+      "mdi": "General icons (mdi-)",
+      "simpleIcons": "Brand logos (si-)",
+      "fontAwesome": "Interface icons and fa- icons",
+      "react": "Interface",
+      "router": "Page navigation",
+      "dndKit": "Drag and drop in the menu editor",
+      "zxcvbn": "Password strength",
+      "uqr": "QR codes for two-factor setup",
+      "nest": "Server framework",
+      "express": "HTTP server",
+      "mikroOrm": "Database access",
+      "openid": "Single sign-on (OpenID Connect)",
+      "otplib": "Two-factor codes",
+      "argon2": "Password hashing",
+      "zod": "Input validation",
+      "rxjs": "Live updates",
+      "fractional": "Menu ordering"
+    }
+  },
+  "required": {
+    "title": "Before you continue",
+    "password": "Your password doesn't meet the password policy any more. Choose a new one.",
+    "passwordGroups": "Your password doesn't meet the password policy of {{groups}} any more. Choose a new one.",
+    "mfa": "Your account requires two-factor sign-in. Set up an authenticator app.",
+    "mfaGroups": "Your groups ({{groups}}) require two-factor sign-in. Set up an authenticator app.",
+    "continue": "I've set it up: continue"
+  },
+  "preview": {
+    "seeing": "You're seeing the dashboard as {{who}}.",
+    "readOnly": "This is a read-only preview: nothing can be changed, and widgets don't run.",
+    "stop": "Stop previewing",
+    "group": "a member of {{name}}",
+    "user": "{{name}}",
+    "guest": "a signed-out visitor",
+    "seeAsGroup": "See as a member",
+    "seeAsVisitor": "See as a visitor",
+    "seeAsUser": "See as",
+    "seeAsUserNamed": "See the dashboard as {{name}}",
+    "widgetPlaceholder": "Shown here. Widgets don't run in a preview."
+  },
+  "emailLinks": {
+    "forgotTitle": "Forgot your password?",
+    "forgotHelp": "Enter your username or email address. If your account has a confirmed email address, we'll send it a link to choose a new password.",
+    "forgotSent": "If an account matches, a link is on its way. It works for one hour.",
+    "login": "Username or email",
+    "loginRequired": "Enter your username or email address.",
+    "sendLink": "Send the link",
+    "backToSignIn": "Back to sign-in",
+    "resetTitle": "Choose a new password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm the new password",
+    "mismatch": "The passwords don't match.",
+    "setPassword": "Set password",
+    "resetDone": "Your password is changed, and your other sessions are signed out.",
+    "signIn": "Sign in",
+    "confirmTitle": "Confirm your email address",
+    "confirmed": "Your email address is confirmed.",
+    "toHome": "Go to Home",
+    "linkTitle": "Link your accounts",
+    "linkSent": "This email address belongs to an existing account here. To link your sign-in to it, open the link we sent to {{email}}, in this browser, within 30 minutes.",
+    "linkHelp": "Linking hands the account to your sign-in provider: its local password and two-factor sign-in are removed. If it isn't your account, continue as a new user.",
+    "continueAsNew": "Continue as a new user instead",
+    "linking": "Linking your accounts…"
   }
 }

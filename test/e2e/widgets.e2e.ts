@@ -10,6 +10,7 @@
 import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Frame, type Locator, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
 import { packageBase64, writerManifest } from "../support/widget-packages.js";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -29,7 +30,7 @@ const episode = (id: number, series: string, tags: number[], days: number): Reco
 });
 
 async function signIn(browser: Browser, user: { username: string; password: string }, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Page> {
-  const page = await (await browser.newContext(options)).newPage();
+  const page = await (await pinnedContext(browser, options)).newPage();
   await page.goto(`${server.baseUrl}/signin`);
   await page.getByLabel("Username").fill(user.username);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
@@ -84,18 +85,33 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/installation`);
   await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.1.0" });
+  const review = page.getByRole("dialog", { name: "Calendar 1.4.0" });
   await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
   await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.1.0.")).toBeVisible();
+  await expect(page.getByText("Enabled Calendar 1.4.0.")).toBeVisible();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
   const editor = page.getByRole("dialog", { name: "Add a widget" });
   await editor.getByRole("button", { name: "Add a service" }).click();
+  // Saving with the service left empty points at each missing field, in plain words, and focuses the first.
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByText("Enter a name for this service.")).toBeVisible();
+  await expect(editor.getByText("Enter the service's address.")).toBeVisible();
+  await expect(editor.getByText("Choose the secret to use with this service.")).toBeVisible();
+  await expect(editor.getByLabel("Name")).toBeFocused();
+  await expect(editor.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
   await editor.getByLabel("Name").fill("Sonarr");
-  await editor.getByLabel("Address").fill(sonarr.url);
   await editor.getByLabel("Secret").selectOption({ label: "Sonarr key" });
+  // The secret allows one address, so choosing it fills the address in.
+  await expect(editor.getByLabel("Address")).toHaveValue(new URL(sonarr.url).origin);
+  // The server's refusal of an address shows under the address, not as validator text.
+  await editor.getByLabel("Address").fill("ftp://sonarr.lan");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByText("Enter an address like http://sonarr.lan:8989.")).toBeVisible();
+  await expect(editor.getByLabel("Address")).toBeFocused();
+  await expect(editor.getByText(/settings\.services/)).toHaveCount(0);
+  await editor.getByLabel("Address").fill(sonarr.url);
   await editor.getByRole("button", { name: "Test" }).click();
   await expect(editor.getByText("It works.")).toBeVisible();
   // Opening on the list keeps the checks below independent of where today falls in the month grid.
@@ -178,7 +194,7 @@ test("a guest allowed a widget gets a Home page, and can still sign in", async (
   const calendar = widgets.find((widget) => widget.title === "Calendar");
   expect((await admin.put(`/api/admin/widgets/${calendar?.id ?? ""}`, { data: { version: calendar?.version, allowGroups: [ids["family"], ids["grown"], groups.find((group) => group.key === "guest")?.id] } })).status()).toBe(204);
 
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await pinnedContext(browser)).newPage();
   await page.goto(server.baseUrl);
   await expect(page.getByRole("region", { name: "Calendar" })).toBeVisible();
   await expect(page.getByLabel("Username")).toHaveCount(0);

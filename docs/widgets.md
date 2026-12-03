@@ -1,6 +1,6 @@
 # Widgets
 
-Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr and movie releases from Radarr). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
+Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds and Home Assistant calendars). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
 
 Widgets are treated as **untrusted code**, even the ones you install yourself. They never see API keys, can't reach the network or your session, and can't widen what Calomir lets them see.
 
@@ -32,11 +32,14 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
-- **Services:** for the calendar, one entry per Sonarr or Radarr. Each entry has a name, its address and the secret to use. **Test** checks the address and secret and shows only whether it worked.
+- **Services:** for the calendar, one entry per Sonarr, Radarr, Lidarr, calendar feed (ICS) or Home Assistant calendar.
+  - **Home Assistant calendars:** in Home Assistant, open your profile → Security and create a long-lived access token. Make a secret whose value is that token, allowing Home Assistant's origin (`https://ha.example.com:8123`). Then add a "Home Assistant calendar" service, choose that secret, and give the calendar's full address, with its entity: `https://ha.example.com:8123/api/calendars/calendar.family` (the entity is in Home Assistant under Settings → Entities). The token goes only to that origin, as `Authorization: Bearer <token>`, and never reaches the browser. Add one entry per calendar; they can share the token. There's no **Test** for this kind, since a calendar is only read for a date range; the widget shows a problem line if the address or token is wrong.
+  - **Calendar feeds** cover Nextcloud and other CalDAV share links, Grocy chores, Vikunja tasks, public holiday calendars, and shared Google or Outlook calendars. Their address usually carries a private token, so it is the secret. Make a secret whose value is the feed's full address, allowing its origin (`https://cloud.example.com`). Then add a "Calendar feed (ICS)" service and choose that secret; the address fills in. Events show in the calendar's accent colour. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
+  - **Add a person…** gives one user the widget without making a group for them. Their own access counts like one more group of theirs.
   - Seeing a widget means **read-only** access. For a widget whose package has actions that change data (marked `write`, such as submitting a request), the table has a second column, **Can change data**, for the groups that may also use those. Guest can never be given it.
-- **Data filters:** the widget's data rules, in the same dialog. Each service is a **filter**: add groups to it with **Add a group…**, then tick the tags each group sees (**No tag** for untagged releases). **Remove** takes a group out of that filter.
+- **Data filters:** the widget's data rules, in the same dialog. Each service is a **filter**: add groups or people to it with **Add a group or person…**, then tick the tags each one sees (**No tag** for untagged releases). A person's own rules add to those of their groups, the same way several groups' rules combine. **Remove** takes a group or person out of that filter.
   - A release is shown to a viewer only if one of its tags is ticked for one of their groups. A group that isn't in a service's filter sees nothing from that service.
   - Adding a group to a filter also lets it see the widget (it's ticked under *Sees it*, unless it already sees the widget by inheriting from a ticked group).
   - For example, to show an anime Sonarr only to an "Anime" group: in the *Anime Sonarr* filter, add **Anime** and tick **anime** (or **No tag**, if that Sonarr doesn't use tags). Other groups aren't in that filter, so they see none of its releases.
@@ -78,6 +81,19 @@ ui/index.html      (the manifest's ui.entry)
 ui/…               (js, css, json, svg, png, woff2 only; plain file names)
 ```
 
+Calomir reads it with the same strict rules as theme bundles. The zip may hold at most 100 files and 10 MB unpacked, and each file has its own unpacked limit:
+- 2 MB for JavaScript;
+- 1 MB for HTML, CSS, JSON, PNG and WOFF2;
+- 512 KB for SVG;
+- 256 KB for `manifest.json`.
+
+It refuses:
+- folders stored as entries, links, encryption, ZIP64 and multi-part archives;
+- names outside printable ASCII, and duplicates;
+- hidden or prepended data (self-extracting or polyglot files), and size or checksum mismatches.
+
+PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run code or load anything.
+
 ### manifest.json
 ```json
 {
@@ -107,16 +123,23 @@ ui/…               (js, css, json, svg, png, woff2 only; plain file names)
 }
 ```
 
-- **`services`:** the kinds of service the widget talks to, and the header Calomir puts the secret in.
+- **`services`:** the kinds of service the widget talks to, and where the secret goes.
+  - By default (`secretPlacement: "header"`), Calomir puts the secret in `secretHeader`, e.g. `X-Api-Key`. With `secretScheme: "Bearer"` it sends `Bearer <secret>` instead, for `"secretHeader": "Authorization"` (Home Assistant).
+  - With `secretPlacement: "url"`, the secret *is* the address to fetch: a private feed link such as an iCalendar subscription. Calomir fetches it only if its origin is the service entry's, which the secret must allow. The address never reaches the browser. Such services can only be read by `format: "ics"` actions.
 - **`settings`:** what administrators fill in.
   - Types are `number`, `boolean`, `text`, `enum`, and one `services` list (entries of the kinds named).
   - Plain settings are passed to the widget. Service entries are passed as `{ id, name, kind }` only.
 - **`actions`:** the only calls the widget can make, each with:
   - `access`: `read` (the default) must be a GET. `write` is a POST, PUT, PATCH or DELETE with a typed `body`. A write is allowed only for signed-in viewers in a group the admin gave write access ("Can also change data"); it's never allowed for guests and never cached. `init.readonly` tells the widget whether this viewer may write.
-  - `path`: fixed; there are no path parameters.
+  - `path`: fixed; there are no path parameters. An empty path (`""`) calls the service entry's address itself, for services whose address names the resource (a Home Assistant calendar's `/api/calendars/<entity>`).
   - `query`: the parameters the widget may pass, each typed as `datetime` (ISO 8601), `boolean`, `integer` (with `min` and `max`), `enum` (with `values`) or `fixed` (always sent, can't be changed). Anything else is refused.
   - `fields`: the response fields kept, as dot paths; arrays are walked. Only primitive values and lists of them survive.
   - `cacheSeconds`: how long a read's full response is shared on the server, at most 3600.
+  - `format`: `json` (the default), or `ics`. With `ics`, the response is an iCalendar feed that Calomir parses on the server into events `{ uid, summary, start, end, allDay, location }`:
+    - recurrences are expanded (RRULE, EXDATE, changed occurrences), and time zones are applied;
+    - only events in the `start`/`end` query range are kept (the next 31 days without one), capped at 1000;
+    - all-day events have date-only `start` and `end`; timed ones are ISO instants in UTC.
+    `ics` actions must be GET reads.
   - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`. It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag".
 - **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
 
@@ -145,17 +168,17 @@ Calomir never posts to a widget unprompted; a theme or language change restarts 
 
 ### The built-in calendar
 - **Source:** `widgets/calendar/` (`manifest.json` and `ui/`). It's built by `npm run build:widgets` into `dist/widgets/calendar/`, which Calomir loads at start-up.
-- **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, checked against Sonarr 4.0.20 and Radarr 6.4.4 by `npm run arr:up && npm run test:arr`.
+- **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, and Lidarr's `/api/v1/calendar` (albums, with the artist's tags for data filters) and `/api/v1/tag`, and Home Assistant's `/api/calendars/<entity>` (timed events have `start.dateTime`, all-day ones `start.date`). These are checked against Sonarr 4.0.20, Radarr 6.4.4 and Lidarr 3.1.6 by `npm run arr:up && npm run test:arr`.
 - **Views:** **Month**, **Week**, **Day** and **List**, with previous/next and **Today**. The admin chooses the view it opens on (*Opens on*, month by default) and how many days the list shows; a viewer's switch lasts until the page reloads. Weeks start on the viewer's locale's first day.
 - **Colours:** each release is coloured by status, with a legend under the calendar:
-  - **Downloaded** (green, the theme's success colour): the episode or movie has a file.
+  - **Downloaded** (green, the theme's success colour): the episode or movie has a file, or the album has all its tracks.
   - **Missing** (red, the danger colour): it's out (aired or released) and monitored, but there's no file.
   - **Not out yet** (blue, the info colour): monitored and still to come.
-  - **Unmonitored** (grey): Sonarr or Radarr isn't monitoring it (only listed when *Include unmonitored* is ticked).
+  - **Unmonitored** (grey): Sonarr, Radarr or Lidarr isn't monitoring it (only listed when *Include unmonitored* is ticked).
 - **Narrow spaces:** the calendar is a wide widget (it takes Home's full width). When it's still narrow, as on a phone, the month shows a coloured dot per release and tapping a day opens that day; the week lists its days one under another.
 
 ## Linked accounts
 Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No built-in widget uses this yet; it's there for widgets that will need per-user service accounts.
 
-## Packages from repositories (later)
-Packages record a `sourceRepo` (empty for uploads) and a `sha256`, ready for installing from package repositories after the first full release.
+## Packages from repositories
+Packages can also be installed and updated from signed package repositories (Settings → Widgets → Installation → From repositories); they still need reviewing and approving like an upload. Each package records the repository it came from (`sourceRepo`, empty for uploads) and its zip's `sha256`. See [repositories.md](repositories.md).

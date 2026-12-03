@@ -7,6 +7,7 @@
  * Notes: Setup completion is read from the database, so a restart after setup goes straight to normal
  *        mode and a lost config file can't reopen setup on a configured database.
  */
+import type { MailTransport } from "../email/email-transport.js";
 import { join } from "node:path";
 import { DatabaseConnector } from "@diademwom/db";
 import { Logger, type LoggerService, type LogLevel } from "@nestjs/common";
@@ -55,6 +56,14 @@ export interface BootOptions {
   readonly frameProbe?: FrameProbe;
   /** Replaces the icon grab-and-cache fetcher (tests). Defaults to a file cache under DATA_DIR. */
   readonly iconFetcher?: IconFetcher;
+  /** How often the job scheduler looks for due jobs (tests). Defaults to one minute. */
+  readonly jobTickMs?: number;
+  /** Replaces fetch for the update checker's request to GitHub (tests). */
+  readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces fetch for package repository requests (tests). */
+  readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Replaces the SMTP transport (tests). */
+  readonly mailTransport?: MailTransport;
 }
 
 export class Boot {
@@ -125,6 +134,10 @@ export class Boot {
     const app = await factory.create(NormalModeModule.forRoot({
       database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, themes, widgetsDir: this.options.settings.widgetsDir,
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
+      ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
+      ...(this.options.releasesFetch === undefined ? {} : { releasesFetch: this.options.releasesFetch }),
+      ...(this.options.repositoryFetch === undefined ? {} : { repositoryFetch: this.options.repositoryFetch }),
+      ...(this.options.mailTransport === undefined ? {} : { mailTransport: this.options.mailTransport }),
     }));
     const appearance = app.get(AppearanceService);
     host.swap({

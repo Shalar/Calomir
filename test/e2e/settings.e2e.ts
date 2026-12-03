@@ -7,6 +7,7 @@
  * Dependencies: @playwright/test, ./server-process
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -15,7 +16,7 @@ let server: ServerProcess;
 let admin: APIRequestContext;
 
 async function signIn(browser: Browser, user: { username: string; password: string }, locale = "en-US"): Promise<Page> {
-  const context = await browser.newContext({ locale, viewport: { width: 1280, height: 900 } });
+  const context = await pinnedContext(browser, { locale, viewport: { width: 1280, height: 900 } });
   expect((await context.request.post(`${server.baseUrl}/api/auth/login`, { data: user })).status()).toBe(200);
   return context.newPage();
 }
@@ -116,4 +117,139 @@ test("Settings follows a German browser", async ({ browser }) => {
   await page.keyboard.press("Escape");
   await page.goto(`${server.baseUrl}/settings/people/groups`);
   await expect(page.getByText("Prüfprotokoll lesen")).toBeVisible();
+});
+
+test("Automatic says which language it gives, and a choice reaches the browser's other tabs", async ({ browser }) => {
+  const page = await signIn(browser, AUDITOR);
+  const other = await page.context().newPage();
+  await other.goto(`${server.baseUrl}/settings`);
+  await expect(other.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+
+  await page.goto(`${server.baseUrl}/account/profile`);
+  const language = page.getByLabel("Language");
+  await expect(language.getByRole("option", { name: "Automatic: English (your device's language)" })).toHaveCount(1);
+  await language.selectOption("de");
+  await expect(page.getByRole("heading", { name: "Profil", level: 1 })).toBeVisible();
+  // The other tab follows without a reload.
+  await expect(other.getByRole("heading", { name: "Prüfprotokoll", level: 1 })).toBeVisible();
+
+  // Back to Automatic: the device's language (English) again, here and in the other tab.
+  await page.getByLabel("Sprache").selectOption("");
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+});
+
+test("background jobs are listed, rescheduled, switched off and run on request", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/jobs`);
+  const job = page.getByRole("article", { name: "Refresh the icon cache" });
+  await expect(job.getByText("Hasn't run yet")).toBeVisible();
+  await job.getByLabel("Runs").selectOption({ label: "Every day" });
+  await expect(page.getByText("Saved how often Refresh the icon cache runs.")).toBeVisible();
+  await job.getByRole("switch", { name: "Run Refresh the icon cache on its schedule" }).click();
+  await expect(job.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await job.getByRole("button", { name: "Run now" }).click();
+  // No menu icons come from other sites here, so there's nothing to fetch.
+  await expect(job.getByText("0 refreshed, 0 couldn't be fetched (kept the cached copy)", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(job.getByLabel("Runs")).toHaveValue("24");
+});
+
+test("Updates shows the running version and channels, and automatic checks can be switched off", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/updates`);
+  await expect(page.getByRole("heading", { name: "Updates", level: 1 })).toBeVisible();
+  await expect(page.getByText("Running version")).toBeVisible();
+  await expect(page.getByLabel("Release channel")).toHaveValue("stable");
+  await expect(page.getByText("Full releases only. For everyone.")).toBeVisible();
+  const automatic = page.getByRole("switch", { name: "Check automatically every day" });
+  await expect(automatic).toHaveAttribute("aria-checked", "true");
+  await automatic.click();
+  await expect(automatic).toHaveAttribute("aria-checked", "false");
+  // The Jobs page shows the same job, switched off.
+  await page.goto(`${server.baseUrl}/settings/system/jobs`);
+  await expect(page.getByRole("article", { name: "Check for updates" }).getByRole("switch")).toHaveAttribute("aria-checked", "false");
+});
+
+test("an admin sees the dashboard as another user, read only, and stops previewing", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/people/users`);
+  await page.getByRole("button", { name: `See the dashboard as ${AUDITOR.username}` }).click();
+  await expect(page).toHaveURL(`${server.baseUrl}/`);
+  const banner = page.getByRole("status").filter({ hasText: "You're seeing the dashboard as" });
+  await expect(banner).toContainText(AUDITOR.username);
+  await expect(banner).toContainText("read-only preview");
+  // Still the admin's own account.
+  await expect(page.getByRole("button", { name: ADMIN.username, exact: true })).toBeVisible();
+  await banner.getByRole("button", { name: "Stop previewing" }).click();
+  await expect(page.getByText("You're seeing the dashboard as")).toHaveCount(0);
+});
+
+test("email is set up in Settings, and then sign-in offers a password reset that never says who exists", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  await page.goto(`${server.baseUrl}/settings/system/email`);
+  await expect(page.getByLabel("Calomir's address")).toHaveValue(server.baseUrl);
+  await page.getByRole("switch", { name: "Send email" }).click();
+  await page.getByLabel("Mail server (SMTP host)").fill("127.0.0.1");
+  await page.getByLabel("Sender address").fill("not an address");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter an address like calomir@example.com.")).toBeVisible();
+  await page.getByLabel("Sender address").fill("calomir@example.com");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved\.$/ })).toBeVisible();
+
+  const visitor = await (await pinnedContext(browser)).newPage();
+  await visitor.goto(`${server.baseUrl}/signin`);
+  await visitor.getByRole("link", { name: "Forgot your password?" }).click();
+  await visitor.getByLabel("Username or email").fill("someone-who-does-not-exist");
+  await visitor.getByRole("button", { name: "Send the link" }).click();
+  await expect(visitor.getByText("If an account matches, a link is on its way.")).toBeVisible();
+});
+
+test("an admin uploads an icon, picks it for a menu item, and the menu shows it", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  const groups = (await (await page.request.get(`${server.baseUrl}/api/admin/groups`)).json()) as { id: string; key: string }[];
+  const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
+  expect((await page.request.post(`${server.baseUrl}/api/admin/menu/entries`, { data: { kind: "item", label: "Homegrown", url: "https://homegrown.example", allowGroups: [administrators] } })).status()).toBe(201);
+
+  await page.goto(`${server.baseUrl}/settings/appearance/icons`);
+  await page.getByLabel("File").setInputFiles({ name: "Homegrown App.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#c33"/></svg>') });
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("homegrown-app");
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByText("Uploaded homegrown-app.")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "homegrown-app" }).getByText("custom:homegrown-app")).toBeVisible();
+
+  await page.goto(`${server.baseUrl}/settings/menu/editor`);
+  await page.getByRole("button", { name: "Edit Homegrown" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("group", { name: "Your icons" }).getByRole("button", { name: "homegrown-app" }).click();
+  await expect(dialog.getByLabel("Icon", { exact: true })).toHaveValue("custom:homegrown-app");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const glyph = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Homegrown" }).locator("img");
+  await expect(glyph).toHaveAttribute("src", /\/api\/icons\/custom\/homegrown-app/);
+  await expect.poll(async () => glyph.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+});
+
+test("the groups graph shows inheritance, highlights a group's line, and opens it", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  const make = async (key: string, name: string): Promise<string> => ((await (await page.request.post(`${server.baseUrl}/api/admin/groups`, { data: { key, name } })).json()) as { id: string }).id;
+  const staff = await make("staff", "Staff");
+  const ops = await make("ops", "Ops");
+  await make("loners", "Loners");
+  expect((await page.request.put(`${server.baseUrl}/api/admin/groups/${ops}/parents/${staff}`, { data: {} })).status()).toBe(204);
+
+  await page.goto(`${server.baseUrl}/settings/people/groups`);
+  await page.getByRole("button", { name: "Graph" }).click();
+  const graph = page.getByRole("group", { name: "Group inheritance" });
+  const opsBox = graph.getByRole("button", { name: /^Ops: .*Inherits from Staff\./ });
+  await expect(opsBox).toBeVisible();
+  await opsBox.click();
+  // Ops and what it inherits from stay lit; unrelated groups fade.
+  await expect(graph.getByRole("button", { name: /^Loners:/ })).toHaveClass(/faded/);
+  await expect(graph.getByRole("button", { name: /^Staff:/ })).not.toHaveClass(/faded/);
+  await opsBox.press("ArrowUp");
+  await expect(graph.getByRole("button", { name: /^Staff:/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`group=${staff}`));
+  await expect(page.getByRole("heading", { name: "Staff", level: 2 })).toBeVisible();
 });

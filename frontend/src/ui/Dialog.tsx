@@ -6,7 +6,8 @@
  * Public APIs: Dialog
  * Dependencies: react
  * Notes: The caller renders the dialog only while it's open, and supplies the buttons (actions). Errors are shown
- *        inside the dialog, above the fields, so they're seen without scrolling the page.
+ *        inside the dialog, above the fields, so they're seen without scrolling the page. After a failed save
+ *        (a new `failure` object), focus moves to the first field marked aria-invalid.
  */
 import { useEffect, useId, useRef, type JSX, type KeyboardEvent, type ReactNode } from "react";
 
@@ -16,6 +17,8 @@ interface DialogProps {
   /** Makes the dialog a form; called on submit (Enter or a submit button). */
   readonly onSubmit?: () => void;
   readonly error?: string | undefined;
+  /** A new object on each failed save (e.g. the form's FormErrors): focus moves to the first invalid field. */
+  readonly failure?: object | undefined;
   /** Buttons along the bottom, e.g. Save and Cancel. */
   readonly actions: ReactNode;
   /** Extra class, e.g. "widget-dialog" for a wider one. */
@@ -40,6 +43,14 @@ export function Dialog(props: DialogProps): JSX.Element {
     target?.focus();
     return (): void => { opener?.focus(); };
   }, []);
+
+  useEffect(() => {
+    if (props.failure === undefined) {
+      return;
+    }
+    const invalid = [...(box.current?.querySelectorAll<HTMLElement>("[aria-invalid='true']") ?? [])].find((item) => item.offsetParent !== null);
+    invalid?.focus();
+  }, [props.failure]);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {

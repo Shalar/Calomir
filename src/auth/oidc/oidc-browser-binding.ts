@@ -37,6 +37,28 @@ export function readOidcBinding(request: Request, slug: string): string | undefi
   return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 }
 
+const LINK_COOKIE = "calomir_oidc_link";
+const LINK_PATH = "/api/auth/oidc-link";
+const LINK_LIFETIME_MS = 30 * 60 * 1000;
+
+/** Ties a held first sign-in (waiting for an emailed link) to this browser. */
+export function writeLinkBinding(request: Request, response: Response, value: string): void {
+  response.cookie(LINK_COOKIE, value, { httpOnly: true, sameSite: "lax", secure: request.secure, path: LINK_PATH, maxAge: LINK_LIFETIME_MS });
+}
+
+export function readLinkBinding(request: Request): string | undefined {
+  const cookies: unknown = request.cookies;
+  if (typeof cookies !== "object" || cookies === null) {
+    return undefined;
+  }
+  const value = (cookies as Record<string, unknown>)[LINK_COOKIE];
+  return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
+}
+
+export function clearLinkBinding(request: Request, response: Response): void {
+  response.clearCookie(LINK_COOKIE, { httpOnly: true, sameSite: "lax", secure: request.secure, path: LINK_PATH });
+}
+
 export function clearOidcBinding(request: Request, response: Response, slug: string): void {
   response.clearCookie(cookieName(slug), { httpOnly: true, sameSite: "lax", secure: request.secure, path: cookiePath(slug) });
 }

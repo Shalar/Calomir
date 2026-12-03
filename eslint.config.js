@@ -6,7 +6,7 @@ import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/**", "widget-sdk/dist/**", "coverage/**", "node_modules/**", "migrations/**", "test-results/**"] },
+  { ignores: ["dist/**", "widget-sdk/dist/**", "coverage/**", "node_modules/**", "migrations/**", "test-results/**", "examples/repository/*.mjs"] },
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

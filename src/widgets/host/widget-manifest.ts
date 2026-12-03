@@ -20,8 +20,15 @@ const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*
 
 const serviceKindSchema = z.object({
   label,
-  /** The header Calomir puts the secret in, e.g. X-Api-Key. */
-  secretHeader: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/),
+  /**
+   * Where the secret goes: in a header (an API key), or "url": the secret *is* the address to fetch (a private feed
+   * link, such as an iCalendar subscription), sent only if its origin is one the secret allows.
+   */
+  secretPlacement: z.enum(["header", "url"]).default("header"),
+  /** The header Calomir puts the secret in, e.g. X-Api-Key (header placement only). */
+  secretHeader: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/).optional(),
+  /** Sent before the secret in its header, e.g. "Bearer" for "Authorization: Bearer <token>" (header placement only). */
+  secretScheme: z.enum(["Bearer"]).optional(),
   /** A GET path for the admin's "Test" button (only the status is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
 }).strict();
@@ -69,7 +76,8 @@ const actionSchema = z.object({
   service: key,
   access: z.enum(["read", "write"]).default("read"),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  path: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/, "Paths are fixed: no query, no parameters."),
+  /** Added to the service address; "" calls the address itself (a service whose address names the resource). */
+  path: z.string().regex(/^(\/[A-Za-z0-9/_.-]*)?$/, "Paths are fixed: no query, no parameters."),
   query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
   body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
@@ -78,6 +86,8 @@ const actionSchema = z.object({
   /** How long the full response is shared from the server's cache (reads only). */
   cacheSeconds: z.number().int().min(0).max(3600).default(0),
   scope: scopeFilterSchema.optional(),
+  /** "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location). */
+  format: z.enum(["json", "ics"]).default("json"),
 }).strict();
 
 export type WidgetAction = z.infer<typeof actionSchema>;
@@ -104,6 +114,26 @@ export const widgetManifestSchema = z.object({
       for (const kind of field.kinds.filter((candidate) => !(candidate in manifest.services))) {
         issue(`Setting "${field.key}" names service kind "${kind}", which isn't declared in services.`);
       }
+    }
+  }
+  for (const [name, kind] of Object.entries(manifest.services)) {
+    if (kind.secretPlacement === "header" && kind.secretHeader === undefined) {
+      issue(`Service "${name}" needs a secretHeader.`);
+    }
+    if (kind.secretPlacement === "url" && kind.secretScheme !== undefined) {
+      issue(`Service "${name}" takes its address from the secret, so it can't have a secretScheme.`);
+    }
+    if (kind.secretPlacement === "url" && kind.testPath !== undefined) {
+      issue(`Service "${name}" takes its address from the secret, so it can't have a testPath.`);
+    }
+  }
+  for (const action of manifest.actions) {
+    const placement = manifest.services[action.service]?.secretPlacement;
+    if ((action.format === "ics" || placement === "url") && (action.access !== "read" || action.method !== "GET")) {
+      issue(`Action "${action.name}" reads a feed, so it must be a GET read.`);
+    }
+    if (placement === "url" && action.format !== "ics") {
+      issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar feeds (format "ics").`);
     }
   }
   if (manifest.settings.filter((field) => field.type === "services").length > 1) {

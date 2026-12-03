@@ -64,7 +64,7 @@ export class GroupAdminService {
       });
     } catch (error: unknown) {
       if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictError(`A group with key "${key}" already exists.`);
+        throw new ConflictError(`A group with key "${key}" already exists.`, [{ path: "key", code: "duplicate" }]);
       }
       throw error;
     }

@@ -25,6 +25,10 @@ const SVG = "http://www.w3.org/2000/svg";
 const ICONS: Readonly<Record<Entry["kind"], string>> = {
   episode: "M2 3h12v8H2zM5 13h6",
   movie: "M2 2h12v12H2zM5 2v12M11 2v12M2 5h3M2 8h3M2 11h3M11 5h3M11 8h3M11 11h3",
+  // A music note.
+  album: "M6 12V3l7-1v9M6 12a2 2 0 1 1-2-2 2 2 0 0 1 2 2zM13 11a2 2 0 1 1-2-2 2 2 0 0 1 2 2z",
+  // A calendar page.
+  event: "M2 4h12v10H2zM2 7h12M5 2v3M11 2v3",
 };
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -50,7 +54,7 @@ function icon(kind: Entry["kind"]): SVGSVGElement {
 }
 
 function statusLabel(text: CalendarStrings, status: EntryStatus): string {
-  return { downloaded: text.downloaded, missing: text.missing, upcoming: text.upcoming, unmonitored: text.unmonitored }[status];
+  return { downloaded: text.downloaded, missing: text.missing, upcoming: text.upcoming, unmonitored: text.unmonitored, event: text.event }[status];
 }
 
 function entryNode(entry: Entry, context: ViewContext, timeFormat: Intl.DateTimeFormat): HTMLElement {
@@ -200,7 +204,7 @@ export function renderView(root: HTMLElement, view: View, context: ViewContext, 
 export function renderLegend(root: HTMLElement, text: CalendarStrings): void {
   const legend = element("ul", "legend");
   legend.setAttribute("aria-label", text.legend);
-  for (const status of ["downloaded", "missing", "upcoming", "unmonitored"] as const) {
+  for (const status of ["downloaded", "missing", "upcoming", "unmonitored", "event"] as const) {
     const item = element("li");
     item.append(element("span", `dot ${status}`), document.createTextNode(statusLabel(text, status)));
     legend.append(item);

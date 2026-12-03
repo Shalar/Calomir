@@ -1,6 +1,7 @@
 /**
  * Purpose: Admin routes for editing the menu.
- * Responsibilities: Validate input, call MenuAdminService, audit every change, and nudge open streams.
+ * Responsibilities: Validate input, call MenuAdminService, audit every change, and nudge open streams; list groups
+ *                   and people (names only) for the who-sees-it pickers.
  * Public APIs: MenuAdminController (under /api/admin/menu)
  * Dependencies: @nestjs/common, zod, ./menu-admin.service, ./menu-schemas, ../events/change-feed, ../audit
  * Notes: All routes need menu.manage. Hiding an item doesn't secure the service behind it; the editor says so.
@@ -15,6 +16,7 @@ import type { FrameStatus } from "../db/entities/menu-item.entity.js";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { ChangeFeed } from "../events/change-feed.js";
 import { listGroupNames, type GroupName } from "../permissions/group-names.js";
+import { listPeople, type PersonName } from "../permissions/people-names.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import { RequirePermission } from "../permissions/route-access.js";
@@ -44,6 +46,12 @@ export class MenuAdminController {
     return listGroupNames(this.database.fork());
   }
 
+  /** People for the pickers that can name individual users (names and ids only). */
+  @Get("people")
+  public async people(): Promise<PersonName[]> {
+    return listPeople(this.database.fork());
+  }
+
   @Get()
   public async tree(): Promise<AdminMenu> {
     return this.menu.tree();
@@ -52,9 +60,10 @@ export class MenuAdminController {
   @Post("entries")
   public async create(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ id: string }> {
     const input = parseInput(menuEntryCreateSchema, body);
+    const iconReady = await this.menu.prewarmIcon({ icon: input.icon, url: input.kind === "item" ? input.url : undefined });
     const created = await this.menu.create(input);
     await this.changed(request, "menu.create", created, { kind: input.kind, label: input.label });
-    this.refreshInBackground(created, request, { framing: input.kind === "item", icon: true });
+    this.refreshInBackground(created, request, { framing: input.kind === "item", icon: !iconReady });
     return { id: created };
   }
 
@@ -62,9 +71,10 @@ export class MenuAdminController {
   @HttpCode(204)
   public async update(@Param("id") entryId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(menuEntryUpdateSchema, body);
+    const iconReady = await this.menu.prewarmIcon(input, parseInput(id, entryId));
     await this.menu.update(parseInput(id, entryId), input);
     await this.changed(request, "menu.update", entryId, { fields: Object.keys(input).filter((key) => key !== "version") });
-    this.refreshInBackground(entryId, request, { framing: input.url !== undefined, icon: input.icon !== undefined || input.url !== undefined });
+    this.refreshInBackground(entryId, request, { framing: input.url !== undefined, icon: !iconReady });
   }
 
   @Post("entries/:id/move")
@@ -89,7 +99,10 @@ export class MenuAdminController {
     return { frameStatus };
   }
 
-  /** After a save: check framing and/or grab the icon, then nudge open streams. Never blocks the response. */
+  /**
+   * After a save: check framing and/or grab an icon the save didn't wait for (a slow fetch), then nudge open
+   * streams. Never blocks the response.
+   */
   private refreshInBackground(entryId: string, request: Request, what: { readonly framing: boolean; readonly icon: boolean }): void {
     const origin = MenuAdminController.origin(request);
     const work = async (): Promise<void> => {

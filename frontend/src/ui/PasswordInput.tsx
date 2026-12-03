@@ -7,6 +7,7 @@
  */
 import { useTranslation } from "react-i18next";
 import { useState, type JSX } from "react";
+import type { FieldControlProps } from "./Field.js";
 
 interface PasswordInputProps {
   readonly id?: string;
@@ -15,6 +16,8 @@ interface PasswordInputProps {
   readonly onChange: (value: string) => void;
   readonly autoComplete?: string;
   readonly placeholder?: string;
+  /** From a Field: its id and ARIA attributes (required, invalid, described by). */
+  readonly control?: FieldControlProps;
 }
 
 export function PasswordInput(props: PasswordInputProps): JSX.Element {
@@ -23,7 +26,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   const toggleLabel = visible ? t("password.hide") : t("password.show");
   return (
     <span className="password-field">
-      <input id={props.id} aria-label={props.label} type={visible ? "text" : "password"} autoComplete={props.autoComplete ?? "off"}
+      <input id={props.id} {...props.control} aria-label={props.label} type={visible ? "text" : "password"} autoComplete={props.autoComplete ?? "off"}
         placeholder={props.placeholder} value={props.value} spellCheck={false} autoCapitalize="off"
         onChange={(event) => { props.onChange(event.target.value); }} />
       <button type="button" className="reveal" aria-pressed={visible} aria-label={toggleLabel}

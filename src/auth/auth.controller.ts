@@ -12,13 +12,18 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { DatabaseHandle } from "../db/database-handle.js";
+import { Group } from "../db/entities/group.entity.js";
+import { OidcProvider } from "../db/entities/oidc-provider.entity.js";
+import { UserIdentity } from "../db/entities/user-identity.entity.js";
+import { User, type UserSource } from "../db/entities/user.entity.js";
+import { EmailSettingsStore } from "../email/email-settings.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
 import type { Principal } from "../permissions/principal.js";
-import { AllowWhileActionsPending, Public } from "../permissions/route-access.js";
+import { AllowDuringPreview, AllowWhileActionsPending, Public } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
 import { LocalLoginService } from "./local-login.service.js";
@@ -41,7 +46,13 @@ export type Notice = "singleUserAutoLogin" | "recoverySession";
 export interface MeResponse {
   readonly principal:
     | { readonly kind: "guest" }
-    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
+    | {
+      readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string;
+      /** Where the account lives: "local", or "oidc" when a provider manages its sign-in, password and two-factor sign-in. */
+      readonly source: UserSource;
+      /** The display names of the providers this account is linked to (empty for local accounts). */
+      readonly providers: readonly string[];
+    };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
   /** What the user must do before anything else (change password, set up two-factor sign-in). */
@@ -50,6 +61,8 @@ export interface MeResponse {
   readonly language: string | null;
   /** The instance default language (Guest's preference): used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** "See as": whose view this session is previewing (read only), or null. */
+  readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
 
 export type LoginResponse = MeResponse | { readonly mfaRequired: true; readonly challenge: string };
@@ -63,6 +76,8 @@ export interface SignInOptions {
   readonly methods: readonly ({ readonly kind: "provider"; readonly slug: string; readonly displayName: string } | { readonly kind: "local" })[];
   /** Whether any provider is tried automatically (it sits above Local accounts). */
   readonly automatic: boolean;
+  /** Whether "Forgot your password?" can work: email is set up and switched on. */
+  readonly passwordReset: boolean;
 }
 
 export interface LogoutResponse {
@@ -88,6 +103,7 @@ export class AuthController {
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(RequiredActionsService) private readonly requiredActions: RequiredActionsService,
     @Inject(PreferenceService) private readonly preferences: PreferenceService,
+    @Inject(EmailSettingsStore) private readonly emailSettings: EmailSettingsStore,
   ) {}
 
   @Public()
@@ -98,6 +114,7 @@ export class AuthController {
     const methods = (await this.order.methods(em)).map((method) => (method.kind === "local" ? method : { kind: method.kind, slug: method.slug, displayName: method.displayName }));
     return {
       mode, localLogin: mode !== "idp", methods, automatic: (await this.order.automatic(em)).length > 0,
+      passwordReset: mode !== "idp" && (await this.emailSettings.smtp()) !== undefined,
       providers: methods.flatMap((method) => (method.kind === "provider" ? [{ slug: method.slug, displayName: method.displayName }] : [])),
     };
   }
@@ -149,6 +166,7 @@ export class AuthController {
   }
 
   @Public()
+  @AllowDuringPreview()
   @Post("auth/logout")
   @HttpCode(200)
   public async logout(@CurrentRequest() request: Request, @Res({ passthrough: true }) response: Response): Promise<LogoutResponse> {
@@ -196,13 +214,37 @@ export class AuthController {
     return {
       principal: principal.kind === "guest"
         ? { kind: "guest" }
-        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod },
+        : { kind: "user", id: principal.userId, username: principal.username, displayName: principal.displayName, sessionMethod: principal.sessionMethod, ...(await this.account(principal.userId)) },
       permissions: effective.list(),
       notices,
       requiredActions: await this.requiredActions.for(principal),
-      language: principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language ?? null : null,
+      // A previewed user's own language shows too, as part of their view.
+      language: principal.kind === "user" ? (await this.preferences.stored(principal.preview?.kind === "user" && principal.preview.id !== null ? principal.preview.id : principal.userId)).language ?? null : null,
       defaultLanguage: (await this.preferences.defaults()).language,
+      preview: await this.previewOf(principal),
     };
+  }
+
+  /** The previewed view, with a name for the banner. */
+  private async previewOf(principal: Principal): Promise<MeResponse["preview"]> {
+    const preview = principal.kind === "user" ? principal.preview : undefined;
+    if (preview === undefined) {
+      return null;
+    }
+    const em = this.database.fork();
+    const name = preview.id === null ? ""
+      : preview.kind === "group" ? (await em.findOne(Group, { id: preview.id }))?.name ?? ""
+      : (await em.findOne(User, { id: preview.id }))?.displayName ?? "";
+    return { kind: preview.kind, id: preview.id, name };
+  }
+
+  /** The account's source and the providers it is linked to, so the UI only offers what can work for it. */
+  private async account(userId: string): Promise<{ source: UserSource; providers: string[] }> {
+    const em = this.database.fork();
+    const user = await em.findOne(User, { id: userId }, { fields: ["source"] });
+    const providerIds = (await em.find(UserIdentity, { user: userId }, { fields: ["provider"] })).map((identity) => identity.provider);
+    const providers = providerIds.length === 0 ? [] : await em.find(OidcProvider, { id: { $in: providerIds } }, { fields: ["displayName"], orderBy: { displayName: "asc" } });
+    return { source: user?.source ?? "local", providers: providers.map((provider) => provider.displayName) };
   }
 
   private static ip(ipAddress: string | undefined): { ipAddress?: string } {

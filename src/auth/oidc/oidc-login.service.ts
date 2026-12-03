@@ -17,7 +17,8 @@ import { OidcLoginState } from "../../db/entities/index.js";
 import { ForbiddenError, UnauthenticatedError } from "../../errors/app-errors.js";
 import { IdentityModeStore } from "../identity-mode.js";
 import { SessionService, type SessionClientInfo } from "../session-service.js";
-import { IdpAccountSync } from "./idp-account-sync.js";
+import { IdpAccountSync, type SyncedAccount } from "./idp-account-sync.js";
+import { OidcEmailLinkService } from "./oidc-email-link.service.js";
 import { OIDC_CLIENT_FACTORY, type OidcClientFactory } from "./oidc-client.js";
 import { readIdentityClaims } from "./oidc-claims.js";
 import { OidcProviderService } from "./oidc-provider.service.js";
@@ -26,12 +27,22 @@ const STATE_LIFETIME_MS = 10 * 60 * 1000;
 /** What a provider answers a silent (prompt=none) attempt with when it can't sign the person in without a page. */
 const SILENT_DECLINED = new Set(["login_required", "interaction_required", "consent_required", "account_selection_required"]);
 
+/** The sign-in is held: a link went to the local account's confirmed address (OidcEmailLinkService). */
+export interface OidcLinkPending {
+  readonly kind: "linkPending";
+  readonly binding: string;
+  readonly maskedEmail: string;
+  readonly providerSlug: string;
+}
+
 export interface OidcCallbackResult {
+  readonly kind: "signedIn";
   readonly token: string;
   readonly userId: string;
   readonly username: string;
   readonly created: boolean;
   readonly linkedByEmail: boolean;
+  readonly linkSkipped?: SyncedAccount["linkSkipped"];
   readonly providerSlug: string;
   readonly returnTo: string;
 }
@@ -45,6 +56,7 @@ export class OidcLoginService {
     @Inject(OidcProviderService) private readonly providers: OidcProviderService,
     @Inject(OIDC_CLIENT_FACTORY) private readonly clients: OidcClientFactory,
     @Inject(IdpAccountSync) private readonly accounts: IdpAccountSync,
+    @Inject(OidcEmailLinkService) private readonly emailLinks: OidcEmailLinkService,
     @Inject(SessionService) private readonly sessions: SessionService,
   ) {}
 
@@ -121,7 +133,7 @@ export class OidcLoginService {
   }
 
   /** `browserBinding` is the cookie set at start; undefined (cookie missing) can never match a pending attempt. */
-  public async complete(slug: string, callbackUrl: URL, browserBinding: string | undefined, client: SessionClientInfo): Promise<OidcCallbackResult> {
+  public async complete(slug: string, callbackUrl: URL, browserBinding: string | undefined, client: SessionClientInfo): Promise<OidcCallbackResult | OidcLinkPending> {
     const provider = await this.usableProvider(slug);
     const state = callbackUrl.searchParams.get("state");
     if (state === null || state.length > 512) {
@@ -143,17 +155,22 @@ export class OidcLoginService {
     const subject = String(tokens.idTokenClaims["sub"]);
     const userInfo = await oidc.userInfo(tokens.accessToken, subject).catch(() => ({}));
     const claims = readIdentityClaims({ ...userInfo, ...tokens.idTokenClaims }, provider.usernameClaim, provider.groupsClaim);
+    const sid = tokens.idTokenClaims["sid"];
+    const offer = await this.emailLinks.offer(provider, slug, claims, { sid: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken, idToken: tokens.idToken }, pending.returnTo);
+    if (offer !== undefined) {
+      return { kind: "linkPending", binding: offer.binding, maskedEmail: offer.maskedEmail, providerSlug: slug };
+    }
     const synced = await this.accounts.signIn(provider, claims);
     if (synced.linkedByEmail) {
       // The sessions were deleted with the link; this tells open event streams at once.
       await this.sessions.revokeAllFor(synced.user.id);
     }
-    const sid = tokens.idTokenClaims["sid"];
     const token = await this.sessions.create(synced.user.id, client, {
       method: "oidc",
       oidc: { providerId: provider.id, subject: claims.subject, idpSessionId: typeof sid === "string" ? sid : undefined, refreshToken: tokens.refreshToken, idToken: tokens.idToken },
     });
-    return { token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail, providerSlug: slug, returnTo: pending.returnTo };
+    return { kind: "signedIn", token, userId: synced.user.id, username: synced.user.username, created: synced.created, linkedByEmail: synced.linkedByEmail,
+      ...(synced.linkSkipped === undefined ? {} : { linkSkipped: synced.linkSkipped }), providerSlug: slug, returnTo: pending.returnTo };
   }
 
   private async usableProvider(slug: string): Promise<Awaited<ReturnType<OidcProviderService["findBySlug"]>>> {

@@ -2,18 +2,20 @@
  * Purpose: Admin changes to the menu: create, edit, move, delete, and framing checks.
  * Responsibilities: Enforce structure (folders top level only, items at most one folder deep), compute
  *                   fractional positions, check each entry's version (optimistic concurrency), replace group
- *                   rules, and bump the menu version in the same transaction as every change.
+ *                   and per-user rules, and bump the menu version in the same transaction as every change.
  * Public APIs: MenuAdminService
  * Dependencies: @nestjs/common, fractional-indexing, ../db, ../system/version-counter, ./menu-store, ./frame-probe,
  *               ../icons/icon-cache
  * Notes: Taking the menu-version row lock first serializes all menu writes, so positions are computed
  *        from fresh data. A stale version gets StaleWriteError carrying the current admin tree.
+ *        A remote icon is grabbed before the save is written (for at most ICON_WAIT_MS), so open dashboards
+ *        that follow the change find it already cached instead of a 404.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { DatabaseHandle, type Em } from "../db/database-handle.js";
-import { Group, MenuItem, MenuItemGroup } from "../db/entities/index.js";
+import { Group, MenuItem, MenuItemGroup, MenuItemUser, User } from "../db/entities/index.js";
 import type { FrameStatus } from "../db/entities/menu-item.entity.js";
 import { InvalidInputError, NotFoundError, StaleWriteError } from "../errors/app-errors.js";
 import { VersionCounter, VersionKeys } from "../system/version-counter.js";
@@ -23,6 +25,9 @@ import { buildAdminMenu } from "./menu-filter.js";
 import type { MenuEntryCreate, MenuEntryUpdate, MenuMove } from "./menu-schemas.js";
 import { comparePositions, MenuStore } from "./menu-store.js";
 import type { AdminMenu } from "./menu-types.js";
+
+/** How long a save waits for a remote icon to be grabbed; a slower fetch finishes in the background. */
+const ICON_WAIT_MS = 5000;
 
 @Injectable()
 export class MenuAdminService {
@@ -57,6 +62,7 @@ export class MenuAdminService {
       });
       if (input.kind === "item") {
         await this.replaceRules(em, id, input.allowGroups ?? [], input.denyGroups ?? []);
+        await MenuAdminService.replaceUserRules(em, id, input.allowUsers ?? [], input.denyUsers ?? []);
       }
     });
     return id;
@@ -65,7 +71,8 @@ export class MenuAdminService {
   public async update(id: string, input: MenuEntryUpdate): Promise<void> {
     await this.write(async (em) => {
       const entry = await this.requireCurrent(em, id, input.version);
-      if (entry.kind === "folder" && (input.url !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined)) {
+      if (entry.kind === "folder" && (input.url !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined
+        || input.allowUsers !== undefined || input.denyUsers !== undefined)) {
         throw new InvalidInputError("Folders have only a label, an icon and an enabled flag; visibility comes from their items.");
       }
       const urlChanged = input.url !== undefined && input.url !== entry.url;
@@ -84,6 +91,12 @@ export class MenuAdminService {
         const allow = input.allowGroups ?? current.filter((rule) => rule.rule === "allow").map((rule) => rule.group);
         const deny = input.denyGroups ?? current.filter((rule) => rule.rule === "deny").map((rule) => rule.group);
         await this.replaceRules(em, id, allow, deny);
+      }
+      if (input.allowUsers !== undefined || input.denyUsers !== undefined) {
+        const current = await em.find(MenuItemUser, { item: id });
+        const allow = input.allowUsers ?? current.filter((rule) => rule.rule === "allow").map((rule) => rule.user);
+        const deny = input.denyUsers ?? current.filter((rule) => rule.rule === "deny").map((rule) => rule.user);
+        await MenuAdminService.replaceUserRules(em, id, allow, deny);
       }
     });
   }
@@ -144,6 +157,26 @@ export class MenuAdminService {
     return status;
   }
 
+  /**
+   * Before a save: grabs the icon the entry will have (the changed icon or URL, else the stored one) so it is
+   * cached when clients learn of the change. Waits at most ICON_WAIT_MS and never throws. Returns true when
+   * there was nothing to grab or the grab finished (otherwise it goes on, and the caller warms again later).
+   */
+  public async prewarmIcon(changes: { readonly icon?: string | null | undefined; readonly url?: string | undefined }, id?: string): Promise<boolean> {
+    if (changes.icon === undefined && changes.url === undefined) {
+      return true;
+    }
+    const stored = id === undefined ? null : await this.database.fork().findOne(MenuItem, { id });
+    const icon = changes.icon === undefined ? stored?.icon ?? null : changes.icon;
+    const url = changes.url ?? stored?.url ?? null;
+    let timer: NodeJS.Timeout | undefined;
+    const waited = new Promise<boolean>((resolve) => { timer = setTimeout(() => { resolve(false); }, ICON_WAIT_MS); });
+    const warmed = this.icons.warm(icon, url).then(() => true, () => true);
+    const done = await Promise.race([warmed, waited]);
+    clearTimeout(timer);
+    return done;
+  }
+
   /** Grabs the entry's icon into the local cache when it comes from another site (e.g. hl-, mdi-, favicon). */
   public async warmIcon(id: string): Promise<void> {
     const entry = await this.database.fork().findOne(MenuItem, { id });
@@ -201,6 +234,23 @@ export class MenuAdminService {
       await em.nativeUpdate(MenuItem, { id: row.id }, { position: row.position });
     }
     return [...sorted];
+  }
+
+  /** Rules naming individual users; deny wins over allow for the same user, as for groups. */
+  private static async replaceUserRules(em: Em, itemId: string, allow: readonly string[], deny: readonly string[]): Promise<void> {
+    const denySet = new Set(deny);
+    const allowSet = new Set(allow.filter((user) => !denySet.has(user)));
+    const wanted = [...allowSet, ...denySet];
+    if (wanted.length > 0 && (await em.count(User, { id: { $in: wanted } })) !== wanted.length) {
+      throw new NotFoundError("A selected person doesn't exist.");
+    }
+    await em.nativeDelete(MenuItemUser, { item: itemId });
+    for (const user of allowSet) {
+      await em.insert(MenuItemUser, { id: randomUUID(), item: itemId, user, rule: "allow" });
+    }
+    for (const user of denySet) {
+      await em.insert(MenuItemUser, { id: randomUUID(), item: itemId, user, rule: "deny" });
+    }
   }
 
   private async replaceRules(em: Em, itemId: string, allow: readonly string[], deny: readonly string[]): Promise<void> {

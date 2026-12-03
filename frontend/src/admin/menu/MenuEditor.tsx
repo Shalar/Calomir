@@ -16,10 +16,11 @@ import { SortableContext, sortableKeyboardCoordinates, type SortingStrategy } fr
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
-import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName } from "../../app/types.js";
+import type { AdminMenu, AdminMenuEntry, FrameStatus, GroupName, PersonName } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
+import { formErrorsFrom, generalError, NO_ERRORS, type FormErrors } from "../../ui/form-errors.js";
 import { containerOf, layoutOf, moveEntry, placementOf, samePlacement, TOP, type Layout } from "./menu-layout.js";
-import { draftFor, MenuEntryDialog, type EntryDraft } from "./MenuEntryDialog.js";
+import { draftFor, entrySpec, MenuEntryDialog, type EntryDraft } from "./MenuEntryDialog.js";
 import { EntryRow, FolderBlock, type DropHint, type RowActions } from "./MenuTreeRows.js";
 
 const BASE = "/api/admin/menu";
@@ -44,11 +45,14 @@ export function MenuEditor(): JSX.Element {
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
   const [tree, setTree] = useState<AdminMenu | undefined>(undefined);
   const [groups, setGroups] = useState<GroupName[]>([]);
+  const [people, setPeople] = useState<PersonName[]>([]);
+  const [customIcons, setCustomIcons] = useState<string[]>([]);
   const [layout, setLayout] = useState<Layout>({ containers: { [TOP]: [] } });
   const [message, setMessage] = useState<{ readonly text: string; readonly error: boolean } | undefined>(undefined);
-  const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly error: string | undefined } | undefined>(undefined);
+  const [editing, setEditing] = useState<{ readonly draft: EntryDraft; readonly errors: FormErrors } | undefined>(undefined);
   const [hint, setHint] = useState<DropHint | undefined>(undefined);
   const [dragging, setDragging] = useState<string | undefined>(undefined);
+  const [toggling, setToggling] = useState<string | undefined>(undefined);
 
   const show = useCallback((next: AdminMenu): void => { setTree(next); setLayout(layoutOf(next.entries)); }, []);
   const reload = useCallback(async (): Promise<void> => {
@@ -61,6 +65,8 @@ export function MenuEditor(): JSX.Element {
   useEffect(() => {
     void reload();
     getJson<GroupName[]>("/api/admin/menu/groups").then(setGroups, () => { setGroups([]); });
+    getJson<PersonName[]>("/api/admin/menu/people").then(setPeople, () => { setPeople([]); });
+    getJson<string[]>("/api/admin/menu/custom-icons").then(setCustomIcons, () => { setCustomIcons([]); });
   }, [reload]);
 
   const byId = useMemo(() => {
@@ -167,12 +173,12 @@ export function MenuEditor(): JSX.Element {
       if (draft.id === undefined) {
         await postJson(`${BASE}/entries`, draft.kind === "folder"
           ? { kind: "folder", label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups });
+          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
       } else {
         const entry = byId.get(draft.id);
         await putJson(`${BASE}/entries/${draft.id}`, draft.kind === "folder"
           ? { version: draft.version, label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups });
+          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
         if (entry !== undefined && entry.parentId !== draft.parentId) {
           const siblings = draft.parentId === null ? (tree?.entries ?? []) : (byId.get(draft.parentId)?.children ?? []);
           await saveMove(entry, draft.parentId, siblings.at(-1)?.id ?? null, draft.version + 1);
@@ -186,7 +192,7 @@ export function MenuEditor(): JSX.Element {
       if (current !== undefined) {
         show(current);
       }
-      setEditing({ draft, error: current === undefined ? errorText(caught) : t("settings.menu.staleEdit") });
+      setEditing({ draft, errors: current === undefined ? formErrorsFrom(caught, entrySpec(t)) : generalError(t("settings.menu.staleEdit")) });
     }
   };
 
@@ -203,8 +209,17 @@ export function MenuEditor(): JSX.Element {
 
   const actions: RowActions = {
     groupName: (id) => groups.find((group) => group.id === id)?.name ?? t("settings.menu.deletedGroup"),
-    onEdit: (entry) => { setEditing({ draft: draftFor(entry, entry.kind, groups), error: undefined }); },
+    personName: (id) => people.find((person) => person.id === id)?.displayName ?? t("settings.menu.deletedPerson"),
+    onEdit: (entry) => { setEditing({ draft: draftFor(entry, entry.kind, groups), errors: NO_ERRORS }); },
     onDelete: (entry) => { setDeleting(entry); setDeleteError(undefined); },
+    toggling,
+    onToggle: (entry, enabled) => {
+      setToggling(entry.id);
+      void putJson(`${BASE}/entries/${entry.id}`, { version: entry.version, enabled })
+        .then(() => { setMessage({ text: t(enabled ? "settings.menu.turnedOn" : "settings.menu.turnedOff", { name: entry.label }), error: false }); })
+        .catch((caught: unknown) => { setMessage({ text: staleTree(caught) === undefined ? errorText(caught) : t("settings.menu.staleToggle", { name: entry.label }), error: true }); })
+        .finally(() => { setToggling(undefined); void reload(); });
+    },
   };
 
   const topIds = layout.containers[TOP] ?? [];
@@ -214,8 +229,8 @@ export function MenuEditor(): JSX.Element {
       <p className="muted">{t("settings.menu.intro")}</p>
       <p className="warning">{t("settings.menu.warning")}</p>
       <div className="row">
-        <button type="button" onClick={() => { setEditing({ draft: draftFor(undefined, "item", groups), error: undefined }); }}>{t("settings.menu.addItem")}</button>
-        <button type="button" className="secondary" onClick={() => { setEditing({ draft: draftFor(undefined, "folder", groups), error: undefined }); }}>{t("settings.menu.addFolder")}</button>
+        <button type="button" onClick={() => { setEditing({ draft: draftFor(undefined, "item", groups), errors: NO_ERRORS }); }}>{t("settings.menu.addItem")}</button>
+        <button type="button" className="secondary" onClick={() => { setEditing({ draft: draftFor(undefined, "folder", groups), errors: NO_ERRORS }); }}>{t("settings.menu.addFolder")}</button>
       </div>
       {message === undefined ? null : <p className={message.error ? "error" : "muted"} role={message.error ? "alert" : "status"}>{message.text}</p>}
       <DndContext sensors={sensors} collisionDetection={collisions} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
@@ -239,7 +254,7 @@ export function MenuEditor(): JSX.Element {
         </DragOverlay>
       </DndContext>
       {editing === undefined ? null : (
-        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} folders={folders} error={editing.error}
+        <MenuEntryDialog key={editing.draft.id ?? `new-${editing.draft.kind}`} initial={editing.draft} groups={groups} people={people} customIcons={customIcons} folders={folders} errors={editing.errors}
           onSave={(draft) => { void save(draft); }} onCancel={() => { setEditing(undefined); }}
           onCheckFraming={editing.draft.id === undefined ? undefined : async (): Promise<FrameStatus | undefined> => checkFraming(editing.draft.id ?? "")} />
       )}

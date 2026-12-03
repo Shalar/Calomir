@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState, type JSX } from "react";
 import { BrowserRouter } from "react-router";
 import { getJson } from "../api/http.js";
 import { AppShell } from "../shell/AppShell.js";
-import { useLanguageFollower } from "../i18n/i18n.js";
+import { useLanguageChanges, useLanguageFollower } from "../i18n/i18n.js";
 import { AppearanceProvider } from "./appearance.js";
 import { RecoverPage } from "./RecoverPage.js";
 import { RequiredActionsPage } from "./RequiredActionsPage.js";
@@ -56,6 +56,8 @@ export function MainApp(): JSX.Element {
   }, []);
 
   useLanguageFollower(me?.language, me?.defaultLanguage);
+  // A language chosen in another tab applies here too.
+  useLanguageChanges(load);
   const identity = me === undefined ? "" : me.principal.kind === "guest" ? "guest" : me.principal.id;
   return <AppearanceProvider identity={identity}>{content()}</AppearanceProvider>;
 

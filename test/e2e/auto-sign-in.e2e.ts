@@ -10,6 +10,7 @@
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { FakeIdp, type FakeIdpUser } from "../support/fake-idp.js";
+import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -20,7 +21,7 @@ let alice: FakeIdpUser;
 let boss: FakeIdpUser;
 
 async function freshPage(browser: Browser): Promise<Page> {
-  return (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  return (await pinnedContext(browser, { viewport: { width: 1280, height: 900 } })).newPage();
 }
 
 test.beforeAll(async () => {

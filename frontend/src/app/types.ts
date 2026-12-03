@@ -2,7 +2,8 @@
  * Purpose: Shapes of the API responses the shell and admin pages read.
  * Responsibilities: Mirror the server's response types (the server is the source of truth).
  * Public APIs: Me, Notice, SignInOptions, LoginResult, GroupSummary, UserView, OidcProviderView, AuditEntry,
- *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry, WidgetSummary, GroupName
+ *              PasswordPolicy, IdentityMode, UserMenu, MenuItemView, MenuFolderView, AdminMenu, AdminMenuEntry, WidgetSummary, GroupName,
+ *              PersonName
  * Dependencies: none
  */
 export type Notice = "singleUserAutoLogin" | "recoverySession";
@@ -10,7 +11,13 @@ export type Notice = "singleUserAutoLogin" | "recoverySession";
 export interface Me {
   readonly principal:
     | { readonly kind: "guest" }
-    | { readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string };
+    | {
+      readonly kind: "user"; readonly id: string; readonly username: string; readonly displayName: string; readonly sessionMethod: string;
+      /** "oidc": a provider manages this account's sign-in, password and two-factor sign-in. */
+      readonly source: "local" | "oidc";
+      /** Display names of the providers the account is linked to. */
+      readonly providers: readonly string[];
+    };
   readonly permissions: readonly string[];
   readonly notices: readonly Notice[];
   /** What the user must do before anything else; the server refuses other requests until then. */
@@ -19,6 +26,8 @@ export interface Me {
   readonly language: string | null;
   /** The instance default language: used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** "See as": whose view this session previews (read only), or null. */
+  readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
 
 export type IdentityMode = "local" | "combined" | "idp";
@@ -34,6 +43,8 @@ export interface SignInOptions {
   readonly methods: readonly SignInMethod[];
   /** Whether a provider is tried automatically (it sits above Local accounts). */
   readonly automatic: boolean;
+  /** "Forgot your password?" works (email is set up). */
+  readonly passwordReset: boolean;
 }
 
 export type LoginResult = Me | { readonly mfaRequired: true; readonly challenge: string };
@@ -45,6 +56,14 @@ export interface GroupName {
   readonly name: string;
   /** Groups this one inherits from directly. */
   readonly parents: readonly string[];
+}
+
+/** A user, as pickers that can name individual people list them (names only). */
+export interface PersonName {
+  readonly id: string;
+  readonly username: string;
+  readonly displayName: string;
+  readonly disabled: boolean;
 }
 
 export interface GroupSummary {
@@ -68,6 +87,8 @@ export interface UserView {
   readonly hasPassword: boolean;
   readonly mfaEnabled: boolean;
   readonly groups: readonly { readonly groupId: string; readonly source: string }[];
+  /** A single sign-on user with the same email as one local user (a first sign-in that didn't link). */
+  readonly sameEmailAs: { readonly id: string; readonly username: string } | null;
 }
 
 export interface OidcProviderView {
@@ -83,6 +104,7 @@ export interface OidcProviderView {
   readonly enabled: boolean;
   readonly allowInsecureHttp: boolean;
   readonly linkByVerifiedEmail: boolean;
+  readonly trustEmails: boolean;
   readonly mappings: readonly { readonly externalGroup: string; readonly groupId: string }[];
 }
 
@@ -166,6 +188,9 @@ export interface AdminMenuEntry {
   readonly version: number;
   readonly allowGroups: readonly string[];
   readonly denyGroups: readonly string[];
+  /** Individual people allowed or denied, on top of the groups. */
+  readonly allowUsers: readonly string[];
+  readonly denyUsers: readonly string[];
   readonly children: readonly AdminMenuEntry[];
 }
 

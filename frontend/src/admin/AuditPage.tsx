@@ -13,7 +13,7 @@ import type { AuditEntry } from "../app/types.js";
 const PAGE = 100;
 
 export function AuditPage(): JSX.Element {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [entries, setEntries] = useState<readonly AuditEntry[]>([]);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -41,7 +41,7 @@ export function AuditPage(): JSX.Element {
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
-                <td>{new Date(entry.occurredAt).toLocaleString()}</td>
+                <td>{new Date(entry.occurredAt).toLocaleString(i18n.language)}</td>
                 <td>{entry.actorLabel}</td>
                 <td><code>{entry.action}</code></td>
                 <td>{entry.target ?? ""}</td>

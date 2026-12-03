@@ -11,6 +11,7 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import type { TFunction } from "i18next";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { errorText, getJson, postJson } from "../api/http.js";
 import type { LoginResult, Me, SignInOptions } from "./types.js";
@@ -82,7 +83,7 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getJson<SignInOptions>("/api/auth/options").then(setOptions, () => { setOptions({ mode: "local", localLogin: true, providers: [], methods: [{ kind: "local" }], automatic: false }); });
+    getJson<SignInOptions>("/api/auth/options").then(setOptions, () => { setOptions({ mode: "local", localLogin: true, providers: [], methods: [{ kind: "local" }], automatic: false, passwordReset: false }); });
   }, []);
 
   const run = async (work: () => Promise<void>): Promise<void> => {
@@ -161,6 +162,7 @@ export function LoginForm(props: { readonly onSignedIn: (me: Me) => void }): JSX
               <PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} />
               {alert}
               <button type="submit" disabled={busy || username === "" || password === ""}>{t("signin.submit")}</button>
+              {options.passwordReset ? <p><Link to="/forgot-password">{t("signin.forgot")}</Link></p> : null}
             </form>
           )
         ))}

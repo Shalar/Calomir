@@ -1,6 +1,7 @@
 /**
  * Purpose: Integration tests for local sign-in, the guest principal and the global guard in normal mode.
- * Responsibilities: Login/logout, generic failure message, throttling, 401 vs 403, and session revocation.
+ * Responsibilities: Login/logout, generic failure message, throttling, 401 vs 403, and session revocation; refusals
+ *                   name the fields they concern with machine-readable codes (never echoing the input).
  * Dependencies: ../support/test-instance, ../support/test-databases
  */
 import { randomUUID } from "node:crypto";
@@ -30,7 +31,7 @@ describe(`sign-in and guard on ${testDialect}`, () => {
   it("treats a visitor without a session as Guest", async () => {
     const me = await instance.agent().get("/api/me");
     expect(me.status).toBe(200);
-    expect(me.body).toEqual({ principal: { kind: "guest" }, permissions: [], notices: [], requiredActions: { actions: [], fromGroups: [] }, language: null, defaultLanguage: "en" });
+    expect(me.body).toEqual({ principal: { kind: "guest" }, permissions: [], notices: [], requiredActions: { actions: [], fromGroups: [] }, language: null, defaultLanguage: "en", preview: null });
   });
 
   it("signs in, reports permissions, and signs out", async () => {
@@ -84,6 +85,21 @@ describe(`sign-in and guard on ${testDialect}`, () => {
     const plain = instance.agent();
     expect((await plain.post("/api/auth/login").send({ username: "plain", password: "plain user password" })).status).toBe(200);
     expect((await plain.get("/api/admin/password-policy")).status).toBe(403);
+  });
+
+  it("names the fields a refusal concerns, with codes the interface translates", async () => {
+    const admin = instance.agent();
+    expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
+    const invalid = await admin.post("/api/admin/users").send({ username: "", email: "not an email", password: "hunter2-secret-value" });
+    expect(invalid.status).toBe(400);
+    const body = invalid.body as { error: { code: string; fields: { path: string; code: string }[] } };
+    expect(body.error.code).toBe("invalid_input");
+    expect(body.error.fields).toEqual(expect.arrayContaining([{ path: "username", code: "required" }, { path: "email", code: "invalid_email" }]));
+    expect(JSON.stringify(invalid.body)).not.toContain("hunter2-secret-value");
+
+    const taken = await admin.post("/api/admin/users").send({ username: "admin", password: "another long password" });
+    expect(taken.status).toBe(409);
+    expect((taken.body as { error: { fields: unknown } }).error.fields).toEqual([{ path: "username", code: "duplicate" }]);
   });
 
   it("rejects state-changing requests that aren't JSON or come from another origin", async () => {
