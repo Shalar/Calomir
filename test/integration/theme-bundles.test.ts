@@ -3,7 +3,8 @@
  * Responsibilities: A bundle is checked and installed with its images (an icon becomes the header logo per mode), which are served from Calomir with sandboxing
  *                   headers and an ETag and survive a restart; a hostile archive is refused and stores nothing; a
  *                   theme that drops its image or is removed takes the image with it; themes may leave out the new
- *                   backdrop and icon tokens, but not the ones every theme always had.
+ *                   backdrop and icon tokens, but not the ones every theme always had; the theme builder can read any
+ *                   theme's values.
  * Dependencies: fflate (to build bundles), supertest, ../support/test-instance, ../support/test-databases,
  *               examples/themes/harbor.theme.json
  */
@@ -183,6 +184,19 @@ describe(`theme bundles on ${testDialect}`, () => {
     expect((await instance.agent().get("/api/themes/duo/css")).text).toContain('url("/api/themes/images/theme-duo-backdrop-dark")');
     expect((await admin.delete("/api/admin/themes/duo").send({})).status).toBe(204);
     expect((await instance.agent().get("/api/themes/images/theme-duo-icon-light")).status).toBe(404);
+  });
+
+  it("reads any theme's values for the theme builder, appearance.manage only", async () => {
+    expect((await instance.agent().get("/api/admin/themes/calomir/values")).status).toBe(401);
+    const builtin = (await admin.get("/api/admin/themes/calomir/values")).body as { displayName: string; modes: string[]; values: Record<string, Record<string, unknown>>; images: Record<string, string> };
+    expect(builtin).toMatchObject({ displayName: "Calomir", modes: ["dark", "light"], images: {} });
+    expect(builtin.values["dark"]?.["color.background"]).toBe("#1e1b3a");
+    expect(builtin.values["light"]?.["radius.card"]).toEqual({ value: 8, unit: "px" });
+    expect(builtin.values["dark"]?.["brand.icon"]).toBe("none");
+    expect((await admin.get("/api/admin/themes/badge/values")).body).toMatchObject({ images: { icon: "/api/themes/images/theme-badge-icon" }, values: { dark: { "brand.icon": "icon" }, light: { "brand.icon": "none" } } });
+    expect((await admin.get("/api/admin/themes/missing/values")).status).toBe(404);
+    expect((await admin.get("/api/admin/themes/calomir-base/values")).status).toBe(404);
+    expect((await admin.get("/api/admin/themes/Bad%20Name/values")).status).toBe(404);
   });
 
   it("drops the image when the theme no longer uses it, and when the theme is removed", async () => {

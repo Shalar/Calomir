@@ -58,6 +58,18 @@ A bundle is a `.zip` (6 MB at most) holding `theme.json` and, optionally, up to 
 
 An example to start from is [`examples/themes/harbor.theme.json`](../examples/themes/harbor.theme.json), which the demo installs.
 
+## Building a theme (administrators)
+
+Settings → Appearance → Themes → **New theme** (or **Edit a copy** on any theme, the built-in one included) opens the theme builder, so you don't have to write the JSON yourself:
+
+- Every token below has its own field, grouped as here: colour pickers with an opacity slider, sizes with their unit, the shadow's colour and offsets, and choices such as the logo variant.
+- **Dark and light** themes are edited one mode at a time (**Editing Dark** / **Editing Light**); **One look** makes a theme without modes.
+- The **preview** shows a small page in each mode and follows every change.
+- The server's checks run as you edit. A problem shows next to the field it's about; for too little contrast, on both colours of the pair. **Install** is only possible once the theme passes.
+- Give it a name and install it. A name that's already taken asks before replacing that theme; the built-in theme can't be replaced.
+
+A copy starts from the theme's resolved values, so any theme can be copied, however its JSON was written.
+
 ## Writing a theme
 
 A theme is one JSON document in the [Design Tokens (DTCG 2025.10)](https://www.designtokens.org/) format. The easiest start is a copy of `examples/themes/harbor.theme.json` or `src/themes/builtin/calomir.theme.json`:

@@ -396,6 +396,129 @@
         "bundle": "Bundle: {{file}}",
         "clearBundle": "Remove",
         "bundleTooBig": "That file is too big for a theme bundle (6 MB at most)."
+      },
+      "builder": {
+        "new": "New theme",
+        "copy": "Edit a copy",
+        "copyTheme": "Edit a copy of {{name}}",
+        "title": "Theme builder",
+        "back": "Back to themes",
+        "displayName": "Display name",
+        "nameHelp": "Lowercase letters, digits, - and _. Installing under an existing name replaces that theme.",
+        "nameNeeded": "Give the theme a name to install it.",
+        "modes": "Modes",
+        "twoModes": "Dark and light",
+        "oneLook": "One look",
+        "editing": "Mode being edited",
+        "editMode": "Editing {{mode}}",
+        "groups": {
+          "surfaces": "Page and surfaces",
+          "text": "Text",
+          "accent": "Accent and focus",
+          "status": "Status colours",
+          "shape": "Corners and shadow",
+          "browser": "Browser and logo",
+          "backdrop": "Backdrop",
+          "icon": "Icon"
+        },
+        "tokens": {
+          "color": {
+            "background": "Page background",
+            "surface": "Cards and panels",
+            "surface-strong": "Inputs and hover",
+            "surface-raised": "Header and menus",
+            "border-subtle": "Dividers",
+            "border-strong": "Input borders",
+            "overlay": "Behind dialogs",
+            "text-primary": "Main text",
+            "text-secondary": "Labels",
+            "text-muted": "Hints",
+            "accent": "Buttons and links",
+            "accent-soft": "Highlights",
+            "on-accent": "Text on buttons",
+            "focus": "Keyboard focus ring",
+            "danger": "Errors",
+            "danger-soft": "Error background",
+            "warning": "Warnings",
+            "warning-soft": "Warning background",
+            "success": "Success",
+            "success-soft": "Success background",
+            "info": "Information",
+            "info-soft": "Information background"
+          },
+          "shadow": {
+            "raised": "Raised cards"
+          },
+          "radius": {
+            "card": "Card corners",
+            "control": "Button and input corners"
+          },
+          "scheme": "Browser controls",
+          "brand": {
+            "logo": "Calomir logo variant",
+            "icon": "Theme icon"
+          },
+          "backdrop": {
+            "gradient": "Gradient",
+            "gradient-shape": "Gradient shape",
+            "gradient-angle": "Gradient angle",
+            "image": "Backdrop image",
+            "layout": "Image layout",
+            "tile-size": "Tile width"
+          }
+        },
+        "choices": {
+          "dark": "Dark",
+          "light": "Light",
+          "color": "Full colour",
+          "linear": "Linear",
+          "radial": "Radial",
+          "none": "None",
+          "backdrop": "Shared backdrop",
+          "backdrop-dark": "Dark mode's backdrop",
+          "backdrop-light": "Light mode's backdrop",
+          "cover": "Fill the screen",
+          "contain": "Fit inside",
+          "tile": "Tile",
+          "icon": "Shared icon",
+          "icon-dark": "Dark mode's icon",
+          "icon-light": "Light mode's icon"
+        },
+        "opacityOf": "Opacity of {{label}}",
+        "percent": "{{value}}%",
+        "unitOf": "Unit of {{label}}",
+        "noShadow": "No shadow",
+        "moreLayers_one": "and {{count}} more layer, kept as it is",
+        "moreLayers_other": "and {{count}} more layers, kept as they are",
+        "shadow": {
+          "offsetX": "Across",
+          "offsetY": "Down",
+          "blur": "Blur",
+          "spread": "Spread"
+        },
+        "degrees": "{{value}}°",
+        "preview": "Preview",
+        "previewBrand": "Home Lab",
+        "previewTitle": "A card",
+        "previewSecondary": "A label",
+        "previewInput": "Type here…",
+        "previewSoft": "Highlight",
+        "status": {
+          "danger": "Error",
+          "warning": "Warning",
+          "success": "Done",
+          "info": "Note"
+        },
+        "checking": "Checking…",
+        "passes": "This theme passes every check.",
+        "problems_one": "{{count}} problem to fix before installing.",
+        "problems_other": "{{count}} problems to fix before installing.",
+        "replaceTitle": "Replace {{name}}?",
+        "replaceMessage": "The installed theme with this name is replaced. People who chose it keep it and see the new version.",
+        "newName": "My theme",
+        "copyOf": "{{name}} copy",
+        "lowContrast": "Too little contrast with {{other}}: {{ratio}}:1, needs {{minimum}}:1.",
+        "invalidValue": "This value doesn't pass the theme checks."
       }
     },
     "audit": {

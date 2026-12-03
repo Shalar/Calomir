@@ -15,6 +15,8 @@ import { readFileSync } from "node:fs";
 import { ThemeEngine, type Diagnostic, type ThemeImage } from "@diademwom/theme-engine";
 import type { CheckedImage } from "@diademwom/theme-engine/bundle";
 import { BASE_THEME, baseTheme, OPTIONAL_TOKENS } from "./base-theme.js";
+import type { BuilderValues } from "./builder-values.js";
+import { readBuilderValues } from "./builder-values-reader.js";
 import { themeContract, type DashboardTokens } from "./theme-contract.js";
 import { previewCss, SYSTEM_MODE, themeCss, themeModes } from "./theme-css.js";
 
@@ -212,6 +214,11 @@ export class ThemeCatalog {
       this.cssCache.set(theme, css);
     }
     return css;
+  }
+
+  /** A theme's values in the builder's format, or undefined if there's no such theme. */
+  public builderValues(name: string): BuilderValues | undefined {
+    return this.has(name) ? readBuilderValues(this.engine.getTheme(name), this.displayName(name), themeImageUrl) : undefined;
   }
 
   /** Image names some loaded theme still uses, for cleaning up after a removal. */

@@ -396,6 +396,129 @@
         "bundle": "Paket: {{file}}",
         "clearBundle": "Entfernen",
         "bundleTooBig": "Diese Datei ist für ein Theme-Paket zu groß (höchstens 6 MB)."
+      },
+      "builder": {
+        "new": "Neues Theme",
+        "copy": "Kopie bearbeiten",
+        "copyTheme": "Kopie von {{name}} bearbeiten",
+        "title": "Theme-Baukasten",
+        "back": "Zurück zu den Themes",
+        "displayName": "Anzeigename",
+        "nameHelp": "Kleinbuchstaben, Ziffern, - und _. Unter einem vorhandenen Namen ersetzt die Installation dieses Theme.",
+        "nameNeeded": "Gib dem Theme einen Namen, um es zu installieren.",
+        "modes": "Modi",
+        "twoModes": "Dunkel und hell",
+        "oneLook": "Ein Aussehen",
+        "editing": "Bearbeiteter Modus",
+        "editMode": "{{mode}} bearbeiten",
+        "groups": {
+          "surfaces": "Seite und Flächen",
+          "text": "Text",
+          "accent": "Akzent und Fokus",
+          "status": "Statusfarben",
+          "shape": "Ecken und Schatten",
+          "browser": "Browser und Logo",
+          "backdrop": "Hintergrund",
+          "icon": "Symbol"
+        },
+        "tokens": {
+          "color": {
+            "background": "Seitenhintergrund",
+            "surface": "Karten und Bereiche",
+            "surface-strong": "Eingaben und Hover",
+            "surface-raised": "Kopfzeile und Menüs",
+            "border-subtle": "Trennlinien",
+            "border-strong": "Eingaberahmen",
+            "overlay": "Hinter Dialogen",
+            "text-primary": "Haupttext",
+            "text-secondary": "Beschriftungen",
+            "text-muted": "Hinweise",
+            "accent": "Schaltflächen und Links",
+            "accent-soft": "Hervorhebungen",
+            "on-accent": "Text auf Schaltflächen",
+            "focus": "Tastaturfokus",
+            "danger": "Fehler",
+            "danger-soft": "Fehlerhintergrund",
+            "warning": "Warnungen",
+            "warning-soft": "Warnungshintergrund",
+            "success": "Erfolg",
+            "success-soft": "Erfolgshintergrund",
+            "info": "Information",
+            "info-soft": "Informationshintergrund"
+          },
+          "shadow": {
+            "raised": "Erhabene Karten"
+          },
+          "radius": {
+            "card": "Kartenecken",
+            "control": "Ecken von Schaltflächen und Eingaben"
+          },
+          "scheme": "Browser-Bedienelemente",
+          "brand": {
+            "logo": "Variante des Calomir-Logos",
+            "icon": "Theme-Symbol"
+          },
+          "backdrop": {
+            "gradient": "Verlauf",
+            "gradient-shape": "Verlaufsform",
+            "gradient-angle": "Verlaufswinkel",
+            "image": "Hintergrundbild",
+            "layout": "Bildanordnung",
+            "tile-size": "Kachelbreite"
+          }
+        },
+        "choices": {
+          "dark": "Dunkel",
+          "light": "Hell",
+          "color": "Vollfarbig",
+          "linear": "Linear",
+          "radial": "Radial",
+          "none": "Keins",
+          "backdrop": "Gemeinsamer Hintergrund",
+          "backdrop-dark": "Hintergrund des dunklen Modus",
+          "backdrop-light": "Hintergrund des hellen Modus",
+          "cover": "Bildschirm füllen",
+          "contain": "Einpassen",
+          "tile": "Kacheln",
+          "icon": "Gemeinsames Symbol",
+          "icon-dark": "Symbol des dunklen Modus",
+          "icon-light": "Symbol des hellen Modus"
+        },
+        "opacityOf": "Deckkraft von {{label}}",
+        "percent": "{{value}} %",
+        "unitOf": "Einheit von {{label}}",
+        "noShadow": "Kein Schatten",
+        "moreLayers_one": "und {{count}} weitere Ebene, unverändert",
+        "moreLayers_other": "und {{count}} weitere Ebenen, unverändert",
+        "shadow": {
+          "offsetX": "Seitlich",
+          "offsetY": "Nach unten",
+          "blur": "Unschärfe",
+          "spread": "Ausdehnung"
+        },
+        "degrees": "{{value}}°",
+        "preview": "Vorschau",
+        "previewBrand": "Home Lab",
+        "previewTitle": "Eine Karte",
+        "previewSecondary": "Eine Beschriftung",
+        "previewInput": "Hier tippen …",
+        "previewSoft": "Hervorhebung",
+        "status": {
+          "danger": "Fehler",
+          "warning": "Warnung",
+          "success": "Erledigt",
+          "info": "Hinweis"
+        },
+        "checking": "Wird geprüft …",
+        "passes": "Dieses Theme besteht alle Prüfungen.",
+        "problems_one": "{{count}} Problem vor der Installation beheben.",
+        "problems_other": "{{count}} Probleme vor der Installation beheben.",
+        "replaceTitle": "{{name}} ersetzen?",
+        "replaceMessage": "Das installierte Theme mit diesem Namen wird ersetzt. Wer es gewählt hat, behält es und sieht die neue Version.",
+        "newName": "Mein Theme",
+        "copyOf": "{{name}} (Kopie)",
+        "lowContrast": "Zu wenig Kontrast zu {{other}}: {{ratio}}:1, nötig sind {{minimum}}:1.",
+        "invalidValue": "Dieser Wert besteht die Theme-Prüfungen nicht."
       }
     },
     "audit": {

@@ -3,7 +3,8 @@
  * Responsibilities: GET/PUT /api/admin/appearance (settings), GET /api/admin/themes (installed themes and usage),
  *                   POST /api/admin/themes/check (validate and preview without storing), POST /api/admin/themes
  *                   (install or replace), POST /api/admin/themes/bundle/check and /api/admin/themes/bundle (the same
- *                   for a .zip bundle with images, base64 in JSON), DELETE /api/admin/themes/:name. Every change is audited.
+ *                   for a .zip bundle with images, base64 in JSON), GET /api/admin/themes/:name/values (a theme's values
+ *                   for the theme builder), DELETE /api/admin/themes/:name. Every change is audited.
  * Public APIs: AppearanceAdminController, THEME_BUNDLE_PATH
  * Dependencies: @nestjs/common, zod, ./appearance.service, ./appearance-settings, ../audit, ../permissions
  * Notes: All routes need appearance.manage. Theme documents are untrusted and go only to the theme engine; they
@@ -13,7 +14,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } fro
 import type { Request } from "express";
 import { AuditLog } from "../audit/audit-log.js";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
-import { InvalidInputError } from "../errors/app-errors.js";
+import { InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import type { UserPrincipal } from "../permissions/principal.js";
@@ -21,6 +22,7 @@ import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { appearanceSettingsSchema, themeBundleSchema, themeInstallSchema, type AppearanceSettings } from "./appearance-settings.js";
 import { AppearanceService, type InstalledThemeView } from "./appearance.service.js";
+import type { BuilderValues } from "./builder-values.js";
 import { ThemeCatalog, type ThemeCheck } from "./theme-catalog.js";
 
 /** The bundle routes, which get a larger JSON body limit (nest-app-factory). */
@@ -33,6 +35,7 @@ export class AppearanceAdminController {
     @Inject(AppearanceService) private readonly appearance: AppearanceService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(ThemeCatalog) private readonly catalog: ThemeCatalog,
   ) {}
 
   @Get("appearance")
@@ -53,6 +56,15 @@ export class AppearanceAdminController {
   @Get("themes")
   public async themes(): Promise<InstalledThemeView[]> {
     return this.appearance.installedThemes();
+  }
+
+  @Get("themes/:name/values")
+  public values(@Param("name") name: string): BuilderValues {
+    const values = ThemeCatalog.isValidName(name) ? this.catalog.builderValues(name) : undefined;
+    if (values === undefined) {
+      throw new NotFoundError(`There's no theme called "${name}".`);
+    }
+    return values;
   }
 
   @Post("themes/check")
