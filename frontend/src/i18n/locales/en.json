@@ -518,7 +518,31 @@
         "newName": "My theme",
         "copyOf": "{{name}} copy",
         "lowContrast": "Too little contrast with {{other}}: {{ratio}}:1, needs {{minimum}}:1.",
-        "invalidValue": "This value doesn't pass the theme checks."
+        "invalidValue": "This value doesn't pass the theme checks.",
+        "background": "Background",
+        "plain": "Plain background colour",
+        "gradient": "Gradient",
+        "stop": "Stop {{number}}",
+        "stopColor": "Colour of stop {{number}}",
+        "ownColor": "Its own colour",
+        "stopOwnColor": "Own colour of stop {{number}}",
+        "stopPosition": "Position of stop {{number}}",
+        "removeStop": "Remove stop {{number}}",
+        "addStop": "Add a stop",
+        "imageChosen": "An image",
+        "imageShared": "Same image in both modes",
+        "imageOwn": "An image for {{mode}} only",
+        "chooseImage": "Choose an image…",
+        "replaceImage": "Replace…",
+        "thumbnail": "The chosen image",
+        "chooseFile": "Choose an image file.",
+        "badType": {
+          "backdrop": "A backdrop must be an SVG, PNG, JPEG or WebP image.",
+          "icon": "An icon must be an SVG, PNG or WebP image."
+        },
+        "tooBig": "That image is too big (1 MB at most).",
+        "iconHelp": "Shown as the logo in the header, unless an admin set a logo under Branding.",
+        "export": "Download as .zip"
       }
     },
     "audit": {

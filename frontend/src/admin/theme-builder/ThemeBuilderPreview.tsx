@@ -1,7 +1,7 @@
 /**
  * Purpose: The theme builder's live preview: a small page in each of the theme's modes.
  * Responsibilities: Apply the preview CSS the server's check returned (scoped to [data-theme-preview]) and show the
- *                   page background with its backdrop, a header bar, a card with every kind of text, a button, an
+ *                   page background with its backdrop, a header bar with the theme icon, a card with every kind of text, a button, an
  *                   input, and the status colours.
  * Public APIs: ThemeBuilderPreview
  * Dependencies: react, react-i18next
@@ -21,7 +21,7 @@ export function ThemeBuilderPreview(props: { readonly name: string; readonly css
       {props.modes.map((mode) => (
         <div key={mode} className={`builder-page${mode === props.current ? " current" : ""}`} data-theme-preview={props.name} {...(mode === "default" ? {} : { "data-mode": mode })}>
           <div className="builder-page-header">
-            <span className="builder-page-brand">{t("settings.themes.builder.previewBrand")}</span>
+            <span className="builder-page-brand"><span className="builder-page-icon" aria-hidden="true" />{t("settings.themes.builder.previewBrand")}</span>
             <span className="builder-page-mode">{mode === "default" ? t("settings.themes.builder.oneLook") : t(`settings.branding.modes.${mode === "light" ? "light" : "dark"}`)}</span>
           </div>
           <div className="builder-page-card">

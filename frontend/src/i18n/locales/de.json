@@ -518,7 +518,31 @@
         "newName": "Mein Theme",
         "copyOf": "{{name}} (Kopie)",
         "lowContrast": "Zu wenig Kontrast zu {{other}}: {{ratio}}:1, nötig sind {{minimum}}:1.",
-        "invalidValue": "Dieser Wert besteht die Theme-Prüfungen nicht."
+        "invalidValue": "Dieser Wert besteht die Theme-Prüfungen nicht.",
+        "background": "Hintergrund",
+        "plain": "Einfarbiger Hintergrund",
+        "gradient": "Verlauf",
+        "stop": "Farbstopp {{number}}",
+        "stopColor": "Farbe von Farbstopp {{number}}",
+        "ownColor": "Eigene Farbe",
+        "stopOwnColor": "Eigene Farbe von Farbstopp {{number}}",
+        "stopPosition": "Position von Farbstopp {{number}}",
+        "removeStop": "Farbstopp {{number}} entfernen",
+        "addStop": "Farbstopp hinzufügen",
+        "imageChosen": "Ein Bild",
+        "imageShared": "Dasselbe Bild in beiden Modi",
+        "imageOwn": "Ein Bild nur für {{mode}}",
+        "chooseImage": "Bild auswählen…",
+        "replaceImage": "Ersetzen…",
+        "thumbnail": "Das gewählte Bild",
+        "chooseFile": "Wähle eine Bilddatei.",
+        "badType": {
+          "backdrop": "Ein Hintergrundbild muss ein SVG-, PNG-, JPEG- oder WebP-Bild sein.",
+          "icon": "Ein Symbol muss ein SVG-, PNG- oder WebP-Bild sein."
+        },
+        "tooBig": "Das Bild ist zu groß (höchstens 1 MB).",
+        "iconHelp": "Wird als Logo in der Kopfzeile gezeigt, außer ein Admin hat unter Branding ein Logo gesetzt.",
+        "export": "Als .zip herunterladen"
       }
     },
     "audit": {

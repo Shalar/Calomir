@@ -1,7 +1,7 @@
 /**
  * Purpose: Runs the server's theme checks while the builder edits, and places each problem on its field.
- * Responsibilities: Send the generated document to POST /api/admin/themes/check after a short pause (only the newest
- *                   answer counts), and turn the engine's problems into translated messages per mode and token; a
+ * Responsibilities: Run the check (the document to POST /api/admin/themes/check, or a bundle to .../bundle/check) after
+ *                   a short pause (only the newest answer counts), and turn the engine's problems into translated messages per mode and token; a
  *                   contrast problem is shown on both colours of the pair.
  * Public APIs: useThemeCheck, BuilderCheck, ThemeProblem, ThemeCheckResult, placeProblems, PlacedProblems
  * Dependencies: react, i18next (TFunction), ../../api/http
@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
-import { errorText, postJson } from "../../api/http.js";
+import { errorText } from "../../api/http.js";
 
 export interface ThemeProblem {
   readonly message: string;
@@ -69,20 +69,24 @@ export function placeProblems(problems: readonly ThemeProblem[], t: TFunction, l
   return { fields, other };
 }
 
-/** Checks `document` (as the theme `name`) about 400 ms after it last changed. */
-export function useThemeCheck(document: unknown, name: string): BuilderCheck {
+/**
+ * Runs `run` (a check request) about 400 ms after `key` last changed; only the newest answer counts. `key` names
+ * what's checked (the document and the chosen images), so an unchanged theme isn't checked again.
+ */
+export function useThemeCheck(key: string, run: () => Promise<ThemeCheckResult>): BuilderCheck {
   const [state, setState] = useState<BuilderCheck>({ result: undefined, checking: true, failure: undefined });
   const latest = useRef(0);
-  const body = JSON.stringify({ name, document });
+  const runner = useRef(run);
+  runner.current = run;
   useEffect(() => {
     const ticket = ++latest.current;
     setState((previous) => ({ ...previous, checking: true }));
     const timer = window.setTimeout(() => {
-      postJson<ThemeCheckResult>("/api/admin/themes/check", JSON.parse(body) as unknown)
+      runner.current()
         .then((result) => { if (ticket === latest.current) { setState({ result, checking: false, failure: undefined }); } })
         .catch((caught: unknown) => { if (ticket === latest.current) { setState((previous) => ({ ...previous, checking: false, failure: errorText(caught) })); } });
     }, 400);
     return (): void => { window.clearTimeout(timer); };
-  }, [body]);
+  }, [key]);
   return state;
 }

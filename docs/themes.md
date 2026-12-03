@@ -64,11 +64,15 @@ Settings → Appearance → Themes → **New theme** (or **Edit a copy** on any 
 
 - Every token below has its own field, grouped as here: colour pickers with an opacity slider, sizes with their unit, the shadow's colour and offsets, and choices such as the logo variant.
 - **Dark and light** themes are edited one mode at a time (**Editing Dark** / **Editing Light**); **One look** makes a theme without modes.
-- The **preview** shows a small page in each mode and follows every change.
+- **Backdrop:** a plain background colour, or a gradient (linear at an angle, or radial) of 2 to 16 stops. Each stop is one of the theme's colours, so it follows that colour, or its own colour, at a position from 0 to 100%. Over it goes an optional image (SVG, PNG, JPEG or WebP), filling the screen, fitting inside it, or tiled at a width you set.
+- **Icon:** an optional theme icon (SVG, PNG or WebP), shown as the header logo unless an admin set a logo under Branding.
+- An image can be the same in both modes or one mode's own (the bundle's `backdrop-dark` / `icon-light` files, for example), and a mode can have none. Each image may be 1 MB at most; the builder refuses the wrong type or size right away.
+- The **preview** shows a small page in each mode, with the backdrop and icon, and follows every change.
 - The server's checks run as you edit. A problem shows next to the field it's about; for too little contrast, on both colours of the pair. **Install** is only possible once the theme passes.
-- Give it a name and install it. A name that's already taken asks before replacing that theme; the built-in theme can't be replaced.
+- Give it a name and install it. A name that's already taken asks before replacing that theme; the built-in theme can't be replaced. A theme with images is installed as a bundle.
+- **Download as .zip** saves the theme as a bundle (`<name>.theme.zip`: `theme.json` plus its images), which installs again on any Calomir instance.
 
-A copy starts from the theme's resolved values, so any theme can be copied, however its JSON was written.
+A copy starts from the theme's resolved values and its own images, so any theme can be copied, however its JSON was written.
 
 ## Writing a theme
 

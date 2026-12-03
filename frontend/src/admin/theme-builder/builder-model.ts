@@ -4,7 +4,7 @@
  *                   dark-and-light and one look, decide which optional tokens the theme sets itself, write the DTCG
  *                   resolver document the server checks and installs, and convert colours between hex and DTCG.
  * Public APIs: BuilderTheme, fromValues, withValue, withModes, toDocument, isOptionalSet, splitHex, joinHex,
- *              hexToDtcg, asText, ONE_LOOK
+ *              hexToDtcg, asText, plainGradient, isPlainGradient, ONE_LOOK
  * Dependencies: ../../../../src/themes/builder-values, ./builder-tokens
  * Notes: No React. The document has the same shape as the built-in theme: a "base" set with the first mode's values
  *        and a "mode" modifier whose light context holds only what differs. Optional tokens (backdrop, theme icon)
@@ -23,12 +23,32 @@ export interface BuilderTheme {
   readonly values: Readonly<Record<string, Readonly<Record<string, BuilderValue>>>>;
 }
 
+const BACKGROUND = "{color.background}";
+
+/** The flat backdrop: a gradient that follows the page background colour. */
+export function plainGradient(): readonly BuilderGradientStop[] {
+  return [{ color: BACKGROUND, position: 0 }, { color: BACKGROUND, position: 1 }];
+}
+
+/** Whether gradient stops draw only the page background colour (`background`, a hex colour). */
+export function isPlainGradient(stops: BuilderValue | undefined, background: BuilderValue | undefined): boolean {
+  if (!Array.isArray(stops)) {
+    return true;
+  }
+  return (stops as readonly BuilderGradientStop[]).every((stop) => stop.color === BACKGROUND || (typeof background === "string" && stop.color.toLowerCase() === background.toLowerCase()));
+}
+
 /** A builder theme from a theme's values; one look stays one look, and a theme's modes are kept. */
 export function fromValues(source: BuilderValues, displayName: string): BuilderTheme {
   const modes = source.modes.includes("dark") && source.modes.includes("light") ? ["dark", "light"] : [source.modes[0] ?? ONE_LOOK];
   const values: Record<string, Record<string, BuilderValue>> = {};
   for (const mode of modes) {
-    values[mode] = { ...(source.values[mode] ?? {}) };
+    const own = { ...(source.values[mode] ?? {}) };
+    // A flat backdrop follows the background colour, so changing that colour keeps it flat.
+    if (isPlainGradient(own["backdrop.gradient"], own["color.background"])) {
+      own["backdrop.gradient"] = plainGradient();
+    }
+    values[mode] = own;
   }
   return { displayName, modes, values };
 }
@@ -46,10 +66,10 @@ export function withModes(theme: BuilderTheme, twoModes: boolean): BuilderTheme 
   return theme.modes.length === 1 ? theme : { ...theme, modes: [ONE_LOOK], values: { [ONE_LOOK]: { ...first } } };
 }
 
-/** What the hidden base gives an optional token in a mode whose page background is `background`. */
-function baseValue(path: string, background: BuilderValue | undefined): BuilderValue | undefined {
+/** What the hidden base gives an optional token. */
+function baseValue(path: string): BuilderValue | undefined {
   switch (path) {
-    case "backdrop.gradient": return typeof background === "string" ? [{ color: background, position: 0 }, { color: background, position: 1 }] : undefined;
+    case "backdrop.gradient": return plainGradient();
     case "backdrop.gradient-shape": return "linear";
     case "backdrop.gradient-angle": return 180;
     case "backdrop.image": return "none";
@@ -65,7 +85,10 @@ export function isOptionalSet(theme: BuilderTheme, path: string): boolean {
   return theme.modes.some((mode) => {
     const values = theme.values[mode] ?? {};
     const value = values[path];
-    return value !== undefined && JSON.stringify(value) !== JSON.stringify(baseValue(path, values["color.background"]));
+    if (path === "backdrop.gradient") {
+      return !isPlainGradient(value, values["color.background"]);
+    }
+    return value !== undefined && JSON.stringify(value) !== JSON.stringify(baseValue(path));
   });
 }
 

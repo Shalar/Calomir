@@ -2,9 +2,11 @@
  * Purpose: Browser tests of the theme builder in Settings → Appearance → Themes.
  * Responsibilities: An admin starts a new theme, changes a colour and sees the preview follow, makes text unreadable
  *                   and sees the problem next to both colours, installs the theme and uses it; Edit a copy starts
- *                   from the chosen theme.
+ *                   from the chosen theme; a gradient backdrop and a dark-only icon show in the preview, install as a
+ *                   bundle, and the downloaded .zip installs again.
  * Dependencies: @playwright/test, ./server-process
  */
+import { readFile } from "node:fs/promises";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { ServerProcess } from "./server-process.js";
 
@@ -99,3 +101,65 @@ test("Edit a copy starts from the chosen theme and keeps its name apart", async 
   await page.getByRole("button", { name: "Back to themes" }).click();
   await expect(page.getByRole("button", { name: "New theme" })).toBeVisible();
 });
+
+const ICON = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='#e0b040'/></svg>";
+
+test("a gradient backdrop and a dark-only icon preview, install as a bundle and download as a .zip", async ({ browser }) => {
+  const page = await signIn(browser);
+  await page.goto(`${server.baseUrl}/settings/appearance/themes`);
+  await page.getByRole("button", { name: "New theme" }).click();
+  const builder = page.getByRole("region", { name: "Theme builder" });
+  await expect(builder.getByText("This theme passes every check.")).toBeVisible();
+  await builder.getByLabel("Name", { exact: true }).fill("dusk");
+
+  // A gradient from the background to its own colour.
+  await builder.getByRole("radio", { name: "Gradient" }).check();
+  await builder.getByLabel("Colour of stop 2", { exact: true }).selectOption("");
+  await builder.getByLabel("Own colour of stop 2").fill("#402060");
+  await builder.getByRole("button", { name: "Add a stop" }).click();
+  await expect(builder.getByLabel("Colour of stop 3", { exact: true })).toBeVisible();
+  await builder.getByRole("button", { name: "Remove stop 3" }).click();
+  await expect(builder.getByLabel("Colour of stop 3", { exact: true })).toHaveCount(0);
+  const darkPage = builder.locator('.builder-page[data-mode="dark"]');
+  await expect(darkPage).toHaveCSS("background-image", /linear-gradient.*rgb\(64, 32, 96\)/);
+
+  // An icon for dark mode only, shown in the preview through a blob URL.
+  const icon = builder.locator(".builder-image").filter({ hasText: "Theme icon" });
+  await icon.getByRole("combobox").selectOption("own");
+  await expect(icon.getByText("Choose an image file.")).toBeVisible();
+  await icon.locator('input[type="file"]').setInputFiles({ name: "moon.svg", mimeType: "image/svg+xml", buffer: Buffer.from(ICON) });
+  await expect(icon.getByRole("img", { name: "The chosen image" })).toBeVisible();
+  await expect(darkPage.locator(".builder-page-icon")).toHaveCSS("background-image", /^url\("blob:/);
+  await expect(builder.locator('.builder-page[data-mode="light"] .builder-page-icon')).toHaveCSS("background-image", "none");
+  await icon.locator('input[type="file"]').setInputFiles({ name: "moon.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") });
+  await expect(icon.getByText("An icon must be an SVG, PNG or WebP image.")).toBeVisible();
+  await expect(builder.getByText("This theme passes every check.")).toBeVisible();
+
+  const downloading = page.waitForEvent("download");
+  await builder.getByRole("button", { name: "Download as .zip" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("dusk.theme.zip");
+  const zip = await readFile(await download.path());
+
+  await builder.getByRole("button", { name: "Install" }).click();
+  await expect(page.getByRole("row", { name: /My theme dusk/ })).toBeVisible();
+  const themes = (await (await admin.get("/api/appearance")).json()) as { themes: { name: string; icons: Record<string, string | null> }[] };
+  const dusk = themes.themes.find((theme) => theme.name === "dusk");
+  expect(dusk?.icons["dark"]).toMatch(/\/api\/themes\/images\/theme-dusk-icon-dark$/);
+  expect(dusk?.icons["light"]).toBeNull();
+  expect((await admin.get(dusk?.icons["dark"] ?? "/missing")).status()).toBe(200);
+  expect(await (await admin.get("/api/themes/dusk/css")).text()).toMatch(/linear-gradient/);
+
+  // The download installs again as it is.
+  const again = await admin.post("/api/admin/themes/bundle", { data: { name: "dusk-again", data: zip.toString("base64") } });
+  expect(again.status(), await again.text()).toBe(201);
+  expect(((await again.json()) as { ok: boolean }).ok).toBe(true);
+
+  // A copy brings the theme's own images along.
+  await page.goto(`${server.baseUrl}/settings/appearance/themes?builder=dusk`);
+  const copy = page.getByRole("region", { name: "Theme builder" });
+  await expect(copy.getByLabel("Name", { exact: true })).toHaveValue("dusk-copy");
+  await expect(copy.locator(".builder-image").filter({ hasText: "Theme icon" }).getByRole("img", { name: "The chosen image" })).toBeVisible();
+  await expect(copy.getByText("This theme passes every check.")).toBeVisible();
+});
+
