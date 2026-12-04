@@ -166,7 +166,7 @@ The protocol (`calomir-widget/1`, in `widget-sdk/protocol.ts`) is plain `postMes
 Calomir never posts to a widget unprompted; a theme or language change restarts it. If a widget doesn't say `ready` within 10 seconds, Home shows "This widget didn't start" with a retry button. Other widgets aren't affected.
 
 ### The calendar
-- **Source:** published in the [Rawn](https://github.com/diademwom/Rawn) repository (enable it under Settings → System → Repositories, then install the Calendar under Settings → Widgets → Installation). Calomir's tests use a copy of its package in `test/fixtures/widgets/calendar/`.
+- **Source:** [diademwom/widgets](https://github.com/diademwom/widgets), published in the [Rawn](https://github.com/diademwom/Rawn) repository (enable it under Settings → System → Repositories, then install the Calendar under Settings → Widgets → Installation). Calomir's tests use a copy of its package in `test/fixtures/widgets/calendar/`.
 - **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, and Lidarr's `/api/v1/calendar` (albums, with the artist's tags for data filters) and `/api/v1/tag`, and Home Assistant's `/api/calendars/<entity>` (timed events have `start.dateTime`, all-day ones `start.date`). These are checked against Sonarr 4.0.20, Radarr 6.4.4 and Lidarr 3.1.6 by `npm run arr:up && npm run test:arr`.
 - **Views:** **Month**, **Week**, **Day** and **List**, with previous/next and **Today**. The admin chooses the view it opens on (*Opens on*, month by default) and how many days the list shows; a viewer's switch lasts until the page reloads. Weeks start on the viewer's locale's first day.
 - **Colours:** each release is coloured by status, with a legend under the calendar:
