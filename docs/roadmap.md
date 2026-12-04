@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.2** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.3** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -18,7 +18,7 @@ Releases are tagged so the update checker can sort them by channel:
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
-## Since 1.1.0-alpha.2 (not released yet)
+## In 1.1.0-alpha.3
 
 - **Groups outline** ([#7](https://github.com/Shalar/Calomir/issues/7)): Settings → Users & Groups → Groups has an Outline view that lists each group under every group it inherits from. You can fold it, point at a group to highlight its other places, select one to light up its line, and add or remove inheritance from there. It replaces the group graph, whose layout got messy with real group structures; the graph stays behind `CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true`, unmaintained.
 - **Form fields look alike:** web-address boxes, file pickers, disabled and read-only controls get Calomir's styling, and the remaining Settings forms show help and errors the same way.
