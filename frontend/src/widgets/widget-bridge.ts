@@ -51,6 +51,10 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
         ...(body === undefined ? {} : { body }),
       };
     }
+    case "openLink": {
+      const url = data["url"];
+      return typeof url === "string" && url.length <= 2000 && /^https?:\/\//i.test(url) ? { protocol: PROTOCOL, type: "openLink", url } : undefined;
+    }
     default:
       return undefined;
   }

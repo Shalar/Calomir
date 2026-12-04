@@ -17,7 +17,7 @@ import { DatabaseHandle } from "../db/database-handle.js";
 import { Secret, Widget } from "../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import type { Credential } from "../widgets/host/service-credentials.js";
-import type { SecretType } from "../widgets/host/widget-manifest.js";
+import type { StoredSecretType as SecretType } from "../widgets/host/widget-manifest.js";
 import { originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
 import { SecretVault } from "./secret-vault.js";
 

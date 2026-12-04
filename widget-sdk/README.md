@@ -45,6 +45,7 @@ try {
   - An action with `format: "image"` resolves to a `data:` URL: `img.src = await host.call<string>("art", serviceId, { path: { itemId } })`.
   - An action with `format: "status"` resolves to `{ up, status, ms, error? }` without Calomir reading the response: an "is it up" check.
 - **`host.resize(height)`** and **`host.autoResize()`:** size the frame to your content.
+- **`host.openLink(url)`** (1.1.0): opens a link in a new tab, from a click. Calomir allows it only on the widget's services' own addresses and on the `https://` prefixes your manifest lists in `links` (e.g. `"links": ["https://www.imdb.com/title/"]`); anything else is refused. The widget never navigates itself.
 
 ## The rules widgets live under
 

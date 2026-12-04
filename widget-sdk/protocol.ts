@@ -58,4 +58,6 @@ export type WidgetMessage =
     readonly query?: Readonly<Record<string, unknown>>;
     readonly body?: Readonly<Record<string, unknown>>;
   }
-  | { readonly protocol: typeof PROTOCOL; readonly type: "resize"; readonly height: number };
+  | { readonly protocol: typeof PROTOCOL; readonly type: "resize"; readonly height: number }
+  /** Asks Calomir to open a link in a new tab (since 1.1.0); Calomir opens it only if the widget may. */
+  | { readonly protocol: typeof PROTOCOL; readonly type: "openLink"; readonly url: string };

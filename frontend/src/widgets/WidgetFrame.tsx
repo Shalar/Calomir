@@ -54,6 +54,9 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         }, () => { setState("failed"); });
       } else if (message.type === "resize") {
         setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
+      } else if (message.type === "openLink") {
+        // Calomir's own route checks the link and redirects; the new tab gets no opener and no referrer.
+        window.open(`/api/widgets/${encodeURIComponent(widget.id)}/open?url=${encodeURIComponent(message.url)}`, "_blank", "noopener,noreferrer");
       } else {
         const { requestId, action, service, path, query, body } = message;
         postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(

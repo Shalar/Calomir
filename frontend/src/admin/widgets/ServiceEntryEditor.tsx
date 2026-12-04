@@ -1,7 +1,7 @@
 /**
  * Purpose: One service entry in the widget editor: its name, kind, address and secret.
  * Responsibilities: Shape the secret part by what the service kind's manifest declares: an API key, a username and
- *                   password, or a private address (whose origin becomes the entry's address). Offer the existing
+ *                   password, a private address (whose origin becomes the entry's address), or nothing at all. Offer the existing
  *                   secrets of that type (those allowing the address first), or, for admins with Manage secrets, a
  *                   new one typed right here and saved with the widget. Test the entry and remove it.
  * Public APIs: ServiceEntryEditor, NewSecret, EMPTY_NEW_SECRET, secretLabel, newSecretIssues
@@ -43,7 +43,10 @@ function originOf(url: string): string | undefined {
 
 /** What the service calls its secret: the manifest's own label, or the type's usual name. */
 export function secretLabel(spec: SecretSpec | undefined, t: TFunction): string {
-  return spec?.label ?? t(`settings.widgetEditor.secretTypes.${spec?.type ?? "key"}`);
+  if (spec === undefined || spec.type === "none") {
+    return t("settings.widgetEditor.secretTypes.key");
+  }
+  return spec.label ?? t(`settings.widgetEditor.secretTypes.${spec.type}`);
 }
 
 /** Required parts of a new secret left empty, at `base` (the entry's path), as the form shows them. */
@@ -87,6 +90,7 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   const type = spec?.type ?? "key";
   const label = secretLabel(spec, t);
   const isAddress = type === "address";
+  const isOpen = type === "none";
   const origin = originOf(entry.url);
   const ofType = props.secrets.filter((candidate) => candidate.type === type);
   const choices = isAddress || origin === undefined ? ofType
@@ -156,6 +160,7 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
           )}
         </Field>
       )}
+      {isOpen ? <p className="muted">{t("settings.widgetEditor.noSecretNeeded")}</p> : (
       <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec?.help === undefined || creating !== undefined ? {} : { help: spec.help })}>
         {(control) => (
           <select {...control} value={creating === undefined ? entry.secretId : NEW} onChange={(event) => { choose(event.target.value); }}>
@@ -168,7 +173,7 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
             {props.canCreateSecrets ? <option value={NEW}>{t("settings.widgetEditor.enterNew")}</option> : null}
           </select>
         )}
-      </Field>
+      </Field>)}
       {creating === undefined ? null : (
         <div className="new-secret">
           {type === "key" ? (
@@ -196,9 +201,9 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
       )}
       {type === "login" ? <p className="muted">{t("settings.widgetEditor.sharedLogin")}</p> : null}
       {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: chosen.allowedOrigins.join(", ") })}</p> : null}
-      {!props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
+      {!isOpen && !props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
       <div className="row">
-        <button type="button" className="secondary" disabled={!testable || entry.url === "" || entry.secretId === "" || creating !== undefined}
+        <button type="button" className="secondary" disabled={!testable || entry.url === "" || (entry.secretId === "" && !isOpen) || creating !== undefined}
           title={creating === undefined ? undefined : t("settings.widgetEditor.testAfterSave")} onClick={props.onTest}>{t("settings.widgetEditor.test")}</button>
         <button type="button" className="secondary" onClick={props.onRemove}>{t("common.remove")}</button>
         {props.testStatus === undefined ? null : <span className="muted" role="status">{props.testStatus}</span>}

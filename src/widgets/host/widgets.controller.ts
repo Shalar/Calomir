@@ -1,15 +1,16 @@
 /**
  * Purpose: Widget routes for everyone (guests included, when an admin allows them a widget).
  * Responsibilities: GET /api/widgets (the viewer's widgets), GET /api/widgets/:id/start (a widget's start-up
- *                   payload), POST /api/widgets/:id/actions/:action (run one of its declared actions), and the live
+ *                   payload), POST /api/widgets/:id/actions/:action (run one of its declared actions), GET
+ *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
  * Notes: These are called by Calomir's own page on behalf of the sandboxed widget iframe, which can't reach the API
  *        itself (no cookies, opaque origin, and API writes need same-site JSON). Identity comes from the session.
  */
-import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post } from "@nestjs/common";
-import type { Request } from "express";
+import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Query, Res } from "@nestjs/common";
+import type { Request, Response } from "express";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import type { LiveTopic } from "../../events/event-hub.js";
 import { CurrentRequest } from "../../permissions/current-request.js";
@@ -50,6 +51,16 @@ export class WidgetsController {
   @Get(":id/start")
   public async start(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<WidgetStart> {
     return this.widgets.start(await this.principals.resolve(request), parseInput(id, widgetId));
+  }
+
+  /**
+   * host.openLink: redirects to the link if this viewer may open it from this widget. The frame opens this route in
+   * a new tab without an opener, so the check is the server's and the tab starts from the viewer's own click.
+   */
+  @Get(":id/open")
+  public async open(@Param("id") widgetId: string, @Query("url") url: unknown, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
+    const target = await this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(z.string().min(1).max(2000), url));
+    response.set({ "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }).redirect(302, target);
   }
 
   @Post(":id/actions/:action")

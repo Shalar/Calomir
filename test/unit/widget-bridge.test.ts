@@ -37,4 +37,12 @@ describe("widget bridge", () => {
     expect(tokens.length).toBeGreaterThan(20);
     expect([...THEME_VARIABLES].sort()).toEqual(tokens.sort());
   });
+
+  it("accepts openLink only for http(s) links of a sane length", () => {
+    const message = (url: unknown): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "openLink", url });
+    expect(message("https://www.imdb.com/title/tt0111161/")).toEqual({ protocol: "calomir-widget/1", type: "openLink", url: "https://www.imdb.com/title/tt0111161/" });
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.example", "file:///etc/passwd", 42, `https://x/${"a".repeat(2000)}`]) {
+      expect(message(bad), String(bad).slice(0, 40)).toBeUndefined();
+    }
+  });
 });

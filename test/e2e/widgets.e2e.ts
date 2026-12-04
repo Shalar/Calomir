@@ -324,3 +324,43 @@ test("a service's new API key is typed in the widget editor and saved with the w
   const secrets = (await (await admin.get("/api/admin/secrets")).json()) as { id: string; name: string }[];
   expect((await admin.delete(`/api/admin/secrets/${secrets.find((secret) => secret.name === "Second Sonarr API key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
 });
+
+test("a widget opens an allowed link in a new tab, and only an allowed one", async ({ browser }) => {
+  const origin = new URL(sonarr.url).origin;
+  const linker = {
+    sdk: 1, id: "linker", version: "1.0.0", title: "Linker", description: "Opens links.", ui: { entry: "index.html" }, actions: [],
+    services: { page: { label: "Page", secret: { type: "none" } } },
+    settings: [{ type: "services", key: "services", label: "Page", kinds: ["page"], min: 1, max: 1 }],
+  };
+  // No SDK bundling here: the page speaks the protocol directly, as the SDK would.
+  const script = `const P = "calomir-widget/1";
+parent.postMessage({ protocol: P, type: "ready" }, "*");
+for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)}], ["refused", "https://evil.example/"]]) {
+  document.getElementById(id).addEventListener("click", () => { parent.postMessage({ protocol: P, type: "openLink", url }, "*"); });
+}`;
+  const html = "<!doctype html><button id=\"allowed\">Allowed</button><button id=\"refused\">Refused</button><script type=\"module\" src=\"app.js\"></script>";
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(linker, { "ui/index.html": html, "ui/app.js": script }) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/linker", { data: { enabled: true } })).status()).toBe(204);
+  const created = await admin.post("/api/admin/widgets", { data: { type: "linker", title: "Linker", allowGroups: [ids["family"]],
+    settings: { services: [{ id: "d1111111-1111-4111-8111-111111111111", name: "Page", kind: "page", url: origin }] } } });
+  expect(created.status()).toBe(201);
+  const widgetId = ((await created.json()) as { id: string }).id;
+
+  const kid = await signIn(browser, KID);
+  await expect(kid.getByRole("region", { name: "Linker" })).toBeVisible();
+  const isLinker = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/linker/");
+  await expect.poll(() => kid.frames().some(isLinker)).toBe(true);
+  const frame = kid.frames().find(isLinker);
+  if (frame === undefined) {
+    throw new Error("no linker frame");
+  }
+  const [allowed] = await Promise.all([kid.waitForEvent("popup"), frame.getByRole("button", { name: "Allowed" }).click()]);
+  await allowed.waitForURL(`${origin}/series/linked`);
+  expect(await allowed.evaluate(() => window.opener === null)).toBe(true);
+  const [refused] = await Promise.all([kid.waitForEvent("popup"), frame.getByRole("button", { name: "Refused" }).click()]);
+  await refused.waitForLoadState();
+  expect(refused.url()).toContain(`/api/widgets/${widgetId}/open`);
+  await expect(refused.locator("body")).toContainText("can't open that link");
+
+  expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
+});

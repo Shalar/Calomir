@@ -16,7 +16,8 @@ import type { SecretSpec } from "./widget-manifest.js";
 export type Credential =
   | { readonly type: "key"; readonly value: string }
   | { readonly type: "login"; readonly username: string; readonly password: string }
-  | { readonly type: "address"; readonly address: string };
+  | { readonly type: "address"; readonly address: string }
+  | { readonly type: "none" };
 
 /** What a request carries for its credential. */
 export interface CredentialPlacement {
@@ -51,6 +52,7 @@ export function credentialPlacement(spec: SecretSpec, credential: Credential, se
       return { headers: basic ? { Authorization: basicAuthorization(credential.username, credential.password) } : {}, query: {} };
     }
     case "address":
+    case "none":
       return { headers: {}, query: {} };
   }
 }

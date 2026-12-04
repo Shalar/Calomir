@@ -36,6 +36,11 @@ export interface WidgetHost {
   resize(height: number): void;
   /** Reports the document's height now and whenever it changes. */
   autoResize(): void;
+  /**
+   * Asks Calomir to open `url` in a new tab: allowed on the widget's services' own addresses and on the https:// link
+   * prefixes its manifest declares. Call it from a click (browsers block tabs opened otherwise). Since 1.1.0.
+   */
+  openLink(url: string): void;
 }
 
 function post(message: WidgetMessage): void {
@@ -102,6 +107,9 @@ export function connect(): Promise<WidgetHost> {
         post({ protocol: PROTOCOL, type: "call", requestId, action, service, ...(options.path === undefined ? {} : { path: options.path }), ...(options.query === undefined ? {} : { query: options.query }), ...(options.body === undefined ? {} : { body: options.body }) });
       }),
       resize,
+      openLink: (url: string): void => {
+        post({ protocol: PROTOCOL, type: "openLink", url });
+      },
       autoResize: (): void => {
         // Measure the content, not the document: the document is never shorter than the frame, so it couldn't shrink.
         const report = (): void => {

@@ -65,7 +65,7 @@ function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined)
   const services = servicesKey === undefined ? [] : stored[servicesKey];
   return {
     type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
-    services: Array.isArray(services) ? (services as ServiceEntry[]) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
+    services: Array.isArray(services) ? (services as ServiceEntry[]).map((entry) => ({ ...entry, secretId: (entry.secretId as string | undefined) ?? "" })) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
     allowUsers: widget?.allowUsers ?? [], writeUsers: widget?.writeUsers ?? [],
   };
 }
@@ -109,7 +109,7 @@ function missingFields(draft: Draft, servicesKey: string | undefined, manifest: 
     }
     if (typed !== undefined) {
       issues.push(...newSecretIssues(spec, typed, base));
-    } else if (entry.secretId === "") {
+    } else if (entry.secretId === "" && spec?.type !== "none") {
       issues.push({ path: `${base}.secretId`, code: "required" });
     }
   });
@@ -160,7 +160,7 @@ export function WidgetEditor(props: Props): JSX.Element {
   };
   const test = (entry: ServiceEntry): void => {
     setTests({ ...tests, [entry.id]: t("settings.widgetEditor.testing") });
-    postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId }).then(
+    postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, ...(entry.secretId === "" ? {} : { secretId: entry.secretId }) }).then(
       () => { setTests((current) => ({ ...current, [entry.id]: t("settings.widgetEditor.works") })); },
       (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
     );
@@ -205,7 +205,7 @@ export function WidgetEditor(props: Props): JSX.Element {
     for (const [index, entry] of services.entries()) {
       const typed = creating[entry.id];
       const kind = pkg?.manifest.services[entry.kind];
-      if (typed === undefined || kind === undefined) {
+      if (typed === undefined || kind === undefined || kind.secret.type === "none") {
         continue;
       }
       const label = secretLabel(kind.secret, t);
@@ -248,7 +248,9 @@ export function WidgetEditor(props: Props): JSX.Element {
     if (services === undefined) {
       return;
     }
-    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: services }) };
+    // A service that takes no secret is saved without one.
+    const saved = services.map((entry) => (pkg?.manifest.services[entry.kind]?.secret.type === "none" ? { id: entry.id, name: entry.name, kind: entry.kind, url: entry.url } : entry));
+    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: saved }) };
     try {
       if (props.widget === undefined) {
         const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access() });

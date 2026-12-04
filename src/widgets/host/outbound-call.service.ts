@@ -32,7 +32,7 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyScopeFilter } from "./scope-filter.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
-import { credentialPlacement } from "./service-credentials.js";
+import { credentialPlacement, type Credential } from "./service-credentials.js";
 import { ServiceSessions } from "./service-sessions.js";
 import { checkWidgetImage, DEFAULT_IMAGE_TYPES, MAX_IMAGE_BYTES } from "./widget-images.js";
 import { ServiceHttp } from "./service-http.js";
@@ -100,7 +100,7 @@ export class OutboundCallService {
       throw new ForbiddenError("You can look at this widget, but not change data through it.");
     }
     this.limit(principal, widget.id);
-    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId}`, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
+    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId ?? "none"}`, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
       // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;
@@ -109,7 +109,9 @@ export class OutboundCallService {
       if (kind === undefined) {
         throw new ForbiddenError("That service isn't one of this widget's.");
       }
-      const credential = await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
+      const credential: Credential = kind.secret.type === "none" || entry.secretId === undefined
+        ? { type: "none" }
+        : await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
       const placement = credentialPlacement(kind.secret, credential, entry.name);
       // A key in the query joins it only now, after the cache key: it's never part of what's cached or compared.
       const sent = new URLSearchParams(query);
@@ -117,7 +119,7 @@ export class OutboundCallService {
         sent.set(name, value);
       }
       const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>): Promise<T> =>
-        this.sessions.run(`${entry.url}#${entry.secretId}`, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }));
+        this.sessions.run(`${entry.url}#${entry.secretId ?? "none"}`, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }));
       if (action.format === "status") {
         // Only how the service answered; its body is never read, so nothing of it can reach the widget.
         const status = await signedIn((headers) => this.http.status({ baseUrl: entry.url, path, query: sent, headers }));

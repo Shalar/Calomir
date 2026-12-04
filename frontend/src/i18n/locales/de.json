@@ -703,7 +703,10 @@
       "serviceSessionKeeps": "und behält",
       "readsByPost": "Liest per POST: prüfe, was gesendet wird",
       "sends": "Sendet:",
-      "sendsForm": "Sendet als Formular:"
+      "sendsForm": "Sendet als Formular:",
+      "serviceOpenLine": "{{service}}: kein Geheimnis (ein öffentlicher Dienst)",
+      "linksServicesOnly": "Es kann Links nur zu den Adressen seiner Dienste öffnen.",
+      "linksAlso": "Es kann Links zu den Adressen seiner Dienste öffnen, und zu:"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -818,7 +821,8 @@
       "privateAddressFormat": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
       "newSecretDescription": "{{label}} für {{service}}, hinzugefügt mit dem Widget {{widget}}",
       "newSecretField": "{{label}} (neu)",
-      "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen."
+      "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen.",
+      "noSecretNeeded": "Dieser Dienst braucht kein Geheimnis."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

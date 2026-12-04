@@ -41,7 +41,8 @@ export interface LoginSession {
 export type SecretSpec =
   | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string }
   | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession }
-  | { readonly type: "address"; readonly label?: string; readonly help?: string };
+  | { readonly type: "address"; readonly label?: string; readonly help?: string }
+  | { readonly type: "none"; readonly label?: never; readonly help?: never };
 
 export interface ServiceKind {
   readonly label: string;
@@ -59,6 +60,8 @@ export interface Manifest {
   readonly services: Readonly<Record<string, ServiceKind>>;
   readonly settings: readonly SettingField[];
   readonly actions: readonly ManifestAction[];
+  /** https:// prefixes of links it may open besides its services' addresses. */
+  readonly links?: readonly string[];
 }
 
 export interface PackageView {
@@ -77,6 +80,7 @@ export interface ServiceEntry {
   readonly name: string;
   readonly kind: string;
   readonly url: string;
+  /** "" (in the editor) or absent (stored) for a service whose kind takes no secret. */
   readonly secretId: string;
 }
 

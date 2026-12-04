@@ -10,9 +10,10 @@
  *        viewer couldn't see on screen. Widgets whose package isn't approved are left out rather than failing.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import { NotFoundError } from "../../errors/app-errors.js";
+import { ForbiddenError, NotFoundError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
+import { allowedLink } from "./widget-links.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
 import { serviceEntriesOf, type WidgetManifest } from "./widget-manifest.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
@@ -84,6 +85,16 @@ export class WidgetsService {
   public async run(principal: Principal, id: string, action: string, service: string, input: CallInput): Promise<unknown> {
     const { widget } = await this.require(principal, id);
     return this.outbound.call("view", principal, widget, action, service, input);
+  }
+
+  /** The link, normalised, if this viewer may open it from this widget (its services' origins or its declared links). */
+  public async link(principal: Principal, id: string, link: string): Promise<string> {
+    const { widget, manifest } = await this.require(principal, id);
+    const allowed = allowedLink(manifest, serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)), link);
+    if (allowed === undefined) {
+      throw new ForbiddenError(`The ${manifest.title} widget can't open that link.`);
+    }
+    return allowed;
   }
 
   private async require(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest }> {

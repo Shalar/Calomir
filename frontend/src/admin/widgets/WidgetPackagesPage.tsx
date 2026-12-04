@@ -144,13 +144,15 @@ export function WidgetPackagesPage(): JSX.Element {
           <h3>{t("settings.packages.services")}</h3>
           <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
             <li key={kind}>
-              {service.secret.type === "address" ? t("settings.packages.serviceFeedLine", { service: service.label })
+              {service.secret.type === "none" ? t("settings.packages.serviceOpenLine", { service: service.label })
+                : service.secret.type === "address" ? t("settings.packages.serviceFeedLine", { service: service.label })
                 : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} />
                   : service.secret.query !== undefined
                     ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
                     : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
             </li>
           ))}</ul>
+          <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">
             {reviewed.manifest.actions.map((action) => (

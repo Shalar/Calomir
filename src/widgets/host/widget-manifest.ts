@@ -3,7 +3,7 @@
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
- *              ServiceKind, SecretSpec, SecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
+ *              ServiceKind, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
  *              serviceEntriesOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
@@ -75,11 +75,15 @@ export const secretSpecSchema = z.discriminatedUnion("type", [
     .refine((spec) => (spec.header === undefined) !== (spec.query === undefined), "A key goes in a header or a query parameter: name exactly one."),
   z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional() }).strict(),
   z.object({ type: z.literal("address"), label: label.optional(), help: secretHelp.optional() }).strict(),
+  /** No secret: a public service (weather, a status page, a feed); its address is still fixed by the admin. */
+  z.object({ type: z.literal("none") }).strict(),
 ]);
 
 export type SecretSpec = z.infer<typeof secretSpecSchema>;
 export type SecretType = SecretSpec["type"];
-export const SECRET_TYPES: readonly SecretType[] = ["key", "login", "address"];
+/** The types a stored secret can have (a "none" service has no secret). */
+export type StoredSecretType = Exclude<SecretType, "none">;
+export const SECRET_TYPES: readonly StoredSecretType[] = ["key", "login", "address"];
 
 /**
  * Manifests written before typed secrets said secretPlacement/secretHeader/secretScheme; they're read as the matching
@@ -201,6 +205,16 @@ const actionSchema = z.object({
 
 export type WidgetAction = z.infer<typeof actionSchema>;
 
+/** A link prefix: an https:// address without credentials, query or fragment, ending in "/". */
+const linkPrefix = z.string().max(500).refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.username === "" && url.password === "" && url.search === "" && url.hash === "" && url.pathname.endsWith("/") && url.href === value;
+  } catch {
+    return false;
+  }
+}, "Give link prefixes like https://www.imdb.com/title/ (https, ending in /).");
+
 export const widgetManifestSchema = z.object({
   sdk: z.literal(1),
   id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
@@ -213,6 +227,8 @@ export const widgetManifestSchema = z.object({
   services: z.record(key, serviceKindSchema),
   settings: z.array(settingFieldSchema).max(20),
   actions: z.array(actionSchema).max(30),
+  /** https:// prefixes of links the widget may open besides its services' own addresses (host.openLink). */
+  links: z.array(linkPrefix).max(20).default([]),
   ui: z.object({ entry: z.string().regex(/^[A-Za-z0-9_-]+\.html$/), minHeight: z.number().int().min(40).max(2000).default(160), wide: z.boolean().default(false) }).strict(),
 }).strict().superRefine((manifest, context) => {
   const issue = (message: string): void => { context.addIssue({ code: "custom", message }); };
@@ -322,7 +338,8 @@ export interface ServiceEntry {
   readonly name: string;
   readonly kind: string;
   readonly url: string;
-  readonly secretId: string;
+  /** Absent for a service whose kind takes no secret. */
+  readonly secretId?: string;
 }
 
 export type WidgetSettings = Readonly<Record<string, number | boolean | string | readonly ServiceEntry[]>>;
@@ -350,14 +367,15 @@ export function settingsSchemaFor(manifest: WidgetManifest): z.ZodType<WidgetSet
         shape[field.key] = z.enum(field.options as [string, ...string[]]).default(field.default);
         break;
       case "services":
-        shape[field.key] = z.array(z.object({
+        // One shape per kind: a kind that takes a secret requires one, a "none" kind refuses one.
+        shape[field.key] = z.array(z.discriminatedUnion("kind", field.kinds.map((kind) => z.object({
           id: z.uuid(),
           name: z.string().trim().min(1).max(64),
-          kind: z.enum(field.kinds as [string, ...string[]]),
+          kind: z.literal(kind),
           url: serviceUrl,
-          secretId: z.uuid(),
-        }).strict()).min(field.min).max(field.max)
-          .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, "Each service entry needs its own id.");
+          ...(manifest.services[kind]?.secret.type === "none" ? {} : { secretId: z.uuid() }),
+        }).strict()) as unknown as [z.ZodObject, ...z.ZodObject[]])).min(field.min).max(field.max)
+          .refine((entries) => new Set(entries.map((entry) => entry["id"])).size === entries.length, "Each service entry needs its own id.");
         break;
     }
   }
