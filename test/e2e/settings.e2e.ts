@@ -230,26 +230,12 @@ test("an admin uploads an icon, picks it for a menu item, and the menu shows it"
   await expect.poll(async () => glyph.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
-test("the groups graph shows inheritance, highlights a group's line, and opens it", async ({ browser }) => {
+test("the experimental groups graph isn't offered unless switched on", async ({ browser }) => {
   const page = await signIn(browser, ADMIN);
-  const make = async (key: string, name: string): Promise<string> => ((await (await page.request.post(`${server.baseUrl}/api/admin/groups`, { data: { key, name } })).json()) as { id: string }).id;
-  const staff = await make("staff", "Staff");
-  const ops = await make("ops", "Ops");
-  await make("loners", "Loners");
-  expect((await page.request.put(`${server.baseUrl}/api/admin/groups/${ops}/parents/${staff}`, { data: {} })).status()).toBe(204);
-
-  await page.goto(`${server.baseUrl}/settings/people/groups`);
-  await page.getByRole("button", { name: "Graph" }).click();
-  const graph = page.getByRole("group", { name: "Group inheritance" });
-  const opsBox = graph.getByRole("button", { name: /^Ops: .*Inherits from Staff\./ });
-  await expect(opsBox).toBeVisible();
-  await opsBox.click();
-  // Ops and what it inherits from stay lit; unrelated groups fade.
-  await expect(graph.getByRole("button", { name: /^Loners:/ })).toHaveClass(/faded/);
-  await expect(graph.getByRole("button", { name: /^Staff:/ })).not.toHaveClass(/faded/);
-  await opsBox.press("ArrowUp");
-  await expect(graph.getByRole("button", { name: /^Staff:/ })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`group=${staff}`));
-  await expect(page.getByRole("heading", { name: "Staff", level: 2 })).toBeVisible();
+  await page.goto(`${server.baseUrl}/settings/people/groups?view=graph`);
+  // The list view loads in place of the graph, and there's no switch to reach it.
+  await expect(page.getByRole("textbox", { name: "Filter groups" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "How to show groups" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Graph" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Group inheritance" })).toHaveCount(0);
 });

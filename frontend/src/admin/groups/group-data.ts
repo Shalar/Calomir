@@ -20,18 +20,21 @@ export interface GroupsData {
   /** Group policies by group id; undefined without settings.manage. */
   readonly policies: ReadonlyMap<string, PasswordPolicy> | undefined;
   readonly defaultPolicy: PasswordPolicy | undefined;
+  /** Whether the experimental Graph view is switched on (CALOMIR_EXPERIMENTAL_GROUP_GRAPH). */
+  readonly graphEnabled: boolean;
 }
 
 export async function loadGroupsData(): Promise<GroupsData> {
-  const [groups, permissions, users, policies, defaultPolicy] = await Promise.all([
+  const [groups, permissions, users, policies, defaultPolicy, graph] = await Promise.all([
     getJson<GroupSummary[]>("/api/admin/groups"),
     getJson<PermissionInfo[]>("/api/admin/permissions"),
     getJson<UserView[]>("/api/admin/users").catch(() => undefined),
     getJson<{ groupId: string; policy: PasswordPolicy }[]>("/api/admin/password-policy/groups").catch(() => undefined),
     getJson<PasswordPolicy>("/api/admin/password-policy").catch(() => undefined),
+    getJson<{ enabled: boolean }>("/api/admin/group-graph"),
   ]);
   return {
-    groups, permissions, users, defaultPolicy,
+    groups, permissions, users, defaultPolicy, graphEnabled: graph.enabled,
     policies: policies === undefined ? undefined : new Map(policies.map((entry) => [entry.groupId, entry.policy])),
   };
 }

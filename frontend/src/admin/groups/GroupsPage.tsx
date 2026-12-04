@@ -1,12 +1,13 @@
 /**
  * Purpose: Settings → Users & Groups → Groups: the permission graph, one group at a time.
  * Responsibilities: Load the data, keep the selected group in the URL (?group=<id>, or ?check for the
- *                   access check), and run every change through the API, then reload.
+ *                   access check, or ?view=graph for the Graph view), and run every change through the API, then reload.
  * Public APIs: GroupsPage
  * Dependencies: react-i18next, react, react-router, ../../api/http, ../use-resource, ./*
  * Notes: The server rejects cycles, unknown permissions and anything touching Guest; its message is shown.
  *        Below Full administrator, choices that would hand out permissions the viewer lacks are disabled
  *        or left out (the server refuses them anyway).
+ *        The Graph view is experimental: offered only when the server says CALOMIR_EXPERIMENTAL_GROUP_GRAPH is on.
  *        docs/permissions.md explains every permission and how groups combine.
  */
 import { useCallback, type JSX } from "react";
@@ -32,7 +33,8 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
   const [params, setParams] = useSearchParams();
   const data = resource.data;
   const checking = params.has("check");
-  const graph = params.get("view") === "graph";
+  const graphEnabled = data?.graphEnabled === true;
+  const graph = graphEnabled && params.get("view") === "graph";
   const selected = data?.groups.find((group) => group.id === params.get("group")) ?? (checking ? undefined : data?.groups.find((group) => group.key !== "guest") ?? data?.groups[0]);
   const select = (id: string): void => { setParams({ group: id }); };
   const base = selected === undefined ? "" : `/api/admin/groups/${selected.id}`;
@@ -42,10 +44,12 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
       <h1>{t("settings.pages.groups")}</h1>
       <p className="muted">{t("settings.groups.intro")}</p>
       {resource.error === undefined ? null : <p className="error" role="alert">{resource.error}</p>}
-      <div className="row view-switch" role="group" aria-label={t("settings.groups.view")}>
-        <button type="button" className={graph ? "secondary" : ""} aria-pressed={!graph} onClick={() => { setParams(selected === undefined ? {} : { group: selected.id }); }}>{t("settings.groups.viewList")}</button>
-        <button type="button" className={graph ? "" : "secondary"} aria-pressed={graph} onClick={() => { setParams({ view: "graph" }); }}>{t("settings.groups.viewGraph")}</button>
-      </div>
+      {graphEnabled ? (
+        <div className="row view-switch" role="group" aria-label={t("settings.groups.view")}>
+          <button type="button" className={graph ? "secondary" : ""} aria-pressed={!graph} onClick={() => { setParams(selected === undefined ? {} : { group: selected.id }); }}>{t("settings.groups.viewList")}</button>
+          <button type="button" className={graph ? "" : "secondary"} aria-pressed={graph} onClick={() => { setParams({ view: "graph" }); }}>{t("settings.groups.viewGraph")}</button>
+        </div>
+      ) : null}
       {data !== undefined && graph ? <GroupGraph groups={data.groups} onOpen={select} /> : null}
       {data === undefined || graph ? null : (
         <div className="master-detail">

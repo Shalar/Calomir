@@ -1,14 +1,15 @@
 /**
  * Purpose: Reads the process environment once at startup.
  * Responsibilities: Validate PORT, HOST, DATA_DIR, DATABASE_URL, WEB_ROOT, MIGRATIONS_DIR and the session
- *                   lifetimes, and report a bad value as InvalidEnvironmentError naming the variable.
+ *                   lifetimes and experiments, and report a bad value as InvalidEnvironmentError naming the variable.
  * Public APIs: RuntimeSettings, readRuntimeSettings
- * Dependencies: zod, ./session-lifetime, ../errors/app-errors
+ * Dependencies: zod, ./session-lifetime, ./experiments, ../errors/app-errors
  * Notes: Everything else lives in the config file or the database, so it can change without a redeploy.
  *        docs/environment-variables.md lists every variable; keep it in step.
  */
 import { z } from "zod";
 import { InvalidEnvironmentError } from "../errors/app-errors.js";
+import { readExperiments, type Experiments } from "./experiments.js";
 import { readSessionLifetime, type SessionLifetime } from "./session-lifetime.js";
 
 const environmentSchema = z.object({
@@ -28,6 +29,7 @@ export interface RuntimeSettings {
   readonly webRoot: string;
   readonly migrationsDir: string;
   readonly sessionLifetime: SessionLifetime;
+  readonly experiments: Experiments;
 }
 
 export function readRuntimeSettings(environment: NodeJS.ProcessEnv): RuntimeSettings {
@@ -45,5 +47,6 @@ export function readRuntimeSettings(environment: NodeJS.ProcessEnv): RuntimeSett
     webRoot: parsed.WEB_ROOT,
     migrationsDir: parsed.MIGRATIONS_DIR,
     sessionLifetime: readSessionLifetime(environment),
+    experiments: readExperiments(environment),
   };
 }

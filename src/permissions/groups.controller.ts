@@ -2,14 +2,17 @@
  * Purpose: Admin routes for the permission graph: groups, inheritance edges, grants, local members, and explanations.
  * Responsibilities: Validate input, call GroupAdminService/GroupGraphService/PermissionResolver, and audit changes.
  * Public APIs: GroupsController (under /api/admin)
- * Dependencies: @nestjs/common, zod, ./group-admin.service, ./group-graph.service, ./permission-resolver, ../audit
- * Notes: All routes need groups.manage. Below Full administrator, users can only grant, revoke and pass on
+ * Dependencies: @nestjs/common, zod, ../config/experiments, ./group-admin.service, ./group-graph.service, ./permission-resolver, ../audit
+ * Notes: All routes need groups.manage. The Graph view is experimental (CALOMIR_EXPERIMENTAL_GROUP_GRAPH): the
+ *        group-graph route only tells the page whether to offer it; the graph is drawn from the groups list.
+ *        Below Full administrator, users can only grant, revoke and pass on
  *        (through members and inheritance) permissions they hold themselves.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
+import { EXPERIMENTS, type Experiments } from "../config/experiments.js";
 import { PrincipalResolver } from "../auth/principal-resolver.js";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { User } from "../db/entities/index.js";
@@ -42,12 +45,19 @@ export class GroupsController {
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(EXPERIMENTS) private readonly experiments: Experiments,
   ) {}
 
   /** Every permission with a title and description, in display order. */
   @Get("permissions")
   public catalog(): readonly PermissionInfo[] {
     return PERMISSION_CATALOG;
+  }
+
+  /** Whether the Groups screen offers its experimental Graph view. */
+  @Get("group-graph")
+  public groupGraph(): { enabled: boolean } {
+    return { enabled: this.experiments.groupGraph };
   }
 
   @Get("groups")

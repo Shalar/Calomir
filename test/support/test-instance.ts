@@ -22,6 +22,7 @@ import type { InstanceConfig } from "../../src/config/config-schema.js";
 import { inspect } from "node:util";
 import type { LoggerService } from "@nestjs/common";
 import { DataPaths } from "../../src/config/data-paths.js";
+import { NO_EXPERIMENTS, type Experiments } from "../../src/config/experiments.js";
 import type { RuntimeSettings } from "../../src/config/runtime-settings.js";
 import { DEFAULT_SESSION_LIFETIME, type SessionLifetime } from "../../src/config/session-lifetime.js";
 import { Boot, type RunningServer } from "../../src/kernel/boot.js";
@@ -43,6 +44,8 @@ export interface TestInstanceOptions {
   readonly iconFetcher?: IconFetcher;
   /** Session lengths, as SESSION_* environment variables would set them. Defaults otherwise. */
   readonly sessionLifetime?: SessionLifetime;
+  /** Experimental features, as CALOMIR_EXPERIMENTAL_* environment variables would set them. Default: none. */
+  readonly experiments?: Experiments;
   /** A directory with an index.html, to test the rendered page (no frontend is served otherwise). */
   readonly webRoot?: string;
   /** Receives every server log line (the key-leak test greps them). */
@@ -75,6 +78,7 @@ export class TestInstance {
       webRoot: options.webRoot ?? join(dataDir, "no-web"),
       migrationsDir: "migrations",
       sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
+      experiments: options.experiments ?? NO_EXPERIMENTS,
     };
     if (options.config !== undefined) {
       const paths = new DataPaths(dataDir);

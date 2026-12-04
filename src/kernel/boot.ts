@@ -132,7 +132,7 @@ export class Boot {
     const oidcClients = this.options.oidcClients ?? new OpenIdClientFactory();
     const iconFetcher = this.options.iconFetcher ?? new IconFetcher({ store: new FileSystemIconStore(new DataPaths(this.options.settings.dataDir).iconCacheDir) });
     const app = await factory.create(NormalModeModule.forRoot({
-      database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, themes,
+      database, connector: this.connector, vault, config, oidcClients, iconFetcher, sessionLifetime: this.options.settings.sessionLifetime, experiments: this.options.settings.experiments, themes,
       ...(this.options.frameProbe === undefined ? {} : { frameProbe: this.options.frameProbe }),
       ...(this.options.jobTickMs === undefined ? {} : { jobTickMs: this.options.jobTickMs }),
       ...(this.options.releasesFetch === undefined ? {} : { releasesFetch: this.options.releasesFetch }),

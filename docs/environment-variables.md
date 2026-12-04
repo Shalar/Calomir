@@ -39,6 +39,14 @@ The session cookie (`calomir_session`) holds a random 32-byte token, and nothing
 
 Single sign-on sessions are also checked with the provider every 5 minutes; those intervals aren't configurable (see the README).
 
+## Experiments
+
+Features that aren't finished. They're off unless switched on, and they may change or disappear in any release. They only change what the interface offers: every permission check stays the same. A value other than `true`, `false` or empty stops startup, like any other invalid variable.
+
+| Variable | Default | Accepted values | What it controls |
+|---|---|---|---|
+| `CALOMIR_EXPERIMENTAL_GROUP_GRAPH` | `false` | `true`, `false` | Adds a **Graph** view to Settings → Users & Groups → Groups, drawing which groups inherit from which. Its layout gets hard to follow with many groups or parents, so it's off by default; the list view shows the same inheritance one group at a time. |
+
 ## Tests
 
 These are read by the test suites only, never by the server.
