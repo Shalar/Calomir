@@ -6,7 +6,7 @@
  *                   section and page; Settings follows a German browser.
  * Dependencies: @playwright/test, ./server-process
  */
-import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
@@ -230,12 +230,61 @@ test("an admin uploads an icon, picks it for a menu item, and the menu shows it"
   await expect.poll(async () => glyph.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
-test("the experimental groups graph isn't offered unless switched on", async ({ browser }) => {
+test("the groups outline nests groups under each parent, folds, highlights repeats and a selected group's line, and opens a group; Graph needs its variable", async ({ browser }) => {
   const page = await signIn(browser, ADMIN);
+  const make = async (key: string, name: string): Promise<string> => ((await (await page.request.post(`${server.baseUrl}/api/admin/groups`, { data: { key, name } })).json()) as { id: string }).id;
+  const support = await make("support", "Support");
+  const nights = await make("nights", "Nights");
+  const tier = await make("tier-one", "Tier one");
+  const trainee = await make("trainee", "Trainee");
+  const edges: readonly (readonly [string, string])[] = [[tier, support], [tier, nights], [trainee, tier]];
+  for (const [child, parent] of edges) {
+    expect((await page.request.put(`${server.baseUrl}/api/admin/groups/${child}/parents/${parent}`, { data: {} })).status()).toBe(204);
+  }
+
+  // An old graph address opens the list: Graph isn't offered without CALOMIR_EXPERIMENTAL_GROUP_GRAPH.
   await page.goto(`${server.baseUrl}/settings/people/groups?view=graph`);
-  // The list view loads in place of the graph, and there's no switch to reach it.
   await expect(page.getByRole("textbox", { name: "Filter groups" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "How to show groups" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Graph" })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Group inheritance" })).toHaveCount(0);
+  const views = page.getByRole("group", { name: "How to show groups" });
+  await expect(views.getByRole("button")).toHaveText(["List", "Outline"]);
+
+  await views.getByRole("button", { name: "Outline" }).click();
+  const outline = page.getByRole("list", { name: "Group inheritance outline" });
+  const tierRows = outline.getByRole("button", { name: "Tier one", exact: true });
+  await expect(tierRows).toHaveCount(2);
+  const under = (parent: string): Locator => outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: parent, exact: true }) }).first();
+  await expect(under("Support")).toContainText("also inherits from Nights");
+  await expect(under("Nights")).toContainText("also inherits from Support");
+  // Its own inheritors are shown in its first place (groups come in name order: Nights); the second points there.
+  await expect(under("Nights")).toContainText("Trainee");
+  await expect(under("Support")).toContainText("what inherits from it is listed under Nights");
+  await expect(outline.getByRole("button", { name: "Trainee", exact: true })).toHaveCount(1);
+
+  // Pointing at a group lights up its other place.
+  await tierRows.first().hover();
+  await expect(outline.locator(".outline-row.match")).toHaveCount(2);
+
+  // Folding hides what inherits from a group, in that place only.
+  await outline.getByRole("button", { name: "Hide what inherits from Nights" }).click();
+  await expect(tierRows).toHaveCount(1);
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect(outline.getByRole("button", { name: "Trainee", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand all" }).click();
+  await expect(tierRows).toHaveCount(2);
+
+  // Selecting a group keeps it, what it inherits from and what inherits from it lit, and fades the rest.
+  const row = (name: string): Locator => outline.locator(".outline-row").filter({ has: page.getByRole("button", { name, exact: true }) });
+  await outline.getByRole("button", { name: "Support", exact: true }).click();
+  await expect(row("Support")).not.toHaveClass(/faded/);
+  await expect(row("Trainee")).not.toHaveClass(/faded/);
+  await expect(row("Nights")).toHaveClass(/faded/);
+  await expect(row("Administrators")).toHaveClass(/faded/);
+  await page.keyboard.press("Escape");
+  await expect(outline.locator(".outline-row.faded")).toHaveCount(0);
+
+  await tierRows.first().click();
+  await expect(tierRows.first()).toHaveAttribute("aria-pressed", "true");
+  await outline.getByRole("button", { name: "Open Tier one" }).click();
+  await expect(page).toHaveURL(new RegExp(`group=${tier}`));
+  await expect(page.getByRole("heading", { name: "Tier one", level: 2 })).toBeVisible();
 });

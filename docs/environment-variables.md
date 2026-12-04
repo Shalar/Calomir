@@ -45,7 +45,7 @@ Features that aren't finished. They're off unless switched on, and they may chan
 
 | Variable | Default | Accepted values | What it controls |
 |---|---|---|---|
-| `CALOMIR_EXPERIMENTAL_GROUP_GRAPH` | `false` | `true`, `false` | Adds a **Graph** view to Settings → Users & Groups → Groups, drawing which groups inherit from which. Its layout gets hard to follow with many groups or parents, so it's off by default; the list view shows the same inheritance one group at a time. |
+| `CALOMIR_EXPERIMENTAL_GROUP_GRAPH` | `false` | `true`, `false` | Adds a **Graph** view to Settings → Users & Groups → Groups, drawing groups as boxes with lines to what they inherit from. It gets hard to follow with many groups or parents and is no longer being developed; the **Outline** view, always available, shows the same inheritance. |
 
 ## Tests
 

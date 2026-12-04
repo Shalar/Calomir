@@ -2,7 +2,7 @@
  * Purpose: Browser test of the experimental groups graph (CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true).
  * Responsibilities: With the variable on, the Groups screen offers Graph; the graph shows inheritance, highlights a
  *                   group's line, moves along it by keyboard and opens a group. settings.e2e.ts checks it's hidden
- *                   by default.
+ *                   by default, and tests the outline.
  * Dependencies: @playwright/test, ./server-process, ./pinned-navigation
  */
 import { expect, request as playwrightRequest, test, type Browser, type Page } from "@playwright/test";

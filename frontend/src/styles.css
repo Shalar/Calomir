@@ -405,6 +405,23 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .graph-node .graph-meta { fill: var(--color-text-muted); font-size: 12px; }
 .graph-node.faded, .graph-edge.faded { opacity: 0.3; }
 @media (prefers-reduced-motion: reduce) { .graph-edge, .graph-node { transition: none; } }
+/* Groups outline (GroupOutline): nested lists, each level indented with a guide line; a fold button (or its space)
+   before each name; a group's other appearances light up while it is pointed at. */
+.outline-tree, .outline-tree ul { list-style: none; margin: 0; padding: 0; }
+.outline-tree ul { margin-left: 10px; padding-left: 16px; border-left: 1px solid var(--color-border-subtle); }
+.outline-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 4px 0; }
+.outline-row .outline-name { margin: 0; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--color-text-primary); font-weight: 600; }
+.outline-row .outline-name:hover { background: var(--color-surface-strong); border-color: var(--color-border-subtle); }
+.outline-row.admin .outline-name { border-color: var(--color-warning); }
+.outline-row.match .outline-name { background: var(--color-accent-soft); border-color: var(--color-accent); }
+.outline-row.selected .outline-name { background: var(--color-accent-soft); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.outline-row { transition: opacity 150ms ease; }
+.outline-row.faded { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .outline-row { transition: none; } }
+.outline-toggle, .outline-toggle-space { flex: none; width: 24px; height: 24px; align-self: center; }
+.outline-toggle { margin: 0; padding: 0; display: inline-grid; place-items: center; border: none; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); font-size: 12px; }
+.outline-toggle:hover { color: var(--color-text-primary); background: var(--color-surface-strong); }
+.outline-tools { margin-bottom: 8px; }
 
 /* Theme builder (Settings → Appearance → Themes → New theme / Edit a copy). */
 .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
