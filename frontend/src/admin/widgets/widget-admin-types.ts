@@ -19,7 +19,7 @@ export interface ManifestAction {
   readonly path: string;
   readonly fields: readonly string[];
   readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
-  readonly format?: "json" | "ics" | "image";
+  readonly format?: "json" | "ics" | "image" | "status";
   /** Image actions: the image types they take ("svg" only when asked for). */
   readonly accept?: readonly string[];
 }

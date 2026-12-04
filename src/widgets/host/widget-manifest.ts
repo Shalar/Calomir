@@ -150,8 +150,9 @@ const actionSchema = z.object({
   /**
    * "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location).
    * "image": the response is an image the host checks and hands over as a data: URL (`accept` lists the types).
+   * "status": the body isn't read; the widget gets whether the service answered, its HTTP status and the time taken.
    */
-  format: z.enum(["json", "ics", "image"]).default("json"),
+  format: z.enum(["json", "ics", "image", "status"]).default("json"),
   accept: z.array(z.enum(IMAGE_TYPES)).min(1).max(IMAGE_TYPES.length).optional(),
 }).strict();
 
@@ -212,8 +213,8 @@ export const widgetManifestSchema = z.object({
     if (placeholders.length > 0 && secretType === "address") {
       issue(`Action "${action.name}" fetches the secret's own address, so its path can't have parameters.`);
     }
-    if (action.format === "image" && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined || secretType === "address")) {
-      issue(`Action "${action.name}" returns an image: it must be a GET read with no fields or scope filter, of a service that isn't a private address.`);
+    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined || secretType === "address")) {
+      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or scope filter, of a service that isn't a private address.`);
     }
     if (action.accept !== undefined && action.format !== "image") {
       issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);

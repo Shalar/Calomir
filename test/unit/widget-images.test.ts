@@ -69,6 +69,16 @@ describe("image actions in the manifest", () => {
   });
 });
 
+describe("status actions in the manifest", () => {
+  it("must be GET reads without fields or a scope", () => {
+    const ping = { name: "ping", service: "sonarr", method: "GET", path: "/ping", fields: [], format: "status" };
+    expect(issues(withActions([ping]))).toBe("");
+    expect(issues(withActions([{ ...ping, fields: ["status"] }]))).toContain("returns a status");
+    expect(issues(withActions([{ ...ping, access: "write", method: "POST" }]))).toContain("returns a status");
+    expect(issues(withActions([{ ...ping, accept: ["png"] }]))).toContain("doesn't return an image");
+  });
+});
+
 describe("buildPath", () => {
   const spec = action(art);
 

@@ -4,6 +4,7 @@
 
 - `host.call()` takes `path`: values for an action's `{name}` path segments (ids only), e.g. `host.call("art", service, { path: { itemId } })`. Needs Calomir 1.1.0-alpha.5.
 - An action with `format: "image"` resolves to a `data:` URL string, ready for `<img src>`.
+- An action with `format: "status"` resolves to `{ up, status, ms, error? }` (see Calomir's docs/widgets.md).
 
 ## 1.0.1
 

@@ -9,7 +9,8 @@
  *                   (4) take the credential, only for an address on its allowed origins and of the type the
  *                       service kind declares, and turn it into request headers (service-credentials);
  *                   (5) call the service;
- *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs);
+ *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
+ *                       status checks: only whether and how fast the service answered);
  *                   (7) apply the action's declarative scope filter for this viewer, on every read.
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
@@ -107,6 +108,12 @@ export class OutboundCallService {
       const credential = await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
       const headers = credentialHeaders(kind.secret, credential, entry.name);
       let data: unknown;
+      if (action.format === "status") {
+        // Only how the service answered; its body is never read, so nothing of it can reach the widget.
+        const status = await this.http.status({ baseUrl: entry.url, path, query, headers });
+        this.cache.set(cacheKey, status, action.cacheSeconds);
+        return status;
+      }
       if (action.format === "image") {
         // Checked by its bytes and handed over as a data: URL; nothing to project.
         const accept = action.accept ?? DEFAULT_IMAGE_TYPES;

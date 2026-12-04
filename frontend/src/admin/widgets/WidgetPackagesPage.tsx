@@ -138,8 +138,9 @@ export function WidgetPackagesPage(): JSX.Element {
                 {action.access === "write" ? <span className="badge warn">{t("settings.packages.writes")}</span> : <span className="badge">{t("settings.packages.reads")}</span>}
                 {action.scope === undefined ? null : <span className="badge">{t("settings.packages.filtered")}</span>}
                 {action.format === "image" ? <span className="badge">{t("settings.packages.image")}</span> : null}
+                {action.format === "status" ? <span className="badge">{t("settings.packages.statusCheck")}</span> : null}
                 {action.format === "image" && action.accept?.includes("svg") === true ? <span className="badge warn">{t("settings.packages.acceptsSvg")}</span> : null}
-                {action.format === "image" ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
+                {action.format === "image" || action.format === "status" ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
               </li>
             ))}
           </ul>

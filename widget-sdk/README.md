@@ -43,6 +43,7 @@ try {
 - **`host.call(action, serviceId, { path, query, body })`:** runs one of your manifest's actions. Calomir checks it against the manifest, adds the secret itself, and filters the answer for the viewer. It throws `CallFailed` (`code`, `message`) when the call is refused or fails.
   - `path` fills the action's `{name}` path segments with ids (letters, digits, `-` and `_`); since 1.1.0, for Calomir 1.1.0-alpha.5 and later.
   - An action with `format: "image"` resolves to a `data:` URL: `img.src = await host.call<string>("art", serviceId, { path: { itemId } })`.
+  - An action with `format: "status"` resolves to `{ up, status, ms, error? }` without Calomir reading the response: an "is it up" check.
 - **`host.resize(height)`** and **`host.autoResize()`:** size the frame to your content.
 
 ## The rules widgets live under

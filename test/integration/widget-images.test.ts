@@ -1,8 +1,9 @@
 /**
- * Purpose: Integration tests for widget images and path parameters, on every database.
+ * Purpose: Integration tests for widget images, path parameters and status checks, on every database.
  * Responsibilities: An image action reaches the service at the filled path with the service's key and hands the
  *                   widget a data: URL; ids that could reach another endpoint never leave Calomir; a non-image answer,
  *                   an SVG the action doesn't take, a redirect and an oversized image are refused; images are cached.
+ *                   A status check reports how a service answered (or that nothing did) without reading its body.
  * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
  */
 import { createServer, type Server } from "node:http";
@@ -15,6 +16,7 @@ import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
 const ENTRY = "99999999-9999-4999-8999-999999999999";
+const NOWHERE = "88888888-8888-4888-8888-888888888888";
 
 function png(width: number, height: number): Buffer {
   const bytes = Buffer.alloc(33);
@@ -28,11 +30,12 @@ function artManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "art", version: "1.0.0", title: "Art", description: "Test widget with image actions.",
     services: { media: { label: "Media", secret: { type: "key", header: "X-Api-Key" } } },
-    settings: [{ type: "services", key: "services", label: "Media", kinds: ["media"], min: 1, max: 1 }],
+    settings: [{ type: "services", key: "services", label: "Media", kinds: ["media"], min: 1, max: 2 }],
     actions: [
       { name: "poster", service: "media", method: "GET", path: "/items/{itemId}/poster", pathParams: { itemId: { type: "id" } }, query: { maxWidth: { type: "fixed", value: "300" } }, fields: [], format: "image", cacheSeconds: 60 },
       { name: "drawing", service: "media", method: "GET", path: "/drawing.svg", fields: [], format: "image" },
       { name: "drawingSvg", service: "media", method: "GET", path: "/drawing.svg", fields: [], format: "image", accept: ["svg"] },
+      { name: "ping", service: "media", method: "GET", path: "/health/{check}", pathParams: { check: { type: "id" } }, fields: [], format: "status" },
     ],
     ui: { entry: "index.html" },
   };
@@ -61,6 +64,17 @@ describe(`widget images on ${testDialect}`, () => {
         response.writeHead(200, { "content-type": "image/png" }).end(Buffer.concat([png(10, 10), Buffer.alloc(2 * 1024 * 1024)]));
       } else if (url.startsWith("/items/moved/poster")) {
         response.writeHead(302, { location: "https://evil.example/steal" }).end();
+      } else if (url === "/health/ok") {
+        response.writeHead(200, { "content-type": "application/json" }).end("{\"secret\":\"internal detail\"}");
+      } else if (url === "/health/broken") {
+        response.writeHead(503).end("down");
+      } else if (url === "/health/moved") {
+        response.writeHead(302, { location: "https://evil.example/" }).end();
+      } else if (url === "/health/endless") {
+        // A body that never ends: a status check must answer without reading it.
+        response.writeHead(200, { "content-type": "text/plain" });
+        const timer = setInterval(() => { response.write("x".repeat(65536)); }, 5);
+        response.on("close", () => { clearInterval(timer); });
       } else if (url === "/drawing.svg") {
         response.writeHead(200, { "content-type": "image/svg+xml" }).end("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"5\" height=\"5\"/></svg>");
       } else {
@@ -76,9 +90,11 @@ describe(`widget images on ${testDialect}`, () => {
     expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(artManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/art").send({ enabled: true })).status).toBe(204);
-    const secret = (await admin.post("/api/admin/secrets").send({ type: "key", name: "Media key", value: "media-key-1", allowedOrigins: [origin] })).body as { id: string };
+    // Nothing listens on port 9 (discard) on the test machine's loopback.
+    const nowhere = "http://127.0.0.1:9";
+    const secret = (await admin.post("/api/admin/secrets").send({ type: "key", name: "Media key", value: "media-key-1", allowedOrigins: [origin, nowhere] })).body as { id: string };
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
-    const created = await admin.post("/api/admin/widgets").send({ type: "art", title: "Art", allowGroups: [administrators], settings: { services: [{ id: ENTRY, name: "Media", kind: "media", url: origin, secretId: secret.id }] } });
+    const created = await admin.post("/api/admin/widgets").send({ type: "art", title: "Art", allowGroups: [administrators], settings: { services: [{ id: ENTRY, name: "Media", kind: "media", url: origin, secretId: secret.id }, { id: NOWHERE, name: "Nowhere", kind: "media", url: nowhere, secretId: secret.id }] } });
     expect(created.status).toBe(201);
     widget = (created.body as { id: string }).id;
   });
@@ -89,8 +105,8 @@ describe(`widget images on ${testDialect}`, () => {
     await new Promise<void>((resolve) => { service.close(() => { resolve(); }); });
   });
 
-  const call = (action: string, path?: Record<string, unknown>): supertest.Test =>
-    admin.post(`/api/widgets/${widget}/actions/${action}`).send({ service: ENTRY, ...(path === undefined ? {} : { path }) });
+  const call = (action: string, path?: Record<string, unknown>, service = ENTRY): supertest.Test =>
+    admin.post(`/api/widgets/${widget}/actions/${action}`).send({ service, ...(path === undefined ? {} : { path }) });
 
   it("fetches the image at the filled path with the service's key, and hands over a data: URL", async () => {
     const response = await call("poster", { itemId: "good" });
@@ -128,5 +144,23 @@ describe(`widget images on ${testDialect}`, () => {
     const svg = await call("drawingSvg");
     expect(svg.status).toBe(200);
     expect((svg.body as { data: string }).data).toMatch(/^data:image\/svg\+xml;base64,/);
+  });
+
+  it("reports how a service answered, with its key, never its body", async () => {
+    const ok = (await call("ping", { check: "ok" })).body as { data: Record<string, unknown> };
+    expect(ok.data).toMatchObject({ up: true, status: 200 });
+    expect(typeof ok.data["ms"]).toBe("number");
+    expect(JSON.stringify(ok)).not.toContain("internal detail");
+    expect(asked.at(-1)).toEqual({ url: "/health/ok", key: "media-key-1" });
+    expect(((await call("ping", { check: "broken" })).body as { data: unknown }).data).toMatchObject({ up: false, status: 503 });
+    expect(((await call("ping", { check: "moved" })).body as { data: unknown }).data).toMatchObject({ up: true, status: 302 });
+    const endless = await call("ping", { check: "endless" });
+    expect((endless.body as { data: unknown }).data).toMatchObject({ up: true, status: 200 });
+  });
+
+  it("reports a service that nothing answers for as down, without failing the call", async () => {
+    const response = await call("ping", { check: "ok" }, NOWHERE);
+    expect(response.status).toBe(200);
+    expect((response.body as { data: unknown }).data).toMatchObject({ up: false, status: null, error: "unreachable" });
   });
 });

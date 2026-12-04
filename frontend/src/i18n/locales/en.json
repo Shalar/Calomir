@@ -695,7 +695,8 @@
       "serviceLoginLine": "{{service}}: Calomir sends the chosen username and password (HTTP Basic)",
       "requiresCalomir": "Needs Calomir {{version}} or newer.",
       "image": "Image",
-      "acceptsSvg": "Accepts SVG images (checked for active content)"
+      "acceptsSvg": "Accepts SVG images (checked for active content)",
+      "statusCheck": "Status check (reads nothing)"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

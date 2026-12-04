@@ -2,8 +2,8 @@
  * Purpose: Makes the actual HTTP request to an outside service for a widget.
  * Responsibilities: Send the request with the credential headers it's given (see service-credentials), refuse
  *                   redirects (so a credential never follows one to another host), time out, cap the response size,
- *                   and parse JSON, or return the raw bytes (images).
- * Public APIs: ServiceHttp, ServiceRequest, TextRequest, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
+ *                   and parse JSON, or return the raw bytes (images), or only how the service answered (status checks).
+ * Public APIs: ServiceHttp, ServiceRequest, TextRequest, ServiceStatus, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
  * Dependencies: node fetch, ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
  *        path the admin considers private) or the key. Only OutboundCallService and the connection test call this.
@@ -35,7 +35,33 @@ export interface TextRequest {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
+/** How a service answered a status check. `up` means it answered below 500; the body is never read. */
+export interface ServiceStatus {
+  readonly up: boolean;
+  /** The HTTP status, or null when nothing answered. */
+  readonly status: number | null;
+  /** Milliseconds until the response headers (or the failure). */
+  readonly ms: number;
+  /** Why nothing answered. */
+  readonly error?: "timeout" | "unreachable";
+}
+
 export class ServiceHttp {
+  /** A GET whose body is discarded unread: whether and how fast the service answers. Never throws for the service's answer. */
+  public async status(request: Omit<ServiceRequest, "method" | "body" | "service">): Promise<ServiceStatus> {
+    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+    const started = performance.now();
+    try {
+      const response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers } });
+      const ms = Math.round(performance.now() - started);
+      await response.body?.cancel();
+      return { up: response.status < 500, status: response.status, ms };
+    } catch (error: unknown) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      return { up: false, status: null, ms: Math.round(performance.now() - started), error: timedOut ? "timeout" : "unreachable" };
+    }
+  }
+
   /** Fetches a text document (no redirects, a timeout and a size limit) and returns its body. */
   public async requestText(request: TextRequest): Promise<string> {
     const { service } = request;

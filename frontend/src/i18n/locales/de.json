@@ -695,7 +695,8 @@
       "serviceLoginLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic)",
       "requiresCalomir": "Braucht Calomir {{version}} oder neuer.",
       "image": "Bild",
-      "acceptsSvg": "Nimmt SVG-Bilder an (auf aktive Inhalte geprüft)"
+      "acceptsSvg": "Nimmt SVG-Bilder an (auf aktive Inhalte geprüft)",
+      "statusCheck": "Statusprüfung (liest nichts)"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
