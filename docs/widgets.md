@@ -188,7 +188,7 @@ A widget whose manifest declares `storage` can keep a little data for each signe
     - only events in the `start`/`end` query range are kept (the next 31 days without one), capped at 1000;
     - all-day events have date-only `start` and `end`; timed ones are ISO instants in UTC.
     `ics` actions must be GET reads.
-  - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`. It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag".
+  - `scope`: an optional data rule. Kind `tags` reads each item's tag ids at `itemTagsPath`, which may hold a list of ids or a single one (such as Plex's `librarySectionID`). It gets the tags admins can grant from the read action named in `tagSource`, and with `untagged: true` it offers "No tag". When the items aren't the answer itself but a list inside it, `listPath` says where (Plex: `"listPath": "MediaContainer.Metadata"`); the answer keeps its shape and only that list is filtered. `tagSource` takes a `listPath` the same way (`"MediaContainer.Directory"` for Plex's libraries). The paths in `fields` are then the full ones (`MediaContainer.Metadata.librarySectionID`).
 - **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
 
 ### The SDK (`@diademwom/calomir-widget-sdk`)

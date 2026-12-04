@@ -28,7 +28,7 @@ import { BUILTIN_GROUP_KEYS } from "../../system/builtin-groups.js";
 import { VersionCounter, VersionKeys } from "../../system/version-counter.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
-import { tagScope, untaggedScope, valueAt } from "./scope-filter.js";
+import { itemsOf, tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { credentialPlacement, type Credential } from "./service-credentials.js";
 import { ServiceSessions } from "./service-sessions.js";
@@ -222,7 +222,8 @@ export class WidgetAdminService {
           continue;
         }
         const options: ScopeOption[] = filter.untagged ? [{ scope: untaggedScope(entry.id), label: "No tag" }] : [];
-        for (const tag of Array.isArray(tags) ? tags : []) {
+        const list = itemsOf(tags, filter.tagSource.listPath);
+        for (const tag of Array.isArray(list) ? list : []) {
           const tagId = valueAt(tag, filter.tagSource.idField);
           const label = valueAt(tag, filter.tagSource.labelField);
           if (typeof tagId === "number" || typeof tagId === "string") {

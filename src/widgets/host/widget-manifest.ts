@@ -4,7 +4,7 @@
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
  *              ServiceKind, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
- *              serviceEntriesOf, personalOf, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
+ *              serviceEntriesOf, personalOf, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
@@ -166,16 +166,26 @@ export type ImageType = (typeof IMAGE_TYPES)[number];
 const scopeFilterSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("tags"),
-    /** Path, inside each item, to its list of tag ids (e.g. series.tags). */
+    /** Where the list of items is in the answer (e.g. MediaContainer.Metadata); the answer itself when absent. */
+    listPath: fieldPath.optional(),
+    /** Path, inside each item, to its tag ids (e.g. series.tags), or to a single one (e.g. librarySectionID). */
     itemTagsPath: fieldPath,
-    /** The read action listing the service's tags, and which of its fields hold the id and label. */
-    tagSource: z.object({ action: key, idField: fieldPath, labelField: fieldPath }).strict(),
+    /**
+     * The read action listing the service's tags (where its list is, if not the answer itself), and which of its
+     * fields hold the id and label.
+     */
+    tagSource: z.object({ action: key, listPath: fieldPath.optional(), idField: fieldPath, labelField: fieldPath }).strict(),
     /** Offer a "No tag" scope for items without tags. */
     untagged: z.boolean(),
   }).strict(),
 ]);
 
 export type ScopeFilter = z.infer<typeof scopeFilterSchema>;
+
+/** A field's full path in the answer: under `list` when the items sit in a list inside it. */
+export function joinPath(list: string | undefined, field: string): string {
+  return list === undefined ? field : `${list}.${field}`;
+}
 
 const actionSchema = z.object({
   name: key,
@@ -322,8 +332,9 @@ export const widgetManifestSchema = z.object({
     if (keyParam?.type === "key" && keyParam.query !== undefined && keyParam.query in action.query) {
       issue(`Action "${action.name}" has a query parameter named like its service's key ("${keyParam.query}").`);
     }
-    if (action.scope !== undefined && !action.fields.includes(action.scope.itemTagsPath)) {
-      issue(`Action "${action.name}" filters on "${action.scope.itemTagsPath}", which isn't in its fields.`);
+    const filtered = action.scope === undefined ? undefined : joinPath(action.scope.listPath, action.scope.itemTagsPath);
+    if (filtered !== undefined && !action.fields.includes(filtered)) {
+      issue(`Action "${action.name}" filters on "${filtered}", which isn't in its fields.`);
     }
   }
   for (const action of manifest.actions) {
@@ -332,9 +343,11 @@ export const widgetManifestSchema = z.object({
       continue;
     }
     const tags = manifest.actions.find((candidate) => candidate.name === source.action);
+    const idField = joinPath(source.listPath, source.idField);
+    const labelField = joinPath(source.listPath, source.labelField);
     if (tags?.access !== "read" || tags.service !== action.service || tags.scope !== undefined
-      || !tags.fields.includes(source.idField) || !tags.fields.includes(source.labelField)) {
-      issue(`Action "${action.name}" takes its tags from "${source.action}", which must be an unfiltered read of the same service keeping ${source.idField} and ${source.labelField}.`);
+      || !tags.fields.includes(idField) || !tags.fields.includes(labelField)) {
+      issue(`Action "${action.name}" takes its tags from "${source.action}", which must be an unfiltered read of the same service keeping ${idField} and ${labelField}.`);
     }
   }
 });
