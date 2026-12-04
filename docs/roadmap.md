@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.4** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.5** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -17,6 +17,19 @@ Releases are tagged so the update checker can sort them by channel:
 | **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
+
+## In 1.1.0-alpha.5: widgets for nearly everything
+
+- **Images and path parameters** ([#22](https://github.com/Shalar/Calomir/issues/22)): album art, posters and snapshots, checked by their bytes and handed to widgets as `data:` images; SVG only when a widget asks, checked like icons. Actions can take `{id}` path segments, limited to plain ids.
+- **Status checks** ([#23](https://github.com/Shalar/Calomir/issues/23)): whether a service answers, its HTTP status and how fast, without reading its answer.
+- **Download clients** ([#24](https://github.com/Shalar/Calomir/issues/24)): keys in the query (SABnzbd), reads by POST (Transmission, Deluge), form bodies and sign-in sessions (qBittorrent, Pi-hole), with a wait after a refused sign-in. Fields can walk maps keyed by id.
+- **Services without a secret, and links** ([#25](https://github.com/Shalar/Calomir/issues/25)): public APIs; widgets can open links to their services or declared sites, in a new tab or in the menu app they belong to. Menu items can have a **ping address** (how the server reaches the app), which maps widgets' links onto the app's public address and drives **app status badges** on menu icons (new permission *See app status*, `menu.status`, with a preference to hide them).
+- **Exposure warnings** ([#26](https://github.com/Shalar/Calomir/issues/26)): the widget editor warns when a secret would go unencrypted beyond your network, and notes secrets carried in addresses.
+- **Storage for each person** ([#27](https://github.com/Shalar/Calomir/issues/27)): widgets that declare it keep a little data per person, within limits the admin sets per person and in total.
+- **Sources of their own** ([#28](https://github.com/Shalar/Calomir/issues/28)): where an admin allows it, people add their own sources (such as their own calendar feeds), public addresses only unless the admin lists an internal one. Admins see them under pseudonyms such as "Garnet Griffin" and can stop them.
+- **Data filters on lists inside answers** ([#29](https://github.com/Shalar/Calomir/issues/29)): Plex libraries in Now playing.
+- **Widget SDK 1.1.0**: `path` on calls, `host.openLink`, `host.storage`, and people's own sources marked in `init.services`.
+- **Fix:** the groups outline keeps a selection whose place moves.
 
 ## In 1.1.0-alpha.4
 
@@ -45,19 +58,9 @@ Done since beta.2, in the order it was built:
 - **Calendar sources** ([#14](https://github.com/Shalar/Calomir/issues/14)): calendar feeds (ICS), Lidarr and Home Assistant calendars, next to Sonarr and Radarr.
 - And the smaller issues from testing the beta: custom icons, enabling and disabling menu items and widgets, single sign-on account linking, email password reset, previewing the dashboard as someone else, per-user widget data filters, forms that name their fields, translations, and phone fixes.
 
-## Next: 1.1.0-alpha.5, widgets for nearly everything
+## Next
 
-The aim is that practically any widget a dashboard user wants can be built. In the order they'll be built:
-
-1. **Images and path parameters** ([#22](https://github.com/Shalar/Calomir/issues/22)): artwork, snapshots and opt-in, checked SVG, as `data:` images; `{id}` path parameters limited to plain ids.
-2. **Status checks** ([#23](https://github.com/Shalar/Calomir/issues/23)): up or down, HTTP status and latency, with no body.
-3. **Download clients** ([#24](https://github.com/Shalar/Calomir/issues/24)): query-string keys (SABnzbd), reads by POST (Transmission, Deluge), form bodies and sign-in sessions (qBittorrent).
-4. **Services without a secret, and opening links** ([#25](https://github.com/Shalar/Calomir/issues/25)): public APIs; `host.openLink` in the widget SDK.
-5. **Exposure warnings** ([#26](https://github.com/Shalar/Calomir/issues/26)): secrets over plain `http://` beyond the local network, and secrets carried in addresses.
-6. **Per-user storage** ([#27](https://github.com/Shalar/Calomir/issues/27)): declared in the manifest, capped per user and in total by the admin.
-7. **Personal sources** ([#28](https://github.com/Shalar/Calomir/issues/28)): viewers add their own feeds or keys where the admin allows it, public addresses only by default; admins see them under pseudonyms.
-
-Possibly with it: data filters for answers that aren't plain lists, such as Plex libraries in Now playing ([#29](https://github.com/Shalar/Calomir/issues/29)).
+- **Personal credentials for shared services** ([#31](https://github.com/Shalar/Calomir/issues/31)): your own key on the admin's service, such as "my requests" in Overseerr.
 
 ## Later
 
