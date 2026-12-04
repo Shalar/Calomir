@@ -3,7 +3,7 @@
  * Responsibilities: Show username, display name, email, account type and how this session signed in (read-only),
  *                   and save the language choice (or "my browser's language"), switching at once.
  * Public APIs: ProfilePage
- * Dependencies: react, react-i18next, ../api/http, ../../../src/i18n/languages
+ * Dependencies: react, react-i18next, ../api/http, ../../../src/i18n/languages, ../ui/Field
  * Notes: The display name is changed by administrators. The email address can be confirmed and changed here (EmailSection),
  *        for local accounts.
  */
@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { errorText, getJson, putJson } from "../api/http.js";
 import { languageName, resolveLanguage, SUPPORTED_LANGUAGES } from "../../../src/i18n/languages.js";
 import { announceLanguageChange, deviceLanguages } from "../i18n/i18n.js";
+import { Field } from "../ui/Field.js";
 import { EmailSection } from "./EmailSection.js";
 
 interface Profile {
@@ -76,12 +77,14 @@ export function ProfilePage(props: { readonly defaultLanguage: string; readonly 
         <p className="muted">{t("account.detailsNote")}</p>
       </div>
       <div className="card">
-        <label htmlFor="language">{t("account.language")}</label>
-        <select id="language" value={profile.language ?? ""} onChange={(event) => { choose(event.target.value === "" ? null : event.target.value); }}>
-          <option value="">{automaticLabel}</option>
-          {SUPPORTED_LANGUAGES.map((language) => <option key={language.code} value={language.code} lang={language.code}>{language.name}</option>)}
-        </select>
-        <p className="muted">{t("account.languageHint")}</p>
+        <Field id="language" label={t("account.language")} help={t("account.languageHint")}>
+          {(control) => (
+            <select {...control} value={profile.language ?? ""} onChange={(event) => { choose(event.target.value === "" ? null : event.target.value); }}>
+              <option value="">{automaticLabel}</option>
+              {SUPPORTED_LANGUAGES.map((language) => <option key={language.code} value={language.code} lang={language.code}>{language.name}</option>)}
+            </select>
+          )}
+        </Field>
         {saved ? <p className="muted" role="status">{t("account.saved")}</p> : null}
         {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       </div>

@@ -3,7 +3,7 @@
  * Responsibilities: Show the group's name, key and description; rename it or change its description in a dialog;
  *                   delete it after a confirmation (not built-in groups); explain what the built-in groups are.
  * Public APIs: GroupHeader
- * Dependencies: react, react-i18next, ../../app/types, ../../ui (Dialog, ConfirmDialog)
+ * Dependencies: react, react-i18next, ../../app/types, ../../ui (Dialog, ConfirmDialog, Field)
  * Notes: The key never changes: it's the group's stable id. Deleting is offered only when the viewer holds every
  *        permission the group carries; the server checks that too.
  */
@@ -13,6 +13,7 @@ import type { GroupSummary } from "../../app/types.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { startPreview } from "../../app/preview.js";
 import { Dialog } from "../../ui/Dialog.js";
+import { Field } from "../../ui/Field.js";
 
 interface Props {
   readonly group: GroupSummary;
@@ -55,10 +56,12 @@ export function GroupHeader(props: Props): JSX.Element {
         <Dialog title={t("settings.groups.renameTitle", { name: group.name })} error={error} onCancel={close}
           onSubmit={() => { if (name.trim() !== "") { void props.onRename(name.trim(), description.trim()).then((failed) => { if (failed === undefined) { close(); } else { setError(failed); } }); } }}
           actions={<><button type="submit" disabled={name.trim() === ""}>{t("common.save")}</button><button type="button" className="secondary" onClick={close}>{t("common.cancel")}</button></>}>
-          <label htmlFor="group-name">{t("settings.groups.name")}</label>
-          <input id="group-name" type="text" value={name} maxLength={128} onChange={(event) => { setName(event.target.value); }} />
-          <label htmlFor="group-description">{t("common.optional", { label: t("settings.groups.description") })}</label>
-          <input id="group-description" type="text" value={description} maxLength={512} onChange={(event) => { setDescription(event.target.value); }} />
+          <Field id="group-name" label={t("settings.groups.name")} required>
+            {(control) => <input {...control} type="text" value={name} maxLength={128} onChange={(event) => { setName(event.target.value); }} />}
+          </Field>
+          <Field id="group-description" label={t("settings.groups.description")} optional>
+            {(control) => <input {...control} type="text" value={description} maxLength={512} onChange={(event) => { setDescription(event.target.value); }} />}
+          </Field>
         </Dialog>
       ) : null}
       {open === "delete" ? (

@@ -5,7 +5,7 @@
  *                   dialog, and enable (approve), disable or remove it there (removing asks first).
  * Public APIs: WidgetPackagesPage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ./widget-admin-types, ../../ui (Dialog,
- *               ConfirmDialog), ../repositories/RepositoryPackages
+ *               ConfirmDialog, Field), ../repositories/RepositoryPackages
  * Notes: Enabling approves the shown version; an updated package needs approving again before its widgets run.
  *        Needs widgets.manage. Packages from repositories are listed below the installed ones (RepositoryPackages).
  */
@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { Dialog } from "../../ui/Dialog.js";
+import { Field } from "../../ui/Field.js";
 import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
 import type { PackageView } from "./widget-admin-types.js";
@@ -102,8 +103,9 @@ export function WidgetPackagesPage(): JSX.Element {
             </tbody>
           </table>
         </div>
-        <label htmlFor="package-file">{t("settings.packages.upload")}</label>
-        <input id="package-file" type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />
+        <Field id="package-file" label={t("settings.packages.upload")}>
+          {(control) => <input {...control} type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ""; }} />}
+        </Field>
         {message === undefined ? null : <p className={message.ok ? "muted" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
       </div>
       {reviewed === undefined || removing !== undefined ? null : (

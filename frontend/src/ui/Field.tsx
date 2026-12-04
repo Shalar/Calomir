@@ -28,7 +28,8 @@ interface FieldProps {
   readonly optional?: boolean;
   /** Keeps the label for screen readers only (e.g. in a compact row of fields). */
   readonly hideLabel?: boolean;
-  readonly help?: string;
+  /** Plain text, or text with markup such as <code> (no controls: it is read out as the control's description). */
+  readonly help?: ReactNode;
   readonly error?: string | undefined;
   readonly className?: string;
   readonly children: (control: FieldControlProps) => ReactNode;

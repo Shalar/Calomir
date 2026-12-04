@@ -4,7 +4,7 @@
  *                   digits and symbols a password needs; a minimum strength; the "no username" and "require
  *                   two-factor sign-in" switches; and a one-line summary.
  * Public APIs: PolicyFields, describePolicy
- * Dependencies: react, react-i18next, ../app/types
+ * Dependencies: react, react-i18next, ../app/types, ./Field
  * Notes: Used for the default policy (Settings → System → Sign-in) and group policies (Settings → Users & Groups → Groups).
  *        Inputs sit at the bottom of equal-height cells, so they line up even when a label wraps.
  */
@@ -12,6 +12,7 @@ import type { TFunction } from "i18next";
 import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
 import type { PasswordPolicy } from "../app/types.js";
+import { Field } from "./Field.js";
 
 type CountField = "minUppercase" | "minLowercase" | "minDigits" | "minSymbols";
 
@@ -27,24 +28,23 @@ export function PolicyFields(props: { readonly idPrefix: string; readonly policy
   return (
     <div className="policy-fields">
       <div className="policy-grid">
-        <div>
-          <label htmlFor={`${idPrefix}-min-length`}>{t("password.policy.minLength")}</label>
-          <input id={`${idPrefix}-min-length`} type="number" min={8} max={128} value={policy.minLength}
-            onChange={(event) => { onChange({ ...policy, minLength: number(event.target.value, 8, 128) }); }} />
-        </div>
+        <Field id={`${idPrefix}-min-length`} label={t("password.policy.minLength")}>
+          {(control) => <input {...control} type="number" min={8} max={128} value={policy.minLength}
+            onChange={(event) => { onChange({ ...policy, minLength: number(event.target.value, 8, 128) }); }} />}
+        </Field>
         {COUNTS.map((field) => (
-          <div key={field}>
-            <label htmlFor={`${idPrefix}-${field}`}>{t(`password.policy.${field}`)}</label>
-            <input id={`${idPrefix}-${field}`} type="number" min={0} max={32} value={policy[field]}
-              onChange={(event) => { onChange({ ...policy, [field]: number(event.target.value, 0, 32) }); }} />
-          </div>
+          <Field key={field} id={`${idPrefix}-${field}`} label={t(`password.policy.${field}`)}>
+            {(control) => <input {...control} type="number" min={0} max={32} value={policy[field]}
+              onChange={(event) => { onChange({ ...policy, [field]: number(event.target.value, 0, 32) }); }} />}
+          </Field>
         ))}
-        <div>
-          <label htmlFor={`${idPrefix}-min-strength`}>{t("password.policy.minStrength")}</label>
-          <select id={`${idPrefix}-min-strength`} value={policy.minStrength} onChange={(event) => { onChange({ ...policy, minStrength: Number(event.target.value) }); }}>
-            {STRENGTH_SCORES.map((score) => <option key={score} value={score}>{t(`password.policy.strength.${score}`)}</option>)}
-          </select>
-        </div>
+        <Field id={`${idPrefix}-min-strength`} label={t("password.policy.minStrength")}>
+          {(control) => (
+            <select {...control} value={policy.minStrength} onChange={(event) => { onChange({ ...policy, minStrength: Number(event.target.value) }); }}>
+              {STRENGTH_SCORES.map((score) => <option key={score} value={score}>{t(`password.policy.strength.${score}`)}</option>)}
+            </select>
+          )}
+        </Field>
       </div>
       <p className="muted">{t("password.policy.strengthHelp")}</p>
       <label className="inline">

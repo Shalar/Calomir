@@ -4,7 +4,7 @@
  *                   new users get: theme, mode and language.
  * Public APIs: BrandingPage
  * Dependencies: react, react-i18next, @diademwom/react-icon-resolver, ../api/http, ./use-resource, ../app/appearance,
- *               ../ui/SaveStatus
+ *               ../ui/Field, ../ui/SaveStatus
  * Notes: Needs appearance.manage; the server checks every request. The defaults are Guest's preferences, which
  *        everyone falls back to; users still choose their own.
  */
@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES } from "../../../src/i18n/languages.js";
 import { getJson, putJson } from "../api/http.js";
 import { useAppearance, type ModeChoice, type ThemeSummary } from "../app/appearance.js";
+import { Field } from "../ui/Field.js";
 import { SaveStatus } from "../ui/SaveStatus.js";
 import { useResource } from "./use-resource.js";
 
@@ -58,31 +59,42 @@ export function BrandingPage(): JSX.Element {
       {draft === undefined ? <p aria-busy="true">{t("common.loading")}</p> : (
         <form className="card" aria-label={t("settings.pages.branding")} onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <p className="muted">{t("settings.branding.intro")}</p>
-          <label htmlFor="instanceName">{t("settings.branding.name")}</label>
-          <input id="instanceName" type="text" maxLength={64} value={draft.instanceName} onChange={(event) => { update({ instanceName: event.target.value }); }} />
-          <label htmlFor="logo">{t("common.optional", { label: t("settings.branding.logo") })}</label>
-          <div className="row">
-            <input id="logo" type="text" placeholder={t("settings.branding.logoPlaceholder")} value={draft.logo ?? ""} onChange={(event) => { update({ logo: event.target.value }); }} />
-            <span className="logo-preview" aria-hidden="true">
-              {draft.logo === null || draft.logo.trim() === "" ? <img src="/brand/calomir-logo-color.svg" width={28} height={28} alt="" /> : <Icon value={draft.logo.trim()} size={28} />}
-            </span>
-          </div>
-          <p className="muted">{t("settings.branding.logoHelp")}</p>
-          <label htmlFor="defaultTheme">{t("settings.branding.defaultTheme")}</label>
-          <select id="defaultTheme" value={draft.defaultTheme} onChange={(event) => { update({ defaultTheme: event.target.value }); }}>
-            {list.map((theme) => <option key={theme.name} value={theme.name}>{theme.displayName}</option>)}
-          </select>
-          <label htmlFor="defaultMode">{t("settings.branding.defaultMode")}</label>
-          <select id="defaultMode" value={draft.defaultMode} onChange={(event) => { update({ defaultMode: event.target.value as ModeChoice }); }}>
-            {(["dark", "light"] as const).filter((mode) => chosen === undefined || chosen.modes.length === 0 || chosen.modes.includes(mode))
-              .map((mode) => <option key={mode} value={mode}>{t(`settings.branding.modes.${mode}`)}</option>)}
-            <option value="system">{t("settings.branding.modes.system")}</option>
-          </select>
-          <label htmlFor="defaultLanguage">{t("settings.branding.defaultLanguage")}</label>
-          <select id="defaultLanguage" value={draft.defaultLanguage} onChange={(event) => { update({ defaultLanguage: event.target.value }); }}>
-            {SUPPORTED_LANGUAGES.map((language) => <option key={language.code} value={language.code}>{language.name}</option>)}
-          </select>
-          <p className="muted">{t("settings.branding.languageHelp")}</p>
+          <Field id="instanceName" label={t("settings.branding.name")}>
+            {(control) => <input {...control} type="text" maxLength={64} value={draft.instanceName} onChange={(event) => { update({ instanceName: event.target.value }); }} />}
+          </Field>
+          <Field id="logo" label={t("settings.branding.logo")} optional help={t("settings.branding.logoHelp")}>
+            {(control) => (
+              <div className="row">
+                <input {...control} type="text" placeholder={t("settings.branding.logoPlaceholder")} value={draft.logo ?? ""} onChange={(event) => { update({ logo: event.target.value }); }} />
+                <span className="logo-preview" aria-hidden="true">
+                  {draft.logo === null || draft.logo.trim() === "" ? <img src="/brand/calomir-logo-color.svg" width={28} height={28} alt="" /> : <Icon value={draft.logo.trim()} size={28} />}
+                </span>
+              </div>
+            )}
+          </Field>
+          <Field id="defaultTheme" label={t("settings.branding.defaultTheme")}>
+            {(control) => (
+              <select {...control} value={draft.defaultTheme} onChange={(event) => { update({ defaultTheme: event.target.value }); }}>
+                {list.map((theme) => <option key={theme.name} value={theme.name}>{theme.displayName}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field id="defaultMode" label={t("settings.branding.defaultMode")}>
+            {(control) => (
+              <select {...control} value={draft.defaultMode} onChange={(event) => { update({ defaultMode: event.target.value as ModeChoice }); }}>
+                {(["dark", "light"] as const).filter((mode) => chosen === undefined || chosen.modes.length === 0 || chosen.modes.includes(mode))
+                  .map((mode) => <option key={mode} value={mode}>{t(`settings.branding.modes.${mode}`)}</option>)}
+                <option value="system">{t("settings.branding.modes.system")}</option>
+              </select>
+            )}
+          </Field>
+          <Field id="defaultLanguage" label={t("settings.branding.defaultLanguage")} help={t("settings.branding.languageHelp")}>
+            {(control) => (
+              <select {...control} value={draft.defaultLanguage} onChange={(event) => { update({ defaultLanguage: event.target.value }); }}>
+                {SUPPORTED_LANGUAGES.map((language) => <option key={language.code} value={language.code}>{language.name}</option>)}
+              </select>
+            )}
+          </Field>
           <div className="row"><button type="submit">{t("common.save")}</button><SaveStatus shown={saved} /></div>
           {settings.error === undefined ? null : <p className="error" role="alert">{settings.error}</p>}
         </form>

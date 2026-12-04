@@ -20,7 +20,7 @@ body { margin: 0; }
 .card { background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); padding: 24px; width: min(520px, 100%); box-sizing: border-box; }
 .card h1 { margin-top: 0; font-size: 1.4rem; }
 label { display: block; margin: 12px 0 4px; font-weight: 600; color: var(--color-text-secondary); }
-input[type="text"], input[type="password"], input[type="email"] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
+input[type="text"], input[type="password"], input[type="email"], input[type="url"], input[type="search"], input[type="tel"] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
 button { margin-top: 16px; padding: 8px 16px; border-radius: var(--radius-control); border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font: inherit; cursor: pointer; }
 button.secondary { background: transparent; color: var(--color-text-primary); border-color: var(--color-border-strong); }
 button:disabled { opacity: 0.6; cursor: default; }
@@ -35,7 +35,18 @@ code { background: var(--color-surface-strong); padding: 1px 4px; border-radius:
 .status-failed { color: var(--color-danger); }
 .status-skipped, .status-notApplicable { color: var(--color-text-muted); }
 input[type="number"], select { box-sizing: border-box; max-width: 100%; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
-.row input[type="text"], .row input[type="password"] { width: auto; flex: 1 1 12rem; }
+.row input[type="text"], .row input[type="password"], .row input[type="email"], .row input[type="url"], .row input[type="search"], .row input[type="tel"] { width: auto; flex: 1 1 12rem; }
+/* Controls that can't be changed right now look it; read-only ones (a value to copy) sit on the plain surface. */
+input:disabled, select:disabled, textarea:disabled { opacity: 0.6; cursor: not-allowed; }
+input[readonly], textarea[readonly] { background: var(--color-surface); color: var(--color-text-secondary); }
+/* File pickers: the browser's own button, drawn like a secondary button. */
+input[type="file"] { max-width: 100%; font: inherit; color: var(--color-text-secondary); }
+input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px; border-radius: var(--radius-control); border: 1px solid var(--color-border-strong); background: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+input[type="file"]:disabled::file-selector-button { cursor: not-allowed; }
+/* A label drawn as a button (wraps a hidden file input): looks like button.secondary. */
+label.button { display: inline-block; margin: 0; padding: 8px 16px; border-radius: var(--radius-control); border: 1px solid var(--color-border-strong); background: transparent; color: var(--color-text-primary); font-weight: 400; cursor: pointer; }
+label.button.small { padding: 2px 10px; font-size: 0.9em; }
+label.button:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .row button { margin-top: 0; }
 a { color: var(--color-accent); }
 a.button { display: block; text-align: center; padding: 8px 16px; border-radius: var(--radius-control); border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); text-decoration: none; }
@@ -295,7 +306,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--color-accent);
 .preview-title { font-weight: 700; text-transform: capitalize; }
 .preview-muted { color: var(--color-text-muted); }
 .preview-button { justify-self: start; padding: 4px 12px; border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-on-accent); }
-textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font-family: ui-monospace, monospace; font-size: 12px; }
+textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
+textarea.code { font-family: ui-monospace, monospace; font-size: 12px; }
 .appearance-admin .card { width: min(880px, 100%); }
 
 /* Phone widths: the sidebar is a drawer opened from the header (keep in step with NARROW_QUERY). */
@@ -365,9 +377,9 @@ button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }
 .switch:disabled { opacity: 0.6; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch .switch-thumb { transition: none; } }
 
-/* Form fields (ui/Field): help and error under the control; an invalid control gets the danger colour. */
+/* Form fields (ui/Field): help and error under the control; an invalid control (anywhere) gets the danger colour. */
 .field-help, .field-error { margin: 4px 0 0; font-size: 13px; }
-.field [aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
 .job-head { justify-content: space-between; align-items: center; }
 .release-notes, .release-image { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-radius: var(--radius-control); background: var(--color-surface-strong); font-size: 13px; }
 .release-notes { max-height: 24rem; overflow: auto; }
@@ -459,8 +471,7 @@ td.row-actions button + button { margin-left: 6px; }
 .builder-stops > button { justify-self: start; margin-top: 0; }
 .builder-image-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .builder-image-controls select { width: auto; flex: 1 1 10rem; }
-.builder-image-controls label.button { display: inline-block; padding: 6px 12px; border-radius: var(--radius-control); border: 1px solid var(--color-border-strong); cursor: pointer; font-weight: 400; }
-.builder-image-controls label.button:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.builder-image-controls label.button { padding: 6px 12px; }
 .builder-thumbnail { width: 40px; height: 40px; object-fit: contain; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); background: var(--color-surface-strong); }
 .builder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .builder-status ul { margin: 0; padding-left: 1.2rem; font-size: 0.85rem; }

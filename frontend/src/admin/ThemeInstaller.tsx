@@ -3,7 +3,7 @@
  * Responsibilities: Take a theme file (JSON, or a .zip bundle with a backdrop and icon), or pasted JSON, and a name, have the server check it, show every problem it
  *                   found or a preview in each of its modes, then install it (replacing a theme of the same name).
  * Public APIs: ThemeInstaller
- * Dependencies: react, react-i18next, ../api/http, ../app/appearance
+ * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ../ui/Field
  * Notes: The browser only parses the JSON (or base64-encodes the bundle) to send it; the server's theme engine does every check again on install.
  *        Preview CSS comes from the server and is scoped to [data-theme-preview]; it's set as text, never as HTML.
  */
@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useState, type JSX } from "react";
 import { ApiError, errorText, postJson } from "../api/http.js";
 import type { ThemeSummary } from "../app/appearance.js";
+import { Field } from "../ui/Field.js";
 
 interface ThemeProblem {
   readonly message: string;
@@ -150,25 +151,25 @@ export function ThemeInstaller(props: { readonly installed: readonly ThemeSummar
     <form className="card" aria-label={t("settings.themes.install.title")} onSubmit={(event) => { event.preventDefault(); void install(); }}>
       <h2>{t("settings.themes.install.title")}</h2>
       <p className="muted">{t("settings.themes.install.intro")}</p>
-      <label htmlFor="themeFile">{t("settings.themes.install.file")}</label>
-      <input id="themeFile" type="file" accept=".json,application/json,.zip,application/zip" onChange={(event) => { readFile(event.target.files?.[0]); }} />
+      <Field id="themeFile" label={t("settings.themes.install.file")}>
+        {(control) => <input {...control} type="file" accept=".json,application/json,.zip,application/zip" onChange={(event) => { readFile(event.target.files?.[0]); }} />}
+      </Field>
       {bundle === undefined ? (
-        <>
-          <label htmlFor="themeSource">{t("settings.themes.install.paste")}</label>
-          <textarea id="themeSource" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />
-        </>
+        <Field id="themeSource" label={t("settings.themes.install.paste")}>
+          {(control) => <textarea {...control} className="code" rows={6} spellCheck={false} value={source} onChange={(event) => { setSource(event.target.value); setCheck(undefined); }} />}
+        </Field>
       ) : (
         <p className="muted">
           {t("settings.themes.install.bundle", { file: bundle.file })}{" "}
           <button type="button" className="link" onClick={() => { setBundle(undefined); setCheck(undefined); }}>{t("settings.themes.install.clearBundle")}</button>
         </p>
       )}
-      <label htmlFor="themeName">{t("settings.themes.install.name")}</label>
-      <input id="themeName" type="text" autoCapitalize="none" spellCheck={false} placeholder={t("settings.themes.install.namePlaceholder")} value={name} onChange={(event) => { setName(event.target.value.trim()); }} />
-      {name !== "" && !NAME.test(name) ? <p className="error">{t("settings.themes.install.badName")}</p> : null}
-      {existing === undefined ? null : existing.builtin
-        ? <p className="error">{t("settings.themes.install.builtIn", { name: existing.displayName })}</p>
-        : <p className="muted">{t("settings.themes.install.replaces", { name: existing.displayName })}</p>}
+      <Field id="themeName" label={t("settings.themes.install.name")} required
+        help={existing === undefined || existing.builtin ? undefined : t("settings.themes.install.replaces", { name: existing.displayName })}
+        error={name !== "" && !NAME.test(name) ? t("settings.themes.install.badName")
+          : existing?.builtin === true ? t("settings.themes.install.builtIn", { name: existing.displayName }) : undefined}>
+        {(control) => <input {...control} type="text" autoCapitalize="none" spellCheck={false} placeholder={t("settings.themes.install.namePlaceholder")} value={name} onChange={(event) => { setName(event.target.value.trim()); }} />}
+      </Field>
       <div className="row">
         <button type="button" className="secondary" disabled={busy || (bundle === undefined && source.trim() === "")} onClick={() => { void runCheck(); }}>{t("settings.themes.install.check")}</button>
         <button type="submit" disabled={busy || !current || !check.ok || !NAME.test(name) || existing?.builtin === true}>{existing === undefined ? t("settings.themes.install.install") : t("settings.themes.install.replace")}</button>

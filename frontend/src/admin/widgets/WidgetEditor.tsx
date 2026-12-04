@@ -250,11 +250,13 @@ export function WidgetEditor(props: Props): JSX.Element {
         <p className="muted">{t("settings.widgetEditor.setupHelp")}</p>
         {props.widget === undefined ? (
           <>
-            <label htmlFor="widget-type">{t("settings.widgetEditor.widget")}</label>
-            <select id="widget-type" value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
-              {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
-            </select>
-            {usable.length === 0 ? <p className="muted">{t("settings.widgetEditor.enableFirst")}</p> : null}
+            <Field id="widget-type" label={t("settings.widgetEditor.widget")} help={usable.length === 0 ? t("settings.widgetEditor.enableFirst") : undefined}>
+              {(control) => (
+                <select {...control} value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
+                  {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
+                </select>
+              )}
+            </Field>
           </>
         ) : null}
         <Field id="widget-title" label={t("settings.widgetEditor.title")} required error={errors.fields["title"]}>

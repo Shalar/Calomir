@@ -117,11 +117,14 @@ export function MenuEntryDialog(props: DialogProps): JSX.Element {
             <label className="inline"><input type="radio" name="open-mode" checked={draft.openMode === "frame"} onChange={() => { update({ openMode: "frame" }); }} /> {t("settings.menu.inside")}</label>
             <label className="inline"><input type="radio" name="open-mode" checked={draft.openMode === "tab"} onChange={() => { update({ openMode: "tab" }); }} /> {t("settings.menu.inTab")}</label>
           </fieldset>
-          <label htmlFor="entry-folder">{t("settings.menu.folder")}</label>
-          <select id="entry-folder" value={draft.parentId ?? ""} onChange={(event) => { update({ parentId: event.target.value === "" ? null : event.target.value }); }}>
-            <option value="">{t("settings.menu.noFolder")}</option>
-            {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.label}</option>)}
-          </select>
+          <Field id="entry-folder" label={t("settings.menu.folder")}>
+            {(control) => (
+              <select {...control} value={draft.parentId ?? ""} onChange={(event) => { update({ parentId: event.target.value === "" ? null : event.target.value }); }}>
+                <option value="">{t("settings.menu.noFolder")}</option>
+                {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.label}</option>)}
+              </select>
+            )}
+          </Field>
         </>
       ) : null}
       <div><label className="inline"><input type="checkbox" checked={draft.enabled} onChange={(event) => { update({ enabled: event.target.checked }); }} /> {t("settings.menu.enabled")}</label></div>
