@@ -1,7 +1,7 @@
 /**
  * Purpose: The frames for open menu items.
- * Responsibilities: Keep one iframe per open item mounted (only the active one visible), reload a frame on
- *                   request, and show a message with a new-tab button instead of a frame when the item's
+ * Responsibilities: Keep one iframe per open item mounted (only the active one visible), load a page inside an
+ *                   item's app when a widget's link asks for one, reload a frame on request, and show a message with a new-tab button instead of a frame when the item's
  *                   site refuses to be framed.
  * Public APIs: FrameCanvas
  * Dependencies: react, ../app/types
@@ -17,6 +17,8 @@ const SANDBOX = "allow-same-origin allow-scripts allow-forms allow-popups allow-
 interface FrameCanvasProps {
   readonly frames: readonly MenuItemView[];
   readonly activeId: string | undefined;
+  /** A page inside an item's app to load instead of its address (a widget's link), by item id. */
+  readonly targets: Readonly<Record<string, string>>;
   /** Bumped per item to force a reload. */
   readonly reloads: Readonly<Record<string, number>>;
 }
@@ -38,7 +40,7 @@ export function FrameCanvas(props: FrameCanvasProps): JSX.Element {
         }
         return (
           <iframe key={`${item.id}:${String(props.reloads[item.id] ?? 0)}`} className="frame" hidden={!active}
-            title={item.label} src={item.url} sandbox={SANDBOX} referrerPolicy="no-referrer-when-downgrade" />
+            title={item.label} src={props.targets[item.id] ?? item.url} sandbox={SANDBOX} referrerPolicy="no-referrer-when-downgrade" />
         );
       })}
     </div>

@@ -3,15 +3,19 @@
  * Responsibilities: Sidebar, header bar and main area; route between Home/Sign in, Settings, Account and open
  *                   frames (/app/:id); keep open frames mounted until closed; follow the live menu. Holds the
  *                   sidebar's pinned state (remembered) and, on phones, whether the navigation drawer is open.
+ *                   Opens widgets' links in the menu app they belong to (frame-links) once the server allows them,
+ *                   else in a new tab (widgets/widget-links).
  * Public APIs: AppShell
- * Dependencies: react, react-router, ../api/http, ../app/*, ../admin/AdminArea, ./*
+ * Dependencies: react, react-router, ../api/http, ../app/*, ../admin/AdminArea, ../widgets/widget-links, ./*
  * Notes: Guests get the shell too, with the items allowed for Guest and the sign-in form as Home.
  *        Hovering the sidebar overlays the header and canvas; only pinning moves them. On phone widths the
  *        sidebar is a drawer opened from the header and closed by navigating, its X, Escape or the backdrop;
  *        focus returns to the header's menu button when it closes from inside.
  *        Settings and Account stay loaded while an app or another page is shown (kept panes, closed with the
  *        header's X), so an open dialog keeps what was typed; they reload their data when shown again.
- *        Hiding entries here is convenience only; the server filters the menu and guards every route.
+ *        Hiding entries here is convenience only; the server filters the menu and guards every route. A page a
+ *        widget's link opens in a frame travels as navigation state, never in the address bar, so a crafted
+ *        Calomir link can't make a framed app load a page of its choosing.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router";
@@ -33,6 +37,9 @@ import { UpdateNotice } from "./UpdateNotice.js";
 import { flattenMenu, useLiveData } from "./use-live-data.js";
 import { WidgetBoard } from "../widgets/WidgetBoard.js";
 import { useOpenFrames } from "./use-open-frames.js";
+import { postJson } from "../api/http.js";
+import { openInNewTab, WidgetLinkContext } from "../widgets/widget-links.js";
+import { frameItemFor } from "./frame-links.js";
 
 const PINNED_KEY = "calomir.navPinned";
 
@@ -77,6 +84,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const frames = useOpenFrames(visibleIds, menu !== undefined);
   const openFrame = frames.open;
   const [reloads, setReloads] = useState<Record<string, number>>({});
+  /** Pages inside menu apps that widgets' links opened, by item id (kept in memory, never in the address bar). */
+  const [targets, setTargets] = useState<Record<string, string>>({});
   const [pinned, setPinned] = useState(readPinned);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerToggle = useRef<HTMLButtonElement>(null);
@@ -119,6 +128,28 @@ export function AppShell(props: AppShellProps): JSX.Element {
 
   const activeId = appMatch?.params.id;
   const activeItem = items.find((item) => item.id === activeId);
+  // A widget's link arrives as navigation state: load that page in the item's frame, then drop the state.
+  const frameUrl: unknown = (location.state as { frameUrl?: unknown } | null)?.frameUrl;
+  useEffect(() => {
+    if (activeItem === undefined || typeof frameUrl !== "string") {
+      return;
+    }
+    setTargets((current) => ({ ...current, [activeItem.id]: frameUrl }));
+    setReloads((current) => ({ ...current, [activeItem.id]: (current[activeItem.id] ?? 0) + 1 }));
+    void navigate(location.pathname, { replace: true, state: null });
+  }, [activeItem, frameUrl, location.pathname, navigate]);
+  /** A widget's link: in the menu app it belongs to (if it opens in a frame), after the server allows it; else a new tab. */
+  const openWidgetLink = useCallback((widgetId: string, url: string): void => {
+    const item = frameItemFor(items, url);
+    if (item === undefined) {
+      openInNewTab(widgetId, url);
+      return;
+    }
+    void postJson<{ url: string }>(`/api/widgets/${encodeURIComponent(widgetId)}/link`, { url }).then(
+      (allowed) => { void navigate(`/app/${item.id}`, { state: { frameUrl: allowed.url } }); },
+      () => { /* Refused: the widget may not open it, so nothing opens. */ },
+    );
+  }, [items, navigate]);
   useEffect(() => {
     if (activeId === undefined || menu === undefined) {
       return;
@@ -162,6 +193,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const openFrames = frames.ids.map((id) => items.find((item) => item.id === id)).filter((item) => item !== undefined);
   return (
     <PreviewContext.Provider value={me.preview !== null}>
+    <WidgetLinkContext.Provider value={openWidgetLink}>
     <div className={`shell${pinned ? " nav-pinned" : ""}${drawerOpen ? " drawer-open" : ""}`}>
       <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen}
         onCloseDrawer={() => { setDrawerOpen(false); }} />
@@ -179,7 +211,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
         <PreviewBanner me={me} />
         <UpdateNotice me={me} />
         <main className={`canvas${activeItem === undefined ? "" : " framed"}`}>
-          <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} />
+          <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} targets={targets} />
           {activeItem === undefined ? (
             <div className="canvas-page" hidden={keptSettings.active || keptAccount.active}>
               <Routes>
@@ -217,6 +249,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
         </main>
       </div>
     </div>
+    </WidgetLinkContext.Provider>
     </PreviewContext.Provider>
   );
 }

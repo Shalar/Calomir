@@ -4,17 +4,19 @@
  *                   access), answer its "ready" with its start-up data, run its calls through the API, size the
  *                   frame to its content, and show a fallback if it doesn't start or misbehaves.
  * Public APIs: WidgetFrame
- * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ../../../widget-sdk/protocol
+ * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ./widget-links,
+ *               ../../../widget-sdk/protocol
  * Notes: Messages are accepted only from this frame's window with origin "null", and only answered: nothing is
  *        posted to the frame unprompted. A theme or language change remounts the frame (key), which restarts it.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useContext, useEffect, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, getJson, postJson } from "../api/http.js";
 import { useAppearance } from "../app/appearance.js";
 import type { WidgetSummary } from "../app/types.js";
 import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
 import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
+import { WidgetLinkContext } from "./widget-links.js";
 
 const START_TIMEOUT_MS = 10_000;
 const MAX_HEIGHT = 2000;
@@ -26,6 +28,10 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
   const { t, i18n } = useTranslation();
   const { view } = useAppearance();
   const frame = useRef<HTMLIFrameElement>(null);
+  // The shell's opener changes with the menu; a ref keeps the message listener from restarting the widget.
+  const opener = useContext(WidgetLinkContext);
+  const openLink = useRef(opener);
+  useEffect(() => { openLink.current = opener; }, [opener]);
   const [height, setHeight] = useState(widget.minHeight);
   const [state, setState] = useState<"starting" | "running" | "failed">("starting");
   const [attempt, setAttempt] = useState(0);
@@ -55,8 +61,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
       } else if (message.type === "resize") {
         setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
       } else if (message.type === "openLink") {
-        // Calomir's own route checks the link and redirects; the new tab gets no opener and no referrer.
-        window.open(`/api/widgets/${encodeURIComponent(widget.id)}/open?url=${encodeURIComponent(message.url)}`, "_blank", "noopener,noreferrer");
+        // In a menu app's frame when the link belongs to one, else a new tab; the server checks it either way.
+        openLink.current(widget.id, message.url);
       } else {
         const { requestId, action, service, path, query, body } = message;
         postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(

@@ -325,7 +325,7 @@ test("a service's new API key is typed in the widget editor and saved with the w
   expect((await admin.delete(`/api/admin/secrets/${secrets.find((secret) => secret.name === "Second Sonarr API key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
 });
 
-test("a widget opens an allowed link in a new tab, and only an allowed one", async ({ browser }) => {
+test("a widget opens an allowed link in a new tab, or in the menu app it belongs to, and only an allowed one", async ({ browser }) => {
   const origin = new URL(sonarr.url).origin;
   const linker = {
     sdk: 1, id: "linker", version: "1.0.0", title: "Linker", description: "Opens links.", ui: { entry: "index.html" }, actions: [],
@@ -361,6 +361,21 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
   await refused.waitForLoadState();
   expect(refused.url()).toContain(`/api/widgets/${widgetId}/open`);
   await expect(refused.locator("body")).toContainText("can't open that link");
+
+  // When the link belongs to a menu app the viewer has, it opens in that app's frame instead of a new tab.
+  const item = await admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Pages", url: `${origin}/`, allowGroups: [ids["family"]] } });
+  expect(item.status()).toBe(201);
+  const itemId = ((await item.json()) as { id: string }).id;
+  await kid.goto(server.baseUrl);
+  await expect.poll(() => kid.frames().some(isLinker)).toBe(true);
+  const again = kid.frames().find(isLinker);
+  let popups = 0;
+  kid.on("popup", () => { popups += 1; });
+  await again?.getByRole("button", { name: "Allowed" }).click();
+  await kid.waitForURL(`${server.baseUrl}/app/${itemId}`);
+  await expect(kid.locator("iframe.frame")).toHaveAttribute("src", `${origin}/series/linked`);
+  expect(popups).toBe(0);
+  expect((await admin.delete(`/api/admin/menu/entries/${itemId}`, { data: {} })).status()).toBe(204);
 
   expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 });

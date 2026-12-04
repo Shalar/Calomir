@@ -2,7 +2,8 @@
  * Purpose: Widget routes for everyone (guests included, when an admin allows them a widget).
  * Responsibilities: GET /api/widgets (the viewer's widgets), GET /api/widgets/:id/start (a widget's start-up
  *                   payload), POST /api/widgets/:id/actions/:action (run one of its declared actions), GET
- *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), and the live
+ *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), POST /api/widgets/:id/link
+ *                   (check one, to open it in a menu app's frame), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
@@ -61,6 +62,14 @@ export class WidgetsController {
   public async open(@Param("id") widgetId: string, @Query("url") url: unknown, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
     const target = await this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(z.string().min(1).max(2000), url));
     response.set({ "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }).redirect(302, target);
+  }
+
+  /** host.openLink into a menu app's frame: the link, normalised, if this viewer may open it from this widget. */
+  @Post(":id/link")
+  @HttpCode(200)
+  public async link(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly url: string }> {
+    const input = parseInput(z.object({ url: z.string().min(1).max(2000) }).strict(), body);
+    return { url: await this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), input.url) };
   }
 
   @Post(":id/actions/:action")
