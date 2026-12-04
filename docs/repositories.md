@@ -51,6 +51,6 @@ packages/themes/<id>/              theme.json, optional images, and gemstone.jso
 2. In the repository's Settings → Pages, set the source to **GitHub Actions**.
 3. Add packages under `packages/` and push. Your index address is `https://<user>.github.io/<repository>/index.json`.
 
-Raise a package's version to publish an update: in its `manifest.json` for a widget, or in its `gemstone.json` for a theme. To require a minimum Calomir version, add `"requires": { "calomir": "1.1.0" }` to `gemstone.json`. The weekly run renews the expiry, so keep the workflow on. If it stops, Calomir refuses the index once it expires (30 days by default) until a new one is signed.
+Raise a package's version to publish an update: in its `manifest.json` for a widget, or in its `gemstone.json` for a theme. To require a minimum Calomir version, add `"requires": { "calomir": "1.1.0" }` to `gemstone.json`. A widget also says it in its `manifest.json`, which Calomir checks when installing; put the same value in `gemstone.json` so the index marks the widget for older Calomirs. The weekly run renews the expiry, so keep the workflow on. If it stops, Calomir refuses the index once it expires (30 days by default) until a new one is signed.
 
 The index format and every check are documented in repo-client's [docs/FORMAT.md](https://github.com/Shalar/repo-client/blob/main/docs/FORMAT.md).

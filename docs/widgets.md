@@ -110,6 +110,7 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
   "sdk": 1,
   "id": "calendar",
   "version": "1.0.0",
+  "requires": { "calomir": "1.1.0-alpha.4" },
   "title": "Calendar",
   "description": "Upcoming episodes and movie releases.",
   "services": {
@@ -137,6 +138,7 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
 }
 ```
 
+- **`requires`** (optional): the oldest Calomir the widget works with. Calomir refuses to install it on an older version, saying which version it needs; a repository built with it shows the widget as needing a newer Calomir. Pre-releases count as older than their release: `1.1.0-alpha.4` is met by `1.1.0-alpha.4`, `1.1.0-beta.1` and `1.1.0`, but `1.1.0` isn't met by `1.1.0-rc.1`. `requires` itself first works in Calomir 1.1.0-alpha.4: older versions refuse any manifest that has it.
 - **`services`:** the kinds of service the widget talks to, and what each needs to sign in (`secret`). The secret's `label` and `help` (optional) shape the form administrators enter it in; without a label, Calomir names the type ("API key").
   - `"type": "key"`: one value, sent in `header`. `format` puts text around it, with `{secret}` exactly once: `"Bearer {secret}"` for Home Assistant, `"MediaBrowser Token=\"{secret}\""` for Jellyfin. Formats are printable text only, and Calomir refuses values with line breaks, so a value can't add headers of its own.
   - `"type": "login"`: a username and password, sent as HTTP Basic authentication.

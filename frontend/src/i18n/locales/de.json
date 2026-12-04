@@ -692,7 +692,8 @@
       "removeTitle": "{{name}} entfernen?",
       "removeText": "Code und Dateien werden gelöscht. Du kannst es später erneut hochladen.",
       "serviceFeedLine": "{{service}}: Das Geheimnis ist die Adresse des Feeds selbst und wird nur an einem Ursprung abgerufen, den das Geheimnis erlaubt",
-      "serviceLoginLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic)"
+      "serviceLoginLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic)",
+      "requiresCalomir": "Braucht Calomir {{version}} oder neuer."
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",

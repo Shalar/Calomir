@@ -125,6 +125,13 @@ describe(`typed secrets on ${testDialect}`, () => {
     expect(audit).not.toContain("n3w-path");
   });
 
+  it("refuses a package that needs a newer Calomir, and installs one whose minimum is met", async () => {
+    const newer = await admin.post("/api/admin/widget-packages").send({ data: packageBase64({ ...signInManifest(), id: "future", requires: { calomir: "99.0.0" } }) });
+    expect(newer.status).toBe(400);
+    expect(JSON.stringify(newer.body)).toContain("needs Calomir 99.0.0 or newer");
+    expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64({ ...signInManifest(), id: "present", requires: { calomir: "1.0.0", other: "5.0.0" } }) })).status).toBe(201);
+  });
+
   it("makes secrets used by calendar feeds private addresses, once", async () => {
     // As before typed secrets: a feed address stored as a plain key, used by a calendar feed entry.
     const feed = await create({ type: "address", name: "Old feed", address: `${origin}/private/old.ics` });

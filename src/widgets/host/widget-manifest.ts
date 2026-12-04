@@ -9,10 +9,12 @@
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and an optional declarative scope filter the host applies for each viewer.
+ *        `requires` names the oldest Calomir a package works with; installing refuses it on an older one.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
  *        settings' service entries and added to requests by the host as each service kind's `secret` says; older
  *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret`.
  */
+import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
@@ -139,6 +141,9 @@ export const widgetManifestSchema = z.object({
   sdk: z.literal(1),
   id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
   version: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/),
+  /** Minimum host versions, e.g. { "calomir": "1.1.0-alpha.4" }, as repository entries give them. Other hosts aren't checked. */
+  requires: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), z.string().max(64).refine((value) => isVersion(value), "Give a version such as 1.1.0 or 1.1.0-alpha.4."))
+    .refine((value) => Object.keys(value).length <= 10, "Name at most 10 apps.").optional(),
   title: label,
   description: z.string().trim().min(1).max(500),
   services: z.record(key, serviceKindSchema),

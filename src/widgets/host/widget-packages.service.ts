@@ -4,11 +4,14 @@
  *                   an uploaded package, enable it (approving its current version) or disable it, remove it, hand out
  *                   manifests (approved ones for running), and serve its UI files.
  * Public APIs: WidgetPackagesService, PackageView
- * Dependencies: @nestjs/common, ../../db, ./widget-package-reader, ./widget-manifest
- * Notes: A new version of a package keeps its enabled flag but needs approving again before its widgets can call
+ * Dependencies: @nestjs/common, @diademwom/repo-client (version check), ../../config/app-version, ../../db,
+ *               ./widget-package-reader, ./widget-manifest
+ * Notes: A package whose manifest `requires` a newer Calomir is refused at install. A new version of a package keeps its enabled flag but needs approving again before its widgets can call
  *        anything. Calomir ships no widgets: they come from uploads or repositories.
  */
+import { unmetRequirement } from "@diademwom/repo-client";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
+import { appVersion } from "../../config/app-version.js";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { Widget, WidgetFile, WidgetPackage } from "../../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
@@ -73,6 +76,10 @@ export class WidgetPackagesService implements OnModuleInit {
    */
   public async install(zip: Uint8Array, actorId: string, sourceRepo: string | null = null, expected?: { readonly id: string; readonly version: string }): Promise<{ readonly manifest: WidgetManifest; readonly replaced: boolean }> {
     const read = readWidgetPackage(zip);
+    const minimum = unmetRequirement(read.manifest.requires, { id: "calomir", version: appVersion() });
+    if (minimum !== null) {
+      throw new InvalidInputError(`${read.manifest.title} ${read.manifest.version} needs Calomir ${minimum} or newer; this is Calomir ${appVersion()}.`, [], [{ path: "data", code: "invalid" }]);
+    }
     if (expected !== undefined && (read.manifest.id !== expected.id || read.manifest.version !== expected.version)) {
       throw new InvalidInputError(`The package holds ${read.manifest.id} ${read.manifest.version}, not ${expected.id} ${expected.version} as its repository lists.`);
     }

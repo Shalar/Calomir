@@ -38,6 +38,8 @@ export interface ServiceKind {
 export interface Manifest {
   readonly id: string;
   readonly version: string;
+  /** Minimum app versions, e.g. { calomir: "1.1.0-alpha.4" }. */
+  readonly requires?: Readonly<Record<string, string>>;
   readonly title: string;
   readonly description: string;
   readonly services: Readonly<Record<string, ServiceKind>>;

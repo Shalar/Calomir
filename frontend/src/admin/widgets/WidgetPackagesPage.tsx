@@ -121,6 +121,7 @@ export function WidgetPackagesPage(): JSX.Element {
           )}>
           <p>{reviewed.manifest.description}</p>
           {reviewed.sha256 === null ? null : <p className="muted">SHA-256 <code>{reviewed.sha256}</code></p>}
+          {reviewed.manifest.requires?.["calomir"] === undefined ? null : <p className="muted">{t("settings.packages.requiresCalomir", { version: reviewed.manifest.requires["calomir"] })}</p>}
           <h3>{t("settings.packages.services")}</h3>
           <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
             <li key={kind}>
