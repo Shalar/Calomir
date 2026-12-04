@@ -4,7 +4,7 @@
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
  *              ServiceKind, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
- *              serviceEntriesOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
+ *              serviceEntriesOf, personalOf, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
@@ -124,7 +124,11 @@ const settingFieldSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), key, label, maxLength: z.number().int().min(1).max(500), default: z.string() }).strict(),
   z.object({ type: z.literal("enum"), key, label, options: z.array(z.string().min(1).max(40)).min(1).max(20), default: z.string() }).strict(),
   /** Service entries admins fill in: name, kind, address and the secret to use. */
-  z.object({ type: z.literal("services"), key, label, kinds: z.array(key).min(1), min: z.number().int().min(0), max: z.number().int().min(1).max(10) }).strict(),
+  z.object({
+    type: z.literal("services"), key, label, kinds: z.array(key).min(1), min: z.number().int().min(0), max: z.number().int().min(1).max(10),
+    /** Kinds people may add as their own sources (where an admin lets them), and at most how many each. */
+    perUser: z.object({ kinds: z.array(key).min(1), max: z.number().int().min(1).max(20) }).strict().optional(),
+  }).strict(),
 ]);
 
 export type SettingField = z.infer<typeof settingFieldSchema>;
@@ -243,6 +247,9 @@ export const widgetManifestSchema = z.object({
     if (field.type === "services") {
       for (const kind of field.kinds.filter((candidate) => !(candidate in manifest.services))) {
         issue(`Setting "${field.key}" names service kind "${kind}", which isn't declared in services.`);
+      }
+      for (const kind of (field.perUser?.kinds ?? []).filter((candidate) => !field.kinds.includes(candidate))) {
+        issue(`Setting "${field.key}" lets people add "${kind}", which isn't one of its kinds.`);
       }
     }
   }
@@ -382,6 +389,17 @@ export function settingsSchemaFor(manifest: WidgetManifest): z.ZodType<WidgetSet
     }
   }
   return z.object(shape).strict() as unknown as z.ZodType<WidgetSettings>;
+}
+
+/** The services setting's own-source rules, if the manifest lets people add their own. */
+export function personalOf(manifest: WidgetManifest): { readonly key: string; readonly kinds: readonly string[]; readonly max: number } | undefined {
+  const field = manifest.settings.find((candidate) => candidate.type === "services");
+  return field?.type === "services" && field.perUser !== undefined ? { key: field.key, kinds: field.perUser.kinds, max: field.perUser.max } : undefined;
+}
+
+/** The manifest's maximum of own sources per person, if it allows any. */
+export function personalMaxOf(manifest: WidgetManifest): number | undefined {
+  return personalOf(manifest)?.max;
 }
 
 /** The service entries in a widget's (already validated) settings. */

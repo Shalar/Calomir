@@ -24,6 +24,8 @@ export const WidgetGroupSchema = defineEntity({
     widget: () => p.manyToOne(Widget).mapToPk().deleteRule("cascade"),
     group: () => p.manyToOne(Group).mapToPk().deleteRule("cascade").index(),
     rule: p.string().length(8).$type<WidgetGroupRule>(),
+    /** May also add their own sources (personal services), where the manifest allows them. Never Guest. */
+    sources: p.boolean().default(false),
   },
 });
 

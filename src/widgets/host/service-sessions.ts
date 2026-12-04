@@ -57,7 +57,7 @@ export class ServiceSessions {
    * Runs `send` with the session's headers for the service entry `key`. Without a session in the manifest, `send`
    * runs once with none.
    */
-  public async run<T>(key: string, spec: SecretSpec, credential: Credential, baseUrl: string, service: string, send: (headers: Held) => Promise<T>): Promise<T> {
+  public async run<T>(key: string, spec: SecretSpec, credential: Credential, baseUrl: string, service: string, send: (headers: Held) => Promise<T>, publicOnly = false): Promise<T> {
     const session = spec.type === "login" ? spec.session : undefined;
     if (session === undefined || credential.type !== "login") {
       return send({});
@@ -65,7 +65,7 @@ export class ServiceSessions {
     let fresh = false;
     let held = this.sessions.get(key);
     if (held === undefined) {
-      held = session.signIn === undefined ? {} : await this.signIn(key, session, credential, baseUrl, service);
+      held = session.signIn === undefined ? {} : await this.signIn(key, session, credential, baseUrl, service, publicOnly);
       fresh = session.signIn !== undefined;
     }
     try {
@@ -85,7 +85,7 @@ export class ServiceSessions {
       }
       if (session.signIn !== undefined && !fresh && (error.status === 401 || error.status === 403)) {
         this.sessions.delete(key);
-        return send(await this.signIn(key, session, credential, baseUrl, service));
+        return send(await this.signIn(key, session, credential, baseUrl, service, publicOnly));
       }
       throw error;
     }
@@ -97,7 +97,7 @@ export class ServiceSessions {
     this.failedAt.clear();
   }
 
-  private async signIn(key: string, session: Session, credential: Extract<Credential, { type: "login" }>, baseUrl: string, service: string): Promise<Held> {
+  private async signIn(key: string, session: Session, credential: Extract<Credential, { type: "login" }>, baseUrl: string, service: string, publicOnly: boolean): Promise<Held> {
     const failed = this.failedAt.get(key);
     if (failed !== undefined && Date.now() - failed < RETRY_AFTER_MS) {
       throw new ServiceCallError(`${service} refused to sign in a moment ago; Calomir tries again after a minute. Check the username and password.`);
@@ -106,7 +106,7 @@ export class ServiceSessions {
     if (running !== undefined) {
       return running;
     }
-    const attempt = this.attemptSignIn(session, credential, baseUrl, service).then(
+    const attempt = this.attemptSignIn(session, credential, baseUrl, service, publicOnly).then(
       (held) => { this.failedAt.delete(key); this.remember(key, held); return held; },
       (error: unknown) => { this.failedAt.set(key, Date.now()); throw error; },
     ).finally(() => { this.signingIn.delete(key); });
@@ -114,14 +114,14 @@ export class ServiceSessions {
     return attempt;
   }
 
-  private async attemptSignIn(session: Session, credential: Extract<Credential, { type: "login" }>, baseUrl: string, service: string): Promise<Held> {
+  private async attemptSignIn(session: Session, credential: Extract<Credential, { type: "login" }>, baseUrl: string, service: string, publicOnly: boolean): Promise<Held> {
     const signIn = session.signIn;
     if (signIn === undefined) {
       return {};
     }
     const { username, password } = credential;
     const answer = await this.http.signIn({
-      service, url: `${baseUrl.replace(/\/+$/, "")}${signIn.path}`,
+      service, url: `${baseUrl.replace(/\/+$/, "")}${signIn.path}`, publicOnly,
       headers: session.basic === true ? { Authorization: basicAuthorization(username, password) } : {},
       ...(signIn.form === undefined
         ? { json: fillJson(signIn.json, username, password) }

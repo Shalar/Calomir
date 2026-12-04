@@ -33,7 +33,7 @@ import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { credentialPlacement, type Credential } from "./service-credentials.js";
 import { ServiceSessions } from "./service-sessions.js";
 import { ServiceHttp } from "./service-http.js";
-import { serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
+import { personalMaxOf, serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
 import { feedEvents, secretFeedUrl } from "./feed-request.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
@@ -93,8 +93,10 @@ export class WidgetAdminService {
 
   public async create(input: WidgetCreate): Promise<string> {
     const settings = await this.validSettings(input.type, input.settings);
-    const storage = this.packages.manifest(input.type).storage;
+    const manifest = this.packages.manifest(input.type);
+    const storage = manifest.storage;
     WidgetAdminService.checkStorageCaps(storage !== undefined, input);
+    WidgetAdminService.checkPersonal(personalMaxOf(manifest), input);
     const id = randomUUID();
     await this.write(async (em) => {
       const last = (await this.store.all(em)).at(-1);
@@ -105,9 +107,10 @@ export class WidgetAdminService {
         // A widget with storage starts at the manifest's recommendation per user, unlimited in total.
         storagePerUser: storage === undefined ? null : (input.storagePerUser ?? storage.perUser),
         storageTotal: storage === undefined ? null : (input.storageTotal ?? null),
+        personalMax: input.personalMax ?? null, personalOrigins: input.personalOrigins ?? [],
       });
-      await WidgetAdminService.replaceGroups(em, id, input.allowGroups, input.writeGroups);
-      await WidgetAdminService.replaceUsers(em, id, input.allowUsers, input.writeUsers);
+      await WidgetAdminService.replaceGroups(em, id, input.allowGroups, input.writeGroups, input.sourceGroups);
+      await WidgetAdminService.replaceUsers(em, id, input.allowUsers, input.writeUsers, input.sourceUsers);
     });
     return id;
   }
@@ -117,6 +120,7 @@ export class WidgetAdminService {
     const before = await this.store.get(id);
     const settings = input.settings === undefined ? undefined : await this.validSettings(before.type, input.settings);
     WidgetAdminService.checkStorageCaps(this.packages.manifest(before.type).storage !== undefined, input);
+    WidgetAdminService.checkPersonal(personalMaxOf(this.packages.manifest(before.type)), input);
     await this.write(async (em) => {
       const widget = await this.requireCurrent(em, id, input.version);
       await em.nativeUpdate(Widget, { id }, {
@@ -125,16 +129,18 @@ export class WidgetAdminService {
         ...(settings === undefined ? {} : { settings }),
         ...(input.storagePerUser === undefined ? {} : { storagePerUser: input.storagePerUser }),
         ...(input.storageTotal === undefined ? {} : { storageTotal: input.storageTotal }),
+        ...(input.personalMax === undefined ? {} : { personalMax: input.personalMax }),
+        ...(input.personalOrigins === undefined ? {} : { personalOrigins: input.personalOrigins }),
         version: widget.version + 1,
         updatedAt: new Date(),
       });
-      if (input.allowGroups !== undefined || input.writeGroups !== undefined) {
+      if (input.allowGroups !== undefined || input.writeGroups !== undefined || input.sourceGroups !== undefined) {
         const current = await this.store.get(id, em);
-        await WidgetAdminService.replaceGroups(em, id, input.allowGroups ?? current.allowGroups, input.writeGroups ?? current.writeGroups);
+        await WidgetAdminService.replaceGroups(em, id, input.allowGroups ?? current.allowGroups, input.writeGroups ?? current.writeGroups, input.sourceGroups ?? current.sourceGroups);
       }
-      if (input.allowUsers !== undefined || input.writeUsers !== undefined) {
+      if (input.allowUsers !== undefined || input.writeUsers !== undefined || input.sourceUsers !== undefined) {
         const current = await this.store.get(id, em);
-        await WidgetAdminService.replaceUsers(em, id, input.allowUsers ?? current.allowUsers, input.writeUsers ?? current.writeUsers);
+        await WidgetAdminService.replaceUsers(em, id, input.allowUsers ?? current.allowUsers, input.writeUsers ?? current.writeUsers, input.sourceUsers ?? current.sourceUsers);
       }
     });
   }
@@ -254,6 +260,17 @@ export class WidgetAdminService {
     return { ok: true };
   }
 
+  /** Own-source settings only for widgets whose manifest allows them, and never above its maximum. */
+  private static checkPersonal(manifestMax: number | undefined, input: { readonly personalMax?: number | null | undefined; readonly personalOrigins?: readonly string[] | undefined; readonly sourceGroups?: readonly string[] | undefined; readonly sourceUsers?: readonly string[] | undefined }): void {
+    const asked = input.personalMax !== undefined || input.personalOrigins !== undefined || (input.sourceGroups?.length ?? 0) > 0 || (input.sourceUsers?.length ?? 0) > 0;
+    if (manifestMax === undefined && asked) {
+      throw new InvalidInputError("This widget doesn't let people add sources of their own.", [], [{ path: "personalMax", code: "invalid" }]);
+    }
+    if (manifestMax !== undefined && input.personalMax !== undefined && input.personalMax !== null && input.personalMax > manifestMax) {
+      throw new InvalidInputError(`This widget allows at most ${String(manifestMax)} sources per person.`, [], [{ path: "personalMax", code: "too_big", limit: manifestMax }]);
+    }
+  }
+
   /** Storage caps only for widgets whose manifest declares storage. Lowering them never deletes anything. */
   private static checkStorageCaps(hasStorage: boolean, input: { readonly storagePerUser?: number | undefined; readonly storageTotal?: number | null | undefined }): void {
     if (!hasStorage && (input.storagePerUser !== undefined || input.storageTotal !== undefined)) {
@@ -297,24 +314,29 @@ export class WidgetAdminService {
     return widget;
   }
 
-  /** Individual users, like groups: read-only unless also listed in `write`. */
-  private static async replaceUsers(em: Em, widgetId: string, allow: readonly string[], write: readonly string[]): Promise<void> {
-    const allowSet = new Set([...allow, ...write]);
+  /** Individual users, like groups: read-only unless also listed in `write`; own sources only if listed in `sources`. */
+  private static async replaceUsers(em: Em, widgetId: string, allow: readonly string[], write: readonly string[], sources: readonly string[]): Promise<void> {
+    const allowSet = new Set([...allow, ...write, ...sources]);
     const writeSet = new Set(write);
+    const sourceSet = new Set(sources);
     const wanted = [...allowSet];
     if (wanted.length > 0 && (await em.count(User, { id: { $in: wanted } })) !== wanted.length) {
       throw new NotFoundError("A selected person doesn't exist.");
     }
     await em.nativeDelete(WidgetUser, { widget: widgetId });
     for (const user of allowSet) {
-      await em.insert(WidgetUser, { id: randomUUID(), widget: widgetId, user, rule: writeSet.has(user) ? "write" : "allow" });
+      await em.insert(WidgetUser, { id: randomUUID(), widget: widgetId, user, rule: writeSet.has(user) ? "write" : "allow", sources: sourceSet.has(user) });
     }
   }
 
-  /** Allowed groups get read-only access unless also listed in `write`. Guest can't be given write. */
-  private static async replaceGroups(em: Em, widgetId: string, allow: readonly string[], write: readonly string[]): Promise<void> {
-    const allowSet = new Set([...allow, ...write]);
+  /**
+   * Allowed groups get read-only access unless also listed in `write`, and may add their own sources only if listed
+   * in `sources`. Guest can be given neither.
+   */
+  private static async replaceGroups(em: Em, widgetId: string, allow: readonly string[], write: readonly string[], sources: readonly string[]): Promise<void> {
+    const allowSet = new Set([...allow, ...write, ...sources]);
     const writeSet = new Set(write);
+    const sourceSet = new Set(sources);
     const wanted = [...allowSet];
     if (wanted.length > 0 && (await em.count(Group, { id: { $in: wanted } })) !== wanted.length) {
       throw new NotFoundError("A selected group doesn't exist.");
@@ -322,9 +344,12 @@ export class WidgetAdminService {
     if (writeSet.size > 0 && (await em.count(Group, { id: { $in: [...writeSet] }, key: BUILTIN_GROUP_KEYS.guest })) > 0) {
       throw new InvalidInputError("Visitors (Guest) can only look: they can't be allowed to change data.");
     }
+    if (sourceSet.size > 0 && (await em.count(Group, { id: { $in: [...sourceSet] }, key: BUILTIN_GROUP_KEYS.guest })) > 0) {
+      throw new InvalidInputError("Visitors (Guest) can't add sources of their own.");
+    }
     await em.nativeDelete(WidgetGroup, { widget: widgetId });
     for (const group of allowSet) {
-      await em.insert(WidgetGroup, { id: randomUUID(), widget: widgetId, group, rule: writeSet.has(group) ? "write" : "allow" });
+      await em.insert(WidgetGroup, { id: randomUUID(), widget: widgetId, group, rule: writeSet.has(group) ? "write" : "allow", sources: sourceSet.has(group) });
     }
   }
 }

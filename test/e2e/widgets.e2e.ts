@@ -466,3 +466,73 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
 
   expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 });
+
+test("people add sources of their own where allowed, and admins see and stop them under pseudonyms", async ({ browser }) => {
+  const origin = new URL(sonarr.url).origin;
+  const feeds = {
+    sdk: 1, id: "feeds", version: "1.0.0", title: "Feeds", description: "Lists its sources.", ui: { entry: "index.html" }, actions: [],
+    services: { mine: { label: "My feed", secret: { type: "key", label: "Feed key", header: "X-Api-Key" } } },
+    settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["mine"], min: 0, max: 2, perUser: { kinds: ["mine"], max: 2 } }],
+  };
+  // Lists the services it was given, marking the viewer's own.
+  const script = `const P = "calomir-widget/1";
+addEventListener("message", (event) => {
+  if (event.data?.protocol === P && event.data.type === "init") {
+    document.getElementById("list").textContent = event.data.services.map((service) => service.name + (service.personal ? " (mine)" : "")).join(", ") || "none";
+  }
+});
+parent.postMessage({ protocol: P, type: "ready" }, "*");`;
+  const html = "<!doctype html><p id=\"list\">…</p><script type=\"module\" src=\"app.js\"></script>";
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(feeds, { "ui/index.html": html, "ui/app.js": script }) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/feeds", { data: { enabled: true } })).status()).toBe(204);
+  const created = await admin.post("/api/admin/widgets", { data: { type: "feeds", title: "Feeds", settings: { services: [] }, allowGroups: [ids["family"]], personalOrigins: [origin] } });
+  expect(created.status()).toBe(201);
+  const widgetId = ((await created.json()) as { id: string }).id;
+
+  // The admin lets Family add their own, in the Access tab's new column.
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Edit Feeds" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit Feeds" });
+  await editor.getByRole("tab", { name: "Access" }).click();
+  await expect(editor.getByLabel("Guest can add own sources")).toBeDisabled();
+  await editor.getByLabel("Family can add own sources").check();
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toBeHidden();
+
+  // A Family member adds one from Home.
+  const kid = await signIn(browser, KID, { viewport: { width: 1280, height: 1000 } });
+  const card = kid.getByRole("region", { name: "Feeds" });
+  await card.getByRole("button", { name: "Your sources" }).click();
+  const dialog = kid.getByRole("dialog", { name: "Your sources in Feeds" });
+  await dialog.getByLabel("Name").fill("My private feed");
+  await dialog.getByLabel("Address").fill(origin);
+  await dialog.getByLabel("Feed key").fill("e2e-sonarr-key");
+  await dialog.getByRole("button", { name: "Add" }).click();
+  const seenAs = dialog.getByText(/^Admins see this as /);
+  await expect(seenAs).toBeVisible();
+  const pseudonym = ((await seenAs.textContent()) ?? "").replace("Admins see this as ", "");
+  expect(pseudonym).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  const isFeeds = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/feeds/");
+  await expect.poll(async () => (await kid.frames().find(isFeeds)?.locator("#list").textContent()) ?? "").toBe("My private feed (mine)");
+
+  // The admin finds it under its pseudonym (never its name) and stops it.
+  await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
+  await page.getByRole("tab", { name: "Personal" }).click();
+  const row = page.getByRole("row").filter({ hasText: pseudonym });
+  await expect(row).toContainText("kid");
+  await expect(page.getByText("My private feed")).toHaveCount(0);
+  await row.getByRole("button", { name: `Remove ${pseudonym}` }).click();
+  await page.getByRole("dialog", { name: `Remove ${pseudonym}?` }).getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("row").filter({ hasText: pseudonym })).toHaveCount(0);
+
+  // Its owner sees why it's gone, and dismisses the notice.
+  await card.getByRole("button", { name: "Your sources" }).click();
+  await expect(dialog.getByText("Removed by an administrator")).toBeVisible();
+  await dialog.getByRole("button", { name: "Dismiss" }).click();
+  await expect(dialog.getByText("You haven't added any yet.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
+});

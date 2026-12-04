@@ -3,7 +3,8 @@
  * Responsibilities: Run every call through these steps, in order:
  *                   (1) permission check: the package is enabled and approved at its version; write actions are
  *                       refused for guests; configuring needs widgets.manage;
- *                   (2) look the action up in the manifest's allowlist and check its parameters and service entry;
+ *                   (2) look the action up in the manifest's allowlist and check its parameters and service entry
+ *                       (an admin's, or the viewer's own source: personal-sources);
  *                   (3) read the user and their groups from the session (viewers must be allowed to see the widget,
  *                       and a write action needs one of the widget's write groups);
  *                   (4) take the credential, only for an address on its allowed origins and of the type the
@@ -12,7 +13,8 @@
  *                   (5) call the service;
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered);
- *                   (7) apply the action's declarative scope filter for this viewer, on every read.
+ *                   (7) apply the action's declarative scope filter for this viewer, on every read (not to a
+ *                       person's own source, whose answers are cached under its own id and never shared).
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-credentials,
@@ -34,6 +36,7 @@ import { applyScopeFilter } from "./scope-filter.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import { credentialPlacement, type Credential } from "./service-credentials.js";
 import { ServiceSessions } from "./service-sessions.js";
+import { PersonalSourcesService } from "./personal-sources.service.js";
 import { checkWidgetImage, DEFAULT_IMAGE_TYPES, MAX_IMAGE_BYTES } from "./widget-images.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
@@ -67,6 +70,7 @@ export class OutboundCallService {
     @Inject(ResponseCache) private readonly cache: ResponseCache,
     @Inject(ScopeRuleStore) private readonly scopes: ScopeRuleStore,
     @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
+    @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -83,7 +87,11 @@ export class OutboundCallService {
     if (action === undefined) {
       throw new ForbiddenError(`The ${manifest.title} widget doesn't declare "${actionName}".`);
     }
-    const entry = OutboundCallService.entry(manifest, widget, entryId);
+    // An admin's service entry, or (only for its owner, viewing) one of their own sources.
+    const entry: ServiceEntry & { readonly personal?: true; readonly publicOnly?: boolean } = OutboundCallService.adminEntry(manifest, widget, entryId)
+      ?? (purpose === "view" && principal.kind === "user" ? (await this.personal.entries(widget, principal.userId)).find((candidate) => candidate.id === entryId) : undefined)
+      ?? OutboundCallService.notOurs();
+    const personal = entry.personal === true && principal.kind === "user" ? principal.userId : undefined;
     if (entry.kind !== action.service) {
       throw new ForbiddenError(`"${action.name}" talks to ${manifest.services[action.service]?.label ?? action.service}, but that service entry is ${manifest.services[entry.kind]?.label ?? entry.kind}.`);
     }
@@ -100,7 +108,9 @@ export class OutboundCallService {
       throw new ForbiddenError("You can look at this widget, but not change data through it.");
     }
     this.limit(principal, widget.id);
-    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId ?? "none"}`, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
+    // A personal source's key is its own id: its answers are never shared with anyone else.
+    const source = personal === undefined ? `${entry.url}#${entry.secretId ?? "none"}` : `${entry.url}#personal:${entry.id}`;
+    const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
       // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;
@@ -109,9 +119,11 @@ export class OutboundCallService {
       if (kind === undefined) {
         throw new ForbiddenError("That service isn't one of this widget's.");
       }
-      const credential: Credential = kind.secret.type === "none" || entry.secretId === undefined
-        ? { type: "none" }
-        : await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
+      const credential: Credential = personal !== undefined ? (await this.personal.credentialOf(entry.id, personal)).credential
+        : kind.secret.type === "none" || entry.secretId === undefined ? { type: "none" }
+          : await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
+      // A person's own source reaches public addresses only, unless the admin allowed its internal origin.
+      const publicOnly = entry.publicOnly === true;
       const placement = credentialPlacement(kind.secret, credential, entry.name);
       // A key in the query joins it only now, after the cache key: it's never part of what's cached or compared.
       const sent = new URLSearchParams(query);
@@ -119,17 +131,17 @@ export class OutboundCallService {
         sent.set(name, value);
       }
       const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>): Promise<T> =>
-        this.sessions.run(`${entry.url}#${entry.secretId ?? "none"}`, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }));
+        this.sessions.run(source, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }), publicOnly);
       if (action.format === "status") {
         // Only how the service answered; its body is never read, so nothing of it can reach the widget.
-        const status = await signedIn((headers) => this.http.status({ baseUrl: entry.url, path, query: sent, headers }));
+        const status = await signedIn((headers) => this.http.status({ baseUrl: entry.url, path, query: sent, headers, publicOnly }));
         this.cache.set(cacheKey, status, action.cacheSeconds);
         return status;
       }
       if (action.format === "image") {
         // Checked by its bytes and handed over as a data: URL; nothing to project.
         const accept = action.accept ?? DEFAULT_IMAGE_TYPES;
-        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: entry.url, path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES }));
+        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: entry.url, path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }));
         const image = checkWidgetImage(bytes, accept, entry.name);
         this.cache.set(cacheKey, image, action.cacheSeconds);
         return image;
@@ -139,10 +151,10 @@ export class OutboundCallService {
         // The host parses the feed; its range comes from the query and isn't sent on (only a key placed in it is).
         const keyQuery = new URLSearchParams(placement.query);
         const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${path}${keyQuery.size > 0 ? `?${keyQuery.toString()}` : ""}`;
-        data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers })), entry.name, query);
+        data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers, publicOnly })), entry.name, query);
       } else {
         data = await signedIn((headers) => this.http.requestJson({
-          service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, headers, bodyFormat: action.bodyFormat, ...(body === undefined ? {} : { body }),
+          service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }),
         }));
       }
       full = projectFields(data, action.fields);
@@ -151,7 +163,8 @@ export class OutboundCallService {
       }
     }
     // 7. The per-viewer filter, on every read.
-    if (action.scope === undefined) {
+    // Data filters are the admin's, for shared services; a person's own source shows them everything it has.
+    if (action.scope === undefined || personal !== undefined) {
       return full;
     }
     const granted = purpose === "view" ? await this.scopes.scopesFor(widget.id, groups) : new Set<string>();
@@ -167,12 +180,12 @@ export class OutboundCallService {
     return parsed.data;
   }
 
-  private static entry(manifest: WidgetManifest, widget: WidgetRecord, entryId: string): ServiceEntry {
-    const entry = serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).find((candidate) => candidate.id === entryId);
-    if (entry === undefined) {
-      throw new ForbiddenError("That service isn't one of this widget's.");
-    }
-    return entry;
+  private static adminEntry(manifest: WidgetManifest, widget: WidgetRecord, entryId: string): ServiceEntry | undefined {
+    return serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).find((candidate) => candidate.id === entryId);
+  }
+
+  private static notOurs(): never {
+    throw new ForbiddenError("That service isn't one of this widget's.");
   }
 
   private limit(principal: Principal, widgetId: string): void {

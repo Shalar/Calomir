@@ -149,7 +149,7 @@ describe(`widgets on ${testDialect}`, () => {
   });
 
   it("gives widgets their services without addresses or secrets", async () => {
-    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.4.0/index.html", minHeight: 220, wide: true }]);
+    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.4.0/index.html", minHeight: 220, wide: true, ownSources: false }]);
     const start = (await kid.get(`/api/widgets/${ids["calendar"] ?? ""}/start`)).body as Record<string, unknown>;
     expect(start).toEqual({
       widget: { id: ids["calendar"], title: "Calendar" }, settings: { view: "month", days: 7, includeUnmonitored: false }, readonly: true, storage: false,

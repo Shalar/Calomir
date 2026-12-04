@@ -17,6 +17,7 @@ import type { WidgetSummary } from "../app/types.js";
 import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
 import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
 import { WidgetLinkContext } from "./widget-links.js";
+import { OwnSourcesDialog } from "./OwnSourcesDialog.js";
 
 const START_TIMEOUT_MS = 10_000;
 const MAX_HEIGHT = 2000;
@@ -35,6 +36,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
   const [height, setHeight] = useState(widget.minHeight);
   const [state, setState] = useState<"starting" | "running" | "failed">("starting");
   const [attempt, setAttempt] = useState(0);
+  /** "Your sources" is open; when it changed anything, the widget restarts to see its new services. */
+  const [sources, setSources] = useState(false);
   const mode = view.effective.mode;
   const language = i18n.language;
 
@@ -94,7 +97,15 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
 
   return (
     <section className={`widget card${widget.wide ? " wide" : ""}`} aria-label={widget.title}>
-      <h2 className="widget-title">{widget.title}</h2>
+      <div className="widget-head">
+        <h2 className="widget-title">{widget.title}</h2>
+        {widget.ownSources ? (
+          <button type="button" className="secondary small" onClick={() => { setSources(true); }}>
+            <i className="fa-solid fa-plug" aria-hidden="true" /> {t("widgets.sources.open")}
+          </button>
+        ) : null}
+      </div>
+      {sources ? <OwnSourcesDialog widgetId={widget.id} title={widget.title} onClose={(changed) => { setSources(false); if (changed) { setAttempt((current) => current + 1); } }} /> : null}
       {state === "failed" ? (
         <div className="widget-fallback" role="alert">
           <p>{t("widgets.didntStart")}</p>

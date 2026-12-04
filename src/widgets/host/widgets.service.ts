@@ -10,18 +10,19 @@
  *        viewer couldn't see on screen. Widgets whose package isn't approved are left out rather than failing.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import { ForbiddenError, NotFoundError } from "../../errors/app-errors.js";
+import { ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { allowedLink } from "./widget-links.js";
+import { PersonalSourcesService, type NewOwnSource, type OwnSource } from "./personal-sources.service.js";
 import { isItemVisible } from "../../menu/menu-filter.js";
 import { menuLinkFor, type MenuLinkTarget } from "../../menu/menu-links.js";
 import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
-import { serviceEntriesOf, type WidgetManifest } from "./widget-manifest.js";
+import { personalOf, serviceEntriesOf, type SecretSpec, type WidgetManifest } from "./widget-manifest.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
-import { canWrite, isWidgetVisible } from "./widget-visibility.js";
+import { canAddSources, canWrite, isWidgetVisible } from "./widget-visibility.js";
 
 export interface WidgetSummary {
   readonly id: string;
@@ -32,6 +33,16 @@ export interface WidgetSummary {
   readonly minHeight: number;
   /** Takes the board's full width (the manifest asks for it, e.g. a calendar's month grid). */
   readonly wide: boolean;
+  /** Whether to offer "Your sources": the viewer may add their own here, or has some (or an admin's removal notice). */
+  readonly ownSources: boolean;
+}
+
+/** What "Your sources" shows: the viewer's own, whether they may add more, and the kinds they may add. */
+export interface OwnSourcesView {
+  readonly sources: readonly OwnSource[];
+  readonly canAdd: boolean;
+  readonly max: number;
+  readonly kinds: readonly { readonly kind: string; readonly label: string; readonly secret: SecretSpec }[];
 }
 
 export interface WidgetStart {
@@ -39,7 +50,7 @@ export interface WidgetStart {
   /** Plain settings only (numbers, booleans, text, choices). */
   readonly settings: Readonly<Record<string, string | number | boolean>>;
   /** The widget's services, by id, name and kind only. */
-  readonly services: readonly { readonly id: string; readonly name: string; readonly kind: string }[];
+  readonly services: readonly { readonly id: string; readonly name: string; readonly kind: string; readonly personal?: boolean }[];
   /** True unless the viewer may change data (a write group, never a guest): the widget hides such controls. The server refuses them anyway. */
   readonly readonly: boolean;
   /** Whether this viewer can keep per-user storage here (the manifest declares it; signed-in viewers only). */
@@ -54,17 +65,20 @@ export class WidgetsService {
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
     @Inject(MenuStore) private readonly menu: MenuStore,
+    @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
   ) {}
 
   public async visible(principal: Principal): Promise<WidgetSummary[]> {
     const groups = await this.permissions.audienceOf(principal);
     const result: WidgetSummary[] = [];
+    const owned = principal.kind === "user" ? await this.personal.widgetsWithSources(principal.userId) : new Set<string>();
     for (const widget of (await this.store.all()).filter((candidate) => isWidgetVisible(candidate, groups))) {
       const manifest = await this.approved(widget);
       if (manifest !== undefined) {
         result.push({
           id: widget.id, title: widget.title, package: manifest.id, minHeight: manifest.ui.minHeight, wide: manifest.ui.wide,
           ui: `/api/widget-ui/${encodeURIComponent(manifest.id)}/${encodeURIComponent(manifest.version)}/${manifest.ui.entry}`,
+          ownSources: owned.has(widget.id) || (personalOf(manifest) !== undefined && canAddSources(widget, groups, principal.kind === "guest")),
         });
       }
     }
@@ -75,7 +89,11 @@ export class WidgetsService {
     const { widget, manifest } = await this.require(principal, id);
     const settings = OutboundCallService.settingsOf(manifest, widget);
     const plain: Record<string, string | number | boolean> = {};
-    const services: WidgetStart["services"] = serviceEntriesOf(manifest, settings).map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind }));
+    const services: WidgetStart["services"] = [
+      ...serviceEntriesOf(manifest, settings).map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind })),
+      // The viewer's own sources, marked as theirs.
+      ...(principal.kind === "user" ? (await this.personal.entries(widget, principal.userId)).map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind, personal: true })) : []),
+    ];
     for (const field of manifest.settings) {
       const value = settings[field.key];
       if (field.type === "services") {
@@ -110,6 +128,50 @@ export class WidgetsService {
     const audience = await this.permissions.audienceOf(principal);
     const visible = (await this.menu.snapshot()).entries.filter((entry) => isItemVisible(entry, audience));
     return menuLinkFor(visible, allowed);
+  }
+
+  /** "Your sources" for the signed-in viewer: their own, and what they may add. */
+  public async ownSources(principal: Principal, id: string): Promise<OwnSourcesView> {
+    const { widget, manifest, userId } = await this.ownSourcesOf(principal, id);
+    const rules = personalOf(manifest);
+    const groups = await this.permissions.audienceOf(principal);
+    return {
+      sources: await this.personal.list(widget.id, userId),
+      canAdd: rules !== undefined && canAddSources(widget, groups, false),
+      max: Math.min(rules?.max ?? 0, widget.personalMax ?? rules?.max ?? 0),
+      kinds: (rules?.kinds ?? []).flatMap((kind) => {
+        const service = manifest.services[kind];
+        return service === undefined ? [] : [{ kind, label: service.label, secret: service.secret }];
+      }),
+    };
+  }
+
+  /** Adds a source of the viewer's own, if they may. */
+  public async addOwnSource(principal: Principal, id: string, input: NewOwnSource): Promise<string> {
+    const { widget, manifest, userId } = await this.ownSourcesOf(principal, id);
+    const rules = personalOf(manifest);
+    if (rules === undefined || !canAddSources(widget, await this.permissions.audienceOf(principal), false)) {
+      throw new ForbiddenError("You can't add sources of your own to this widget.");
+    }
+    const kind = rules.kinds.includes(input.kind) ? manifest.services[input.kind] : undefined;
+    if (kind === undefined) {
+      throw new InvalidInputError("You can't add that kind of source here.", [], [{ path: "kind", code: "invalid" }]);
+    }
+    return this.personal.add(widget, userId, kind.secret, Math.min(rules.max, widget.personalMax ?? rules.max), input);
+  }
+
+  /** Removes one of the viewer's own sources, or dismisses an admin's removal of one. */
+  public async removeOwnSource(principal: Principal, id: string, sourceId: string): Promise<void> {
+    const { widget, userId } = await this.ownSourcesOf(principal, id);
+    await this.personal.remove(widget.id, userId, sourceId);
+  }
+
+  private async ownSourcesOf(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest; readonly userId: string }> {
+    const { widget, manifest } = await this.require(principal, id);
+    if (principal.kind !== "user") {
+      throw new ForbiddenError("Sign in to add sources of your own.");
+    }
+    return { widget, manifest, userId: principal.userId };
   }
 
   /** The signed-in viewer's id, if they may keep storage in this widget (they see it, and it has storage). */

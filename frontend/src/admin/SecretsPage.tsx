@@ -1,5 +1,6 @@
 /**
- * Purpose: Settings → Widgets → Secrets: the keys, logins and private addresses Calomir holds for widgets.
+ * Purpose: Settings → Widgets → Secrets: the keys, logins and private addresses Calomir holds for widgets (Shared),
+ *          and people's own sources in widgets, under pseudonyms (Personal).
  * Responsibilities: List secrets (name, type, description, allowed addresses, which widgets use them); edit one in a
  *                   dialog shaped by its type (its value changes only if a new one is typed); delete one that nothing
  *                   uses, after a confirmation.
@@ -23,6 +24,7 @@ import { Field } from "../ui/Field.js";
 import { errorWithin, formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../ui/form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { isPrivateHost } from "./widgets/exposure.js";
+import { PersonalSources } from "./PersonalSources.js";
 import { useResource } from "./use-resource.js";
 
 type SecretType = "key" | "login" | "address";
@@ -67,6 +69,7 @@ export function SecretsPage(): JSX.Element {
   const { t } = useTranslation();
   const secrets = useResource(useCallback(() => getJson<SecretView[]>("/api/admin/secrets"), []));
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
+  const [tab, setTab] = useState<"shared" | "personal">("shared");
   const [deleting, setDeleting] = useState<SecretView | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -118,6 +121,16 @@ export function SecretsPage(): JSX.Element {
   return (
     <section className="page">
       <h1>{t("settings.pages.secrets")}</h1>
+      <div className="dialog-tabs" role="tablist" aria-label={t("settings.secrets.kinds")}>
+        {(["shared", "personal"] as const).map((key) => (
+          <button key={key} id={`secrets-tab-${key}`} type="button" role="tab" className={`tab${tab === key ? " active" : ""}`} aria-selected={tab === key} aria-controls={`secrets-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1} onClick={() => { setTab(key); }}>{t(key === "shared" ? "settings.secrets.tabShared" : "settings.secrets.tabPersonal")}</button>
+        ))}
+      </div>
+      <div id="secrets-panel-personal" role="tabpanel" aria-labelledby="secrets-tab-personal" hidden={tab !== "personal"}>
+        {tab === "personal" ? <PersonalSources from="/api/admin/secrets/personal" removeAt={(id) => `/api/admin/secrets/personal/${id}`} everyone /> : null}
+      </div>
+      <div id="secrets-panel-shared" role="tabpanel" aria-labelledby="secrets-tab-shared" hidden={tab !== "shared"}>
       <p className="muted">{t("settings.secrets.intro")}</p>
       {secrets.error === undefined ? null : <p className="error" role="alert">{secrets.error}</p>}
       {secrets.data?.length === 0 ? <p className="muted">{t("settings.secrets.none")}</p> : (
@@ -188,6 +201,7 @@ export function SecretsPage(): JSX.Element {
         <ConfirmDialog title={t("settings.secrets.deleteTitle", { name: deleting.name })} message={t("settings.secrets.deleteText")} confirmLabel={t("common.delete")}
           error={error} onCancel={close} onConfirm={() => run(() => deleteJson(`/api/admin/secrets/${deleting.id}`))} />
       )}
+      </div>
     </section>
   );
 }

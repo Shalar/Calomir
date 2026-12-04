@@ -15,6 +15,17 @@ const users = z.array(z.uuid()).max(200);
 export const STORAGE_PER_USER_MAX = 16 * 1024 * 1024;
 const storagePerUser = z.number().int().min(0).max(STORAGE_PER_USER_MAX);
 const storageTotal = z.number().int().min(0).max(1024 * 1024 * 1024).nullable();
+/** At most this many own sources per person (the manifest's maximum caps it), or null for the manifest's maximum. */
+const personalMax = z.number().int().min(0).max(20).nullable();
+/** Internal addresses people's own sources may use: http(s) origins only. */
+const personalOrigins = z.array(z.string().trim().max(500).refine((value) => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.username === "" && url.password === "" && (url.pathname === "/" || url.pathname === "") && url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}, "Enter an origin like https://nextcloud.lan (scheme, host and port; no path).").transform((value) => new URL(value).origin)).max(20);
 
 export const widgetCreateSchema = z.object({
   type: z.string().min(1).max(64),
@@ -30,6 +41,11 @@ export const widgetCreateSchema = z.object({
   /** Storage caps in bytes, for widgets whose manifest declares storage (default: its recommendation, unlimited). */
   storagePerUser: storagePerUser.optional(),
   storageTotal: storageTotal.optional(),
+  /** Groups and people (among those who see it) who may also add their own sources. */
+  sourceGroups: groups.default([]),
+  sourceUsers: users.default([]),
+  personalMax: personalMax.optional(),
+  personalOrigins: personalOrigins.optional(),
 }).strict();
 
 export const widgetUpdateSchema = z.object({
@@ -43,6 +59,10 @@ export const widgetUpdateSchema = z.object({
   writeUsers: users.optional(),
   storagePerUser: storagePerUser.optional(),
   storageTotal: storageTotal.optional(),
+  sourceGroups: groups.optional(),
+  sourceUsers: users.optional(),
+  personalMax: personalMax.optional(),
+  personalOrigins: personalOrigins.optional(),
 }).strict();
 
 /** Put the widget after `afterId` (null: first). */
@@ -66,6 +86,16 @@ export const actionCallSchema = z.object({
   path: z.record(z.string(), z.unknown()).optional(),
   query: z.record(z.string(), z.unknown()).optional(),
   body: z.record(z.string(), z.unknown()).optional(),
+}).strict();
+
+/** A source of a viewer's own: name, kind and address, and the credential its kind takes. */
+export const ownSourceSchema = z.object({
+  name: z.string().trim().min(1).max(64),
+  kind: z.string().min(1).max(40),
+  url: z.string().trim().max(2000),
+  value: z.string().max(4096).optional(),
+  username: z.string().max(200).optional(),
+  password: z.string().max(4096).optional(),
 }).strict();
 
 /** The upload route, which gets a larger JSON body limit (nest-app-factory). */

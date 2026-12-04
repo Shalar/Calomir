@@ -16,6 +16,9 @@ export interface WidgetRules {
   /** Individual users who see it, and those who may also change data. */
   readonly allowUsers: readonly string[];
   readonly writeUsers: readonly string[];
+  /** Groups and individual users who may also add their own sources (never Guest). */
+  readonly sourceGroups: readonly string[];
+  readonly sourceUsers: readonly string[];
 }
 
 export function isWidgetVisible(rules: WidgetRules, audience: ReadonlySet<string>): boolean {
@@ -25,6 +28,11 @@ export function isWidgetVisible(rules: WidgetRules, audience: ReadonlySet<string
 /** Whether a principal who sees the widget may also use its actions that change data (never for guests). */
 export function canWrite(rules: WidgetRules, audience: ReadonlySet<string>, isGuest: boolean): boolean {
   return !isGuest && isWidgetVisible(rules, audience) && [...rules.writeGroups, ...rules.writeUsers].some((target) => audience.has(target));
+}
+
+/** Whether a signed-in principal who sees the widget may also add their own sources (never guests). */
+export function canAddSources(rules: WidgetRules, audience: ReadonlySet<string>, isGuest: boolean): boolean {
+  return !isGuest && isWidgetVisible(rules, audience) && [...rules.sourceGroups, ...rules.sourceUsers].some((target) => audience.has(target));
 }
 
 /** A data filter rule names a group or a single user. */

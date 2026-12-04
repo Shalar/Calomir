@@ -40,7 +40,40 @@
     "board": "Widgets",
     "none": "Hier gibt es noch keine Widgets.",
     "didntStart": "Dieses Widget ist nicht gestartet.",
-    "tryAgain": "Erneut versuchen"
+    "tryAgain": "Erneut versuchen",
+    "sources": {
+      "open": "Deine Quellen",
+      "title": "Deine Quellen in {{widget}}",
+      "intro": "Quellen, die nur du in diesem Widget siehst, etwa deine eigenen Kalender-Feeds. Ihre Schlüssel werden verschlüsselt und nie wieder angezeigt. Adressen müssen öffentlich sein, außer ein Admin hat eine interne erlaubt.",
+      "none": "Du hast noch keine hinzugefügt.",
+      "adminsSee": "Admins sehen sie als {{pseudonym}}",
+      "removedByAdmin": "Von einem Administrator entfernt",
+      "dismiss": "Ausblenden",
+      "remove": "{{name}} entfernen",
+      "cantAdd": "Du kannst hier keine Quellen hinzufügen; frag einen Admin, wenn du möchtest.",
+      "full": "Du hast hier die erlaubte Höchstzahl hinzugefügt ({{max}}).",
+      "addTitle": "Quelle hinzufügen",
+      "name": "Name",
+      "kind": "Art",
+      "address": "Adresse",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "add": "Hinzufügen",
+      "done": "Fertig",
+      "nameRequired": "Gib einen Namen ein.",
+      "addressRequired": "Gib die Adresse ein.",
+      "addressFormat": "Gib eine http://- oder https://-Adresse ein.",
+      "notPublic": "Hier können nur öffentliche Adressen hinzugefügt werden, außer ein Admin erlaubt diese.",
+      "valueRequired": "Gib es ein.",
+      "characters": "Lass Zeilenumbrüche und Steuerzeichen weg.",
+      "usernameRequired": "Gib den Benutzernamen ein.",
+      "passwordRequired": "Gib das Passwort ein.",
+      "secretTypes": {
+        "key": "API-Schlüssel",
+        "login": "Benutzername und Passwort",
+        "address": "Private Adresse"
+      }
+    }
   },
   "notices": {
     "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer dieses Dashboard aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
@@ -171,7 +204,8 @@
     "nothing": "Nichts",
     "never": "Nie",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "close": "Schließen"
   },
   "settings": {
     "title": "Einstellungen",
@@ -244,7 +278,10 @@
       "mergeInto": "Mit {{name}} zusammenführen",
       "merge": "Zusammenführen",
       "mergeTitle": "{{from}} mit {{into}} zusammenführen?",
-      "mergeText": "{{into}} übernimmt das Single-Sign-on-Konto von {{from}} und behält die eigenen Gruppen und Einstellungen; {{from}} wird gelöscht. {{into}} meldet sich danach nur noch über den Anbieter an: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt, und die Sitzungen enden. Ist {{into}} deine einzige lokale Administration, funktioniert die Notfall-Anmeldung (/signin?local) für dieses Konto nicht mehr; behalte also eine weitere lokale Administration."
+      "mergeText": "{{into}} übernimmt das Single-Sign-on-Konto von {{from}} und behält die eigenen Gruppen und Einstellungen; {{from}} wird gelöscht. {{into}} meldet sich danach nur noch über den Anbieter an: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt, und die Sitzungen enden. Ist {{into}} deine einzige lokale Administration, funktioniert die Notfall-Anmeldung (/signin?local) für dieses Konto nicht mehr; behalte also eine weitere lokale Administration.",
+      "widgetSources": "Widget-Quellen",
+      "widgetSourcesOf": "Widget-Quellen von {{name}}",
+      "widgetSourcesTitle": "Widget-Quellen von {{name}}"
     },
     "signIn": {
       "modeTitle": "Wie man sich anmeldet",
@@ -344,7 +381,10 @@
       "loginHelp": "Lass beide leer, um die aktuellen zu behalten.",
       "addressHelp": "Leer lassen, um die aktuelle zu behalten. Sie wird nur von ihrer eigenen Website abgerufen.",
       "bothRequired": "Gib Benutzernamen und Passwort ein, oder keins von beiden.",
-      "unencrypted": "Wird unverschlüsselt über dein lokales Netz hinaus gesendet"
+      "unencrypted": "Wird unverschlüsselt über dein lokales Netz hinaus gesendet",
+      "kinds": "Arten von Geheimnissen",
+      "tabShared": "Gemeinsam",
+      "tabPersonal": "Persönlich"
     },
     "branding": {
       "intro": "Name und Logo erscheinen für alle in der Kopfzeile, auf der Anmeldeseite und im Browser-Tab. Die Standardwerte gelten für Besucher und für Benutzer ohne eigene Wahl.",
@@ -848,7 +888,15 @@
       "storageClearUserTitle": "Daten von {{name}} in diesem Widget löschen?",
       "storageClearText": "Was hier gespeichert wurde, wird gelöscht und lässt sich nicht wiederherstellen.",
       "storageClearConfirm": "Löschen",
-      "storageTooBig": "Gib höchstens 16384 KB pro Person und 1048576 KB insgesamt ein."
+      "storageTooBig": "Gib höchstens 16384 KB pro Person und 1048576 KB insgesamt ein.",
+      "canAddSources": "Darf eigene Quellen hinzufügen",
+      "groupAddsSources": "{{name}} darf eigene Quellen hinzufügen",
+      "visitorsNoSources": "Besucher können keine Quellen hinzufügen",
+      "ownSources": "Eigene Quellen",
+      "ownSourcesHelp": "Wer im Tab Zugriff „Darf eigene Quellen hinzufügen“ hat, kann hier eigene hinzufügen ({{kinds}}). Nur diese Person sieht und nutzt sie.",
+      "ownSourcesMax": "Jede Person darf hinzufügen (höchstens {{max}})",
+      "ownSourcesOrigins": "Interne Adressen, die sie nutzen dürfen",
+      "ownSourcesOriginsHelp": "Eine pro Zeile, etwa https://nextcloud.lan. Jede andere Adresse muss öffentlich sein, damit niemand Calomir in dein Netz greifen lassen kann."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -1139,6 +1187,25 @@
       "installedWidget": "{{title}} {{version}} ist installiert. Prüfe und aktiviere es oben, bevor seine Widgets laufen können.",
       "installedTheme": "{{title}} {{version}} ist installiert.",
       "keyPlaceholder": "ed25519:…"
+    },
+    "personalSources": {
+      "intro": "Quellen, die Personen selbst zu Widgets hinzugefügt haben, etwa eigene Kalender-Feeds. Du siehst jede unter einem Pseudonym, nie unter dem Namen, den ihr die Person gegeben hat, und nie ihren Schlüssel.",
+      "filterPerson": "Quellen zeigen von",
+      "everyone": "Allen",
+      "filterWidget": "Im Widget",
+      "allWidgets": "Alle Widgets",
+      "none": "Niemand hat eigene Quellen hinzugefügt.",
+      "source": "Quelle",
+      "person": "Person",
+      "widget": "Widget",
+      "goesTo": "Geht an",
+      "added": "Hinzugefügt",
+      "lastUsed": "Zuletzt genutzt",
+      "never": "Nie",
+      "remove": "Entfernen",
+      "removeOne": "{{name}} entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeText": "Sie funktioniert nicht mehr und ihr Schlüssel wird gelöscht. {{person}} sieht, dass ein Administrator sie entfernt hat."
     }
   },
   "password": {

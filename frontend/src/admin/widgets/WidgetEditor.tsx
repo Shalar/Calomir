@@ -5,7 +5,7 @@
  *                   name, kind, address and a secret of the type the service takes, new or existing); choose
  *                   who sees it (read only) and who may also change data; and, once saved, what each of those groups
  *                   sees (e.g. which Sonarr tags). One Save stores all of it.
- * Public APIs: WidgetEditor, EditorTab
+ * Public APIs: WidgetEditor, EditorTab (from ./widget-editor-draft)
  * Dependencies: react, react-i18next, ../../api/http, ../../ui/Dialog, ../../ui/Field, ../../ui/form-errors,
  *               ./WidgetAccessTable, ./ScopeRulesTable, ./ServiceEntryEditor, ./widget-admin-types
  * Notes: Secrets typed here are created first on Save (named after the service, allowed only to its address), then
@@ -19,107 +19,19 @@
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, errorText, postJson, putJson } from "../../api/http.js";
-import type { FieldIssue } from "../../api/field-issues.js";
 import type { GroupName, PersonName } from "../../app/types.js";
 import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
 import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
-import { newSecretIssues, secretLabel, ServiceEntryEditor, type NewSecret } from "./ServiceEntryEditor.js";
-import { StorageSettings, type StorageLimits } from "./StorageSettings.js";
+import { secretLabel, ServiceEntryEditor, type NewSecret } from "./ServiceEntryEditor.js";
+import { draftFor, groupsThatSee, missingFields, perUserOf, tabOf, type Draft, type EditorTab } from "./widget-editor-draft.js";
+
+export type { EditorTab } from "./widget-editor-draft.js";
+import { StorageSettings } from "./StorageSettings.js";
+import { OwnSourceSettings } from "./OwnSourceSettings.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
-import type { AdminWidget, Manifest, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
-
-interface Draft {
-  readonly type: string;
-  readonly title: string;
-  readonly enabled: boolean;
-  readonly values: Readonly<Record<string, string | number | boolean>>;
-  readonly services: readonly ServiceEntry[];
-  readonly allowGroups: readonly string[];
-  readonly writeGroups: readonly string[];
-  readonly allowUsers: readonly string[];
-  readonly writeUsers: readonly string[];
-  /** Storage limits, for widgets whose manifest declares storage. */
-  readonly storage: StorageLimits | undefined;
-}
-
-function defaults(fields: readonly SettingField[]): Record<string, string | number | boolean> {
-  const values: Record<string, string | number | boolean> = {};
-  for (const field of fields) {
-    if (field.type !== "services") {
-      values[field.key] = field.default;
-    }
-  }
-  return values;
-}
-
-function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined): Draft {
-  const fields = pkg?.manifest.settings ?? [];
-  const servicesKey = fields.find((field) => field.type === "services")?.key;
-  const stored = widget?.settings ?? {};
-  const values = defaults(fields);
-  for (const field of fields) {
-    const value = stored[field.key];
-    if (field.type !== "services" && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
-      values[field.key] = value;
-    }
-  }
-  const services = servicesKey === undefined ? [] : stored[servicesKey];
-  return {
-    type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
-    services: Array.isArray(services) ? (services as ServiceEntry[]).map((entry) => ({ ...entry, secretId: (entry.secretId as string | undefined) ?? "" })) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
-    allowUsers: widget?.allowUsers ?? [], writeUsers: widget?.writeUsers ?? [],
-    // A new widget starts at the manifest's recommendation per person, unlimited in total.
-    storage: pkg?.manifest.storage === undefined ? undefined : { perUser: widget?.storagePerUser ?? pkg.manifest.storage.perUser, total: widget?.storageTotal ?? null },
-  };
-}
-
-/** Groups that see the widget: the ticked ones and every group inheriting from one of them (Guest only if ticked). */
-function groupsThatSee(groups: readonly GroupName[], allowed: readonly string[]): GroupName[] {
-  const seeing = new Set(allowed);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const group of groups) {
-      if (!seeing.has(group.id) && group.key !== "guest" && group.parents.some((parent) => seeing.has(parent))) {
-        seeing.add(group.id);
-        grew = true;
-      }
-    }
-  }
-  return groups.filter((group) => seeing.has(group.id));
-}
-
-export type EditorTab = "setup" | "access" | "filters";
-
-/** The tab that shows the field at `path` (a path in the save request). */
-function tabOf(path: string): EditorTab {
- return /^(allow|write)(Groups|Users)/.test(path) ? "access" : path.startsWith("rules") ? "filters" : "setup";
-}
-
-/** Required fields left empty, as the server would report them (so both show the same way). */
-function missingFields(draft: Draft, servicesKey: string | undefined, manifest: Manifest | undefined, creating: Readonly<Record<string, NewSecret>>): FieldIssue[] {
-  const issues: FieldIssue[] = draft.title.trim() === "" ? [{ path: "title", code: "required" }] : [];
-  draft.services.forEach((entry, index) => {
-    const base = `settings.${servicesKey ?? ""}.${String(index)}`;
-    const spec = manifest?.services[entry.kind]?.secret;
-    const typed = creating[entry.id];
-    if (entry.name.trim() === "") {
-      issues.push({ path: `${base}.name`, code: "required" });
-    }
-    // A private address's entry takes its address from the secret.
-    if (spec?.type !== "address" && entry.url.trim() === "") {
-      issues.push({ path: `${base}.url`, code: "required" });
-    }
-    if (typed !== undefined) {
-      issues.push(...newSecretIssues(spec, typed, base));
-    } else if (entry.secretId === "" && spec?.type !== "none") {
-      issues.push({ path: `${base}.secretId`, code: "required" });
-    }
-  });
-  return issues;
-}
+import type { AdminWidget, PackageView, SecretChoice, ServiceEntry } from "./widget-admin-types.js";
 
 interface Props {
   readonly widget: AdminWidget | undefined;
@@ -177,8 +89,15 @@ export function WidgetEditor(props: Props): JSX.Element {
   const viewers = groupsThatSee(props.groups, draft.allowGroups);
   /** People who may change data: ones who see it, and only if the widget can change anything. */
   const writeUsers = (): string[] => (writes ? draft.writeUsers.filter((id) => draft.allowUsers.includes(id)) : []);
-  const limits = (): Record<string, number | null> => (draft.storage === undefined ? {} : { storagePerUser: draft.storage.perUser, storageTotal: draft.storage.total });
-  const access = (): Record<string, readonly string[]> => ({ allowGroups: draft.allowGroups, writeGroups: writeGroups(), allowUsers: draft.allowUsers, writeUsers: writeUsers() });
+  const limits = (): Record<string, number | null | readonly string[]> => ({
+    ...(draft.storage === undefined ? {} : { storagePerUser: draft.storage.perUser, storageTotal: draft.storage.total }),
+    ...(draft.ownSources === undefined ? {} : { personalMax: draft.ownSources.max, personalOrigins: draft.ownSources.origins.split(/\s+/).filter((origin) => origin !== "") }),
+  });
+  const ownSourcesOn = draft.ownSources !== undefined;
+  const access = (): Record<string, readonly string[]> => ({
+    allowGroups: draft.allowGroups, writeGroups: writeGroups(), allowUsers: draft.allowUsers, writeUsers: writeUsers(),
+    ...(ownSourcesOn ? { sourceGroups: draft.sourceGroups.filter((id) => props.groups.find((group) => group.id === id)?.key !== "guest"), sourceUsers: draft.sourceUsers } : {}),
+  });
   const servicePath = (index: number, key: string): string => `settings.${servicesField?.key ?? ""}.${String(index)}.${key}`;
   const spec: FormSpec = {
     title: { required: t("settings.widgetEditor.titleRequired") },
@@ -353,6 +272,10 @@ export function WidgetEditor(props: Props): JSX.Element {
               );
           }
         })}
+        {draft.ownSources === undefined ? null : (
+          <OwnSourceSettings kinds={(perUserOf(fields)?.kinds ?? []).map((kind) => pkg?.manifest.services[kind]?.label ?? kind).join(", ")} manifestMax={perUserOf(fields)?.max ?? 0}
+            limits={draft.ownSources} errors={errors.fields} onChange={(ownSources) => { setDraft({ ...draft, ownSources }); }} />
+        )}
         {draft.storage === undefined || pkg?.manifest.storage === undefined ? null : (
           <StorageSettings purpose={pkg.manifest.storage.purpose} limits={draft.storage} widgetId={props.widget?.id} errors={errors.fields}
             onChange={(storage) => { setDraft({ ...draft, storage }); }} />
@@ -360,7 +283,7 @@ export function WidgetEditor(props: Props): JSX.Element {
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
         <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>
-        <WidgetAccessTable groups={props.groups} people={props.people} access={draft} writes={writes} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
+        <WidgetAccessTable groups={props.groups} people={props.people} access={draft} writes={writes} sources={ownSourcesOn} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
       </section>
       {filters ? (
         <section className="dialog-panel" id="widget-panel-filters" role="tabpanel" aria-labelledby="widget-tab-filters" hidden={tab !== "filters"}>

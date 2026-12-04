@@ -83,6 +83,8 @@ import { MenuAdminService } from "../menu/menu-admin.service.js";
 import { MenuStore } from "../menu/menu-store.js";
 import { MenuStatusService } from "../menu/menu-status.js";
 import { WidgetStorageService } from "../widgets/host/widget-storage.service.js";
+import { PersonalSourcesService } from "../widgets/host/personal-sources.service.js";
+import { PersonalSourcesController } from "../widgets/host/personal-sources.controller.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { EXPERIMENTS, NO_EXPERIMENTS, type Experiments } from "../config/experiments.js";
@@ -150,7 +152,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
-        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController,
+        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController, PersonalSourcesController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [
@@ -169,6 +171,7 @@ export class NormalModeModule {
         ServiceSessions,
         MenuStatusService,
         WidgetStorageService,
+        PersonalSourcesService,
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {
           provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],

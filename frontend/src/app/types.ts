@@ -214,4 +214,6 @@ export interface WidgetSummary {
   readonly minHeight: number;
   /** Takes the board's full width. */
   readonly wide: boolean;
+  /** Offer "Your sources": the viewer may add their own here, or has some. */
+  readonly ownSources: boolean;
 }

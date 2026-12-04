@@ -2,7 +2,7 @@
  * Purpose: What an admin may send to add or change a secret, by type.
  * Responsibilities: The zod schemas for creating and updating a key, a login or a private address, with the checks
  *                   that keep a value from breaking out of the header it's sent in.
- * Public APIs: secretCreateSchema, secretUpdateSchema, SecretCreate, SecretUpdate, originOf
+ * Public APIs: secretCreateSchema, secretUpdateSchema, SecretCreate, SecretUpdate, originOf, hasControl
  * Dependencies: zod
  * Notes: A secret's type can't change: an update names the type it expects, and the store refuses a mismatch.
  *        A private address's allowed origin is its own, so it takes no allowedOrigins.
@@ -15,7 +15,7 @@ export function originOf(url: string): string {
 }
 
 /** Whether `text` holds a line break or another control character (values go into request headers). */
-function hasControl(text: string): boolean {
+export function hasControl(text: string): boolean {
   for (let index = 0; index < text.length; index += 1) {
     const code = text.charCodeAt(index);
     if (code < 0x20 || code === 0x7f) {

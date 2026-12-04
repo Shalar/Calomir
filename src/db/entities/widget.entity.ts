@@ -24,6 +24,10 @@ export const WidgetSchema = defineEntity({
     storagePerUser: p.integer().nullable(),
     /** Storage cap for the whole widget in bytes; null is unlimited. */
     storageTotal: p.integer().nullable(),
+    /** How many sources of their own each person may add; null: what the manifest allows. */
+    personalMax: p.integer().nullable(),
+    /** Internal origins people's own sources may use; any other address must be public. */
+    personalOrigins: p.json<string[]>().nullable(),
     version: p.integer().default(1),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()),

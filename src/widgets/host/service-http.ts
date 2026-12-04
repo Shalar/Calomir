@@ -6,13 +6,14 @@
  *                   answered (status checks); make sign-in requests and return what sessions keep from them.
  * Public APIs: ServiceHttp, ServiceRequest, TextRequest, ServiceStatus, SignInRequest, SignInAnswer,
  *              ServiceRejectedError, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
- * Dependencies: node fetch, ../../errors/app-errors
+ * Dependencies: node fetch, ./public-fetch (people's own sources), ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
  *        path the admin considers private, or a key in its query) or the key. A refusal carries its status and
  *        headers (ServiceRejectedError) so a session can sign in again or answer a handshake. Only
  *        OutboundCallService, the sessions and the connection test call this.
  */
 import { ServiceCallError } from "../../errors/app-errors.js";
+import { isPrivateConnectionError, publicFetch } from "./public-fetch.js";
 
 export const SERVICE_TIMEOUT_MS = 10_000;
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
@@ -31,6 +32,8 @@ export interface ServiceRequest {
   readonly body?: Readonly<Record<string, unknown>>;
   /** How the body is sent; JSON unless "form". */
   readonly bodyFormat?: "json" | "form";
+  /** Reach public addresses only (a person's own source, on an address its admin didn't allow). */
+  readonly publicOnly?: boolean;
 }
 
 /** A plain GET for a text document (an iCalendar feed), with the same limits as JSON calls. */
@@ -40,6 +43,7 @@ export interface TextRequest {
   readonly accept: string;
   /** The credential's headers, if it travels in headers. */
   readonly headers?: Readonly<Record<string, string>>;
+  readonly publicOnly?: boolean;
 }
 
 /** How a service answered a status check. `up` means it answered below 500; the body is never read. */
@@ -60,6 +64,7 @@ export interface SignInRequest {
   /** Exactly one of these. */
   readonly form?: Readonly<Record<string, string>>;
   readonly json?: unknown;
+  readonly publicOnly?: boolean;
 }
 
 /** What a sign-in answered: its status, headers (cookies as Set-Cookie values) and a small body. */
@@ -82,7 +87,7 @@ export class ServiceHttp {
   public async status(request: Omit<ServiceRequest, "method" | "body" | "service" | "bodyFormat">): Promise<ServiceStatus> {
     const started = performance.now();
     try {
-      const response = await fetch(ServiceHttp.urlOf(request), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers } });
+      const response = await ServiceHttp.fetcher(request.publicOnly)(ServiceHttp.urlOf(request), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers } });
       const ms = Math.round(performance.now() - started);
       await response.body?.cancel();
       return { up: response.status < 500, status: response.status, ms };
@@ -93,13 +98,13 @@ export class ServiceHttp {
 
   /** Fetches a text document (no redirects, a timeout and a size limit) and returns its body. */
   public async requestText(request: TextRequest): Promise<string> {
-    const response = await ServiceHttp.open(request.service, request.url, { method: "GET", headers: { ...request.headers, Accept: request.accept } });
+    const response = await ServiceHttp.open(request.service, request.url, { method: "GET", headers: { ...request.headers, Accept: request.accept } }, request.publicOnly);
     return ServiceHttp.readText(request.service, response, MAX_RESPONSE_BYTES);
   }
 
   /** A GET for raw bytes (an image), refused above `maxBytes`; `accept` is sent as the Accept header. */
   public async requestBytes(request: Omit<ServiceRequest, "method" | "body" | "bodyFormat"> & { readonly accept: string; readonly maxBytes: number }): Promise<Uint8Array> {
-    const response = await ServiceHttp.open(request.service, ServiceHttp.urlOf(request), { method: "GET", headers: { ...request.headers, Accept: request.accept } });
+    const response = await ServiceHttp.open(request.service, ServiceHttp.urlOf(request), { method: "GET", headers: { ...request.headers, Accept: request.accept } }, request.publicOnly);
     return ServiceHttp.readBytes(request.service, response, request.maxBytes);
   }
 
@@ -111,7 +116,7 @@ export class ServiceHttp {
       method: request.method,
       headers: { ...request.headers, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
       ...(body === undefined ? {} : { body: body.text }),
-    });
+    }, request.publicOnly);
     const text = await ServiceHttp.readText(service, response, MAX_RESPONSE_BYTES);
     if (text.trim() === "") {
       return null;
@@ -131,13 +136,13 @@ export class ServiceHttp {
     const form = request.form === undefined ? undefined : new URLSearchParams(request.form).toString();
     let response: Response;
     try {
-      response = await fetch(request.url, {
+      response = await ServiceHttp.fetcher(request.publicOnly)(request.url, {
         method: "POST", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
         headers: { ...request.headers, Accept: "application/json, text/plain", "Content-Type": form === undefined ? "application/json" : "application/x-www-form-urlencoded" },
         body: form ?? JSON.stringify(request.json),
       });
     } catch (error: unknown) {
-      throw new ServiceCallError(ServiceHttp.timedOut(error) ? `${request.service} didn't answer in time.` : `${request.service} couldn't be reached.`);
+      throw ServiceHttp.unreachable(request.service, error);
     }
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();
@@ -165,17 +170,29 @@ export class ServiceHttp {
     return { text: JSON.stringify(request.body), contentType: "application/json" };
   }
 
+  private static fetcher(publicOnly: boolean | undefined): (url: string, init: RequestInit) => Promise<Response> {
+    return publicOnly === true ? publicFetch : fetch;
+  }
+
+  /** Why nothing answered: too slow, a private address a personal source may not reach, or anything else. */
+  private static unreachable(service: string, error: unknown): ServiceCallError {
+    if (isPrivateConnectionError(error)) {
+      return new ServiceCallError(`${service} isn't on a public address. Its admin can allow that internal address for this widget.`);
+    }
+    return new ServiceCallError(ServiceHttp.timedOut(error) ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+  }
+
   private static timedOut(error: unknown): boolean {
     return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
   }
 
   /** Sends a request with no redirects and a timeout; anything but success becomes an error naming only the service. */
-  private static async open(service: string, url: string, init: RequestInit): Promise<Response> {
+  private static async open(service: string, url: string, init: RequestInit, publicOnly?: boolean): Promise<Response> {
     let response: Response;
     try {
-      response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) });
+      response = await ServiceHttp.fetcher(publicOnly)(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) });
     } catch (error: unknown) {
-      throw new ServiceCallError(ServiceHttp.timedOut(error) ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+      throw ServiceHttp.unreachable(service, error);
     }
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();

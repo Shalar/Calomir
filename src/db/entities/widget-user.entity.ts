@@ -20,6 +20,8 @@ export const WidgetUserSchema = defineEntity({
     widget: () => p.manyToOne(Widget).mapToPk().deleteRule("cascade"),
     user: () => p.manyToOne(User).mapToPk().deleteRule("cascade").index(),
     rule: p.string().length(8).$type<WidgetGroupRule>(),
+    /** May also add their own sources (personal services), where the manifest allows them. Never Guest. */
+    sources: p.boolean().default(false),
   },
 });
 

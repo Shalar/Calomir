@@ -17,6 +17,7 @@ import { startPreview } from "../app/preview.js";
 import type { UserView } from "../app/types.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Dialog } from "../ui/Dialog.js";
+import { PersonalSources } from "./PersonalSources.js";
 import { Field } from "../ui/Field.js";
 import { NO_ERRORS, type FormErrors } from "../ui/form-errors.js";
 import { useFormErrors, type Failure } from "../ui/use-form-errors.js";
@@ -30,6 +31,7 @@ type Open =
   | { readonly kind: "password"; readonly user: UserView }
   | { readonly kind: "resetMfa"; readonly user: UserView }
   | { readonly kind: "delete"; readonly user: UserView }
+  | { readonly kind: "sources"; readonly user: UserView }
   | { readonly kind: "merge"; readonly user: UserView; readonly into: { readonly id: string; readonly username: string } };
 
 /** `canResetPasswords`: the viewer holds users.manage.passwords (the server checks it too). */
@@ -87,6 +89,7 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                     )}
                     <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
                       onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
+                    <button type="button" className="secondary" aria-label={t("settings.users.widgetSourcesOf", { name: user.username })} onClick={() => { setOpen({ kind: "sources", user }); }}>{t("settings.users.widgetSources")}</button>
                     <button type="button" className="secondary" aria-label={t("settings.users.deleteUser", { name: user.username })} onClick={() => { setOpen({ kind: "delete", user }); }}>{t("common.delete")}</button>
                   </div>
                 </td>
@@ -96,6 +99,12 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
         </table>
       </div>
       {open?.kind === "add" ? <AddUserDialog failure={failure} onCancel={close} onSave={(body) => run(() => postJson("/api/admin/users", body))} /> : null}
+      {open?.kind === "sources" ? (
+        <Dialog title={t("settings.users.widgetSourcesTitle", { name: open.user.displayName })} onCancel={close} onSubmit={close}
+          actions={<button type="button" className="secondary" onClick={close}>{t("common.close")}</button>}>
+          <PersonalSources from={`/api/admin/users/${open.user.id}/widget-sources`} removeAt={(id) => `/api/admin/users/${open.user.id}/widget-sources/${id}`} everyone={false} />
+        </Dialog>
+      ) : null}
       {open?.kind === "edit" ? <EditUserDialog user={open.user} failure={failure} onCancel={close} onSave={(body) => run(() => patchJson(`/api/admin/users/${open.user.id}`, body))} /> : null}
       {open?.kind === "password" ? <SetPasswordDialog user={open.user} failure={failure} onCancel={close} onSave={(password) => run(() => putJson(`/api/admin/users/${open.user.id}/password`, { password }))} /> : null}
       {open?.kind === "resetMfa" ? (

@@ -15,6 +15,8 @@ export interface WidgetServiceInfo {
   readonly id: string;
   readonly name: string;
   readonly kind: string;
+  /** One of the viewer's own sources (since 1.1.0), as opposed to one the admin set up. */
+  readonly personal?: boolean;
 }
 
 export interface WidgetTheme {

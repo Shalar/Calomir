@@ -7,7 +7,7 @@
  * Notes: Ciphertext format is "v1.<iv>.<tag>.<data>" in base64url. An optional context string is bound as
  *        additional authenticated data, so a ciphertext copied into another column fails to decrypt.
  */
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { DataPaths } from "../config/data-paths.js";
 
@@ -36,6 +36,15 @@ export class SecretVault {
   /** For tests. */
   public static withKey(key: Buffer): SecretVault {
     return new SecretVault(key);
+  }
+
+  /**
+   * A keyed hash of `text` for `purpose` (e.g. pseudonyms): stable for this instance and meaningless without its key.
+   * The key is derived from the master key per purpose, so it's never the encryption key itself.
+   */
+  public keyedHash(purpose: string, text: string): Buffer {
+    const derived = Buffer.from(hkdfSync("sha256", this.key, Buffer.alloc(0), `calomir:${purpose}`, 32));
+    return createHmac("sha256", derived).update(text, "utf8").digest();
   }
 
   public encrypt(plaintext: string, context: string): string {

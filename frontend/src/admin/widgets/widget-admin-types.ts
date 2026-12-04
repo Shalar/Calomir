@@ -9,7 +9,9 @@ export type SettingField =
   | { readonly type: "boolean"; readonly key: string; readonly label: string; readonly default: boolean }
   | { readonly type: "text"; readonly key: string; readonly label: string; readonly maxLength: number; readonly default: string }
   | { readonly type: "enum"; readonly key: string; readonly label: string; readonly options: readonly string[]; readonly default: string }
-  | { readonly type: "services"; readonly key: string; readonly label: string; readonly kinds: readonly string[]; readonly min: number; readonly max: number };
+  | { readonly type: "services"; readonly key: string; readonly label: string; readonly kinds: readonly string[]; readonly min: number; readonly max: number;
+    /** Kinds people may add as their own sources, and at most how many each. */
+    readonly perUser?: { readonly kinds: readonly string[]; readonly max: number } };
 
 export interface ManifestAction {
   readonly name: string;
@@ -103,6 +105,11 @@ export interface AdminWidget {
   /** Storage limits in bytes: per user (null without storage) and in total (null: unlimited). */
   readonly storagePerUser: number | null;
   readonly storageTotal: number | null;
+  /** Who may add their own sources, how many each (null: the manifest's maximum), and internal origins they may use. */
+  readonly sourceGroups: readonly string[];
+  readonly sourceUsers: readonly string[];
+  readonly personalMax: number | null;
+  readonly personalOrigins: readonly string[];
 }
 
 /** A data filter rule names a group or a single person. */

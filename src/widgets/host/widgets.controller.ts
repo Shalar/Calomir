@@ -5,7 +5,7 @@
  *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), POST /api/widgets/:id/link
  *                   (check one, to open it in a menu app's frame), the viewer's own storage under
  *                   /api/widgets/:id/storage (list, read, write, remove; signed-in viewers of widgets that declare
- *                   it), and the live
+ *                   it), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
@@ -23,8 +23,8 @@ import { parseInput } from "../../validation/parse-input.js";
 import { z } from "zod";
 import type { MenuLinkTarget } from "../../menu/menu-links.js";
 import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
-import { actionCallSchema } from "./widget-schemas.js";
-import { WidgetsService, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
+import { actionCallSchema, ownSourceSchema } from "./widget-schemas.js";
+import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
@@ -75,6 +75,24 @@ export class WidgetsController {
   public async link(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<MenuLinkTarget> {
     const input = parseInput(z.object({ url: z.string().min(1).max(2000) }).strict(), body);
     return this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), input.url);
+  }
+
+  /** "Your sources": the viewer's own sources here, and what they may add. */
+  @Get(":id/sources")
+  public async ownSources(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<OwnSourcesView> {
+    return this.widgets.ownSources(await this.principals.resolve(request), parseInput(id, widgetId));
+  }
+
+  @Post(":id/sources")
+  public async addOwnSource(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly id: string }> {
+    const input = parseInput(ownSourceSchema, body);
+    return { id: await this.widgets.addOwnSource(await this.principals.resolve(request), parseInput(id, widgetId), input) };
+  }
+
+  @Delete(":id/sources/:sourceId")
+  @HttpCode(204)
+  public async removeOwnSource(@Param("id") widgetId: string, @Param("sourceId") sourceId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.widgets.removeOwnSource(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, sourceId));
   }
 
   /** The viewer's own storage keys, and how much of their cap they use. */

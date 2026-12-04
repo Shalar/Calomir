@@ -28,6 +28,12 @@ export interface WidgetRecord {
   /** Storage caps in bytes: per user (null without storage) and in total (null: unlimited). */
   readonly storagePerUser: number | null;
   readonly storageTotal: number | null;
+  /** Who may add their own sources (beside seeing it). */
+  readonly sourceGroups: readonly string[];
+  readonly sourceUsers: readonly string[];
+  /** Own sources per person (null: the manifest's maximum), and internal origins they may use. */
+  readonly personalMax: number | null;
+  readonly personalOrigins: readonly string[];
 }
 
 @Injectable()
@@ -59,6 +65,9 @@ export class WidgetStore {
       allowUsers: userRules.map((rule) => rule.user),
       writeUsers: userRules.filter((rule) => rule.rule === "write").map((rule) => rule.user),
       storagePerUser: widget.storagePerUser ?? null, storageTotal: widget.storageTotal ?? null,
+      sourceGroups: rules.filter((rule) => rule.sources).map((rule) => rule.group),
+      sourceUsers: userRules.filter((rule) => rule.sources).map((rule) => rule.user),
+      personalMax: widget.personalMax ?? null, personalOrigins: widget.personalOrigins ?? [],
     };
   }
 }
