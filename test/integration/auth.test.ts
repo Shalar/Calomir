@@ -31,7 +31,7 @@ describe(`sign-in and guard on ${testDialect}`, () => {
   it("treats a visitor without a session as Guest", async () => {
     const me = await instance.agent().get("/api/me");
     expect(me.status).toBe(200);
-    expect(me.body).toEqual({ principal: { kind: "guest" }, permissions: [], notices: [], requiredActions: { actions: [], fromGroups: [] }, language: null, defaultLanguage: "en", preview: null });
+    expect(me.body).toEqual({ principal: { kind: "guest" }, permissions: [], notices: [], requiredActions: { actions: [], fromGroups: [] }, language: null, defaultLanguage: "en", menuStatus: false, preview: null });
   });
 
   it("signs in, reports permissions, and signs out", async () => {

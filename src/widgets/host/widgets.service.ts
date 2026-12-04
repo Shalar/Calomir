@@ -14,6 +14,9 @@ import { ForbiddenError, NotFoundError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { allowedLink } from "./widget-links.js";
+import { isItemVisible } from "../../menu/menu-filter.js";
+import { menuLinkFor, type MenuLinkTarget } from "../../menu/menu-links.js";
+import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
 import { serviceEntriesOf, type WidgetManifest } from "./widget-manifest.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
@@ -48,6 +51,7 @@ export class WidgetsService {
     @Inject(WidgetPackagesService) private readonly packages: WidgetPackagesService,
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
+    @Inject(MenuStore) private readonly menu: MenuStore,
   ) {}
 
   public async visible(principal: Principal): Promise<WidgetSummary[]> {
@@ -87,14 +91,20 @@ export class WidgetsService {
     return this.outbound.call("view", principal, widget, action, service, input);
   }
 
-  /** The link, normalised, if this viewer may open it from this widget (its services' origins or its declared links). */
-  public async link(principal: Principal, id: string, link: string): Promise<string> {
+  /**
+   * Where a link this widget asks to open goes, if it may open it at all (its services' origins or its declared links):
+   * the link itself, or, when it's on a menu app the viewer has (by its address or ping address), that app's public
+   * address and the item to open it in.
+   */
+  public async link(principal: Principal, id: string, link: string): Promise<MenuLinkTarget> {
     const { widget, manifest } = await this.require(principal, id);
     const allowed = allowedLink(manifest, serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)), link);
     if (allowed === undefined) {
       throw new ForbiddenError(`The ${manifest.title} widget can't open that link.`);
     }
-    return allowed;
+    const audience = await this.permissions.audienceOf(principal);
+    const visible = (await this.menu.snapshot()).entries.filter((entry) => isItemVisible(entry, audience));
+    return menuLinkFor(visible, allowed);
   }
 
   private async require(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest }> {

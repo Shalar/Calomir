@@ -98,7 +98,7 @@ describe(`services without a secret, and widget links, on ${testDialect}`, () =>
   it("checks a link for opening in a menu app's frame, with the same rules", async () => {
     const allowed = await admin.post(`/api/widgets/${widget}/link`).send({ url: `${origin}/dashboard` });
     expect(allowed.status).toBe(200);
-    expect(allowed.body).toEqual({ url: `${origin}/dashboard` });
+    expect(allowed.body).toEqual({ url: `${origin}/dashboard`, itemId: null });
     expect((await admin.post(`/api/widgets/${widget}/link`).send({ url: "https://evil.example/" })).status).toBe(403);
     expect((await instance.agent().post(`/api/widgets/${widget}/link`).send({ url: `${origin}/dashboard` })).status).toBe(404);
   });

@@ -105,7 +105,7 @@ describe(`password policies on ${testDialect}`, () => {
 
   it("describes every permission in the catalog", async () => {
     const catalog = (await admin.get("/api/admin/permissions")).body as { name: string; title: string; description: string }[];
-    expect(catalog.map((entry) => entry.name)).toEqual(["system.admin", "users.manage", "users.manage.passwords", "groups.manage", "settings.manage", "menu.manage", "appearance.manage", "widgets.manage", "secrets.manage", "icons.manage", "audit.read"]);
+    expect(catalog.map((entry) => entry.name)).toEqual(["system.admin", "users.manage", "users.manage.passwords", "groups.manage", "settings.manage", "menu.manage", "menu.status", "appearance.manage", "widgets.manage", "secrets.manage", "icons.manage", "audit.read"]);
     expect(catalog.every((entry) => entry.title.length > 0 && entry.description.length > 20)).toBe(true);
   });
 

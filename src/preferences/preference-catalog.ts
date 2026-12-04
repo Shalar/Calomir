@@ -17,6 +17,8 @@ export const PREFERENCES = {
   theme: { schema: z.string().regex(THEME_NAME, "Theme names use lowercase letters, digits, - and _ (up to 64)."), builtin: DEFAULT_THEME },
   mode: { schema: z.enum(MODE_CHOICES), builtin: DEFAULT_MODE as ModeChoice },
   language: { schema: z.enum(languageCodes), builtin: DEFAULT_LANGUAGE },
+  /** Show apps' up/down badges on menu icons (only for those with menu.status). */
+  menuStatus: { schema: z.boolean(), builtin: true },
 } as const;
 
 export type PreferenceKey = keyof typeof PREFERENCES;
@@ -25,6 +27,7 @@ export interface PreferenceValues {
   readonly theme: string;
   readonly mode: ModeChoice;
   readonly language: LanguageCode;
+  readonly menuStatus: boolean;
 }
 
 export const PREFERENCE_KEYS = Object.keys(PREFERENCES) as PreferenceKey[];
@@ -33,4 +36,5 @@ export const BUILTIN_PREFERENCES: PreferenceValues = Object.freeze({
   theme: PREFERENCES.theme.builtin,
   mode: PREFERENCES.mode.builtin,
   language: PREFERENCES.language.builtin,
+  menuStatus: PREFERENCES.menuStatus.builtin,
 });

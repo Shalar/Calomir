@@ -10,7 +10,7 @@ import type { MenuSnapshot, SnapshotEntry } from "../../src/menu/menu-types.js";
 
 function entry(id: string, overrides: Partial<SnapshotEntry> = {}): SnapshotEntry {
   return {
-    id, kind: "item", parentId: null, position: id, label: id, url: `https://${id}.example`, openMode: "frame",
+    id, kind: "item", parentId: null, position: id, label: id, url: `https://${id}.example`, pingUrl: null, openMode: "frame",
     icon: null, enabled: true, frameStatus: null, version: 1, allowGroups: [], denyGroups: [], allowUsers: [], denyUsers: [], ...overrides,
   };
 }

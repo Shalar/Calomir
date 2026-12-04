@@ -23,6 +23,7 @@ import { PreferenceService } from "../preferences/preference.service.js";
 import { PrincipalResolver } from "./principal-resolver.js";
 
 const languageSchema = z.object({ language: PREFERENCES.language.schema.nullable() }).strict();
+const menuStatusSchema = z.object({ menuStatus: PREFERENCES.menuStatus.schema }).strict();
 
 export interface ProfileView {
   readonly username: string;
@@ -33,6 +34,8 @@ export interface ProfileView {
   readonly source: string;
   readonly sessionMethod: string;
   readonly language: string | null;
+  /** Whether app status badges show on menu icons (matters only with menu.status). */
+  readonly menuStatus: boolean;
 }
 
 @Controller("api/me")
@@ -60,6 +63,7 @@ export class ProfileController {
       source: user.source,
       sessionMethod: principal.sessionMethod,
       language: (await this.preferences.stored(user.id)).language ?? null,
+      menuStatus: (await this.preferences.stored(user.id)).menuStatus ?? (await this.preferences.defaults()).menuStatus,
     };
   }
 
@@ -69,6 +73,15 @@ export class ProfileController {
     const input = parseInput(languageSchema, body);
     const principal = await this.user(request);
     await this.preferences.set(principal.userId, { language: input.language });
+  }
+
+  /** Show or hide apps' up/down badges on menu icons (a preference; the badges themselves need menu.status). */
+  @Put("menu-status")
+  @HttpCode(204)
+  public async setMenuStatus(@Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(menuStatusSchema, body);
+    const principal = await this.user(request);
+    await this.preferences.set(principal.userId, { menuStatus: input.menuStatus });
   }
 
   private async user(request: Request): Promise<UserPrincipal> {

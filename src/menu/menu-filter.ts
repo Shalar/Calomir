@@ -21,8 +21,19 @@ export function isItemVisible(entry: SnapshotEntry, audience: ReadonlySet<string
   return [...entry.allowGroups, ...entry.allowUsers].some((target) => audience.has(target));
 }
 
+function originOrNull(url: string | null): string | null {
+  try {
+    return url === null ? null : new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
 function toUserItem(entry: SnapshotEntry): UserMenuItem {
-  return { kind: "item", id: entry.id, label: entry.label, url: entry.url ?? "", openMode: entry.openMode, icon: entry.icon, frameStatus: entry.frameStatus };
+  return {
+    kind: "item", id: entry.id, label: entry.label, url: entry.url ?? "", pingOrigin: originOrNull(entry.pingUrl),
+    openMode: entry.openMode, icon: entry.icon, frameStatus: entry.frameStatus,
+  };
 }
 
 export function buildUserMenu(snapshot: MenuSnapshot, groups: ReadonlySet<string>): UserMenu {

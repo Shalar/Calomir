@@ -173,12 +173,12 @@ export function MenuEditor(): JSX.Element {
       if (draft.id === undefined) {
         await postJson(`${BASE}/entries`, draft.kind === "folder"
           ? { kind: "folder", label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
+          : { kind: "item", label: draft.label, icon: iconOf(draft), url: draft.url, pingUrl: draft.pingUrl === "" ? null : draft.pingUrl, openMode: draft.openMode, parentId: draft.parentId, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
       } else {
         const entry = byId.get(draft.id);
         await putJson(`${BASE}/entries/${draft.id}`, draft.kind === "folder"
           ? { version: draft.version, label: draft.label, icon: iconOf(draft), enabled: draft.enabled }
-          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
+          : { version: draft.version, label: draft.label, icon: iconOf(draft), url: draft.url, pingUrl: draft.pingUrl === "" ? null : draft.pingUrl, openMode: draft.openMode, enabled: draft.enabled, allowGroups: draft.allowGroups, denyGroups: draft.denyGroups, allowUsers: draft.allowUsers, denyUsers: draft.denyUsers });
         if (entry !== undefined && entry.parentId !== draft.parentId) {
           const siblings = draft.parentId === null ? (tree?.entries ?? []) : (byId.get(draft.parentId)?.children ?? []);
           await saveMove(entry, draft.parentId, siblings.at(-1)?.id ?? null, draft.version + 1);

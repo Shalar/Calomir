@@ -62,6 +62,7 @@ export class MenuStore {
       position: item.position,
       label: item.label,
       url: item.url ?? null,
+      pingUrl: item.pingUrl ?? null,
       openMode: item.openMode,
       icon: item.icon ?? null,
       enabled: item.enabled,

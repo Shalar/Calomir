@@ -10,6 +10,10 @@ import { z } from "zod";
 
 const label = z.string().trim().min(1).max(128);
 const url = z.url({ protocol: /^https?$/ }).max(2048);
+/** Where Calomir's server reaches the app (for status badges and widget links); no user names or passwords. */
+const pingUrl = z.url({ protocol: /^https?$/ }).max(2048)
+  .refine((value) => { const parsed = new URL(value); return parsed.username === "" && parsed.password === ""; }, "Leave out user names and passwords.")
+  .nullable().optional();
 const icon = z.string().trim().max(255).nullable().optional();
 const groups = z.array(z.uuid()).max(200).optional();
 const users = z.array(z.uuid()).max(200).optional();
@@ -25,6 +29,7 @@ export const menuEntryCreateSchema = z.discriminatedUnion("kind", [
     kind: z.literal("item"),
     label,
     url,
+    pingUrl,
     parentId: z.uuid().nullable().optional(),
     openMode: z.enum(["frame", "tab"]).optional(),
     icon,
@@ -40,6 +45,7 @@ export const menuEntryUpdateSchema = z.object({
   version: z.number().int().min(1),
   label: label.optional(),
   url: url.optional(),
+  pingUrl,
   openMode: z.enum(["frame", "tab"]).optional(),
   icon,
   enabled: z.boolean().optional(),

@@ -37,7 +37,7 @@ import { UpdateNotice } from "./UpdateNotice.js";
 import { flattenMenu, useLiveData } from "./use-live-data.js";
 import { WidgetBoard } from "../widgets/WidgetBoard.js";
 import { useOpenFrames } from "./use-open-frames.js";
-import { postJson } from "../api/http.js";
+import { getJson, postJson } from "../api/http.js";
 import { openInNewTab, WidgetLinkContext } from "../widgets/widget-links.js";
 import { frameItemFor } from "./frame-links.js";
 
@@ -139,14 +139,36 @@ export function AppShell(props: AppShellProps): JSX.Element {
     void navigate(location.pathname, { replace: true, state: null });
   }, [activeItem, frameUrl, location.pathname, navigate]);
   /** A widget's link: in the menu app it belongs to (if it opens in a frame), after the server allows it; else a new tab. */
+  // Apps' up/down badges: checked by the server, asked for every minute while they're shown.
+  const [statuses, setStatuses] = useState<Readonly<Record<string, "up" | "down">> | undefined>(undefined);
+  useEffect(() => {
+    if (!me.menuStatus || menu === undefined) {
+      setStatuses(undefined);
+      return;
+    }
+    let stopped = false;
+    const load = (): void => {
+      getJson<Record<string, "up" | "down">>("/api/menu/status").then((result) => { if (!stopped) { setStatuses(result); } }, () => { /* Keep the last answer. */ });
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return (): void => { stopped = true; window.clearInterval(timer); };
+  }, [me.menuStatus, menu]);
   const openWidgetLink = useCallback((widgetId: string, url: string): void => {
     const item = frameItemFor(items, url);
     if (item === undefined) {
       openInNewTab(widgetId, url);
       return;
     }
-    void postJson<{ url: string }>(`/api/widgets/${encodeURIComponent(widgetId)}/link`, { url }).then(
-      (allowed) => { void navigate(`/app/${item.id}`, { state: { frameUrl: allowed.url } }); },
+    // The server checks the link, maps a ping-address link to the app's public address, and names the frame, if any.
+    void postJson<{ url: string; itemId: string | null }>(`/api/widgets/${encodeURIComponent(widgetId)}/link`, { url }).then(
+      (target) => {
+        if (target.itemId === null) {
+          window.open(target.url, "_blank", "noopener,noreferrer");
+        } else {
+          void navigate(`/app/${target.itemId}`, { state: { frameUrl: target.url } });
+        }
+      },
       () => { /* Refused: the widget may not open it, so nothing opens. */ },
     );
   }, [items, navigate]);
@@ -195,7 +217,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
     <PreviewContext.Provider value={me.preview !== null}>
     <WidgetLinkContext.Provider value={openWidgetLink}>
     <div className={`shell${pinned ? " nav-pinned" : ""}${drawerOpen ? " drawer-open" : ""}`}>
-      <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen}
+      <Sidebar menu={menu} links={links} activeKey={activeKey} openIds={frames.ids} {...(statuses === undefined ? {} : { statuses })} pinned={pinned} onPinnedChange={setPinned} drawerOpen={drawerOpen}
         onCloseDrawer={() => { setDrawerOpen(false); }} />
       {drawerOpen ? <div className="drawer-backdrop" aria-hidden="true" onClick={() => { setDrawerOpen(false); }} /> : null}
       <div className="shell-main">

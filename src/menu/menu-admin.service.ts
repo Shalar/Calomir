@@ -57,6 +57,7 @@ export class MenuAdminService {
       await em.insert(MenuItem, {
         id, kind: input.kind, parent: parentId, position, label: input.label,
         url: input.kind === "item" ? input.url : null,
+        pingUrl: input.kind === "item" ? (input.pingUrl ?? null) : null,
         openMode: input.kind === "item" ? (input.openMode ?? "frame") : "frame",
         icon: input.icon ?? null, enabled: input.enabled ?? true, frameStatus: null, version: 1, createdAt: now, updatedAt: now,
       });
@@ -71,7 +72,7 @@ export class MenuAdminService {
   public async update(id: string, input: MenuEntryUpdate): Promise<void> {
     await this.write(async (em) => {
       const entry = await this.requireCurrent(em, id, input.version);
-      if (entry.kind === "folder" && (input.url !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined
+      if (entry.kind === "folder" && (input.url !== undefined || input.pingUrl !== undefined || input.openMode !== undefined || input.allowGroups !== undefined || input.denyGroups !== undefined
         || input.allowUsers !== undefined || input.denyUsers !== undefined)) {
         throw new InvalidInputError("Folders have only a label, an icon and an enabled flag; visibility comes from their items.");
       }
@@ -79,6 +80,7 @@ export class MenuAdminService {
       await em.nativeUpdate(MenuItem, { id }, {
         ...(input.label === undefined ? {} : { label: input.label }),
         ...(input.url === undefined ? {} : { url: input.url }),
+        ...(input.pingUrl === undefined ? {} : { pingUrl: input.pingUrl }),
         ...(input.openMode === undefined ? {} : { openMode: input.openMode }),
         ...(input.icon === undefined ? {} : { icon: input.icon }),
         ...(input.enabled === undefined ? {} : { enabled: input.enabled }),

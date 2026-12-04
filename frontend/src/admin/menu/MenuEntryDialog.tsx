@@ -27,6 +27,8 @@ export interface EntryDraft {
   readonly label: string;
   readonly icon: string;
   readonly url: string;
+  /** "" when there's none. */
+  readonly pingUrl: string;
   readonly openMode: MenuOpenMode;
   readonly parentId: string | null;
   readonly enabled: boolean;
@@ -39,10 +41,10 @@ export interface EntryDraft {
 
 export function draftFor(entry: AdminMenuEntry | undefined, kind: "folder" | "item", groups: readonly GroupName[]): EntryDraft {
   if (entry !== undefined) {
-    return { id: entry.id, kind: entry.kind, version: entry.version, label: entry.label, icon: entry.icon ?? "", url: entry.url ?? "", openMode: entry.openMode, parentId: entry.parentId, enabled: entry.enabled, allowGroups: entry.allowGroups, denyGroups: entry.denyGroups, allowUsers: entry.allowUsers, denyUsers: entry.denyUsers, frameStatus: entry.frameStatus };
+    return { id: entry.id, kind: entry.kind, version: entry.version, label: entry.label, icon: entry.icon ?? "", url: entry.url ?? "", pingUrl: entry.pingUrl ?? "", openMode: entry.openMode, parentId: entry.parentId, enabled: entry.enabled, allowGroups: entry.allowGroups, denyGroups: entry.denyGroups, allowUsers: entry.allowUsers, denyUsers: entry.denyUsers, frameStatus: entry.frameStatus };
   }
   const admins = groups.find((group) => group.key === "administrators");
-  return { id: undefined, kind, version: 0, label: "", icon: "", url: "", openMode: "frame", parentId: null, enabled: true, allowGroups: admins === undefined ? [] : [admins.id], denyGroups: [], allowUsers: [], denyUsers: [], frameStatus: null };
+  return { id: undefined, kind, version: 0, label: "", icon: "", url: "", pingUrl: "", openMode: "frame", parentId: null, enabled: true, allowGroups: admins === undefined ? [] : [admins.id], denyGroups: [], allowUsers: [], denyUsers: [], frameStatus: null };
 }
 
 /** The dialog's fields and their wording, for the server's refusals (MenuEditor uses it too). */
@@ -50,6 +52,7 @@ export function entrySpec(t: TFunction): FormSpec {
   return {
     label: { required: t("settings.menu.nameRequired") },
     url: { required: t("settings.menu.urlRequired"), invalid_url: t("settings.menu.urlFormat") },
+    pingUrl: { invalid_url: t("settings.menu.pingUrlFormat"), invalid: t("settings.menu.pingUrlFormat") },
     icon: {},
   };
 }
@@ -63,6 +66,10 @@ function missingFields(draft: EntryDraft): FieldIssue[] {
       issues.push({ path: "url", code: "required" });
     } else if (!/^https?:\/\/\S+$/i.test(url)) {
       issues.push({ path: "url", code: "invalid_url" });
+    }
+    const ping = draft.pingUrl.trim();
+    if (ping !== "" && !/^https?:\/\/\S+$/i.test(ping)) {
+      issues.push({ path: "pingUrl", code: "invalid_url" });
     }
   }
   return issues;
@@ -96,7 +103,7 @@ export function MenuEntryDialog(props: DialogProps): JSX.Element {
       return;
     }
     setLocal(undefined);
-    props.onSave({ ...draft, label: draft.label.trim(), url: draft.url.trim() });
+    props.onSave({ ...draft, label: draft.label.trim(), url: draft.url.trim(), pingUrl: draft.pingUrl.trim() });
   };
   const update = (change: Partial<EntryDraft>): void => { setDraft({ ...draft, ...change }); };
   const title = draft.id === undefined ? t(isItem ? "settings.menu.addItem" : "settings.menu.addFolder") : t(isItem ? "settings.menu.editItem" : "settings.menu.editFolder");
@@ -111,6 +118,9 @@ export function MenuEntryDialog(props: DialogProps): JSX.Element {
         <>
           <Field id="entry-url" label={t("settings.menu.url")} required error={errors.fields["url"]}>
             {(control) => <input {...control} type="text" inputMode="url" placeholder="https://app.example.com/" value={draft.url} onChange={(event) => { update({ url: event.target.value }); }} />}
+          </Field>
+          <Field id="entry-ping-url" label={t("settings.menu.pingUrl")} optional help={t("settings.menu.pingUrlHelp")} error={errors.fields["pingUrl"]}>
+            {(control) => <input {...control} type="text" inputMode="url" placeholder="http://sonarr:8989/" value={draft.pingUrl} onChange={(event) => { update({ pingUrl: event.target.value }); }} />}
           </Field>
           <fieldset className="choice">
             <legend>{t("settings.menu.opens")}</legend>

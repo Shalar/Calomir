@@ -15,6 +15,8 @@ export interface SnapshotEntry {
   readonly position: string;
   readonly label: string;
   readonly url: string | null;
+  /** The address Calomir's server reaches the app at, when it differs from url (internal, e.g. a Docker name). */
+  readonly pingUrl: string | null;
   readonly openMode: MenuOpenMode;
   readonly icon: string | null;
   readonly enabled: boolean;
@@ -48,6 +50,8 @@ export interface UserMenuItem {
   readonly id: string;
   readonly label: string;
   readonly url: string;
+  /** The ping address's origin only (never its path), so a widget's link on it can open in this app's frame. */
+  readonly pingOrigin: string | null;
   readonly openMode: MenuOpenMode;
   readonly icon: string | null;
   /** "blocked": the site refuses to be framed, so the frame shows a message instead. */

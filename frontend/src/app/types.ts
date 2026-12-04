@@ -26,6 +26,8 @@ export interface Me {
   readonly language: string | null;
   /** The instance default language: used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** Show apps' up/down badges on menu icons (menu.status and the user's preference). */
+  readonly menuStatus: boolean;
   /** "See as": whose view this session previews (read only), or null. */
   readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
@@ -156,6 +158,8 @@ export interface MenuItemView {
   readonly id: string;
   readonly label: string;
   readonly url: string;
+  /** The origin of the app's ping (internal) address, if it has one: a widget's link on it opens in this app. */
+  readonly pingOrigin: string | null;
   readonly openMode: MenuOpenMode;
   readonly icon: string | null;
   readonly frameStatus: FrameStatus | null;
@@ -181,6 +185,7 @@ export interface AdminMenuEntry {
   readonly parentId: string | null;
   readonly label: string;
   readonly url: string | null;
+  readonly pingUrl: string | null;
   readonly openMode: MenuOpenMode;
   readonly icon: string | null;
   readonly enabled: boolean;

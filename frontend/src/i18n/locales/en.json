@@ -28,7 +28,9 @@
     "frameBlockedTitle": "{{label}} can't be shown inside the dashboard",
     "frameBlockedText": "Its site doesn't allow being embedded in another page.",
     "frameBlockedOpen": "Open {{label}} in a new tab",
-    "serverDown": "The server isn't answering. Reload to try again."
+    "serverDown": "The server isn't answering. Reload to try again.",
+    "appUp": "(up)",
+    "appDown": "(down)"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -150,7 +152,10 @@
     "light": "Light",
     "system": "Follow my device",
     "singleLook": "{{theme}} has a single look, so the mode doesn't change it.",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "appStatusTitle": "App status",
+    "appStatus": "Show whether apps are up on their menu icons",
+    "appStatusHelp": "A green check means the app answered Calomir's last check (within the last minute); a red cross means it didn't."
   },
   "common": {
     "save": "Save",
@@ -917,7 +922,10 @@
       "typeForPeople": "Type a name to find people.",
       "noPeopleMatch": "No one matches.",
       "deletedPerson": "(deleted person)",
-      "yourIcons": "Your icons"
+      "yourIcons": "Your icons",
+      "pingUrl": "Ping address",
+      "pingUrlHelp": "How the Calomir server reaches this app, if not at the address above, e.g. its Docker name http://sonarr:8989/. Used for its up/down badge, and so widgets' links to it open here.",
+      "pingUrlFormat": "Enter an address like http://sonarr:8989/, without a user name or password."
     },
     "signInOrder": {
       "title": "Sign-in order",
@@ -1205,6 +1213,10 @@
     "menu_manage": {
       "title": "Manage the menu",
       "description": "Add, edit, reorder and delete menu folders and items, and choose which groups see each item."
+    },
+    "menu_status": {
+      "title": "See app status",
+      "description": "See on menu icons whether each app the viewer has answers (a green badge) or not (red), and choose for themselves whether to show it. Calomir checks each app from the server, at its ping address if it has one."
     },
     "appearance_manage": {
       "title": "Manage appearance",

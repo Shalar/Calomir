@@ -17,6 +17,7 @@ import { OidcProvider } from "../db/entities/oidc-provider.entity.js";
 import { UserIdentity } from "../db/entities/user-identity.entity.js";
 import { User, type UserSource } from "../db/entities/user.entity.js";
 import { EmailSettingsStore } from "../email/email-settings.js";
+import { Permissions } from "../permissions/permission-catalog.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
@@ -61,6 +62,8 @@ export interface MeResponse {
   readonly language: string | null;
   /** The instance default language (Guest's preference): used when the device's language isn't supported. */
   readonly defaultLanguage: string;
+  /** Whether to show apps' up/down badges on menu icons: needs menu.status, then the user's preference (default on). */
+  readonly menuStatus: boolean;
   /** "See as": whose view this session is previewing (read only), or null. */
   readonly preview: { readonly kind: "group" | "user" | "guest"; readonly id: string | null; readonly name: string } | null;
 }
@@ -221,6 +224,9 @@ export class AuthController {
       // A previewed user's own language shows too, as part of their view.
       language: principal.kind === "user" ? (await this.preferences.stored(principal.preview?.kind === "user" && principal.preview.id !== null ? principal.preview.id : principal.userId)).language ?? null : null,
       defaultLanguage: (await this.preferences.defaults()).language,
+      // Guests (if Guest holds the permission) get the instance default.
+      menuStatus: effective.has(Permissions.menuStatus)
+        && ((principal.kind === "user" ? (await this.preferences.stored(principal.userId)).menuStatus : undefined) ?? (await this.preferences.defaults()).menuStatus),
       preview: await this.previewOf(principal),
     };
   }

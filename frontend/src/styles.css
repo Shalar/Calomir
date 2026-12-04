@@ -100,6 +100,11 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .nav-entry:hover { background: var(--color-surface-strong); }
 .nav-entry.active { background: var(--color-accent-soft); }
 .nav-entry.open-frame { box-shadow: inset 0 0 0 1px var(--color-accent); }
+/* An app's up/down badge on its icon: shape (check or cross) as well as colour, ringed to stand off the icon. */
+.nav-glyph { position: relative; display: inline-flex; flex: none; }
+.app-status { position: absolute; right: -5px; bottom: -5px; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center; font-size: 8px; color: #fff; box-shadow: 0 0 0 2px var(--color-surface); }
+.app-status.up { background: var(--color-success); }
+.app-status.down { background: var(--color-danger); }
 .nav-label { overflow: hidden; text-overflow: ellipsis; }
 .sidebar:not(.expanded) .nav-label, .sidebar:not(.expanded) .caret { display: none; }
 .sidebar:not(.expanded) .nav-list.nested { padding-left: 0; }

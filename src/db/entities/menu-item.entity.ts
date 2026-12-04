@@ -27,6 +27,8 @@ export const MenuItemSchema = defineEntity({
     position: p.string().length(255),
     label: p.string().length(128),
     url: p.text().nullable(),
+    /** How Calomir's server reaches the app (a Docker name, say): for status badges, and to map widgets' links to url. */
+    pingUrl: p.text().nullable(),
     openMode: p.string().length(16).$type<MenuOpenMode>().default("frame"),
     icon: p.string().length(255).nullable(),
     enabled: p.boolean().default(true),

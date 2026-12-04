@@ -19,6 +19,7 @@ import type { Principal } from "../../permissions/principal.js";
 import { Public } from "../../permissions/route-access.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { z } from "zod";
+import type { MenuLinkTarget } from "../../menu/menu-links.js";
 import { actionCallSchema } from "./widget-schemas.js";
 import { WidgetsService, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 
@@ -61,15 +62,15 @@ export class WidgetsController {
   @Get(":id/open")
   public async open(@Param("id") widgetId: string, @Query("url") url: unknown, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
     const target = await this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(z.string().min(1).max(2000), url));
-    response.set({ "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }).redirect(302, target);
+    response.set({ "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }).redirect(302, target.url);
   }
 
-  /** host.openLink into a menu app's frame: the link, normalised, if this viewer may open it from this widget. */
+  /** host.openLink into a menu app's frame: where the link goes (and in which item), if this viewer may open it. */
   @Post(":id/link")
   @HttpCode(200)
-  public async link(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly url: string }> {
+  public async link(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<MenuLinkTarget> {
     const input = parseInput(z.object({ url: z.string().min(1).max(2000) }).strict(), body);
-    return { url: await this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), input.url) };
+    return this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), input.url);
   }
 
   @Post(":id/actions/:action")

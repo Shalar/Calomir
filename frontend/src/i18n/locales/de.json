@@ -28,7 +28,9 @@
     "frameBlockedTitle": "{{label}} kann nicht im Dashboard angezeigt werden",
     "frameBlockedText": "Die Website erlaubt nicht, in eine andere Seite eingebettet zu werden.",
     "frameBlockedOpen": "{{label}} in einem neuen Tab öffnen",
-    "serverDown": "Der Server antwortet nicht. Lade die Seite neu, um es noch einmal zu versuchen."
+    "serverDown": "Der Server antwortet nicht. Lade die Seite neu, um es noch einmal zu versuchen.",
+    "appUp": "(erreichbar)",
+    "appDown": "(nicht erreichbar)"
   },
   "home": {
     "welcome": "Willkommen, {{name}}",
@@ -150,7 +152,10 @@
     "light": "Hell",
     "system": "Wie mein Gerät",
     "singleLook": "{{theme}} hat nur ein Aussehen, daher ändert der Modus nichts.",
-    "saved": "Gespeichert."
+    "saved": "Gespeichert.",
+    "appStatusTitle": "App-Status",
+    "appStatus": "An den Menüsymbolen zeigen, ob Apps erreichbar sind",
+    "appStatusHelp": "Ein grüner Haken heißt, die App hat auf Calomirs letzte Prüfung (in der letzten Minute) geantwortet; ein rotes Kreuz heißt, sie hat es nicht."
   },
   "common": {
     "save": "Speichern",
@@ -917,7 +922,10 @@
       "typeForPeople": "Gib einen Namen ein, um Personen zu finden.",
       "noPeopleMatch": "Niemand passt.",
       "deletedPerson": "(gelöschte Person)",
-      "yourIcons": "Eigene Symbole"
+      "yourIcons": "Eigene Symbole",
+      "pingUrl": "Ping-Adresse",
+      "pingUrlHelp": "Wie der Calomir-Server diese App erreicht, falls nicht unter der Adresse oben, z. B. ihr Docker-Name http://sonarr:8989/. Für ihr Erreichbar-Abzeichen, und damit Links von Widgets zu ihr hier öffnen.",
+      "pingUrlFormat": "Gib eine Adresse wie http://sonarr:8989/ ein, ohne Benutzernamen oder Passwort."
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
@@ -1205,6 +1213,10 @@
     "menu_manage": {
       "title": "Menü verwalten",
       "description": "Menüordner und -einträge hinzufügen, bearbeiten, umsortieren und löschen und festlegen, welche Gruppen jeden Eintrag sehen."
+    },
+    "menu_status": {
+      "title": "App-Status sehen",
+      "description": "An den Menüsymbolen sehen, ob jede App, die man hat, antwortet (grünes Abzeichen) oder nicht (rot), und selbst wählen, ob das angezeigt wird. Calomir prüft jede App vom Server aus, unter ihrer Ping-Adresse, falls sie eine hat."
     },
     "appearance_manage": {
       "title": "Darstellung verwalten",

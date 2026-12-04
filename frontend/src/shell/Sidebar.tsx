@@ -38,6 +38,8 @@ interface SidebarProps {
   /** "item:<id>" for a frame, or a shell link key. */
   readonly activeKey: string;
   readonly openIds: readonly string[];
+  /** Whether each app answers, shown as a badge on its icon (only given when badges are on). */
+  readonly statuses?: Readonly<Record<string, "up" | "down">>;
 }
 
 function readFolders(): Record<string, boolean> {
@@ -156,11 +158,15 @@ function Item(props: SidebarProps & { readonly item: MenuItemView; readonly nest
   const { t } = useTranslation();
   const active = props.activeKey === `item:${item.id}`;
   const open = !active && props.openIds.includes(item.id);
+  const status = props.statuses?.[item.id];
   const className = `nav-entry${props.nested ? " nested" : ""}${active ? " active" : ""}${open ? " open-frame" : ""}`;
   const body = (
     <>
-      <EntryGlyph label={item.label} icon={item.icon} url={item.url} />
-      <span className="nav-label">{item.label}</span>
+      <span className="nav-glyph">
+        <EntryGlyph label={item.label} icon={item.icon} url={item.url} />
+        {status === undefined ? null : <span className={`app-status ${status}`} aria-hidden="true"><i className={`fa-solid ${status === "up" ? "fa-check" : "fa-xmark"}`} /></span>}
+      </span>
+      <span className="nav-label">{item.label}{status === undefined ? null : <span className="sr-only"> {t(status === "up" ? "shell.appUp" : "shell.appDown")}</span>}</span>
     </>
   );
   if (item.openMode === "tab") {

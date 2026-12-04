@@ -17,7 +17,8 @@ import { AppearancePage } from "./AppearancePage.js";
 import { ChangePasswordCard } from "./ChangePasswordCard.js";
 import { MfaPage } from "./MfaPage.js";
 import { ProfilePage } from "./ProfilePage.js";
-import type { Me } from "./types.js";
+import { AppStatusSetting } from "./AppStatusSetting.js";
+import { hasPermission, type Me } from "./types.js";
 
 export function AccountArea(props: { readonly me: Me; readonly reloadMe: () => void }): JSX.Element {
   const { t } = useTranslation();
@@ -42,7 +43,12 @@ export function AccountArea(props: { readonly me: Me; readonly reloadMe: () => v
         </>
       )),
     },
-    { key: "appearance", label: t("account.appearance"), render: () => <AppearancePage /> },
+    { key: "appearance", label: t("account.appearance"), render: () => (
+      <>
+        <AppearancePage />
+        {hasPermission(props.me, "menu.status") ? <AppStatusSetting on={props.me.menuStatus} onChanged={props.reloadMe} /> : null}
+      </>
+    ) },
   ];
   return <TabbedArea sections={sections} basePath="/account" label={t("account.sections")} />;
 }

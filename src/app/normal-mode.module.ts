@@ -81,6 +81,7 @@ import { FRAME_PROBE, HttpFrameProbe, type FrameProbe } from "../menu/frame-prob
 import { MenuAdminController } from "../menu/menu-admin.controller.js";
 import { MenuAdminService } from "../menu/menu-admin.service.js";
 import { MenuStore } from "../menu/menu-store.js";
+import { MenuStatusService } from "../menu/menu-status.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { EXPERIMENTS, NO_EXPERIMENTS, type Experiments } from "../config/experiments.js";
@@ -165,6 +166,7 @@ export class NormalModeModule {
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },
         ServiceSessions,
+        MenuStatusService,
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {
           provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],

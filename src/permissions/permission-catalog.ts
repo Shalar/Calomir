@@ -17,6 +17,7 @@ export const Permissions = {
   auditRead: "audit.read",
   settingsManage: "settings.manage",
   menuManage: "menu.manage",
+  menuStatus: "menu.status",
   appearanceManage: "appearance.manage",
   widgetsManage: "widgets.manage",
   secretsManage: "secrets.manage",
@@ -70,6 +71,11 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
     name: Permissions.menuManage,
     title: "Manage the menu",
     description: "Add, edit, reorder and delete menu folders and items, and choose which groups see each item.",
+  },
+  {
+    name: Permissions.menuStatus,
+    title: "See app status",
+    description: "See on menu icons whether each app the viewer has answers (a green badge) or not (red), and choose for themselves whether to show it. Calomir checks each app from the server, at its ping address if it has one.",
   },
   {
     name: Permissions.appearanceManage,
