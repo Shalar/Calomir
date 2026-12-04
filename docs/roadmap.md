@@ -38,7 +38,7 @@ Done since beta.2, in the order it was built:
 ## Next
 
 ### Editing inheritance in the groups outline ([#7](https://github.com/Shalar/Calomir/issues/7))
-The Outline view under Settings → Users & Groups → Groups shows the whole inheritance and opens a group from it; it replaced the group graph, whose layout got messy with real group structures (the graph stays behind `CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true`, unmaintained). Next is editing inheritance from the outline: adding and removing parents there, by mouse and by keyboard, and on phones.
+The Outline view under Settings → Users & Groups → Groups shows the whole inheritance and opens a group from it; it replaced the group graph, whose layout got messy with real group structures (the graph stays behind `CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true`, unmaintained). Editing inheritance from the outline (adding a group under the selected one, or making it stop inheriting from the group it is listed under) is being tried out; whether it stays depends on how it reads in use.
 
 ## Later
 Ideas that aren't scheduled yet become issues first; this page lists them once they have a place in the order.

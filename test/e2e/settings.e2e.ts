@@ -288,3 +288,33 @@ test("the groups outline nests groups under each parent, folds, highlights repea
   await expect(page).toHaveURL(new RegExp(`group=${tier}`));
   await expect(page.getByRole("heading", { name: "Tier one", level: 2 })).toBeVisible();
 });
+
+test("inheritance is added and removed from the groups outline, and loops aren't offered", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  for (const [key, name] of [["desk", "Desk"], ["desk-juniors", "Desk juniors"]] as const) {
+    expect((await page.request.post(`${server.baseUrl}/api/admin/groups`, { data: { key, name } })).status()).toBe(201);
+  }
+  await page.goto(`${server.baseUrl}/settings/people/groups?view=outline`);
+  const outline = page.getByRole("list", { name: "Group inheritance outline" });
+  const juniors = outline.getByRole("button", { name: "Desk juniors", exact: true });
+  await expect(juniors).toHaveCount(1);
+
+  await outline.getByRole("button", { name: "Desk", exact: true }).click();
+  await outline.getByRole("button", { name: "Add a group under Desk" }).click();
+  await outline.getByRole("combobox", { name: "Group that will inherit from Desk" }).selectOption({ label: "Desk juniors" });
+  await outline.getByRole("button", { name: "Add", exact: true }).click();
+  // Now it's under Desk as well as nowhere else: it has a parent, so it left the top level.
+  await expect(juniors).toHaveCount(1);
+  await expect(outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Desk", exact: true }) }).first()).toContainText("Desk juniors");
+
+  // Desk inherits nothing from its own inheritor: the picker under Desk juniors leaves Desk out.
+  await juniors.click();
+  await outline.getByRole("button", { name: "Add a group under Desk juniors" }).click();
+  const picker = outline.getByRole("combobox", { name: "Group that will inherit from Desk juniors" });
+  await expect(picker.locator("option", { hasText: /^Desk$/ })).toHaveCount(0);
+  await outline.getByRole("button", { name: "Cancel" }).click();
+
+  await outline.getByRole("button", { name: "Desk juniors: stop inheriting from Desk" }).click();
+  await expect(outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Desk", exact: true }) }).first()).not.toContainText("Desk juniors");
+  await expect(juniors).toHaveCount(1);
+});

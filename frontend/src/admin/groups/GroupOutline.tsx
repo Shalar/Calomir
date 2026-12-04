@@ -6,10 +6,11 @@
  *                   focused, highlight its other appearances; select a group by its name to keep it, what it
  *                   inherits from and what inherits from it lit and fade the rest (Escape or selecting it again
  *                   clears); open the selected group in the editor (Open, or double-click its name); mark
- *                   Administrators as holding everything; say why Guest isn't listed.
+ *                   Administrators as holding everything; say why Guest isn't listed; when given `editing`, offer
+ *                   inheritance changes on the selected place (OutlineEditActions).
  * Public APIs: GroupOutline
- * Dependencies: react, react-i18next, ../../app/types, ./group-outline, ./group-layout (related)
- * Notes: Read only: inheritance is edited in the group editor, whose checks the server enforces. Nested lists carry
+ * Dependencies: react, react-i18next, ../../app/types, ./group-outline, ./group-layout (related), ./OutlineEditActions
+ * Notes: Without `editing` it's read only. Every change goes through the server, which enforces its checks. Nested lists carry
  *        the structure for screen readers; fold buttons say what they show or hide (aria-expanded). Folding is per
  *        place in the outline, not per group, and isn't remembered between visits.
  */
@@ -18,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
 import { related } from "./group-layout.js";
 import { outlineGroups, type OutlineNode } from "./group-outline.js";
+import { OutlineEditActions, type OutlineEditing } from "./OutlineEditActions.js";
 
 /** Each place's key (its path from the top) for every place that has something under it. */
 function foldablePlaces(nodes: readonly OutlineNode[], path = ""): string[] {
@@ -36,7 +38,7 @@ function appearances(nodes: readonly OutlineNode[], counts = new Map<string, num
   return counts;
 }
 
-export function GroupOutline(props: { readonly groups: readonly GroupSummary[]; readonly onOpen: (id: string) => void }): JSX.Element {
+export function GroupOutline(props: { readonly groups: readonly GroupSummary[]; readonly onOpen: (id: string) => void; readonly editing?: OutlineEditing }): JSX.Element {
   const { t } = useTranslation();
   const outlined = useMemo(() => props.groups.filter((group) => group.key !== "guest"), [props.groups]);
   const outline = useMemo(() => outlineGroups(outlined), [outlined]);
@@ -90,6 +92,9 @@ export function GroupOutline(props: { readonly groups: readonly GroupSummary[]; 
           {entry.expandedUnder === undefined ? null : <span className="muted">{t("settings.groups.outlineRepeat", { name: name(entry.expandedUnder) })}</span>}
           {selectedAt === key ? <button type="button" className="secondary small" onClick={() => { props.onOpen(group.id); }}>{t("settings.groups.graphOpen", { name: group.name })}</button> : null}
         </div>
+        {selectedAt === key && props.editing !== undefined
+          ? <OutlineEditActions editing={props.editing} group={group} parent={entry.parent === undefined ? undefined : byId.get(entry.parent)} />
+          : null}
         {entry.children.length === 0 || isFolded ? null : <ul>{entry.children.map((child) => row(child, key))}</ul>}
       </li>
     );

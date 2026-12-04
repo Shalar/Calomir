@@ -422,6 +422,10 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .outline-toggle { margin: 0; padding: 0; display: inline-grid; place-items: center; border: none; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); font-size: 12px; }
 .outline-toggle:hover { color: var(--color-text-primary); background: var(--color-surface-strong); }
 .outline-tools { margin-bottom: 8px; }
+/* Inheritance editing on the selected place (OutlineEditActions), lined up under the name. */
+.outline-edit { margin: 0 0 6px 28px; }
+.outline-edit .error { margin: 4px 0 0; }
+.outline-edit select { padding: 2px 8px; font-size: 0.9em; }
 
 /* Theme builder (Settings → Appearance → Themes → New theme / Edit a copy). */
 .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

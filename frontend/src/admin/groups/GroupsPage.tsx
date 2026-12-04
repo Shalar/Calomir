@@ -56,7 +56,13 @@ export function GroupsPage(props: { readonly held: readonly string[] }): JSX.Ele
         {graphEnabled ? <button type="button" className={graph ? "" : "secondary"} aria-pressed={graph} onClick={() => { setParams({ view: "graph" }); }}>{t("settings.groups.viewGraph")}</button> : null}
       </div>
       {data !== undefined && graph ? <GroupGraph groups={data.groups} onOpen={select} /> : null}
-      {data !== undefined && outline ? <GroupOutline groups={data.groups} onOpen={select} /> : null}
+      {data !== undefined && outline ? (
+        <GroupOutline groups={data.groups} onOpen={select} editing={{
+          data, held: props.held,
+          onAdd: async (child, parent) => resource.attempt(() => putJson(`/api/admin/groups/${child}/parents/${parent}`, {})),
+          onRemove: async (child, parent) => resource.attempt(() => deleteJson(`/api/admin/groups/${child}/parents/${parent}`)),
+        }} />
+      ) : null}
       {data === undefined || !list ? null : (
         <div className="master-detail">
           <GroupList data={data} selectedId={checking ? undefined : selected?.id} onSelect={select}
