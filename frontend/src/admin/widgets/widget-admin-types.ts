@@ -60,6 +60,8 @@ export interface Manifest {
   readonly services: Readonly<Record<string, ServiceKind>>;
   readonly settings: readonly SettingField[];
   readonly actions: readonly ManifestAction[];
+  /** Per-user storage: the recommended size in bytes and what it's for. */
+  readonly storage?: { readonly perUser: number; readonly purpose: string };
   /** https:// prefixes of links it may open besides its services' addresses. */
   readonly links?: readonly string[];
 }
@@ -98,6 +100,9 @@ export interface AdminWidget {
   readonly allowUsers: readonly string[];
   readonly writeUsers: readonly string[];
   readonly scopeRules: readonly ScopeRuleTarget[];
+  /** Storage limits in bytes: per user (null without storage) and in total (null: unlimited). */
+  readonly storagePerUser: number | null;
+  readonly storageTotal: number | null;
 }
 
 /** A data filter rule names a group or a single person. */

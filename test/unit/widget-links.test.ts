@@ -60,3 +60,12 @@ describe("links a widget may open", () => {
     }
   });
 });
+
+describe("storage in the manifest", () => {
+  it("recommends 1 KB to 1 MB per person, with a purpose", () => {
+    expect(widgetManifestSchema.safeParse(manifest({ storage: { perUser: 65536, purpose: "Your notes" } })).success).toBe(true);
+    for (const storage of [{ perUser: 100, purpose: "x" }, { perUser: 2 * 1024 * 1024, purpose: "x" }, { perUser: 2048 }, { perUser: 2048, purpose: "x", total: 1 }]) {
+      expect(widgetManifestSchema.safeParse(manifest({ storage })).success, JSON.stringify(storage)).toBe(false);
+    }
+  });
+});

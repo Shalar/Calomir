@@ -9,7 +9,7 @@
  * Notes: Widgets never see API keys or service addresses and can't reach the network (CSP connect-src 'none'):
  *        everything goes through call(), which Calomir checks against the manifest and filters for the viewer.
  */
-import { PROTOCOL, type CallError, type HostMessage, type WidgetInit, type WidgetMessage } from "./protocol.js";
+import { PROTOCOL, type CallError, type HostMessage, type StorageKeys, type StorageOperation, type WidgetInit, type WidgetMessage } from "./protocol.js";
 
 export * from "./protocol.js";
 
@@ -41,6 +41,22 @@ export interface WidgetHost {
    * prefixes its manifest declares. Call it from a click (browsers block tabs opened otherwise). Since 1.1.0.
    */
   openLink(url: string): void;
+  /** The viewer's own storage, if the widget declares it (since 1.1.0). See WidgetStorage. */
+  readonly storage: WidgetStorage;
+}
+
+/**
+ * Per-user storage, within the limits the admin set. Values are JSON. A write that would go over a limit fails with
+ * CallFailed code "storage_full" and changes nothing; removing and shrinking always work.
+ */
+export interface WidgetStorage {
+  /** False for signed-out visitors, and for widgets whose manifest has no `storage`; the methods then fail. */
+  readonly available: boolean;
+  /** The value stored at `key`, or undefined. */
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  remove(key: string): Promise<void>;
+  keys(): Promise<StorageKeys>;
 }
 
 function post(message: WidgetMessage): void {
@@ -98,8 +114,25 @@ export function connect(): Promise<WidgetHost> {
         post({ protocol: PROTOCOL, type: "resize", height: rounded });
       }
     };
+    const request = (operation: StorageOperation): Promise<unknown> => new Promise<unknown>((resolve, reject) => {
+      counter += 1;
+      const requestId = `r${String(counter)}`;
+      pending.set(requestId, { resolve, reject });
+      post({ protocol: PROTOCOL, type: "storage", requestId, ...operation });
+    });
+    const storage: WidgetStorage = {
+      available: init.storage === true,
+      get: async <T>(key: string): Promise<T | undefined> => {
+        const answer = (await request({ op: "get", key })) as { found: boolean; value?: unknown };
+        return answer.found ? (answer.value as T) : undefined;
+      },
+      set: async (key: string, value: unknown): Promise<void> => { await request({ op: "set", key, value }); },
+      remove: async (key: string): Promise<void> => { await request({ op: "remove", key }); },
+      keys: async (): Promise<StorageKeys> => (await request({ op: "keys" })) as StorageKeys,
+    };
     return {
       init,
+      storage,
       call: <T>(action: string, service: string, options: CallOptions = {}): Promise<T> => new Promise<T>((resolve, reject) => {
         counter += 1;
         const requestId = `r${String(counter)}`;

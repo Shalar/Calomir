@@ -105,6 +105,15 @@ It refuses:
 
 PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run code or load anything.
 
+### Storage for each person
+A widget whose manifest declares `storage` can keep a little data for each signed-in viewer, such as their last view, which of its sources they show, or notes. Its editor then has a **Storage for each person** section:
+- **Per person:** starts at the size the manifest recommends; **for everyone together:** starts empty, meaning no total limit. Both are in KB and can be changed at any time.
+- **Over a limit:** a write that would grow storage past either limit is refused ("storage full"), and nothing is deleted. One person filling their own space doesn't affect anyone else; the total limit, once reached, stops everyone from adding more. Removing a value, or replacing it with a smaller one, always works, so people can free space.
+- **Lowering a limit** deletes nothing: reading keeps working and only writes that would grow storage are refused until use drops below it.
+- **Writes at the same time** are checked one after another (the widget's row is locked for each write), so they can't together go past a limit.
+- **Usage** is shown per person, and an admin can clear one person's data or everyone's (asked to confirm, and recorded in the audit log).
+- Guests have no storage. Each person only ever reaches their own values: the server takes the user from the session. Deleting the widget deletes all its storage; deleting a user deletes theirs. One value can be at most about 256 KB (the size of one request).
+
 ### manifest.json
 ```json
 {
@@ -151,6 +160,7 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
   - `"type": "none"`: no secret, for public services (weather APIs, status pages, public feeds, a `docker-socket-proxy` on your network). The editor asks only for the address, which the admin still fixes, and Calomir sends no credentials.
   - `"type": "address"`: the secret *is* the address to fetch: a private feed link such as an iCalendar subscription. Calomir fetches it only if its origin is the service entry's (which is the secret's own). The address never reaches the browser. Such services can only be read by `format: "ics"` actions, and have no `testPath`.
   - Manifests written for earlier versions say `secretHeader`, `secretScheme: "Bearer"` and `secretPlacement: "url"`. Calomir still reads them, as the matching `secret`.
+- **`storage`** (optional): `{ "perUser": 65536, "purpose": "Your sources and last view" }`. Turns on per-person storage; `perUser` (1 KB to 1 MB) is the recommended limit in bytes, which admins start from, and `purpose` is shown in the package review and the editor. The widget uses `host.storage` from the SDK (1.1.0): `available`, `get(key)`, `set(key, value)`, `remove(key)` and `keys()`. Keys are 1 to 64 letters, digits, `.`, `_` and `-`; values are JSON. A write over a limit fails with code `storage_full` and changes nothing.
 - **`links`** (optional): `https://` prefixes ending in `/` that the widget may open with `host.openLink(url)`, besides its services' own addresses, e.g. `["https://www.imdb.com/title/"]`. Calomir opens an allowed link in a new tab from its own route (`/api/widgets/<id>/open`), which checks the link for that viewer and redirects without a referrer; the new tab has no access back to Calomir, and the widget's sandbox is unchanged. Only `http(s)` links without user names or passwords are opened; the package review lists the prefixes. When an allowed link is under the address of a menu app the viewer has, and that app opens in a frame (and its site allows framing), the link opens in that app's frame instead of a new tab: a widget's link to a show in Sonarr opens your Sonarr frame on that show. The page to load is kept in memory, never in Calomir's address bar, so a crafted Calomir link can't make a framed app load a page of its choosing; reloading Calomir shows the app's own address again.
 - **`settings`:** what administrators fill in.
   - Types are `number`, `boolean`, `text`, `enum`, and one `services` list (entries of the kinds named).

@@ -26,6 +26,7 @@ import { Field } from "../../ui/Field.js";
 import { formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
 import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
 import { newSecretIssues, secretLabel, ServiceEntryEditor, type NewSecret } from "./ServiceEntryEditor.js";
+import { StorageSettings, type StorageLimits } from "./StorageSettings.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
 import type { AdminWidget, Manifest, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
 
@@ -39,6 +40,8 @@ interface Draft {
   readonly writeGroups: readonly string[];
   readonly allowUsers: readonly string[];
   readonly writeUsers: readonly string[];
+  /** Storage limits, for widgets whose manifest declares storage. */
+  readonly storage: StorageLimits | undefined;
 }
 
 function defaults(fields: readonly SettingField[]): Record<string, string | number | boolean> {
@@ -67,6 +70,8 @@ function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined)
     type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
     services: Array.isArray(services) ? (services as ServiceEntry[]).map((entry) => ({ ...entry, secretId: (entry.secretId as string | undefined) ?? "" })) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
     allowUsers: widget?.allowUsers ?? [], writeUsers: widget?.writeUsers ?? [],
+    // A new widget starts at the manifest's recommendation per person, unlimited in total.
+    storage: pkg?.manifest.storage === undefined ? undefined : { perUser: widget?.storagePerUser ?? pkg.manifest.storage.perUser, total: widget?.storageTotal ?? null },
   };
 }
 
@@ -172,10 +177,13 @@ export function WidgetEditor(props: Props): JSX.Element {
   const viewers = groupsThatSee(props.groups, draft.allowGroups);
   /** People who may change data: ones who see it, and only if the widget can change anything. */
   const writeUsers = (): string[] => (writes ? draft.writeUsers.filter((id) => draft.allowUsers.includes(id)) : []);
+  const limits = (): Record<string, number | null> => (draft.storage === undefined ? {} : { storagePerUser: draft.storage.perUser, storageTotal: draft.storage.total });
   const access = (): Record<string, readonly string[]> => ({ allowGroups: draft.allowGroups, writeGroups: writeGroups(), allowUsers: draft.allowUsers, writeUsers: writeUsers() });
   const servicePath = (index: number, key: string): string => `settings.${servicesField?.key ?? ""}.${String(index)}.${key}`;
   const spec: FormSpec = {
     title: { required: t("settings.widgetEditor.titleRequired") },
+    storagePerUser: { too_big: t("settings.widgetEditor.storageTooBig"), invalid: t("settings.widgetEditor.storageTooBig") },
+    storageTotal: { too_big: t("settings.widgetEditor.storageTooBig"), invalid: t("settings.widgetEditor.storageTooBig") },
     ...Object.fromEntries(fields.filter((field) => field.type !== "services").map((field) => [`settings.${field.key}`, {}])),
     ...(servicesField === undefined ? {} : {
       [`settings.${servicesField.key}.*.name`]: { required: t("settings.widgetEditor.serviceNameRequired") },
@@ -253,10 +261,10 @@ export function WidgetEditor(props: Props): JSX.Element {
     const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: saved }) };
     try {
       if (props.widget === undefined) {
-        const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access() });
+        const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access(), ...limits() });
         await props.onSaved(created.id, true);
       } else {
-        await putJson(`/api/admin/widgets/${props.widget.id}`, { version: props.widget.version, title: draft.title, enabled: draft.enabled, settings, ...access() });
+        await putJson(`/api/admin/widgets/${props.widget.id}`, { version: props.widget.version, title: draft.title, enabled: draft.enabled, settings, ...access(), ...limits() });
         if (filters) {
           // Rules only for groups and people that still see the widget (ticked, or inheriting from a ticked group).
           const seeing = new Set([...viewers.map((group) => group.id), ...draft.allowUsers]);
@@ -345,6 +353,10 @@ export function WidgetEditor(props: Props): JSX.Element {
               );
           }
         })}
+        {draft.storage === undefined || pkg?.manifest.storage === undefined ? null : (
+          <StorageSettings purpose={pkg.manifest.storage.purpose} limits={draft.storage} widgetId={props.widget?.id} errors={errors.fields}
+            onChange={(storage) => { setDraft({ ...draft, storage }); }} />
+        )}
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
         <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>

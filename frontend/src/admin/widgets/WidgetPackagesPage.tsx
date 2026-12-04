@@ -152,6 +152,7 @@ export function WidgetPackagesPage(): JSX.Element {
                     : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
             </li>
           ))}</ul>
+          {reviewed.manifest.storage === undefined ? null : <p className="muted">{t("settings.packages.storage", { purpose: reviewed.manifest.storage.purpose, size: Math.round(reviewed.manifest.storage.perUser / 1024) })}</p>}
           <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">

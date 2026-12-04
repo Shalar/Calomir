@@ -33,6 +33,23 @@ export interface WidgetInit {
   /** The viewer's language, e.g. "en" or "de". */
   readonly locale: string;
   readonly theme: WidgetTheme;
+  /** Whether this viewer has per-user storage here (the manifest declares it; signed-in viewers only). Since 1.1.0. */
+  readonly storage?: boolean;
+}
+
+/** A per-user storage operation (since 1.1.0). Keys: 1 to 64 letters, digits, ".", "_" and "-". */
+export type StorageOperation =
+  | { readonly op: "get"; readonly key: string }
+  | { readonly op: "set"; readonly key: string; readonly value: unknown }
+  | { readonly op: "remove"; readonly key: string }
+  | { readonly op: "keys" };
+
+/** What keys() answers: the viewer's keys and their use of the widget's limits, in bytes (total null: unlimited). */
+export interface StorageKeys {
+  readonly keys: readonly string[];
+  readonly used: number;
+  readonly perUser: number;
+  readonly total: number | null;
 }
 
 export interface CallError {
@@ -59,5 +76,7 @@ export type WidgetMessage =
     readonly body?: Readonly<Record<string, unknown>>;
   }
   | { readonly protocol: typeof PROTOCOL; readonly type: "resize"; readonly height: number }
+  /** A per-user storage operation (since 1.1.0); answered like a call. */
+  | ({ readonly protocol: typeof PROTOCOL; readonly type: "storage"; readonly requestId: string } & StorageOperation)
   /** Asks Calomir to open a link in a new tab (since 1.1.0); Calomir opens it only if the widget may. */
   | { readonly protocol: typeof PROTOCOL; readonly type: "openLink"; readonly url: string };

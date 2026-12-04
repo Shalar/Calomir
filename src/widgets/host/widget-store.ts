@@ -25,6 +25,9 @@ export interface WidgetRecord {
   /** Individual users who may see it, and those of them who may also change data. */
   readonly allowUsers: readonly string[];
   readonly writeUsers: readonly string[];
+  /** Storage caps in bytes: per user (null without storage) and in total (null: unlimited). */
+  readonly storagePerUser: number | null;
+  readonly storageTotal: number | null;
 }
 
 @Injectable()
@@ -55,6 +58,7 @@ export class WidgetStore {
       writeGroups: rules.filter((rule) => rule.rule === "write").map((rule) => rule.group),
       allowUsers: userRules.map((rule) => rule.user),
       writeUsers: userRules.filter((rule) => rule.rule === "write").map((rule) => rule.user),
+      storagePerUser: widget.storagePerUser ?? null, storageTotal: widget.storageTotal ?? null,
     };
   }
 }

@@ -11,7 +11,7 @@
  */
 import { useContext, useEffect, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError, getJson, postJson } from "../api/http.js";
+import { ApiError, deleteJson, getJson, postJson, putJson } from "../api/http.js";
 import { useAppearance } from "../app/appearance.js";
 import type { WidgetSummary } from "../app/types.js";
 import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
@@ -63,17 +63,28 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
       } else if (message.type === "openLink") {
         // In a menu app's frame when the link belongs to one, else a new tab; the server checks it either way.
         openLink.current(widget.id, message.url);
+      } else if (message.type === "storage") {
+        // The viewer's own storage; the server takes the user from the session and checks the limits.
+        const base = `/api/widgets/${encodeURIComponent(widget.id)}/storage`;
+        const at = message.op === "keys" ? base : `${base}/${encodeURIComponent(message.key)}`;
+        answer(target, message.requestId, message.op === "keys" || message.op === "get" ? getJson<unknown>(at)
+          : message.op === "set" ? putJson(at, { value: message.value }).then(() => null)
+            : deleteJson(at).then(() => null));
       } else {
         const { requestId, action, service, path, query, body } = message;
-        postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(
-          (result) => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: true, data: result.data }); },
-          (caught: unknown) => {
-            const error = caught instanceof ApiError ? { code: caught.code, message: caught.message } : { code: "failed", message: "The request failed." };
-            reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error });
-          },
-        );
+        answer(target, requestId, postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then((result) => result.data));
       }
     };
+    /** Answers a call or storage request with its data, or the server's refusal (code and message). */
+    function answer(target: Window, requestId: string, work: Promise<unknown>): void {
+      work.then(
+        (data) => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: true, data }); },
+        (caught: unknown) => {
+          const error = caught instanceof ApiError ? { code: caught.code, message: caught.message } : { code: "failed", message: "The request failed." };
+          reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error });
+        },
+      );
+    }
     window.addEventListener("message", onMessage);
     return (): void => {
       window.clearTimeout(timer);

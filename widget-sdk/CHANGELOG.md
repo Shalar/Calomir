@@ -4,6 +4,7 @@
 
 - `host.call()` takes `path`: values for an action's `{name}` path segments (ids only), e.g. `host.call("art", service, { path: { itemId } })`. Needs Calomir 1.1.0-alpha.5.
 - An action with `format: "image"` resolves to a `data:` URL string, ready for `<img src>`.
+- `host.storage` (`available`, `get`, `set`, `remove`, `keys`): per-person storage for widgets whose manifest declares `storage`, within the admin's limits; `init.storage` says whether it's available.
 - `host.openLink(url)` asks Calomir to open a link in a new tab: allowed on the widget's services' own addresses and on `https://` prefixes listed in the manifest's `links`. Call it from a click.
 - An action with `format: "status"` resolves to `{ up, status, ms, error? }` (see Calomir's docs/widgets.md).
 - Calomir 1.1.0-alpha.5 also lets manifests talk to download clients (keys in the query, sign-in sessions, reads by POST, form bodies, `id` parameters, `*` in fields); nothing changes in the SDK for these.

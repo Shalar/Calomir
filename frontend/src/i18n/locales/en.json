@@ -712,7 +712,8 @@
       "sendsForm": "Sends as a form:",
       "serviceOpenLine": "{{service}}: no secret (a public service)",
       "linksServicesOnly": "It can open links only to its services' own addresses.",
-      "linksAlso": "It can open links to its services' own addresses, and to:"
+      "linksAlso": "It can open links to its services' own addresses, and to:",
+      "storage": "It keeps data for each signed-in viewer ({{size}} KB each recommended): {{purpose}}"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -830,7 +831,24 @@
       "sharedLogin": "Everyone who sees this widget uses this account. Only groups that may change data can do more than look.",
       "noSecretNeeded": "This service needs no secret.",
       "unencryptedWarning": "This connection isn't encrypted and goes beyond your local network: the secret can be read on the way. Use https:// if the service offers it.",
-      "inAddressNote": "This secret travels in the address, which proxies and access logs may record. Connect directly rather than through a reverse proxy where you can."
+      "inAddressNote": "This secret travels in the address, which proxies and access logs may record. Connect directly rather than through a reverse proxy where you can.",
+      "storage": "Storage for each person",
+      "storagePurpose": "This widget keeps a little data for each signed-in viewer: {{purpose}}",
+      "storagePerUser": "Per person (KB)",
+      "storageTotal": "For everyone together (KB)",
+      "storageTotalHelp": "Leave empty for no total limit.",
+      "unlimited": "Unlimited",
+      "storageLowering": "Lowering a limit deletes nothing: only saving more is refused until use drops below it.",
+      "storageUsed_one": "{{used}} KB used by {{count}} person.",
+      "storageUsed_other": "{{used}} KB used by {{count}} people.",
+      "storageUserLine": "{{name}}: {{used}} KB",
+      "storageClearUser": "Clear {{name}}'s data",
+      "storageClearAll": "Clear everyone's data",
+      "storageClearAllTitle": "Clear everyone's data in this widget?",
+      "storageClearUserTitle": "Clear {{name}}'s data in this widget?",
+      "storageClearText": "What they saved here is deleted and can't be recovered.",
+      "storageClearConfirm": "Clear",
+      "storageTooBig": "Enter at most 16384 KB per person and 1048576 KB in total."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

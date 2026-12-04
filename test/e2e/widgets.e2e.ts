@@ -399,3 +399,70 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
   await expect(editor.getByText("This secret travels in the address", { exact: false })).toBeVisible();
   await editor.getByRole("button", { name: "Cancel" }).click();
 });
+
+test("a widget keeps each person's data, within limits an admin sees and can clear", async ({ browser }) => {
+  const counter = {
+    sdk: 1, id: "counter", version: "1.0.0", title: "Counter", description: "Counts clicks per person.", ui: { entry: "index.html" },
+    services: {}, settings: [], actions: [], storage: { perUser: 2048, purpose: "Your click count" },
+  };
+  // Speaks the protocol directly, as the SDK would: reads the count, and adds one on each click.
+  const script = `const P = "calomir-widget/1";
+let next = 0;
+const waiting = new Map();
+const ask = (operation) => new Promise((resolve, reject) => { next += 1; const id = "s" + next; waiting.set(id, { resolve, reject }); parent.postMessage({ protocol: P, type: "storage", requestId: id, ...operation }, "*"); });
+const show = (text) => { document.getElementById("count").textContent = text; };
+addEventListener("message", async (event) => {
+  const message = event.data;
+  if (message?.protocol !== P) return;
+  if (message.type === "init") {
+    if (!message.storage) { show("no storage"); return; }
+    const answer = await ask({ op: "get", key: "clicks" });
+    show(String(answer.found ? answer.value : 0));
+  } else if (message.type === "result") {
+    const entry = waiting.get(message.requestId);
+    waiting.delete(message.requestId);
+    if (message.ok) entry.resolve(message.data); else entry.reject(message.error);
+  }
+});
+document.getElementById("add").addEventListener("click", async () => {
+  const current = Number(document.getElementById("count").textContent);
+  await ask({ op: "set", key: "clicks", value: current + 1 });
+  show(String(current + 1));
+});
+parent.postMessage({ protocol: P, type: "ready" }, "*");`;
+  const html = "<!doctype html><output id=\"count\">…</output><button id=\"add\">Add one</button><script type=\"module\" src=\"app.js\"></script>";
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(counter, { "ui/index.html": html, "ui/app.js": script }) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/counter", { data: { enabled: true } })).status()).toBe(204);
+  const created = await admin.post("/api/admin/widgets", { data: { type: "counter", title: "Counter", settings: {}, allowGroups: [ids["family"]] } });
+  expect(created.status()).toBe(201);
+  const widgetId = ((await created.json()) as { id: string }).id;
+
+  const kid = await signIn(browser, KID);
+  const isCounter = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/counter/");
+  await expect.poll(() => kid.frames().some(isCounter)).toBe(true);
+  let frame = kid.frames().find(isCounter);
+  await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("0");
+  await frame?.getByRole("button", { name: "Add one" }).click();
+  await frame?.getByRole("button", { name: "Add one" }).click();
+  await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("2");
+  // It's kept: after a reload the widget reads it back.
+  await kid.reload();
+  await expect.poll(() => kid.frames().some(isCounter)).toBe(true);
+  frame = kid.frames().find(isCounter);
+  await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("2");
+
+  // The admin sees the limits (starting at the manifest's recommendation) and the usage, and can clear it.
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Edit Counter" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit Counter" });
+  await expect(editor.getByLabel("Per person (KB)")).toHaveValue("2");
+  await expect(editor.getByLabel("For everyone together (KB)")).toHaveValue("");
+  await expect(editor.getByText("used by 1 person.", { exact: false })).toBeVisible();
+  await editor.getByRole("button", { name: "Clear everyone's data" }).click();
+  await page.getByRole("dialog", { name: "Clear everyone's data in this widget?" }).getByRole("button", { name: "Clear" }).click();
+  await expect(editor.getByText("used by 0 people", { exact: false })).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
+});

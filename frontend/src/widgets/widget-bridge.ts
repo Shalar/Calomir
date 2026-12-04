@@ -26,6 +26,19 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** The message, if it's a well-formed calomir-widget/1 message; otherwise undefined. */
+const STORAGE_KEY = /^[A-Za-z0-9_.-]{1,64}$/;
+const MAX_STORED_JSON = 16 * 1024 * 1024;
+
+/** Whether a value is JSON of a size worth sending (the server checks the limits). */
+function jsonSized(value: unknown): boolean {
+  try {
+    const json = JSON.stringify(value) as string | undefined;
+    return json !== undefined && json.length <= MAX_STORED_JSON;
+  } catch {
+    return false;
+  }
+}
+
 export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
   if (!isPlainObject(data) || data["protocol"] !== PROTOCOL) {
     return undefined;
@@ -50,6 +63,22 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
         ...(query === undefined ? {} : { query }),
         ...(body === undefined ? {} : { body }),
       };
+    }
+    case "storage": {
+      const { requestId, op, key, value } = data;
+      if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID) {
+        return undefined;
+      }
+      if (op === "keys") {
+        return { protocol: PROTOCOL, type: "storage", requestId, op };
+      }
+      if (typeof key !== "string" || !STORAGE_KEY.test(key)) {
+        return undefined;
+      }
+      if (op === "get" || op === "remove") {
+        return { protocol: PROTOCOL, type: "storage", requestId, op, key };
+      }
+      return op === "set" && jsonSized(value) ? { protocol: PROTOCOL, type: "storage", requestId, op, key, value } : undefined;
     }
     case "openLink": {
       const url = data["url"];

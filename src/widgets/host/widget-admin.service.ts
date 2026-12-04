@@ -93,6 +93,8 @@ export class WidgetAdminService {
 
   public async create(input: WidgetCreate): Promise<string> {
     const settings = await this.validSettings(input.type, input.settings);
+    const storage = this.packages.manifest(input.type).storage;
+    WidgetAdminService.checkStorageCaps(storage !== undefined, input);
     const id = randomUUID();
     await this.write(async (em) => {
       const last = (await this.store.all(em)).at(-1);
@@ -100,6 +102,9 @@ export class WidgetAdminService {
       await em.insert(Widget, {
         id, type: input.type, title: input.title, enabled: input.enabled ?? true, position: generateKeyBetween(last?.position ?? null, null),
         settings, version: 1, createdAt: now, updatedAt: now,
+        // A widget with storage starts at the manifest's recommendation per user, unlimited in total.
+        storagePerUser: storage === undefined ? null : (input.storagePerUser ?? storage.perUser),
+        storageTotal: storage === undefined ? null : (input.storageTotal ?? null),
       });
       await WidgetAdminService.replaceGroups(em, id, input.allowGroups, input.writeGroups);
       await WidgetAdminService.replaceUsers(em, id, input.allowUsers, input.writeUsers);
@@ -111,12 +116,15 @@ export class WidgetAdminService {
     // Validate before the transaction: the checks read on their own connection, which SQLite would make wait for it.
     const before = await this.store.get(id);
     const settings = input.settings === undefined ? undefined : await this.validSettings(before.type, input.settings);
+    WidgetAdminService.checkStorageCaps(this.packages.manifest(before.type).storage !== undefined, input);
     await this.write(async (em) => {
       const widget = await this.requireCurrent(em, id, input.version);
       await em.nativeUpdate(Widget, { id }, {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
         ...(settings === undefined ? {} : { settings }),
+        ...(input.storagePerUser === undefined ? {} : { storagePerUser: input.storagePerUser }),
+        ...(input.storageTotal === undefined ? {} : { storageTotal: input.storageTotal }),
         version: widget.version + 1,
         updatedAt: new Date(),
       });
@@ -244,6 +252,13 @@ export class WidgetAdminService {
     await this.sessions.run(`${entry.url}#${input.secretId ?? "none"}`, kind.secret, credential, entry.url, kind.label, async (session) =>
       this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath ?? "/", query: new URLSearchParams(placement.query), headers: { ...placement.headers, ...session } }));
     return { ok: true };
+  }
+
+  /** Storage caps only for widgets whose manifest declares storage. Lowering them never deletes anything. */
+  private static checkStorageCaps(hasStorage: boolean, input: { readonly storagePerUser?: number | undefined; readonly storageTotal?: number | null | undefined }): void {
+    if (!hasStorage && (input.storagePerUser !== undefined || input.storageTotal !== undefined)) {
+      throw new InvalidInputError("This widget has no storage to set limits for.", [], [{ path: "storagePerUser", code: "invalid" }]);
+    }
   }
 
   private static noSecret(): never {

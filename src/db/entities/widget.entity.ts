@@ -20,6 +20,10 @@ export const WidgetSchema = defineEntity({
     enabled: p.boolean().default(true),
     position: p.string().length(255),
     settings: p.json<unknown>(),
+    /** Per-user storage cap in bytes (widgets whose manifest declares storage); null when it has none. */
+    storagePerUser: p.integer().nullable(),
+    /** Storage cap for the whole widget in bytes; null is unlimited. */
+    storageTotal: p.integer().nullable(),
     version: p.integer().default(1),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()),

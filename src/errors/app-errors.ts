@@ -102,6 +102,16 @@ export class TooManyRequestsError extends AppError {
 }
 
 /** An outside service (Sonarr, Radarr) couldn't be reached or answered with an error. Never carries keys or URLs. */
+/** A widget's storage write would go over a cap; nothing was written. `limit` says which. */
+export class StorageFullError extends AppError {
+  public readonly httpStatus = 409;
+  public readonly code = "storage_full";
+
+  public constructor(message: string, public readonly limit: "perUser" | "total") {
+    super(message);
+  }
+}
+
 export class ServiceCallError extends AppError {
   public readonly httpStatus = 502;
   public readonly code = "service_error";

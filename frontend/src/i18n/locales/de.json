@@ -712,7 +712,8 @@
       "sendsForm": "Sendet als Formular:",
       "serviceOpenLine": "{{service}}: kein Geheimnis (ein öffentlicher Dienst)",
       "linksServicesOnly": "Es kann Links nur zu den Adressen seiner Dienste öffnen.",
-      "linksAlso": "Es kann Links zu den Adressen seiner Dienste öffnen, und zu:"
+      "linksAlso": "Es kann Links zu den Adressen seiner Dienste öffnen, und zu:",
+      "storage": "Es speichert Daten für jede angemeldete Person ({{size}} KB je empfohlen): {{purpose}}"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -830,7 +831,24 @@
       "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen.",
       "noSecretNeeded": "Dieser Dienst braucht kein Geheimnis.",
       "unencryptedWarning": "Diese Verbindung ist nicht verschlüsselt und geht über dein lokales Netz hinaus: Das Geheimnis kann unterwegs mitgelesen werden. Nutze https://, wenn der Dienst es anbietet.",
-      "inAddressNote": "Dieses Geheimnis steht in der Adresse, die Proxys und Zugriffsprotokolle aufzeichnen können. Verbinde dich wenn möglich direkt statt über einen Reverse-Proxy."
+      "inAddressNote": "Dieses Geheimnis steht in der Adresse, die Proxys und Zugriffsprotokolle aufzeichnen können. Verbinde dich wenn möglich direkt statt über einen Reverse-Proxy.",
+      "storage": "Speicher für jede Person",
+      "storagePurpose": "Dieses Widget speichert ein wenig für jede angemeldete Person: {{purpose}}",
+      "storagePerUser": "Pro Person (KB)",
+      "storageTotal": "Für alle zusammen (KB)",
+      "storageTotalHelp": "Leer lassen für keine Gesamtgrenze.",
+      "unlimited": "Unbegrenzt",
+      "storageLowering": "Eine Grenze zu senken löscht nichts: Nur mehr zu speichern wird abgelehnt, bis die Nutzung darunter liegt.",
+      "storageUsed_one": "{{used}} KB von {{count}} Person genutzt.",
+      "storageUsed_other": "{{used}} KB von {{count}} Personen genutzt.",
+      "storageUserLine": "{{name}}: {{used}} KB",
+      "storageClearUser": "Daten von {{name}} löschen",
+      "storageClearAll": "Daten aller löschen",
+      "storageClearAllTitle": "Daten aller in diesem Widget löschen?",
+      "storageClearUserTitle": "Daten von {{name}} in diesem Widget löschen?",
+      "storageClearText": "Was hier gespeichert wurde, wird gelöscht und lässt sich nicht wiederherstellen.",
+      "storageClearConfirm": "Löschen",
+      "storageTooBig": "Gib höchstens 16384 KB pro Person und 1048576 KB insgesamt ein."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

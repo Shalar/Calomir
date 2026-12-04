@@ -152,7 +152,7 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.4.0/index.html", minHeight: 220, wide: true }]);
     const start = (await kid.get(`/api/widgets/${ids["calendar"] ?? ""}/start`)).body as Record<string, unknown>;
     expect(start).toEqual({
-      widget: { id: ids["calendar"], title: "Calendar" }, settings: { view: "month", days: 7, includeUnmonitored: false }, readonly: true,
+      widget: { id: ids["calendar"], title: "Calendar" }, settings: { view: "month", days: 7, includeUnmonitored: false }, readonly: true, storage: false,
       services: [{ id: entries.main, name: "Sonarr", kind: "sonarr" }, { id: entries.anime, name: "Anime Sonarr", kind: "sonarr" }, { id: entries.radarr, name: "Radarr", kind: "radarr" }],
     });
     expect(JSON.stringify(start)).not.toContain(main.url);

@@ -42,6 +42,8 @@ export interface WidgetStart {
   readonly services: readonly { readonly id: string; readonly name: string; readonly kind: string }[];
   /** True unless the viewer may change data (a write group, never a guest): the widget hides such controls. The server refuses them anyway. */
   readonly readonly: boolean;
+  /** Whether this viewer can keep per-user storage here (the manifest declares it; signed-in viewers only). */
+  readonly storage: boolean;
 }
 
 @Injectable()
@@ -83,7 +85,10 @@ export class WidgetsService {
       }
     }
     const groups = await this.permissions.audienceOf(principal);
-    return { widget: { id: widget.id, title: widget.title }, settings: plain, services, readonly: !canWrite(widget, groups, principal.kind === "guest") };
+    return {
+      widget: { id: widget.id, title: widget.title }, settings: plain, services, readonly: !canWrite(widget, groups, principal.kind === "guest"),
+      storage: principal.kind === "user" && manifest.storage !== undefined && widget.storagePerUser !== null,
+    };
   }
 
   public async run(principal: Principal, id: string, action: string, service: string, input: CallInput): Promise<unknown> {
@@ -105,6 +110,18 @@ export class WidgetsService {
     const audience = await this.permissions.audienceOf(principal);
     const visible = (await this.menu.snapshot()).entries.filter((entry) => isItemVisible(entry, audience));
     return menuLinkFor(visible, allowed);
+  }
+
+  /** The signed-in viewer's id, if they may keep storage in this widget (they see it, and it has storage). */
+  public async storageUser(principal: Principal, id: string): Promise<string> {
+    const { widget, manifest } = await this.require(principal, id);
+    if (principal.kind !== "user") {
+      throw new ForbiddenError("Sign in to save anything in a widget.");
+    }
+    if (manifest.storage === undefined || widget.storagePerUser === null) {
+      throw new ForbiddenError(`The ${manifest.title} widget has no storage.`);
+    }
+    return principal.userId;
   }
 
   private async require(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest }> {

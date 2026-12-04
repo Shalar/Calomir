@@ -11,6 +11,10 @@ import { z } from "zod";
 
 const groups = z.array(z.uuid()).max(200);
 const users = z.array(z.uuid()).max(200);
+/** Admin-set storage caps: up to 16 MiB per user, and an optional total up to 1 GiB (null: unlimited). */
+export const STORAGE_PER_USER_MAX = 16 * 1024 * 1024;
+const storagePerUser = z.number().int().min(0).max(STORAGE_PER_USER_MAX);
+const storageTotal = z.number().int().min(0).max(1024 * 1024 * 1024).nullable();
 
 export const widgetCreateSchema = z.object({
   type: z.string().min(1).max(64),
@@ -23,6 +27,9 @@ export const widgetCreateSchema = z.object({
   /** Individual users who see it, and those who may also change data. */
   allowUsers: users.default([]),
   writeUsers: users.default([]),
+  /** Storage caps in bytes, for widgets whose manifest declares storage (default: its recommendation, unlimited). */
+  storagePerUser: storagePerUser.optional(),
+  storageTotal: storageTotal.optional(),
 }).strict();
 
 export const widgetUpdateSchema = z.object({
@@ -34,6 +41,8 @@ export const widgetUpdateSchema = z.object({
   writeGroups: groups.optional(),
   allowUsers: users.optional(),
   writeUsers: users.optional(),
+  storagePerUser: storagePerUser.optional(),
+  storageTotal: storageTotal.optional(),
 }).strict();
 
 /** Put the widget after `afterId` (null: first). */

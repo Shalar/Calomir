@@ -3,14 +3,16 @@
  * Responsibilities: GET /api/widgets (the viewer's widgets), GET /api/widgets/:id/start (a widget's start-up
  *                   payload), POST /api/widgets/:id/actions/:action (run one of its declared actions), GET
  *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), POST /api/widgets/:id/link
- *                   (check one, to open it in a menu app's frame), and the live
+ *                   (check one, to open it in a menu app's frame), the viewer's own storage under
+ *                   /api/widgets/:id/storage (list, read, write, remove; signed-in viewers of widgets that declare
+ *                   it), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
  * Notes: These are called by Calomir's own page on behalf of the sandboxed widget iframe, which can't reach the API
  *        itself (no cookies, opaque origin, and API writes need same-site JSON). Identity comes from the session.
  */
-import { Body, Controller, Get, HttpCode, Inject, Injectable, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import type { LiveTopic } from "../../events/event-hub.js";
@@ -20,6 +22,7 @@ import { Public } from "../../permissions/route-access.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { z } from "zod";
 import type { MenuLinkTarget } from "../../menu/menu-links.js";
+import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
 import { actionCallSchema } from "./widget-schemas.js";
 import { WidgetsService, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 
@@ -43,6 +46,7 @@ export class WidgetsController {
   public constructor(
     @Inject(WidgetsService) private readonly widgets: WidgetsService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
+    @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
   ) {}
 
   @Get()
@@ -71,6 +75,35 @@ export class WidgetsController {
   public async link(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<MenuLinkTarget> {
     const input = parseInput(z.object({ url: z.string().min(1).max(2000) }).strict(), body);
     return this.widgets.link(await this.principals.resolve(request), parseInput(id, widgetId), input.url);
+  }
+
+  /** The viewer's own storage keys, and how much of their cap they use. */
+  @Get(":id/storage")
+  public async storageKeys(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<StorageUsage & { readonly keys: readonly string[] }> {
+    const widget = parseInput(id, widgetId);
+    return this.storage.keys(widget, await this.widgets.storageUser(await this.principals.resolve(request), widget));
+  }
+
+  @Get(":id/storage/:key")
+  public async storageGet(@Param("id") widgetId: string, @Param("key") key: string, @CurrentRequest() request: Request): Promise<{ readonly found: boolean; readonly value?: unknown }> {
+    const widget = parseInput(id, widgetId);
+    const value = await this.storage.get(widget, await this.widgets.storageUser(await this.principals.resolve(request), widget), key);
+    return value === undefined ? { found: false } : { found: true, value };
+  }
+
+  @Put(":id/storage/:key")
+  @HttpCode(204)
+  public async storageSet(@Param("id") widgetId: string, @Param("key") key: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const widget = parseInput(id, widgetId);
+    const input = parseInput(z.object({ value: z.json() }).strict(), body);
+    await this.storage.set(widget, await this.widgets.storageUser(await this.principals.resolve(request), widget), key, input.value);
+  }
+
+  @Delete(":id/storage/:key")
+  @HttpCode(204)
+  public async storageRemove(@Param("id") widgetId: string, @Param("key") key: string, @CurrentRequest() request: Request): Promise<void> {
+    const widget = parseInput(id, widgetId);
+    await this.storage.remove(widget, await this.widgets.storageUser(await this.principals.resolve(request), widget), key);
   }
 
   @Post(":id/actions/:action")

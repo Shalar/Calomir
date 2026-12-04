@@ -1,14 +1,15 @@
 /**
  * Purpose: Admin routes for the widgets on Home.
  * Responsibilities: List, create, update, move and delete widgets; list a widget's scopes and replace its scope rules;
- *                   test a service entry; list secrets, groups and people (names only) to choose from. Audited.
+ *                   test a service entry; list secrets, groups and people (names only) to choose from; show a
+ *                   widget's storage use and clear it (everyone's or one user's). Audited.
  * Public APIs: WidgetsAdminController
  * Dependencies: @nestjs/common, zod, ../../audit, ../../events/change-feed, ../../secrets/secret-store.service,
  *               ./widget-admin.service, ./widget-schemas
  * Notes: Needs widgets.manage. Settings are audited by field name only. Secret values never pass through here:
  *        entries reference secrets by id, and the test returns only whether it worked.
  */
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
 import { AuditLog } from "../../audit/audit-log.js";
@@ -25,6 +26,7 @@ import { SecretStoreService, type SecretChoice } from "../../secrets/secret-stor
 import { parseInput } from "../../validation/parse-input.js";
 import { serviceTestSchema, WidgetAdminService, type AdminWidgetView, type ScopeSection } from "./widget-admin.service.js";
 import { scopeRulesSchema, widgetCreateSchema, widgetMoveSchema, widgetUpdateSchema } from "./widget-schemas.js";
+import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
 
 const id = z.uuid();
 
@@ -38,6 +40,7 @@ export class WidgetsAdminController {
     @Inject(ChangeFeed) private readonly feed: ChangeFeed,
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
+    @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
   ) {}
 
   @Get()
@@ -74,7 +77,11 @@ export class WidgetsAdminController {
   public async update(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(widgetUpdateSchema, body);
     await this.widgets.update(parseInput(id, widgetId), input);
-    await this.changed(request, "widget.update", widgetId, { fields: Object.keys(input).filter((key) => key !== "version") });
+    await this.changed(request, "widget.update", widgetId, {
+      fields: Object.keys(input).filter((key) => key !== "version"),
+      ...(input.storagePerUser === undefined ? {} : { storagePerUser: input.storagePerUser }),
+      ...(input.storageTotal === undefined ? {} : { storageTotal: input.storageTotal }),
+    });
   }
 
   @Post(":id/move")
@@ -103,6 +110,24 @@ export class WidgetsAdminController {
     const input = parseInput(scopeRulesSchema, body);
     const saved = await this.widgets.setScopeRules(parseInput(id, widgetId), input.rules, await this.principals.resolve(request));
     await this.changed(request, "widget.scopeRules", widgetId, { rules: saved.kept, pruned: saved.pruned });
+  }
+
+  /** How much storage the widget uses, in total and per user (with names). */
+  @Get(":id/storage")
+  public async storageUsage(@Param("id") widgetId: string): Promise<StorageUsage & { readonly users: readonly { readonly userId: string; readonly name: string; readonly used: number }[] }> {
+    const usage = await this.storage.usage(parseInput(id, widgetId));
+    const people = new Map((await listPeople(this.database.fork())).map((person) => [person.id, person.displayName]));
+    return { ...usage, users: usage.users.map((user) => ({ ...user, name: people.get(user.userId) ?? "?" })) };
+  }
+
+  /** Deletes everyone's stored data in the widget, or one user's (?user=<id>). */
+  @Delete(":id/storage")
+  @HttpCode(200)
+  public async storageClear(@Param("id") widgetId: string, @Query("user") user: unknown, @CurrentRequest() request: Request): Promise<{ readonly removed: number }> {
+    const userId = user === undefined ? undefined : parseInput(id, user);
+    const removed = await this.storage.clear(parseInput(id, widgetId), userId);
+    await this.changed(request, "widget.storageClear", widgetId, { ...(userId === undefined ? { everyone: true } : { user: userId }), removed });
+    return { removed };
   }
 
   @Post("service-test")

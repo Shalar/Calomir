@@ -45,4 +45,16 @@ describe("widget bridge", () => {
       expect(message(bad), String(bad).slice(0, 40)).toBeUndefined();
     }
   });
+
+  it("accepts storage operations only with a valid key and a JSON value", () => {
+    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", ...operation });
+    expect(message({ op: "keys" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "keys" });
+    expect(message({ op: "get", key: "last.view" })).toMatchObject({ op: "get", key: "last.view" });
+    expect(message({ op: "set", key: "notes", value: { a: [1, null] } })).toMatchObject({ op: "set", value: { a: [1, null] } });
+    const cyclic: Record<string, unknown> = {};
+    cyclic["self"] = cyclic;
+    for (const bad of [{ op: "get", key: "../x" }, { op: "get", key: "" }, { op: "set", key: "a", value: undefined }, { op: "set", key: "a", value: cyclic }, { op: "drop" }, { op: "remove" }]) {
+      expect(message(bad), JSON.stringify(bad.op)).toBeUndefined();
+    }
+  });
 });
