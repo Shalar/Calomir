@@ -284,6 +284,9 @@ test("the groups outline nests groups under each parent, folds, highlights repea
 
   await tierRows.first().click();
   await expect(tierRows.first()).toHaveAttribute("aria-pressed", "true");
+  // Both places of a group that appears twice are selected; Open shows only where it was clicked.
+  await expect(outline.locator(".outline-row.selected")).toHaveCount(2);
+  await expect(outline.getByRole("button", { name: "Open Tier one" })).toHaveCount(1);
   await outline.getByRole("button", { name: "Open Tier one" }).click();
   await expect(page).toHaveURL(new RegExp(`group=${tier}`));
   await expect(page.getByRole("heading", { name: "Tier one", level: 2 })).toBeVisible();
