@@ -153,7 +153,7 @@ Labels on the `calomir` service. This assumes an entrypoint named `websecure` an
 ```yaml
 services:
   calomir:
-    image: ghcr.io/shalar/calomir:1.1.0-alpha.1
+    image: ghcr.io/shalar/calomir:1.1.0-alpha.2
     restart: unless-stopped
     volumes:
       - calomir-data:/data

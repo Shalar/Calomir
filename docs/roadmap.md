@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.1** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.2** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -17,6 +17,11 @@ Releases are tagged so the update checker can sort them by channel:
 | **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
+
+## In 1.1.0-alpha.2
+
+- **Shared repository format:** package repositories now use [@diademwom/repo-client](https://github.com/Shalar/repo-client) and its signed gemstone format, which other apps share. Repositories added on alpha.1 need adding again ([docs/repositories.md](repositories.md#upgrading-from-110-alpha1)). An index can require a minimum Calomir version, and repositories can be disabled and enabled.
+- **The calendar moves to Rawn:** Calomir ships no widgets. A new Calomir lists the [Rawn](https://github.com/diademwom/Rawn) repository, disabled until an admin enables it; it offers the Calendar and the default theme.
 
 ## In 1.1.0-alpha.1
 
