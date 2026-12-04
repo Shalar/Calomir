@@ -1,5 +1,5 @@
 /**
- * Purpose: Inheritance editing on the selected place of the groups outline (a prototype, to judge how it looks).
+ * Purpose: Inheritance editing on the selected place of the groups outline.
  * Responsibilities: Offer "Add a group under <group>" (a picker of groups that may inherit from it) and, below the
  *                   top level, "Stop inheriting from <parent>"; show the server's refusal next to the row.
  * Public APIs: OutlineEditActions, OutlineEditing

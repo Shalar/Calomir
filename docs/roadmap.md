@@ -18,6 +18,11 @@ Releases are tagged so the update checker can sort them by channel:
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
+## Since 1.1.0-alpha.2 (not released yet)
+
+- **Groups outline** ([#7](https://github.com/Shalar/Calomir/issues/7)): Settings → Users & Groups → Groups has an Outline view that lists each group under every group it inherits from. You can fold it, point at a group to highlight its other places, select one to light up its line, and add or remove inheritance from there. It replaces the group graph, whose layout got messy with real group structures; the graph stays behind `CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true`, unmaintained.
+- **Form fields look alike:** web-address boxes, file pickers, disabled and read-only controls get Calomir's styling, and the remaining Settings forms show help and errors the same way.
+
 ## In 1.1.0-alpha.2
 
 - **Shared repository format:** package repositories now use [@diademwom/repo-client](https://github.com/Shalar/repo-client) and its signed gemstone format, which other apps share. Repositories added on alpha.1 need adding again ([docs/repositories.md](repositories.md#upgrading-from-110-alpha1)). An index can require a minimum Calomir version, and repositories can be disabled and enabled.
@@ -37,8 +42,7 @@ Done since beta.2, in the order it was built:
 
 ## Next
 
-### Editing inheritance in the groups outline ([#7](https://github.com/Shalar/Calomir/issues/7))
-The Outline view under Settings → Users & Groups → Groups shows the whole inheritance and opens a group from it; it replaced the group graph, whose layout got messy with real group structures (the graph stays behind `CALOMIR_EXPERIMENTAL_GROUP_GRAPH=true`, unmaintained). Editing inheritance from the outline (adding a group under the selected one, or making it stop inheriting from the group it is listed under) is being tried out; whether it stays depends on how it reads in use.
+Nothing is scheduled yet. Ideas become issues first, and are listed here once they have a place in the order.
 
 ## Later
 Ideas that aren't scheduled yet become issues first; this page lists them once they have a place in the order.
