@@ -3,7 +3,9 @@
  * Responsibilities: Shape the secret part by what the service kind's manifest declares: an API key, a username and
  *                   password, a private address (whose origin becomes the entry's address), or nothing at all. Offer the existing
  *                   secrets of that type (those allowing the address first), or, for admins with Manage secrets, a
- *                   new one typed right here and saved with the widget. Test the entry and remove it.
+ *                   new one typed right here and saved with the widget. Warn when the secret would go unencrypted
+ *                   beyond the local network, and note when it travels in the address (exposure). Test the entry and
+ *                   remove it.
  * Public APIs: ServiceEntryEditor, NewSecret, EMPTY_NEW_SECRET, secretLabel, newSecretIssues
  * Dependencies: react, react-i18next, ../../ui/Field, ../../ui/PasswordInput, ../../ui/form-errors,
  *               ./widget-admin-types
@@ -18,6 +20,7 @@ import type { FieldIssue } from "../../api/field-issues.js";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
 import { PasswordInput } from "../../ui/PasswordInput.js";
+import { exposureOf } from "./exposure.js";
 import type { Manifest, SecretChoice, SecretSpec, ServiceEntry } from "./widget-admin-types.js";
 
 /** A secret typed in the editor, not saved yet. Only the fields of the service's secret type are used. */
@@ -91,6 +94,8 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   const label = secretLabel(spec, t);
   const isAddress = type === "address";
   const isOpen = type === "none";
+  // For a private address, what matters is the address the secret holds, as far as it's known (typed or chosen).
+  const exposure = exposureOf(spec, isAddress && props.creating !== undefined && props.creating.address.trim() !== "" ? props.creating.address.trim() : entry.url);
   const origin = originOf(entry.url);
   const ofType = props.secrets.filter((candidate) => candidate.type === type);
   const choices = isAddress || origin === undefined ? ofType
@@ -199,6 +204,8 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
           <p className="muted">{isAddress ? t("settings.widgetEditor.newAddressNote") : origin === undefined ? t("settings.widgetEditor.newSecretNoAddress") : t("settings.widgetEditor.newSecretNote", { origin })}</p>
         </div>
       )}
+      {exposure.unencrypted ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
+      {exposure.inAddress ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
       {type === "login" ? <p className="muted">{t("settings.widgetEditor.sharedLogin")}</p> : null}
       {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: chosen.allowedOrigins.join(", ") })}</p> : null}
       {!isOpen && !props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}

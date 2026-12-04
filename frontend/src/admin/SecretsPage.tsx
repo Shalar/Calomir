@@ -9,7 +9,8 @@
  * Notes: Secrets are added in a widget's settings, next to the service they're for, which knows what kind of secret it
  *        needs; this page only looks after them. Values are write-only: the server never sends them back, so the form
  *        can't show them. A widget can send a secret only to the addresses listed here, whoever configures the
- *        widget; a private address only to its own. A secret's type can't change. Needs secrets.manage.
+ *        widget; a private address only to its own. A secret's type can't change. Needs secrets.manage. A secret
+ *        allowed to go over plain http:// beyond the local network is marked (widgets/exposure).
  *        Missing fields and the server's refusals show next to the field they concern.
  */
 import { useCallback, useState, type JSX } from "react";
@@ -21,6 +22,7 @@ import { Dialog } from "../ui/Dialog.js";
 import { Field } from "../ui/Field.js";
 import { errorWithin, formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../ui/form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
+import { isPrivateHost } from "./widgets/exposure.js";
 import { useResource } from "./use-resource.js";
 
 type SecretType = "key" | "login" | "address";
@@ -45,6 +47,16 @@ interface Draft {
   readonly password: string;
   readonly address: string;
   readonly origins: string;
+}
+
+/** An allowed address the secret would reach unencrypted, beyond the local network. */
+function unencryptedBeyond(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:" && !isPrivateHost(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function draftOf(secret: SecretView): Draft {
@@ -117,7 +129,10 @@ export function SecretsPage(): JSX.Element {
                 <tr key={secret.id}>
                   <td>{secret.name}{secret.description === "" ? null : <span className="detail-line muted">{secret.description}</span>}</td>
                   <td>{t(`settings.widgetEditor.secretTypes.${secret.type}`)}</td>
-                  <td>{secret.allowedOrigins.map((origin) => <code key={origin} className="origin">{origin}</code>)}</td>
+                  <td>
+                    {secret.allowedOrigins.map((origin) => <code key={origin} className="origin">{origin}</code>)}
+                    {secret.allowedOrigins.some(unencryptedBeyond) ? <span className="detail-line warning-text"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.secrets.unencrypted")}</span> : null}
+                  </td>
                   <td>{secret.usedBy.length === 0 ? <span className="muted">{t("common.nothing")}</span> : secret.usedBy.join(", ")}</td>
                   <td>
                     <div className="row">

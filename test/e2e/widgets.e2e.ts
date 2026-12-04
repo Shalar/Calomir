@@ -379,3 +379,23 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
 
   expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 });
+
+test("the widget editor warns when a secret would go unencrypted beyond the network, and notes secrets in addresses", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  const editor = page.getByRole("dialog", { name: "Add a widget" });
+  await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Calendar" });
+  await editor.getByRole("button", { name: "Add a service" }).click();
+  const warning = editor.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
+  await editor.getByLabel("Address").fill("http://sonarr.example.com:8989");
+  await expect(warning).toBeVisible();
+  await editor.getByLabel("Address").fill("https://sonarr.example.com");
+  await expect(warning).toBeHidden();
+  await editor.getByLabel("Address").fill("http://sonarr:8989");
+  await expect(warning).toBeHidden();
+  // A calendar feed's secret is its address.
+  await editor.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });
+  await expect(editor.getByText("This secret travels in the address", { exact: false })).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel" }).click();
+});

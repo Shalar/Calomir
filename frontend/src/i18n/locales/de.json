@@ -343,7 +343,8 @@
       "newAddress": "Neue private Adresse",
       "loginHelp": "Lass beide leer, um die aktuellen zu behalten.",
       "addressHelp": "Leer lassen, um die aktuelle zu behalten. Sie wird nur von ihrer eigenen Website abgerufen.",
-      "bothRequired": "Gib Benutzernamen und Passwort ein, oder keins von beiden."
+      "bothRequired": "Gib Benutzernamen und Passwort ein, oder keins von beiden.",
+      "unencrypted": "Wird unverschlüsselt über dein lokales Netz hinaus gesendet"
     },
     "branding": {
       "intro": "Name und Logo erscheinen für alle in der Kopfzeile, auf der Anmeldeseite und im Browser-Tab. Die Standardwerte gelten für Besucher und für Benutzer ohne eigene Wahl.",
@@ -827,7 +828,9 @@
       "newSecretDescription": "{{label}} für {{service}}, hinzugefügt mit dem Widget {{widget}}",
       "newSecretField": "{{label}} (neu)",
       "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen.",
-      "noSecretNeeded": "Dieser Dienst braucht kein Geheimnis."
+      "noSecretNeeded": "Dieser Dienst braucht kein Geheimnis.",
+      "unencryptedWarning": "Diese Verbindung ist nicht verschlüsselt und geht über dein lokales Netz hinaus: Das Geheimnis kann unterwegs mitgelesen werden. Nutze https://, wenn der Dienst es anbietet.",
+      "inAddressNote": "Dieses Geheimnis steht in der Adresse, die Proxys und Zugriffsprotokolle aufzeichnen können. Verbinde dich wenn möglich direkt statt über einen Reverse-Proxy."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
