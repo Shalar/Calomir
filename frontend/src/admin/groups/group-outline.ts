@@ -2,8 +2,9 @@
  * Purpose: Turns group inheritance into an outline: each group listed under every group it inherits from.
  * Responsibilities: Start from the groups that inherit from nothing; nest each group under each of its parents, in
  *                   the input order; expand a group's own inheritors only the first time it appears, and point later
- *                   appearances at that first place; name a group's other parents wherever it appears.
- * Public APIs: outlineGroups, OutlineNode
+ *                   appearances at that first place; name a group's other parents wherever it appears; find where a
+ *                   selection is shown after the outline changes.
+ * Public APIs: outlineGroups, OutlineNode, selectedPlace
  * Dependencies: none (pure, unit tested)
  * Notes: Edges point from a group to what it inherits from (child → parent), as in group-layout. There's nothing to
  *        lay out, so the outline reads the same with any number of groups. The graph has no loops (the server
@@ -58,4 +59,31 @@ export function outlineGroups(groups: readonly GroupNode[]): OutlineNode[] {
     }
   }
   return [...roots, ...stranded];
+}
+
+/**
+ * Where a selection is shown: the place it was made at (a key "/parent/.../id"), or, once that place is gone (the
+ * outline changed meanwhile, e.g. the group got a parent), the group's first place. Undefined when the group is gone.
+ */
+export function selectedPlace(nodes: readonly OutlineNode[], selected: string | undefined, at: string | undefined): string | undefined {
+  if (selected === undefined) {
+    return undefined;
+  }
+  let first: string | undefined;
+  const walk = (level: readonly OutlineNode[], path: string): boolean => {
+    for (const entry of level) {
+      const key = `${path}/${entry.id}`;
+      if (entry.id === selected) {
+        if (key === at) {
+          return true;
+        }
+        first ??= key;
+      }
+      if (walk(entry.children, key)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return walk(nodes, "") ? at : first;
 }

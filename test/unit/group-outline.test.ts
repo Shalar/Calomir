@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { GroupNode } from "../../frontend/src/admin/groups/group-layout.js";
-import { outlineGroups, type OutlineNode } from "../../frontend/src/admin/groups/group-outline.js";
+import { outlineGroups, selectedPlace, type OutlineNode } from "../../frontend/src/admin/groups/group-outline.js";
 
 const node = (id: string, ...parents: string[]): GroupNode => ({ id, parents });
 
@@ -42,5 +42,17 @@ describe("group outline", () => {
   it("keeps every group when the input has a loop or an unknown parent", () => {
     expect(render(outlineGroups([node("x", "y"), node("y", "x"), node("z", "gone")]))).toEqual(["z", "x", "  y"]);
     expect(outlineGroups([node("self", "self")]).map((entry) => entry.id)).toEqual(["self"]);
+  });
+
+  it("keeps a selection at its place, or moves it to the group's first place when that place goes", () => {
+    const before = outlineGroups([node("desk"), node("juniors"), node("staff")]);
+    const after = outlineGroups([node("desk"), node("juniors", "desk", "staff"), node("staff")]);
+    expect(selectedPlace(before, "juniors", "/juniors")).toBe("/juniors");
+    // Selected at the top level just before it got two parents: it now shows at its first place.
+    expect(selectedPlace(after, "juniors", "/juniors")).toBe("/desk/juniors");
+    // A place that still exists stays chosen, even when it isn't the first.
+    expect(selectedPlace(after, "juniors", "/staff/juniors")).toBe("/staff/juniors");
+    expect(selectedPlace(after, "gone", "/gone")).toBeUndefined();
+    expect(selectedPlace(after, undefined, undefined)).toBeUndefined();
   });
 });
