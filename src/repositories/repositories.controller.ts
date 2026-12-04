@@ -1,10 +1,11 @@
 /**
- * Purpose: Admin routes for package repositories.
+ * Purpose: Admin routes for gemstone repositories.
  * Responsibilities: GET/POST /api/admin/repositories (list, add with a pinned key), POST /:id/refresh, DELETE /:id
  *                   (settings.manage); GET /widgets and POST /widgets/install (widgets.manage); GET /themes and
  *                   POST /themes/install (appearance.manage). Audited.
  * Public APIs: RepositoriesController
- * Dependencies: @nestjs/common, zod, ../audit, ../auth/principal-resolver, ../permissions, ./repository.service
+ * Dependencies: @nestjs/common, zod, @diademwom/repo-client (address, key and id rules), ../audit,
+ *               ../auth/principal-resolver, ../permissions, ./repository.service
  * Notes: Adding a repository is a trust decision (its key decides what may be installed), so it needs the system
  *        settings permission; installing from one needs the permission for that kind of package.
  */
@@ -18,12 +19,24 @@ import { Permissions } from "../permissions/permission-catalog.js";
 import type { UserPrincipal } from "../permissions/principal.js";
 import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
-import { publicKeySchema, type PackageKind } from "./repository-index.js";
-import { repositoryUrlSchema } from "./repository-http.js";
-import { RepositoryService, type AvailablePackage, type RepositoryView } from "./repository.service.js";
+import { GEMSTONE_ID_PATTERN, isPublicKey, MAX_URL_LENGTH, RepoClientError, SEGMENT_PATTERN, validateIndexUrl } from "@diademwom/repo-client";
+import { RepositoryService, type AvailablePackage, type PackageBucket, type RepositoryView } from "./repository.service.js";
 
+/** An https address of an index.json, without credentials, query or fragment (repo-client's rule). */
+const repositoryUrlSchema = z.string().trim().max(MAX_URL_LENGTH).refine((text) => {
+  try {
+    validateIndexUrl(text);
+    return true;
+  } catch (error: unknown) {
+    if (error instanceof RepoClientError) {
+      return false;
+    }
+    throw error;
+  }
+}, "An https address of an index.json, without credentials.");
+const publicKeySchema = z.string().trim().refine(isPublicKey, "ed25519:<base64>");
 const addSchema = z.object({ url: repositoryUrlSchema, publicKey: publicKeySchema }).strict();
-const installSchema = z.object({ repository: z.uuid(), id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/) }).strict();
+const installSchema = z.object({ repository: z.string().regex(SEGMENT_PATTERN), id: z.string().regex(GEMSTONE_ID_PATTERN) }).strict();
 
 @Controller("api/admin/repositories")
 export class RepositoriesController {
@@ -66,32 +79,32 @@ export class RepositoriesController {
   @Get("widgets")
   @RequirePermission(Permissions.widgetsManage)
   public async widgets(): Promise<AvailablePackage[]> {
-    return this.repositories.available("widget");
+    return this.repositories.available("widgets");
   }
 
   @Post("widgets/install")
   @RequirePermission(Permissions.widgetsManage)
   public async installWidget(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly version: string }> {
-    return this.install("widget", body, request);
+    return this.install("widgets", body, request);
   }
 
   @Get("themes")
   @RequirePermission(Permissions.appearanceManage)
   public async themes(): Promise<AvailablePackage[]> {
-    return this.repositories.available("theme");
+    return this.repositories.available("themes");
   }
 
   @Post("themes/install")
   @RequirePermission(Permissions.appearanceManage)
   public async installTheme(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly version: string }> {
-    return this.install("theme", body, request);
+    return this.install("themes", body, request);
   }
 
-  private async install(kind: PackageKind, body: unknown, request: Request): Promise<{ readonly version: string }> {
+  private async install(bucket: PackageBucket, body: unknown, request: Request): Promise<{ readonly version: string }> {
     const input = parseInput(installSchema, body);
     const actor = await this.user(request);
-    const result = await this.repositories.install(kind, input.repository, input.id, actor.userId);
-    const action = kind === "widget" ? (result.replaced ? "widget.package.replace" : "widget.package.install") : (result.replaced ? "theme.replace" : "theme.install");
+    const result = await this.repositories.install(bucket, input.repository, input.id, actor.userId);
+    const action = bucket === "widgets" ? (result.replaced ? "widget.package.replace" : "widget.package.install") : (result.replaced ? "theme.replace" : "theme.install");
     await this.audit.record({ actor, action, target: input.id, details: { version: result.version, repository: input.repository } });
     return { version: result.version };
   }

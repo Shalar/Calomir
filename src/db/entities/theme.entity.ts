@@ -18,7 +18,7 @@ export const InstalledThemeSchema = defineEntity({
     displayName: p.string().length(128),
     document: p.json<unknown>(),
     installedBy: p.uuid().nullable(),
-    sourceRepo: p.uuid().nullable(),
+    sourceRepo: p.string().length(64).nullable(),
     sourceVersion: p.string().length(32).nullable(),
     installedAt: p.datetime().onCreate(() => new Date()),
   },

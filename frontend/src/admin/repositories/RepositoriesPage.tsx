@@ -23,8 +23,10 @@ interface RepositoryView {
   readonly id: string;
   readonly url: string;
   readonly name: string;
+  readonly maintainer: string | null;
   readonly publicKey: string;
-  readonly expiresAt: string;
+  /** Null when the stored list can't be read (refresh it). */
+  readonly expiresAt: string | null;
   readonly checkedAt: string;
   readonly lastError: string | null;
   readonly widgets: number;
@@ -98,11 +100,15 @@ export function RepositoriesPage(): JSX.Element {
             <tbody>
               {(repositories.data ?? []).map((repository) => (
                 <tr key={repository.id}>
-                  <td>{repository.name}<span className="detail-line muted"><code className="origin">{repository.url}</code></span></td>
+                  <td>
+                    {repository.name}
+                    <span className="detail-line muted">{repository.maintainer === null ? t("settings.repositories.idOnly", { id: repository.id }) : t("settings.repositories.idBy", { id: repository.id, maintainer: repository.maintainer })}</span>
+                    <span className="detail-line muted"><code className="origin">{repository.url}</code></span>
+                  </td>
                   <td>{t("settings.repositories.counts", { widgets: repository.widgets, themes: repository.themes })}</td>
                   <td>
                     {when(repository.checkedAt)}
-                    {repository.lastError === null ? <span className="detail-line muted">{t("settings.repositories.validUntil", { date: when(repository.expiresAt) })}</span>
+                    {repository.lastError === null ? <span className="detail-line muted">{repository.expiresAt === null ? t("errors.repository.bad_index") : t("settings.repositories.validUntil", { date: when(repository.expiresAt) })}</span>
                       : <span className="detail-line error">{t("settings.repositories.lastFailed", { reason: t(`errors.repository.${repository.lastError}`, { defaultValue: repository.lastError }) })}</span>}
                   </td>
                   <td>

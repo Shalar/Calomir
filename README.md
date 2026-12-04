@@ -98,7 +98,7 @@ See [docs/permissions.md](docs/permissions.md) for every permission you can gran
 - [docs/themes.md](docs/themes.md): choosing your theme, branding and defaults, installing themes safely, and writing a theme (with every token). An example theme is in [examples/themes](examples/themes).
 - [docs/translations.md](docs/translations.md): choosing your language (English and German so far, preliminary) and adding a language.
 - [docs/widgets.md](docs/widgets.md): widgets on Home, secrets, who sees what, the security model, and writing a widget package.
-- [docs/repositories.md](docs/repositories.md): installing and updating widgets and themes from signed package repositories, and publishing your own (template in [examples/repository](examples/repository)).
+- [docs/repositories.md](docs/repositories.md): installing and updating widgets and themes from signed gemstone repositories. Publishing your own uses [@diademwom/repo-client](https://github.com/Shalar/repo-client) and its template.
 
 ## Menu
 

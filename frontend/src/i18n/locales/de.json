@@ -1011,6 +1011,8 @@
       "keyFormat": "Ein Schlüssel sieht aus wie ed25519: gefolgt von 44 Zeichen.",
       "none": "Noch keine Paketquellen.",
       "name": "Paketquelle",
+      "idOnly": "Quellen-ID {{id}}",
+      "idBy": "Quellen-ID {{id}}, gepflegt von {{maintainer}}",
       "offers": "Angebot",
       "checked": "Zuletzt geprüft",
       "counts": "{{widgets}} Widgets, {{themes}} Themes",
@@ -1029,6 +1031,7 @@
       "installedVersion": "Installiert: {{version}}",
       "upToDate": "Installiert, aktuell",
       "builtIn": "Eingebaut",
+      "needsVersion": "Benötigt Calomir {{version}} oder neuer",
       "installing": "Wird installiert…",
       "action": {
         "install": "Installieren",
@@ -1207,13 +1210,14 @@
       "http_status": "Die Paketquelle hat mit einem Fehler geantwortet.",
       "redirect": "Die Paketquelle hat mit einer Weiterleitung geantwortet; nutze die endgültige Adresse.",
       "too_big": "Eine Datei der Paketquelle ist größer als erlaubt.",
-      "bad_index": "Die Liste der Paketquelle ist nicht im Calomir-Paketquellenformat.",
+      "bad_index": "Die Liste der Paketquelle ist nicht im Gemstone-Paketquellenformat.",
       "bad_signature": "Die Liste der Paketquelle ist nicht mit ihrem Schlüssel signiert.",
       "expired": "Die signierte Liste der Paketquelle ist abgelaufen; ihr Herausgeber muss eine neue signieren.",
       "rollback": "Die Liste der Paketquelle ist älter als die, die Calomir schon hat.",
       "checksum": "Der Download passt nicht zur signierten Liste der Paketquelle.",
-      "mismatch": "Das Paket ist nicht das, das die Paketquelle auflistet.",
-      "bad_package": "Das Paket besteht die Prüfungen nicht."
+      "id_changed": "Die Liste der Paketquelle nennt jetzt eine andere Quellen-ID als beim Hinzufügen. Entferne sie und füge sie nur dann neu hinzu, wenn du der Änderung vertraust.",
+      "incompatible": "Dafür ist eine neuere Calomir-Version nötig.",
+      "no_handler": "Calomir installiert diese Art von Gemstone nicht."
     }
   },
   "about": {

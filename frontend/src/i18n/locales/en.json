@@ -1011,6 +1011,8 @@
       "keyFormat": "A key looks like ed25519: followed by 44 characters.",
       "none": "No repositories yet.",
       "name": "Repository",
+      "idOnly": "Repository id {{id}}",
+      "idBy": "Repository id {{id}}, maintained by {{maintainer}}",
       "offers": "Offers",
       "checked": "Last checked",
       "counts": "{{widgets}} widgets, {{themes}} themes",
@@ -1029,6 +1031,7 @@
       "installedVersion": "Installed: {{version}}",
       "upToDate": "Installed, up to date",
       "builtIn": "Built in",
+      "needsVersion": "Needs Calomir {{version}} or later",
       "installing": "Installing…",
       "action": {
         "install": "Install",
@@ -1207,13 +1210,14 @@
       "http_status": "The repository answered with an error.",
       "redirect": "The repository answered with a redirect; use the final address.",
       "too_big": "A repository file is larger than allowed.",
-      "bad_index": "The repository's list isn't in the Calomir repository format.",
+      "bad_index": "The repository's list isn't in the gemstone repository format.",
       "bad_signature": "The repository's list isn't signed with its key.",
       "expired": "The repository's signed list has expired; its publisher needs to sign a new one.",
       "rollback": "The repository's list is older than the one Calomir already has.",
       "checksum": "The download doesn't match the repository's signed list.",
-      "mismatch": "The package isn't the one the repository lists.",
-      "bad_package": "The package doesn't pass the checks."
+      "id_changed": "The repository's list now names a different repository id than when it was added. Remove it and add it again only if you trust the change.",
+      "incompatible": "This needs a newer version of Calomir.",
+      "no_handler": "Calomir doesn't install this kind of gemstone."
     }
   },
   "about": {

@@ -72,7 +72,7 @@ import { PreviewController } from "../permissions/preview.controller.js";
 import { UpdateCheckJob } from "../updates/update-check.job.js";
 import { RELEASES_FETCH, UpdateCheckService } from "../updates/update-check.service.js";
 import { RepositoriesController } from "../repositories/repositories.controller.js";
-import { REPOSITORY_FETCH } from "../repositories/repository-http.js";
+import { REPOSITORY_FETCH } from "../repositories/repository-fetch.js";
 import { RepositoryRefreshJob } from "../repositories/repository-refresh.job.js";
 import { RepositoryService } from "../repositories/repository.service.js";
 import { UpdatesController } from "../updates/updates.controller.js";

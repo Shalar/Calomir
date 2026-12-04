@@ -30,17 +30,18 @@ let server: ServerProcess;
 
 test.describe.configure({ mode: "serial" });
 
-function publish(widgetVersion: string, generatedAt: string): void {
+function publish(widgetVersion: string, updatedAt: string): void {
   const widget = Buffer.from(zipPackage({ ...writerManifest(), version: widgetVersion, title: "Writer" }));
   const theme = Buffer.from(zipSync({ "theme.json": new Uint8Array(readFileSync("examples/themes/harbor.theme.json")) }));
-  const entry = (kind: string, id: string, version: string, title: string, bytes: Buffer): Record<string, unknown> => {
-    const path = `${kind}s/${id}/${id}-${version}.zip`;
+  const entry = (bucket: string, id: string, version: string, title: string, bytes: Buffer): Record<string, unknown> => {
+    const path = `${bucket}/${id}/${id}-${version}.zip`;
     files.set(`/repo/${path}`, bytes);
-    return { kind, id, version, title, description: `The ${title} package.`, path, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
+    return { id, version, title, description: `The ${title} package.`, path, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
   };
   const index = Buffer.from(strToU8(JSON.stringify({
-    format: "calomir-repository/1", name: "Test packages", generatedAt, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-    packages: [entry("widget", "writer", widgetVersion, "Writer", widget), entry("theme", "harbor", "1.0.0", "Harbor", theme)],
+    schemaVersion: 1,
+    repository: { id: "test", name: "Test packages", maintainer: "Tests", updatedAt, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() },
+    gemstones: { widgets: [entry("widgets", "writer", widgetVersion, "Writer", widget)], themes: [entry("themes", "harbor", "1.0.0", "Harbor", theme)] },
   })));
   files.set("/repo/index.json", index);
   files.set("/repo/index.json.sig", Buffer.from(sign(null, index, pair.privateKey).toString("base64")));

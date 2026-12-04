@@ -107,19 +107,24 @@ export class ServiceCallError extends AppError {
   public readonly code = "service_error";
 }
 
-/** Why a package repository couldn't be used; the interface words each reason. */
+/**
+ * Why a gemstone repository couldn't be used: @diademwom/repo-client's RepoFailure reasons that reach the interface
+ * as repository_<reason> (the others become NotFoundError, ConflictError or InvalidInputError). The interface words
+ * each reason.
+ */
 export type RepositoryFailure =
   | "unreachable" | "http_status" | "redirect" | "too_big" | "bad_index" | "bad_signature" | "expired" | "rollback"
-  | "checksum" | "mismatch" | "bad_package";
-
-/** A package repository couldn't be read or trusted. The message never carries the repository's response. */
+  | "id_changed" | "checksum" | "incompatible" | "no_handler";
+/** Reasons that are about this Calomir, not the repository: answered 409 instead of 502. */
+const LOCAL_FAILURES: ReadonlySet<RepositoryFailure> = new Set(["incompatible", "no_handler"]);
+/** A gemstone repository couldn't be read, trusted or used. The message never carries the repository's response. */
 export class RepositoryError extends AppError {
-  public readonly httpStatus = 502;
+  public readonly httpStatus: number;
   public readonly code: `repository_${RepositoryFailure}`;
-
   public constructor(public readonly reason: RepositoryFailure, message: string) {
     super(message);
     this.code = `repository_${reason}`;
+    this.httpStatus = LOCAL_FAILURES.has(reason) ? 409 : 502;
   }
 }
 

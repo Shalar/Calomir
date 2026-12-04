@@ -22,7 +22,9 @@ interface AvailablePackage {
   readonly title: string;
   readonly description: string | null;
   readonly installedVersion: string | null;
-  readonly state: "install" | "update" | "current" | "elsewhere" | "builtin";
+  readonly state: "install" | "update" | "current" | "elsewhere" | "builtin" | "incompatible";
+  /** For "incompatible": the Calomir version it needs. */
+  readonly requiresVersion: string | null;
 }
 
 export function RepositoryPackages(props: { readonly kind: "widgets" | "themes"; readonly onInstalled: () => Promise<void> }): JSX.Element | null {
@@ -68,6 +70,7 @@ export function RepositoryPackages(props: { readonly kind: "widgets" | "themes";
               </div>
               {item.state === "current" ? <span className="muted">{t("settings.repositories.upToDate")}</span>
                 : item.state === "builtin" ? <span className="muted">{t("settings.repositories.builtIn")}</span>
+                : item.state === "incompatible" ? <span className="muted">{t("settings.repositories.needsVersion", { version: item.requiresVersion ?? "" })}</span>
                 : (
                   <button type="button" className={item.state === "update" ? undefined : "secondary"} disabled={busy !== undefined}
                     aria-label={t(`settings.repositories.action.${item.state}Named`, { title: item.title })}
