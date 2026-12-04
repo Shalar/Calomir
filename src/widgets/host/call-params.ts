@@ -1,7 +1,7 @@
 /**
  * Purpose: Turns a widget's requested parameters into the path, query string or JSON body its action declares.
- * Responsibilities: Refuse undeclared parameters and ones the widget may not set (fixed), check each value's type,
- *                   and add fixed values.
+ * Responsibilities: Refuse undeclared parameters and ones the widget may not set (fixed and JSON values), check
+ *                   each value's type, and add fixed values.
  * Public APIs: buildPath, buildQuery, buildBody
  * Dependencies: ../../errors/app-errors, ./widget-manifest
  * Notes: Pure functions. Values come from an untrusted widget, so every one is checked against the manifest.
@@ -14,7 +14,7 @@ const PATH_ID = /^[A-Za-z0-9_-]+$/;
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
-function checked(action: string, name: string, spec: ParamSpec, value: unknown): string | number | boolean {
+function checked(action: string, name: string, spec: ParamSpec, value: unknown): unknown {
   switch (spec.type) {
     case "datetime":
       if (typeof value === "string" && ISO_DATETIME.test(value) && !Number.isNaN(Date.parse(value))) {
@@ -36,23 +36,29 @@ function checked(action: string, name: string, spec: ParamSpec, value: unknown):
         return value;
       }
       break;
+    case "id":
+      if ((typeof value === "string" && value.length <= spec.maxLength && PATH_ID.test(value)) || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)) {
+        return value;
+      }
+      break;
     case "fixed":
+    case "json":
       return spec.value;
   }
   throw new InvalidInputError(`"${name}" has the wrong type or value for "${action}".`);
 }
 
-function values(action: string, specs: Readonly<Record<string, ParamSpec>>, input: Readonly<Record<string, unknown>>): Map<string, string | number | boolean> {
+function values(action: string, specs: Readonly<Record<string, ParamSpec>>, input: Readonly<Record<string, unknown>>): Map<string, unknown> {
   for (const name of Object.keys(input)) {
     const spec = specs[name];
-    if (spec === undefined || spec.type === "fixed") {
+    if (spec === undefined || spec.type === "fixed" || spec.type === "json") {
       throw new InvalidInputError(`"${name}" isn't a parameter of "${action}".`);
     }
   }
-  const result = new Map<string, string | number | boolean>();
+  const result = new Map<string, unknown>();
   for (const [name, spec] of Object.entries(specs)) {
     const value = input[name];
-    if (spec.type === "fixed" || value !== undefined) {
+    if (spec.type === "fixed" || spec.type === "json" || value !== undefined) {
       result.set(name, checked(action, name, spec, value));
     }
   }
@@ -62,7 +68,7 @@ function values(action: string, specs: Readonly<Record<string, ParamSpec>>, inpu
 export function buildQuery(action: WidgetAction, input: Readonly<Record<string, unknown>>): URLSearchParams {
   const query = new URLSearchParams();
   for (const [name, value] of values(action.name, action.query, input)) {
-    query.set(name, String(value));
+    query.set(name, typeof value === "string" ? value : JSON.stringify(value));
   }
   return query;
 }

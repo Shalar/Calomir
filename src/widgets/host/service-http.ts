@@ -1,17 +1,22 @@
 /**
  * Purpose: Makes the actual HTTP request to an outside service for a widget.
- * Responsibilities: Send the request with the credential headers it's given (see service-credentials), refuse
- *                   redirects (so a credential never follows one to another host), time out, cap the response size,
- *                   and parse JSON, or return the raw bytes (images), or only how the service answered (status checks).
- * Public APIs: ServiceHttp, ServiceRequest, TextRequest, ServiceStatus, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
+ * Responsibilities: Send the request with the credential headers it's given (see service-credentials), a JSON or form
+ *                   body if any, refuse redirects (so a credential never follows one to another host), time out, cap
+ *                   the response size, and parse JSON, or return the raw bytes (images), or only how the service
+ *                   answered (status checks); make sign-in requests and return what sessions keep from them.
+ * Public APIs: ServiceHttp, ServiceRequest, TextRequest, ServiceStatus, SignInRequest, SignInAnswer,
+ *              ServiceRejectedError, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
  * Dependencies: node fetch, ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
- *        path the admin considers private) or the key. Only OutboundCallService and the connection test call this.
+ *        path the admin considers private, or a key in its query) or the key. A refusal carries its status and
+ *        headers (ServiceRejectedError) so a session can sign in again or answer a handshake. Only
+ *        OutboundCallService, the sessions and the connection test call this.
  */
 import { ServiceCallError } from "../../errors/app-errors.js";
 
 export const SERVICE_TIMEOUT_MS = 10_000;
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+const MAX_SIGN_IN_BYTES = 64 * 1024;
 
 export interface ServiceRequest {
   /** Names the service in error messages, e.g. "Anime Sonarr". */
@@ -19,11 +24,13 @@ export interface ServiceRequest {
   readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly baseUrl: string;
   readonly path: string;
+  /** The full query, a key placed in it included. */
   readonly query: URLSearchParams;
-  /** The credential's headers (from credentialHeaders). */
+  /** The credential's and session's headers. */
   readonly headers: Readonly<Record<string, string>>;
-  /** Write actions only. */
   readonly body?: Readonly<Record<string, unknown>>;
+  /** How the body is sent; JSON unless "form". */
+  readonly bodyFormat?: "json" | "form";
 }
 
 /** A plain GET for a text document (an iCalendar feed), with the same limits as JSON calls. */
@@ -46,99 +53,66 @@ export interface ServiceStatus {
   readonly error?: "timeout" | "unreachable";
 }
 
+export interface SignInRequest {
+  readonly service: string;
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+  /** Exactly one of these. */
+  readonly form?: Readonly<Record<string, string>>;
+  readonly json?: unknown;
+}
+
+/** What a sign-in answered: its status, headers (cookies as Set-Cookie values) and a small body. */
+export interface SignInAnswer {
+  readonly status: number;
+  readonly headers: Headers;
+  readonly cookies: readonly string[];
+  readonly text: string;
+}
+
+/** The service answered, but not with success: its status and headers, for sessions to act on. */
+export class ServiceRejectedError extends ServiceCallError {
+  public constructor(message: string, public readonly status: number, public readonly responseHeaders: Headers) {
+    super(message);
+  }
+}
+
 export class ServiceHttp {
   /** A GET whose body is discarded unread: whether and how fast the service answers. Never throws for the service's answer. */
-  public async status(request: Omit<ServiceRequest, "method" | "body" | "service">): Promise<ServiceStatus> {
-    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+  public async status(request: Omit<ServiceRequest, "method" | "body" | "service" | "bodyFormat">): Promise<ServiceStatus> {
     const started = performance.now();
     try {
-      const response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers } });
+      const response = await fetch(ServiceHttp.urlOf(request), { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers } });
       const ms = Math.round(performance.now() - started);
       await response.body?.cancel();
       return { up: response.status < 500, status: response.status, ms };
     } catch (error: unknown) {
-      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-      return { up: false, status: null, ms: Math.round(performance.now() - started), error: timedOut ? "timeout" : "unreachable" };
+      return { up: false, status: null, ms: Math.round(performance.now() - started), error: ServiceHttp.timedOut(error) ? "timeout" : "unreachable" };
     }
   }
 
   /** Fetches a text document (no redirects, a timeout and a size limit) and returns its body. */
   public async requestText(request: TextRequest): Promise<string> {
-    const { service } = request;
-    let response: Response;
-    try {
-      response = await fetch(request.url, {
-        method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
-        headers: { ...request.headers, Accept: request.accept },
-      });
-    } catch (error: unknown) {
-      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
-    }
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the address.`);
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.`);
-    }
-    return ServiceHttp.readLimited(service, response);
+    const response = await ServiceHttp.open(request.service, request.url, { method: "GET", headers: { ...request.headers, Accept: request.accept } });
+    return ServiceHttp.readText(request.service, response, MAX_RESPONSE_BYTES);
   }
 
   /** A GET for raw bytes (an image), refused above `maxBytes`; `accept` is sent as the Accept header. */
-  public async requestBytes(request: Omit<ServiceRequest, "method" | "body"> & { readonly accept: string; readonly maxBytes: number }): Promise<Uint8Array> {
-    const { service } = request;
-    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
-    let response: Response;
-    try {
-      response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers, Accept: request.accept } });
-    } catch (error: unknown) {
-      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
-    }
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the connection's address.`);
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.`);
-    }
-    return ServiceHttp.readBytes(service, response, request.maxBytes);
+  public async requestBytes(request: Omit<ServiceRequest, "method" | "body" | "bodyFormat"> & { readonly accept: string; readonly maxBytes: number }): Promise<Uint8Array> {
+    const response = await ServiceHttp.open(request.service, ServiceHttp.urlOf(request), { method: "GET", headers: { ...request.headers, Accept: request.accept } });
+    return ServiceHttp.readBytes(request.service, response, request.maxBytes);
   }
 
   /** Sends the request and returns the parsed JSON body (null for an empty body). */
   public async requestJson(request: ServiceRequest): Promise<unknown> {
     const { service } = request;
-    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: request.method,
-        redirect: "manual",
-        signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
-        headers: {
-          ...request.headers,
-          Accept: "application/json",
-          ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
-        },
-        ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-      });
-    } catch (error: unknown) {
-      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
-    }
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the connection's address.`);
-    }
-    if (!response.ok) {
-      await response.body?.cancel();
-      const hint = response.status === 401 ? " Check the secret it uses." : "";
-      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.${hint}`);
-    }
-    const text = await ServiceHttp.readLimited(service, response);
+    const body = ServiceHttp.bodyOf(request);
+    const response = await ServiceHttp.open(service, ServiceHttp.urlOf(request), {
+      method: request.method,
+      headers: { ...request.headers, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
+      ...(body === undefined ? {} : { body: body.text }),
+    });
+    const text = await ServiceHttp.readText(service, response, MAX_RESPONSE_BYTES);
     if (text.trim() === "") {
       return null;
     }
@@ -149,8 +123,74 @@ export class ServiceHttp {
     }
   }
 
-  private static async readLimited(service: string, response: Response): Promise<string> {
-    return Buffer.from(await ServiceHttp.readBytes(service, response, MAX_RESPONSE_BYTES)).toString("utf8");
+  /**
+   * A sign-in request. Unlike the others it returns the answer whatever its status (the session decides what counts
+   * as signed in), but still refuses redirects, times out and caps the body.
+   */
+  public async signIn(request: SignInRequest): Promise<SignInAnswer> {
+    const form = request.form === undefined ? undefined : new URLSearchParams(request.form).toString();
+    let response: Response;
+    try {
+      response = await fetch(request.url, {
+        method: "POST", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+        headers: { ...request.headers, Accept: "application/json, text/plain", "Content-Type": form === undefined ? "application/json" : "application/x-www-form-urlencoded" },
+        body: form ?? JSON.stringify(request.json),
+      });
+    } catch (error: unknown) {
+      throw new ServiceCallError(ServiceHttp.timedOut(error) ? `${request.service} didn't answer in time.` : `${request.service} couldn't be reached.`);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${request.service} answered its sign-in with a redirect, which isn't followed. Check the connection's address.`);
+    }
+    const text = await ServiceHttp.readText(request.service, response, MAX_SIGN_IN_BYTES);
+    return { status: response.status, headers: response.headers, cookies: response.headers.getSetCookie(), text };
+  }
+
+  private static urlOf(request: { readonly baseUrl: string; readonly path: string; readonly query: URLSearchParams }): string {
+    return `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+  }
+
+  private static bodyOf(request: ServiceRequest): { readonly text: string; readonly contentType: string } | undefined {
+    if (request.body === undefined) {
+      return undefined;
+    }
+    if (request.bodyFormat === "form") {
+      const form = new URLSearchParams();
+      for (const [name, value] of Object.entries(request.body)) {
+        form.set(name, typeof value === "string" ? value : JSON.stringify(value));
+      }
+      return { text: form.toString(), contentType: "application/x-www-form-urlencoded" };
+    }
+    return { text: JSON.stringify(request.body), contentType: "application/json" };
+  }
+
+  private static timedOut(error: unknown): boolean {
+    return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+  }
+
+  /** Sends a request with no redirects and a timeout; anything but success becomes an error naming only the service. */
+  private static async open(service: string, url: string, init: RequestInit): Promise<Response> {
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS) });
+    } catch (error: unknown) {
+      throw new ServiceCallError(ServiceHttp.timedOut(error) ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the connection's address.`);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      const hint = response.status === 401 ? " Check the secret it uses." : "";
+      throw new ServiceRejectedError(`${service} answered with HTTP ${String(response.status)}.${hint}`, response.status, response.headers);
+    }
+    return response;
+  }
+
+  private static async readText(service: string, response: Response, limit: number): Promise<string> {
+    return Buffer.from(await ServiceHttp.readBytes(service, response, limit)).toString("utf8");
   }
 
   private static async readBytes(service: string, response: Response, limit: number): Promise<Uint8Array> {

@@ -696,7 +696,14 @@
       "requiresCalomir": "Needs Calomir {{version}} or newer.",
       "image": "Image",
       "acceptsSvg": "Accepts SVG images (checked for active content)",
-      "statusCheck": "Status check (reads nothing)"
+      "statusCheck": "Status check (reads nothing)",
+      "serviceQueryLine": "{{service}}: Calomir sends the chosen key in the address (proxies and access logs may record it) as",
+      "serviceHandshakeLine": "{{service}}: Calomir sends the chosen username and password (HTTP Basic), and answers its {{status}} handshake with",
+      "serviceSessionLine": "{{service}}: Calomir signs in with the chosen username and password at",
+      "serviceSessionKeeps": "and keeps",
+      "readsByPost": "Reads with a POST: check what it sends",
+      "sends": "Sends:",
+      "sendsForm": "Sends as a form:"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -810,7 +817,8 @@
       "privateAddressRequired": "Enter the private address.",
       "privateAddressFormat": "Enter a full address starting with http:// or https://.",
       "newSecretDescription": "{{label}} for {{service}}, added with the {{widget}} widget",
-      "newSecretField": "{{label}} (new)"
+      "newSecretField": "{{label}} (new)",
+      "sharedLogin": "Everyone who sees this widget uses this account. Only groups that may change data can do more than look."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

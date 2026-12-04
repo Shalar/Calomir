@@ -1,7 +1,7 @@
 /**
  * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
  * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth).
- * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType, SecretSpec, ServiceKind
+ * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType, SecretSpec, ServiceKind, LoginSession
  * Dependencies: none
  */
 export type SettingField =
@@ -20,16 +20,27 @@ export interface ManifestAction {
   readonly fields: readonly string[];
   readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
   readonly format?: "json" | "ics" | "image" | "status";
+  /** Body values: fixed ones are shown in the review. */
+  readonly body?: Readonly<Record<string, { readonly type: string; readonly value?: unknown }>>;
+  readonly bodyFormat?: "json" | "form";
   /** Image actions: the image types they take ("svg" only when asked for). */
   readonly accept?: readonly string[];
 }
 
 export type SecretType = "key" | "login" | "address";
 
+/** How a login signs in when it isn't HTTP Basic on every request (the manifest's `session`). */
+export interface LoginSession {
+  readonly signIn?: { readonly method: "POST"; readonly path: string };
+  readonly keep: { readonly from: "cookie"; readonly names: readonly string[] } | { readonly from: "header"; readonly name: string } | { readonly from: "json"; readonly path: string; readonly sendAs: string };
+  readonly handshakeStatus?: number;
+  readonly basic?: boolean;
+}
+
 /** What a service needs to sign in (the manifest's `secret`): shapes the form an admin enters it in. */
 export type SecretSpec =
-  | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header: string; readonly format?: string }
-  | { readonly type: "login"; readonly label?: string; readonly help?: string }
+  | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string }
+  | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession }
   | { readonly type: "address"; readonly label?: string; readonly help?: string };
 
 export interface ServiceKind {

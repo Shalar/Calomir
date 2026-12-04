@@ -194,6 +194,7 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
           <p className="muted">{isAddress ? t("settings.widgetEditor.newAddressNote") : origin === undefined ? t("settings.widgetEditor.newSecretNoAddress") : t("settings.widgetEditor.newSecretNote", { origin })}</p>
         </div>
       )}
+      {type === "login" ? <p className="muted">{t("settings.widgetEditor.sharedLogin")}</p> : null}
       {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: chosen.allowedOrigins.join(", ") })}</p> : null}
       {!props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
       <div className="row">

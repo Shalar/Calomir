@@ -7,7 +7,8 @@
  *                   (3) read the user and their groups from the session (viewers must be allowed to see the widget,
  *                       and a write action needs one of the widget's write groups);
  *                   (4) take the credential, only for an address on its allowed origins and of the type the
- *                       service kind declares, and turn it into request headers (service-credentials);
+ *                       service kind declares, and place it in headers or the query (service-credentials), signing
+ *                       in first when the service needs a session (service-sessions);
  *                   (5) call the service;
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered);
@@ -16,7 +17,7 @@
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-credentials,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
- *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params, ./widget-images
+ *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params, ./widget-images, ./service-sessions
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
@@ -31,7 +32,8 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyScopeFilter } from "./scope-filter.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
-import { credentialHeaders } from "./service-credentials.js";
+import { credentialPlacement } from "./service-credentials.js";
+import { ServiceSessions } from "./service-sessions.js";
 import { checkWidgetImage, DEFAULT_IMAGE_TYPES, MAX_IMAGE_BYTES } from "./widget-images.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
@@ -64,6 +66,7 @@ export class OutboundCallService {
     @Inject(ServiceHttp) private readonly http: ServiceHttp,
     @Inject(ResponseCache) private readonly cache: ResponseCache,
     @Inject(ScopeRuleStore) private readonly scopes: ScopeRuleStore,
+    @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -86,7 +89,8 @@ export class OutboundCallService {
     }
     const path = buildPath(action, input.path ?? {});
     const query = buildQuery(action, input.query ?? {});
-    const body = action.access === "write" ? buildBody(action, input.body ?? {}) : undefined;
+    // Writes, and reads that POST a body (JSON-RPC), send the declared body.
+    const body = action.body === undefined ? undefined : buildBody(action, input.body ?? {});
     // 3. Who is asking, from the session, and whether they may see this widget.
     const groups = await this.permissions.audienceOf(principal);
     if (purpose === "view" && !isWidgetVisible(widget, groups)) {
@@ -96,7 +100,7 @@ export class OutboundCallService {
       throw new ForbiddenError("You can look at this widget, but not change data through it.");
     }
     this.limit(principal, widget.id);
-    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId}`, `${manifest.id}.${action.name}${path}`, Object.fromEntries(query));
+    const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId}`, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
       // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;
@@ -106,30 +110,38 @@ export class OutboundCallService {
         throw new ForbiddenError("That service isn't one of this widget's.");
       }
       const credential = await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
-      const headers = credentialHeaders(kind.secret, credential, entry.name);
-      let data: unknown;
+      const placement = credentialPlacement(kind.secret, credential, entry.name);
+      // A key in the query joins it only now, after the cache key: it's never part of what's cached or compared.
+      const sent = new URLSearchParams(query);
+      for (const [name, value] of Object.entries(placement.query)) {
+        sent.set(name, value);
+      }
+      const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>): Promise<T> =>
+        this.sessions.run(`${entry.url}#${entry.secretId}`, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }));
       if (action.format === "status") {
         // Only how the service answered; its body is never read, so nothing of it can reach the widget.
-        const status = await this.http.status({ baseUrl: entry.url, path, query, headers });
+        const status = await signedIn((headers) => this.http.status({ baseUrl: entry.url, path, query: sent, headers }));
         this.cache.set(cacheKey, status, action.cacheSeconds);
         return status;
       }
       if (action.format === "image") {
         // Checked by its bytes and handed over as a data: URL; nothing to project.
         const accept = action.accept ?? DEFAULT_IMAGE_TYPES;
-        const bytes = await this.http.requestBytes({ service: entry.name, baseUrl: entry.url, path, query, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES });
+        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: entry.url, path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES }));
         const image = checkWidgetImage(bytes, accept, entry.name);
         this.cache.set(cacheKey, image, action.cacheSeconds);
         return image;
       }
+      let data: unknown;
       if (action.format === "ics") {
-        // The host parses the feed; its range comes from the query and isn't sent on.
-        const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${path}`;
-        data = feedEvents(await this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers }), entry.name, query);
+        // The host parses the feed; its range comes from the query and isn't sent on (only a key placed in it is).
+        const keyQuery = new URLSearchParams(placement.query);
+        const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${path}${keyQuery.size > 0 ? `?${keyQuery.toString()}` : ""}`;
+        data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers })), entry.name, query);
       } else {
-        data = await this.http.requestJson({
-          service: entry.name, method: action.method, baseUrl: entry.url, path, query, headers, ...(body === undefined ? {} : { body }),
-        });
+        data = await signedIn((headers) => this.http.requestJson({
+          service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, headers, bodyFormat: action.bodyFormat, ...(body === undefined ? {} : { body }),
+        }));
       }
       full = projectFields(data, action.fields);
       if (action.access === "read") {

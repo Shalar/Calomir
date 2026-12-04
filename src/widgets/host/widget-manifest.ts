@@ -21,6 +21,8 @@ const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters 
 const label = z.string().trim().min(1).max(80);
 export const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
 const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/, "Field paths look like series.title.");
+/** A kept field: like fieldPath, and "*" stands for every key of an object (result.torrents.*.name). */
+const keptField = z.string().max(200).regex(/^([A-Za-z][A-Za-z0-9]*|\*)(\.([A-Za-z][A-Za-z0-9]*|\*))*$/, "Field paths look like series.title, with * for every key of a map.");
 
 /** A header name Calomir may put a credential in. */
 const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
@@ -28,6 +30,39 @@ const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
 const secretFormat = z.string().max(200).regex(/^[\x20-\x7E]*$/, "Use printable characters only.")
   .refine((value) => value.split("{secret}").length === 2, "Put {secret} in the format exactly once.");
 const secretHelp = z.string().trim().min(1).max(200);
+/** A query parameter a key may travel in (SABnzbd's "apikey"): the key is then part of the address. */
+const queryName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/);
+const servicePath = z.string().max(500).regex(/^\/[A-Za-z0-9/_.:-]*$/, "Give a fixed path such as /api/v2/auth/login.");
+
+/** A value in a sign-in request: fixed text in which "{username}" and "{password}" are filled in. */
+const signInValue = z.string().max(500).regex(/^[\x20-\x7E]*$/, "Use printable characters only.");
+/** A JSON sign-in body, whose strings may hold "{username}" and "{password}" (filled in JSON-escaped). */
+const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(signInJson).max(20), z.record(z.string().max(64), signInJson)]));
+
+/**
+ * How a login signs in when the service doesn't take HTTP Basic on every request:
+ * - `signIn`: a request made first (form or JSON body), whose answer gives what to `keep`;
+ * - `keep`: cookies by name, a response header, or a JSON field, sent back on each request (`sendAs`, a header);
+ * - `handshakeStatus`: a status (Transmission's 409) whose answer carries a new value for `keep`; the request is
+ *   then repeated once with it;
+ * - `basic`: also send HTTP Basic on each request (Transmission); without `signIn`, it's the default.
+ */
+const sessionSchema = z.object({
+  signIn: z.object({
+    method: z.literal("POST"),
+    path: servicePath,
+    form: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/), signInValue).optional(),
+    json: signInJson.optional(),
+  }).strict().refine((request) => (request.form === undefined) !== (request.json === undefined), "A sign-in sends a form or a JSON body.").optional(),
+  keep: z.discriminatedUnion("from", [
+    z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
+    z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional() }).strict(),
+    z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/), sendAs: headerName }).strict(),
+  ]),
+  handshakeStatus: z.number().int().min(400).max(499).optional(),
+  basic: z.boolean().optional(),
+}).strict().refine((session) => session.signIn !== undefined || (session.handshakeStatus !== undefined && session.keep.from === "header"),
+  "A session either signs in first, or takes a header from a handshake status.");
 
 /**
  * What a service needs to sign in, and how Calomir sends it. Admins enter it in a form shaped by this:
@@ -36,8 +71,9 @@ const secretHelp = z.string().trim().min(1).max(200);
  * - "address": the secret is a private address (a feed link) that Calomir fetches itself.
  */
 export const secretSpecSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName, format: secretFormat.optional() }).strict(),
-  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional() }).strict(),
+  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName.optional(), query: queryName.optional(), format: secretFormat.optional() }).strict()
+    .refine((spec) => (spec.header === undefined) !== (spec.query === undefined), "A key goes in a header or a query parameter: name exactly one."),
+  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional() }).strict(),
   z.object({ type: z.literal("address"), label: label.optional(), help: secretHelp.optional() }).strict(),
 ]);
 
@@ -95,8 +131,13 @@ const paramSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("boolean") }).strict(),
   z.object({ type: z.literal("integer"), min: z.number().int(), max: z.number().int() }).strict(),
   z.object({ type: z.literal("enum"), values: z.array(z.string().min(1).max(60)).min(1).max(50) }).strict(),
+  /** An id the widget passes: letters, digits, "-" and "_" (a torrent hash, an item id). */
+  z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict(),
   /** Always sent with this value; the widget can't change it. */
   z.object({ type: z.literal("fixed"), value: z.string().max(200) }).strict(),
+  /** JSON bodies only: always sent with this JSON value (objects and lists too, such as a JSON-RPC method's params). */
+  z.object({ type: z.literal("json"), value: z.unknown() }).strict()
+    .refine((spec) => { const text = JSON.stringify(spec.value) as string | undefined; return text !== undefined && text.length <= 4000; }, "A fixed JSON value must be JSON, at most 4000 characters."),
 ]);
 
 export type ParamSpec = z.infer<typeof paramSchema>;
@@ -142,8 +183,10 @@ const actionSchema = z.object({
   query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
   body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
+  /** How the body is sent: JSON (the default) or a form (application/x-www-form-urlencoded). */
+  bodyFormat: z.enum(["json", "form"]).default("json"),
   /** Response fields kept (dot paths; arrays are walked). Everything else is dropped. */
-  fields: z.array(fieldPath).max(80),
+  fields: z.array(keptField).max(80),
   /** How long the full response is shared from the server's cache (reads only). */
   cacheSeconds: z.number().int().min(0).max(3600).default(0),
   scope: scopeFilterSchema.optional(),
@@ -235,11 +278,24 @@ export const widgetManifestSchema = z.object({
     if (!(action.service in manifest.services)) {
       issue(`Action "${action.name}" uses service kind "${action.service}", which isn't declared in services.`);
     }
-    if (action.access === "read" && (action.method !== "GET" || action.body !== undefined)) {
-      issue(`Action "${action.name}" is a read, so it must be a GET without a body.`);
+    if (action.access === "read" && action.method !== "GET" && action.method !== "POST") {
+      issue(`Action "${action.name}" is a read, so it must be a GET, or a POST with a fixed body (JSON-RPC).`);
     }
-    if (action.access === "write" && (action.method === "GET" || action.cacheSeconds > 0 || action.scope !== undefined)) {
-      issue(`Action "${action.name}" is a write: it can't be a GET, be cached or have a scope filter.`);
+    if (action.method === "GET" && action.body !== undefined) {
+      issue(`Action "${action.name}" is a GET, so it can't have a body.`);
+    }
+    if (action.access === "write" && (action.cacheSeconds > 0 || action.scope !== undefined)) {
+      issue(`Action "${action.name}" is a write: it can't be cached or have a scope filter.`);
+    }
+    if (Object.values(action.body ?? {}).some((spec) => spec.type === "json") && action.bodyFormat !== "json") {
+      issue(`Action "${action.name}" sends a form, which can't hold fixed JSON values.`);
+    }
+    if (Object.values(action.query).some((spec) => spec.type === "json")) {
+      issue(`Action "${action.name}": fixed JSON values only go in a JSON body.`);
+    }
+    const keyParam = manifest.services[action.service]?.secret;
+    if (keyParam?.type === "key" && keyParam.query !== undefined && keyParam.query in action.query) {
+      issue(`Action "${action.name}" has a query parameter named like its service's key ("${keyParam.query}").`);
     }
     if (action.scope !== undefined && !action.fields.includes(action.scope.itemTagsPath)) {
       issue(`Action "${action.name}" filters on "${action.scope.itemTagsPath}", which isn't in its fields.`);

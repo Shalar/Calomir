@@ -17,7 +17,7 @@ import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
-import type { PackageView } from "./widget-admin-types.js";
+import type { LoginSession, ManifestAction, PackageView } from "./widget-admin-types.js";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -28,6 +28,25 @@ async function base64Of(file: File): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   }
   return btoa(binary);
+}
+
+/** The fixed values an action always sends in its body (what a JSON-RPC read asks for), for the review. */
+function fixedBody(action: ManifestAction): string {
+  return Object.entries(action.body ?? {}).filter(([, spec]) => spec.type === "fixed" || spec.type === "json")
+    .map(([name, spec]) => `${name}=${typeof spec.value === "string" ? spec.value : JSON.stringify(spec.value)}`).join(" ").slice(0, 300);
+}
+
+/** How a login service signs in, for the review. */
+function LoginLine(props: { readonly service: string; readonly session: LoginSession | undefined }): JSX.Element {
+  const { t } = useTranslation();
+  const session = props.session;
+  if (session === undefined) {
+    return <>{t("settings.packages.serviceLoginLine", { service: props.service })}</>;
+  }
+  const keep = session.keep.from === "cookie" ? session.keep.names.join(", ") : session.keep.from === "header" ? session.keep.name : session.keep.sendAs;
+  return session.signIn === undefined
+    ? <>{t("settings.packages.serviceHandshakeLine", { service: props.service, status: session.handshakeStatus ?? 0 })} <code>{keep}</code></>
+    : <>{t("settings.packages.serviceSessionLine", { service: props.service })} <code>POST {session.signIn.path}</code> {t("settings.packages.serviceSessionKeeps")} <code>{keep}</code></>;
 }
 
 export function WidgetPackagesPage(): JSX.Element {
@@ -126,8 +145,10 @@ export function WidgetPackagesPage(): JSX.Element {
           <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
             <li key={kind}>
               {service.secret.type === "address" ? t("settings.packages.serviceFeedLine", { service: service.label })
-                : service.secret.type === "login" ? t("settings.packages.serviceLoginLine", { service: service.label })
-                  : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
+                : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} />
+                  : service.secret.query !== undefined
+                    ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
+                    : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
             </li>
           ))}</ul>
           <h3>{t("settings.packages.calls")}</h3>
@@ -139,8 +160,10 @@ export function WidgetPackagesPage(): JSX.Element {
                 {action.scope === undefined ? null : <span className="badge">{t("settings.packages.filtered")}</span>}
                 {action.format === "image" ? <span className="badge">{t("settings.packages.image")}</span> : null}
                 {action.format === "status" ? <span className="badge">{t("settings.packages.statusCheck")}</span> : null}
+                {action.access === "read" && action.method !== "GET" ? <span className="badge warn">{t("settings.packages.readsByPost")}</span> : null}
                 {action.format === "image" && action.accept?.includes("svg") === true ? <span className="badge warn">{t("settings.packages.acceptsSvg")}</span> : null}
                 {action.format === "image" || action.format === "status" ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
+                {fixedBody(action) === "" ? null : <span className="detail-line muted">{t(action.bodyFormat === "form" ? "settings.packages.sendsForm" : "settings.packages.sends")} <code>{fixedBody(action)}</code></span>}
               </li>
             ))}
           </ul>

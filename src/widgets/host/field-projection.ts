@@ -1,7 +1,7 @@
 /**
  * Purpose: Keeps only the response fields an action declares.
- * Responsibilities: Walk a JSON value along dot paths ("series.title"), through arrays, and build a copy holding
- *                   just those fields.
+ * Responsibilities: Walk a JSON value along dot paths ("series.title"), through arrays and, where a segment is "*",
+ *                   through every key of an object (maps keyed by id), and build a copy holding just those fields.
  * Public APIs: projectFields
  * Dependencies: none
  * Notes: A kept field must end in a primitive or an array of primitives; a path ending on an object or an array of
@@ -37,22 +37,31 @@ function pick(value: unknown, tree: PathTree): Json | undefined {
     return undefined;
   }
   const result: Record<string, Json> = {};
-  for (const [segment, child] of Object.entries(tree)) {
-    if (!Object.hasOwn(value, segment)) {
-      continue;
-    }
-    const inner: unknown = (value as Record<string, unknown>)[segment];
+  // Keys come from the service: define them as plain properties, so "__proto__" is just a key.
+  const keep = (name: string, kept: Json): void => { Object.defineProperty(result, name, { value: kept, enumerable: true, writable: true, configurable: true }); };
+  const take = (name: string, child: PathTree): void => {
+    const inner: unknown = (value as Record<string, unknown>)[name];
     if (Object.keys(child).length === 0) {
-      if (isPrimitive(inner)) {
-        result[segment] = inner;
-      } else if (Array.isArray(inner) && inner.every(isPrimitive)) {
-        result[segment] = inner;
+      if (isPrimitive(inner) || (Array.isArray(inner) && inner.every(isPrimitive))) {
+        keep(name, inner);
       }
-      continue;
+      return;
     }
     const picked = pick(inner, child);
     if (picked !== undefined) {
-      result[segment] = picked;
+      keep(name, picked);
+    }
+  };
+  for (const [segment, child] of Object.entries(tree)) {
+    if (segment === "*") {
+      // Every key here (a map keyed by id, as Deluge and qBittorrent answer); named segments beside it take precedence.
+      for (const name of Object.keys(value)) {
+        if (!Object.hasOwn(tree, name)) {
+          take(name, child);
+        }
+      }
+    } else if (Object.hasOwn(value, segment)) {
+      take(segment, child);
     }
   }
   return result;

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
-import { credentialHeaders } from "../../src/widgets/host/service-credentials.js";
+import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
 import { widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
@@ -56,7 +56,9 @@ describe("the manifest's secret block", () => {
   });
 });
 
-describe("credentialHeaders", () => {
+const credentialHeaders = (...args: Parameters<typeof credentialPlacement>): Readonly<Record<string, string>> => credentialPlacement(...args).headers;
+
+describe("credentialPlacement", () => {
   it("sends a key in its header, inside its format if any", () => {
     expect(credentialHeaders({ type: "key", header: "X-Api-Key" }, { type: "key", value: "abc" }, "Sonarr")).toEqual({ "X-Api-Key": "abc" });
     expect(credentialHeaders({ type: "key", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" }, { type: "key", value: "abc" }, "Jellyfin"))

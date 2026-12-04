@@ -97,7 +97,7 @@ describe(`widgets on ${testDialect}`, () => {
     expect(sneaky.status).toBe(400);
     const wrongType = await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest(), { "ui/index.html": "x", "ui/tool.exe": "x" }) });
     expect((wrongType.body as { error: { issues: string[] } }).error.issues.join(" ")).toContain("file type isn't allowed");
-    const badManifest = await admin.post("/api/admin/widget-packages").send({ data: packageBase64({ ...calendarManifest(), actions: [{ name: "x", service: "sonarr", access: "write", method: "GET", path: "/api", fields: [] }] }) });
+    const badManifest = await admin.post("/api/admin/widget-packages").send({ data: packageBase64({ ...calendarManifest(), actions: [{ name: "x", service: "sonarr", access: "write", method: "POST", path: "/api", fields: [], cacheSeconds: 30 }] }) });
     expect(badManifest.status).toBe(400);
     const installed = await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) });
     expect(installed.status, JSON.stringify(installed.body)).toBe(201);

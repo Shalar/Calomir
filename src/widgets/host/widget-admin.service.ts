@@ -9,7 +9,7 @@
  * Public APIs: WidgetAdminService, AdminWidgetView, ScopeOption, ScopeSection
  * Dependencies: @nestjs/common, fractional-indexing, ../../db, ../../system/version-counter,
  *               ../../secrets/secret-store.service, ./widget-store, ./widget-packages.service, ./widget-manifest,
- *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-http, ./service-credentials,
+ *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-http, ./service-credentials, ./service-sessions,
  *               ./widget-schemas
  * Notes: Every write takes the widgets-version row lock first, so positions are computed one at a time and open
  *        dashboards hear about it. Settings never hold secret values: service entries reference secrets by id.
@@ -30,7 +30,8 @@ import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
 import { tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
-import { credentialHeaders } from "./service-credentials.js";
+import { credentialPlacement } from "./service-credentials.js";
+import { ServiceSessions } from "./service-sessions.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
 import { feedEvents, secretFeedUrl } from "./feed-request.js";
@@ -82,6 +83,7 @@ export class WidgetAdminService {
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
     @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
     @Inject(ServiceHttp) private readonly http: ServiceHttp,
+    @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
   ) {}
 
   public async list(): Promise<AdminWidgetView[]> {
@@ -236,7 +238,9 @@ export class WidgetAdminService {
       feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(credential.address, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
       return { ok: true };
     }
-    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath ?? "/", query: new URLSearchParams(), headers: credentialHeaders(kind.secret, credential, kind.label) });
+    const placement = credentialPlacement(kind.secret, credential, kind.label);
+    await this.sessions.run(`${entry.url}#${input.secretId}`, kind.secret, credential, entry.url, kind.label, async (session) =>
+      this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath ?? "/", query: new URLSearchParams(placement.query), headers: { ...placement.headers, ...session } }));
     return { ok: true };
   }
 

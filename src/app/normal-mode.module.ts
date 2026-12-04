@@ -99,6 +99,7 @@ import { OutboundCallService } from "../widgets/host/outbound-call.service.js";
 import { ResponseCache } from "../widgets/host/response-cache.js";
 import { ScopeRuleStore } from "../widgets/host/scope-rule-store.js";
 import { ServiceHttp } from "../widgets/host/service-http.js";
+import { ServiceSessions } from "../widgets/host/service-sessions.js";
 import { WidgetAdminService } from "../widgets/host/widget-admin.service.js";
 import { WidgetPackagesController } from "../widgets/host/widget-packages.controller.js";
 import { WidgetPackagesService } from "../widgets/host/widget-packages.service.js";
@@ -163,6 +164,7 @@ export class NormalModeModule {
         { provide: ThemeCatalog, useValue: options.themes },
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },
+        ServiceSessions,
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {
           provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],

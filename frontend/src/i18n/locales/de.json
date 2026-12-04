@@ -696,7 +696,14 @@
       "requiresCalomir": "Braucht Calomir {{version}} oder neuer.",
       "image": "Bild",
       "acceptsSvg": "Nimmt SVG-Bilder an (auf aktive Inhalte geprüft)",
-      "statusCheck": "Statusprüfung (liest nichts)"
+      "statusCheck": "Statusprüfung (liest nichts)",
+      "serviceQueryLine": "{{service}}: Calomir sendet den gewählten Schlüssel in der Adresse (Proxys und Zugriffsprotokolle können ihn aufzeichnen) als",
+      "serviceHandshakeLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic) und beantwortet seinen {{status}}-Handshake mit",
+      "serviceSessionLine": "{{service}}: Calomir meldet sich mit dem gewählten Benutzernamen und Passwort an unter",
+      "serviceSessionKeeps": "und behält",
+      "readsByPost": "Liest per POST: prüfe, was gesendet wird",
+      "sends": "Sendet:",
+      "sendsForm": "Sendet als Formular:"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -810,7 +817,8 @@
       "privateAddressRequired": "Gib die private Adresse ein.",
       "privateAddressFormat": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
       "newSecretDescription": "{{label}} für {{service}}, hinzugefügt mit dem Widget {{widget}}",
-      "newSecretField": "{{label}} (neu)"
+      "newSecretField": "{{label}} (neu)",
+      "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
