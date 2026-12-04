@@ -114,9 +114,9 @@ export class ServiceCallError extends AppError {
  */
 export type RepositoryFailure =
   | "unreachable" | "http_status" | "redirect" | "too_big" | "bad_index" | "bad_signature" | "expired" | "rollback"
-  | "id_changed" | "checksum" | "incompatible" | "no_handler";
+  | "id_changed" | "checksum" | "incompatible" | "no_handler" | "disabled";
 /** Reasons that are about this Calomir, not the repository: answered 409 instead of 502. */
-const LOCAL_FAILURES: ReadonlySet<RepositoryFailure> = new Set(["incompatible", "no_handler"]);
+const LOCAL_FAILURES: ReadonlySet<RepositoryFailure> = new Set(["incompatible", "no_handler", "disabled"]);
 /** A gemstone repository couldn't be read, trusted or used. The message never carries the repository's response. */
 export class RepositoryError extends AppError {
   public readonly httpStatus: number;

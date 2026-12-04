@@ -1,13 +1,14 @@
 /**
  * Purpose: Settings → System → Repositories: the package repositories widgets and themes can be installed from.
  * Responsibilities: List repositories (name, address, what they offer, when they were last checked and whether that
- *                   worked); add one in a dialog (index address and public key, checked by the server before it's
- *                   saved); refresh one; remove one after a confirmation.
+ *                   worked, and whether it's enabled); add one in a dialog (index address and public key, checked by
+ *                   the server before it's saved); enable, disable or refresh one; remove one after a confirmation.
  * Public APIs: RepositoriesPage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ../../ui (Dialog, ConfirmDialog, Field,
  *               form-errors)
  * Notes: Adding a repository trusts its key: whatever it signs can be offered for install. Installing happens on the
- *        widget installation and themes pages. Needs settings.manage.
+ *        widget installation and themes pages. Needs settings.manage. A new Calomir lists a suggested repository,
+ *        disabled and never contacted until an admin enables it (which checks it like adding it would).
  */
 import { useCallback, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,9 +26,11 @@ interface RepositoryView {
   readonly name: string;
   readonly maintainer: string | null;
   readonly publicKey: string;
-  /** Null when the stored list can't be read (refresh it). */
+  readonly enabled: boolean;
+  /** Null when there's no stored list or it can't be read (refresh it). */
   readonly expiresAt: string | null;
-  readonly checkedAt: string;
+  /** Null if it has never been contacted. */
+  readonly checkedAt: string | null;
   readonly lastError: string | null;
   readonly widgets: number;
   readonly themes: number;
@@ -76,6 +79,19 @@ export function RepositoriesPage(): JSX.Element {
     }
   };
 
+  const setEnabled = async (repository: RepositoryView, enabled: boolean): Promise<void> => {
+    setBusy(true);
+    try {
+      await postJson(`/api/admin/repositories/${repository.id}/${enabled ? "enable" : "disable"}`, {});
+      setNotice({ text: t(enabled ? "settings.repositories.enabledNotice" : "settings.repositories.disabledNotice", { name: repository.name }), failed: false });
+    } catch (caught: unknown) {
+      setNotice({ text: errorText(caught), failed: true });
+    } finally {
+      setBusy(false);
+    }
+    await repositories.reload();
+  };
+
   const refresh = async (repository: RepositoryView): Promise<void> => {
     try {
       await postJson(`/api/admin/repositories/${repository.id}/refresh`, {});
@@ -101,19 +117,22 @@ export function RepositoriesPage(): JSX.Element {
               {(repositories.data ?? []).map((repository) => (
                 <tr key={repository.id}>
                   <td>
-                    {repository.name}
+                    {repository.name}{repository.enabled ? null : <span className="badge">{t("settings.repositories.disabled")}</span>}
                     <span className="detail-line muted">{repository.maintainer === null ? t("settings.repositories.idOnly", { id: repository.id }) : t("settings.repositories.idBy", { id: repository.id, maintainer: repository.maintainer })}</span>
                     <span className="detail-line muted"><code className="origin">{repository.url}</code></span>
                   </td>
-                  <td>{t("settings.repositories.counts", { widgets: repository.widgets, themes: repository.themes })}</td>
+                  <td>{repository.enabled ? t("settings.repositories.counts", { widgets: repository.widgets, themes: repository.themes }) : <span className="muted">{t("settings.repositories.offersDisabled")}</span>}</td>
                   <td>
-                    {when(repository.checkedAt)}
-                    {repository.lastError === null ? <span className="detail-line muted">{repository.expiresAt === null ? t("errors.repository.bad_index") : t("settings.repositories.validUntil", { date: when(repository.expiresAt) })}</span>
+                    {repository.checkedAt === null ? t("settings.repositories.notChecked") : when(repository.checkedAt)}
+                    {repository.checkedAt === null ? null : repository.lastError === null ? <span className="detail-line muted">{repository.expiresAt === null ? t("errors.repository.bad_index") : t("settings.repositories.validUntil", { date: when(repository.expiresAt) })}</span>
                       : <span className="detail-line error">{t("settings.repositories.lastFailed", { reason: t(`errors.repository.${repository.lastError}`, { defaultValue: repository.lastError }) })}</span>}
                   </td>
                   <td>
                     <div className="row">
-                      <button type="button" className="secondary" aria-label={t("settings.repositories.refreshOne", { name: repository.name })} onClick={() => { void refresh(repository); }}>{t("settings.repositories.refresh")}</button>
+                      {repository.enabled ? <>
+                        <button type="button" className="secondary" aria-label={t("settings.repositories.refreshOne", { name: repository.name })} onClick={() => { void refresh(repository); }}>{t("settings.repositories.refresh")}</button>
+                        <button type="button" className="secondary" disabled={busy} aria-label={t("settings.repositories.disableOne", { name: repository.name })} onClick={() => { void setEnabled(repository, false); }}>{t("settings.repositories.disable")}</button>
+                      </> : <button type="button" disabled={busy} aria-label={t("settings.repositories.enableOne", { name: repository.name })} onClick={() => { void setEnabled(repository, true); }}>{t("settings.repositories.enable")}</button>}
                       <button type="button" className="secondary" aria-label={t("settings.repositories.removeOne", { name: repository.name })} onClick={() => { setRemoving(repository); }}>{t("common.delete")}</button>
                     </div>
                   </td>

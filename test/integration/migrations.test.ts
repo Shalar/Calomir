@@ -35,7 +35,7 @@ describe(`migrations on ${testDialect}`, () => {
     }
   });
 
-  it("moves repositories to the gemstone format: old rows dropped, installed packages kept and unlinked", async () => {
+  it("moves repositories to the gemstone format and drops built-in widgets: old rows dropped, installed packages kept", async () => {
     const connector = new DatabaseConnector();
     const opener = new DatabaseOpener(connector, "migrations");
     const orm = await opener.connect(database.url);
@@ -49,17 +49,20 @@ describe(`migrations on ${testDialect}`, () => {
       await sql(`insert into ${q("calomir_repository")} (${["id", "url", "public_key", "name", "signed_index", "generated_at", "checked_at", "last_error", "added_by", "added_at"].map(q).join(", ")}) values ('${repo}', 'https://repo.example/index.json', 'ed25519:${"A".repeat(43)}=', 'Old', '{"format":"calomir-repository/1"}', '2026-12-01 00:00:00', '2026-12-01 00:00:00', null, null, '2026-12-01 00:00:00')`);
       await sql(`insert into ${q("calomir_theme")} (${["name", "display_name", "document", "installed_by", "source_repo", "source_version", "installed_at"].map(q).join(", ")}) values ('harbor', 'Harbor', '{}', null, '${repo}', '1.0.0', '2026-12-01 00:00:00')`);
       await sql(`insert into ${q("calomir_widget_package")} (${["id", "version", "manifest", "builtin", "enabled", "installed_at", "source_repo", "sha256"].map(q).join(", ")}) values ('writer', '1.0.0', '{}', false, false, '2026-12-01 00:00:00', '${repo}', null)`);
+      await sql(`insert into ${q("calomir_widget_package")} (${["id", "version", "manifest", "builtin", "enabled", "installed_at"].map(q).join(", ")}) values ('calendar', '1.4.0', '{}', true, true, '2026-12-01 00:00:00')`);
 
-      expect(await opener.migrate(orm)).toEqual(["Migration20261204034115_repository_gemstones"]);
+      expect(await opener.migrate(orm)).toEqual(["Migration20261204034115_repository_gemstones", "Migration20261204045434_remove_builtin_widgets"]);
       expect(await sql(`select * from ${q("calomir_repository")}`)).toEqual([]);
       expect(await sql(`select ${q("source_repo")} as repo, ${q("source_version")} as version from ${q("calomir_theme")}`)).toEqual([{ repo: null, version: "1.0.0" }]);
-      expect(await sql(`select ${q("source_repo")} as repo from ${q("calomir_widget_package")}`)).toEqual([{ repo: null }]);
+      expect(await sql(`select ${q("id")} as id, ${q("source_repo")} as repo, ${q("enabled")} as enabled from ${q("calomir_widget_package")} order by ${q("id")}`)).toEqual([
+        { id: "calendar", repo: null, enabled: expect.anything() as unknown }, { id: "writer", repo: null, enabled: expect.anything() as unknown },
+      ]);
       // A publisher's repository id fits where the uuid was.
       await sql(`update ${q("calomir_theme")} set ${q("source_repo")} = '${"r".repeat(64)}'`);
 
       await connector.rollback(orm, { basePath: "migrations", to: "Migration20261203050134_repositories" });
       expect(await sql(`select ${q("source_repo")} as repo from ${q("calomir_theme")}`)).toEqual([{ repo: null }]);
-      expect(await opener.migrate(orm)).toEqual(["Migration20261204034115_repository_gemstones"]);
+      expect(await opener.migrate(orm)).toEqual(["Migration20261204034115_repository_gemstones", "Migration20261204045434_remove_builtin_widgets"]);
     } finally {
       await orm.close(true);
     }

@@ -7,7 +7,9 @@
  *                   incompatible and refused; a newer index offers an update; a zip that doesn't match its checksum, a
  *                   package that isn't what the index says, a redirect, an expired, rolled-back or re-identified index
  *                   are refused (the last good index is kept); the built-in theme can't be replaced; removing a
- *                   repository leaves its packages installed.
+ *                   repository leaves its packages installed. Setup lists Rawn, disabled and never contacted; a
+ *                   suggested repository is enabled only once its index passes the checks for adding it; a disabled
+ *                   repository is never fetched and offers nothing.
  * Dependencies: vitest, node:crypto, fflate, ../support/test-instance, ../support/test-databases, ../support/widget-packages
  */
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
@@ -15,7 +17,7 @@ import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
+import { createFreshDatabase, runSql, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
 import { writerManifest, zipPackage } from "../support/widget-packages.js";
 
@@ -45,6 +47,7 @@ describe(`package repositories on ${testDialect}`, () => {
   let admin: supertest.Agent;
   const signer = keys();
   const files = new Map<string, Uint8Array | number>();
+  const requested: string[] = [];
   const repositoryId = "example";
 
   /** Publishes an index (and its signature) and the zips it lists. */
@@ -68,6 +71,7 @@ describe(`package repositories on ${testDialect}`, () => {
     database = await createFreshDatabase();
     instance = await TestInstance.start({
       repositoryFetch: async (url: string): Promise<Response> => {
+        requested.push(url);
         const file = files.get(url);
         if (typeof file === "number") {
           return Promise.resolve(new Response(null, { status: file, headers: { location: "https://elsewhere.example/index.json" } }));
@@ -87,6 +91,21 @@ describe(`package repositories on ${testDialect}`, () => {
 
   const available = async (kind: "widgets" | "themes"): Promise<{ id: string; version: string; state: string; installedVersion: string | null }[]> =>
     (await admin.get(`/api/admin/repositories/${kind}`).expect(200)).body as { id: string; version: string; state: string; installedVersion: string | null }[];
+
+  it("lists Rawn after setup, disabled and never contacted, and removes it like any other", async () => {
+    const listed = (await admin.get("/api/admin/repositories").expect(200)).body as unknown[];
+    expect(listed).toEqual([{
+      id: "rawn", url: "https://diademwom.github.io/Rawn/index.json", name: "Rawn", maintainer: "Shalar", publicKey: "ed25519:O3JxBO31D5sH0OhAZ0HIMmoBA1hJNdskyinAJGiNG8w=",
+      enabled: false, updatedAt: null, expiresAt: null, checkedAt: null, lastError: null, widgets: 0, themes: 0,
+    }]);
+    const refresh = await admin.post("/api/admin/repositories/rawn/refresh").send({});
+    expect([refresh.status, (refresh.body as { error: { code: string } }).error.code]).toEqual([409, "repository_disabled"]);
+    expect((await admin.post("/api/admin/repositories/rawn/disable").send({})).body).toMatchObject({ enabled: false });
+    expect(await available("themes")).toEqual([]);
+    expect(requested).toEqual([]);
+    expect((await admin.delete("/api/admin/repositories/rawn").send({})).status).toBe(204);
+    expect((await admin.get("/api/admin/repositories")).body).toEqual([]);
+  });
 
   it("needs settings.manage, an https index address and an Ed25519 key", async () => {
     expect((await instance.agent().get("/api/admin/repositories")).status).toBe(401);
@@ -188,5 +207,50 @@ describe(`package repositories on ${testDialect}`, () => {
     const audit = (await admin.get("/api/admin/audit")).body as { entries?: { action: string }[] } | { action: string }[];
     const actions = (Array.isArray(audit) ? audit : audit.entries ?? []).map((event) => event.action);
     expect(actions).toEqual(expect.arrayContaining(["repository.add", "repository.remove", "widget.package.install", "theme.install"]));
+  });
+
+  it("enables a suggested repository only once its index passes, then disables and enables it", async () => {
+    const suggest = async (id: string, url: string): Promise<void> => {
+      await runSql(database.url, `insert into calomir_repository (id, url, public_key, name, enabled, added_at) values ('${id}', '${url}', '${signer.publicKey}', 'Suggested', false, '2026-12-01 00:00:00')`);
+    };
+    await suggest("suggested", INDEX);
+    await suggest("other", `${BASE}other/index.json`);
+    const one = widget("1.0.0");
+    publish({ widgets: [entry("widgets", "writer", "1.0.0", one)] }, { "widgets/writer/writer-1.0.0.zip": one }, { key: keys(), updatedAt: "2026-05-01T00:00:00Z" });
+    requested.length = 0;
+    expect(await available("widgets")).toEqual([]);
+    const taken = await admin.post("/api/admin/repositories").send({ url: `${BASE}other/index.json`, publicKey: signer.publicKey });
+    expect([taken.status, (taken.body as { error: { fields: unknown[] } }).error.fields]).toEqual([409, [{ path: "url", code: "duplicate" }]]);
+    expect(requested).toEqual([]);
+
+    const refused = await admin.post("/api/admin/repositories/suggested/enable").send({});
+    expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([502, "repository_bad_signature"]);
+    const failed = ((await admin.get("/api/admin/repositories")).body as { id: string; enabled: boolean; lastError: string | null; checkedAt: string | null }[]).find((view) => view.id === "suggested");
+    expect(failed).toMatchObject({ enabled: false, lastError: "bad_signature" });
+    expect(failed?.checkedAt).not.toBeNull();
+
+    publish({ widgets: [entry("widgets", "writer", "1.0.0", one)] }, { "widgets/writer/writer-1.0.0.zip": one }, { updatedAt: "2026-05-01T00:00:00Z" });
+    const enabled = await admin.post("/api/admin/repositories/suggested/enable").send({});
+    expect(enabled.status, JSON.stringify(enabled.body)).toBe(201);
+    expect(enabled.body).toMatchObject({ id: repositoryId, enabled: true, widgets: 1, lastError: null });
+    expect(((await admin.get("/api/admin/repositories")).body as { id: string }[]).map((view) => view.id).sort()).toEqual(["example", "other"]);
+    expect(await available("widgets")).toMatchObject([{ id: "writer", state: "update" }]);
+
+    expect((await admin.post(`/api/admin/repositories/${repositoryId}/disable`).send({})).body).toMatchObject({ enabled: false, widgets: 1 });
+    requested.length = 0;
+    expect(await available("widgets")).toEqual([]);
+    const install = await admin.post("/api/admin/repositories/widgets/install").send({ repository: repositoryId, id: "writer" });
+    expect([install.status, (install.body as { error: { code: string } }).error.code]).toEqual([409, "repository_disabled"]);
+    expect(requested).toEqual([]);
+
+    publish({ widgets: [entry("widgets", "writer", "1.0.0", one)] }, { "widgets/writer/writer-1.0.0.zip": one }, { updatedAt: "2026-04-01T00:00:00Z" });
+    const rolledBack = await admin.post(`/api/admin/repositories/${repositoryId}/enable`).send({});
+    expect((rolledBack.body as { error: { code: string } }).error.code).toBe("repository_rollback");
+    publish({ widgets: [entry("widgets", "writer", "1.0.0", one)] }, { "widgets/writer/writer-1.0.0.zip": one }, { updatedAt: "2026-06-01T00:00:00Z" });
+    expect((await admin.post(`/api/admin/repositories/${repositoryId}/enable`).send({})).body).toMatchObject({ enabled: true, lastError: null, updatedAt: "2026-06-01T00:00:00Z" });
+    expect((await admin.delete("/api/admin/repositories/other").send({})).status).toBe(204);
+    const audit = (await admin.get("/api/admin/audit")).body as { entries?: { action: string }[] } | { action: string }[];
+    const actions = (Array.isArray(audit) ? audit : audit.entries ?? []).map((event) => event.action);
+    expect(actions).toEqual(expect.arrayContaining(["repository.enable", "repository.disable"]));
   });
 });

@@ -1,6 +1,6 @@
 # Widgets
 
-Widgets are small views on **Home**, such as the built-in **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds and Home Assistant calendars). Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
+Widgets are small views on **Home**, such as the **Calendar** (upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds and Home Assistant calendars), which you can install from the Rawn repository. Administrators choose which widgets appear on Home, who sees each one, and which of a widget's data each group sees. For example, an anime Sonarr calendar can be shown only to an "Anime" group.
 
 Widgets are treated as **untrusted code**, even the ones you install yourself. They never see API keys, can't reach the network or your session, and can't widen what Calomir lets them see.
 
@@ -22,11 +22,10 @@ A secret is a named value, such as "Anime Sonarr key", with a list of **addresse
 ### Widget packages
 A package is a widget's code: a `manifest.json` that declares everything the widget may do, plus its user interface.
 
-- **Built in:** the Calendar ships with Calomir.
-- **Uploading:** others are uploaded as a `.zip` of at most 2 MB. Calomir checks the package before storing it and records its SHA-256 hash.
+- **Where they come from:** Calomir ships no widgets. Install them from a [package repository](repositories.md) (a new Calomir lists the Rawn repository, which offers the Calendar, disabled until you enable it), or upload them as a `.zip` of at most 2 MB. Calomir checks the package before storing it and records its SHA-256 hash.
 - **Disabled until approved:** an uploaded package is disabled until an administrator opens **Review…**, which shows every service it talks to, every call it can make (method, path, read or write, the fields it keeps), and whether those calls are filtered per group. **Approve and enable** then approves exactly that version.
 - **Updates:** uploading a new version keeps the package enabled, but its widgets stop working until the new version is approved.
-- **Removing:** built-in packages can be disabled but not removed. Others can be removed once no widget uses them.
+- **Removing:** a package can be removed once no widget uses it.
 
 ### Widgets on Home
 Each widget on Home has:
@@ -166,8 +165,8 @@ The protocol (`calomir-widget/1`, in `widget-sdk/protocol.ts`) is plain `postMes
 
 Calomir never posts to a widget unprompted; a theme or language change restarts it. If a widget doesn't say `ready` within 10 seconds, Home shows "This widget didn't start" with a retry button. Other widgets aren't affected.
 
-### The built-in calendar
-- **Source:** `widgets/calendar/` (`manifest.json` and `ui/`). It's built by `npm run build:widgets` into `dist/widgets/calendar/`, which Calomir loads at start-up.
+### The calendar
+- **Source:** published in the [Rawn](https://github.com/diademwom/Rawn) repository (enable it under Settings → System → Repositories, then install the Calendar under Settings → Widgets → Installation). Calomir's tests use a copy of its package in `test/fixtures/widgets/calendar/`.
 - **API:** it uses Sonarr's and Radarr's `/api/v3/calendar` and `/api/v3/tag`, and Lidarr's `/api/v1/calendar` (albums, with the artist's tags for data filters) and `/api/v1/tag`, and Home Assistant's `/api/calendars/<entity>` (timed events have `start.dateTime`, all-day ones `start.date`). These are checked against Sonarr 4.0.20, Radarr 6.4.4 and Lidarr 3.1.6 by `npm run arr:up && npm run test:arr`.
 - **Views:** **Month**, **Week**, **Day** and **List**, with previous/next and **Today**. The admin chooses the view it opens on (*Opens on*, month by default) and how many days the list shows; a viewer's switch lasts until the page reloads. Weeks start on the viewer's locale's first day.
 - **Colours:** each release is coloured by status, with a legend under the calendar:
@@ -178,7 +177,7 @@ Calomir never posts to a widget unprompted; a theme or language change restarts 
 - **Narrow spaces:** the calendar is a wide widget (it takes Home's full width). When it's still narrow, as on a phone, the month shows a coloured dot per release and tapping a day opens that day; the week lists its days one under another.
 
 ## Linked accounts
-Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No built-in widget uses this yet; it's there for widgets that will need per-user service accounts.
+Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No widget uses this yet; it's there for widgets that will need per-user service accounts.
 
 ## Packages from repositories
 Packages can also be installed and updated from signed package repositories (Settings → Widgets → Installation → From repositories); they still need reviewing and approving like an upload. Each package records the repository it came from (`sourceRepo`, empty for uploads) and its zip's `sha256`. See [repositories.md](repositories.md).

@@ -45,8 +45,6 @@ export interface TestInstanceOptions {
   readonly sessionLifetime?: SessionLifetime;
   /** A directory with an index.html, to test the rendered page (no frontend is served otherwise). */
   readonly webRoot?: string;
-  /** Built-in widget packages to load (none by default). */
-  readonly widgetsDir?: string;
   /** Receives every server log line (the key-leak test greps them). */
   readonly logger?: LoggerService;
   /** How often the job scheduler looks for due jobs (default one minute, so jobs don't run during tests). */
@@ -75,7 +73,6 @@ export class TestInstance {
       dataDir,
       databaseUrl: options.environmentDatabaseUrl,
       webRoot: options.webRoot ?? join(dataDir, "no-web"),
-      widgetsDir: options.widgetsDir,
       migrationsDir: "migrations",
       sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
     };

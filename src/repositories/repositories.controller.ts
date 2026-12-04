@@ -1,6 +1,7 @@
 /**
  * Purpose: Admin routes for gemstone repositories.
- * Responsibilities: GET/POST /api/admin/repositories (list, add with a pinned key), POST /:id/refresh, DELETE /:id
+ * Responsibilities: GET/POST /api/admin/repositories (list, add with a pinned key), POST /:id/refresh,
+ *                   POST /:id/enable and /:id/disable, DELETE /:id
  *                   (settings.manage); GET /widgets and POST /widgets/install (widgets.manage); GET /themes and
  *                   POST /themes/install (appearance.manage). Audited.
  * Public APIs: RepositoriesController
@@ -68,6 +69,18 @@ export class RepositoriesController {
     return this.repositories.refresh(id);
   }
 
+  @Post(":id/enable")
+  @RequirePermission(Permissions.settingsManage)
+  public async enable(@Param("id") id: string, @CurrentRequest() request: Request): Promise<RepositoryView> {
+    return this.setEnabled(id, true, request);
+  }
+
+  @Post(":id/disable")
+  @RequirePermission(Permissions.settingsManage)
+  public async disable(@Param("id") id: string, @CurrentRequest() request: Request): Promise<RepositoryView> {
+    return this.setEnabled(id, false, request);
+  }
+
   @Delete(":id")
   @HttpCode(204)
   @RequirePermission(Permissions.settingsManage)
@@ -98,6 +111,13 @@ export class RepositoriesController {
   @RequirePermission(Permissions.appearanceManage)
   public async installTheme(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly version: string }> {
     return this.install("themes", body, request);
+  }
+
+  private async setEnabled(id: string, enabled: boolean, request: Request): Promise<RepositoryView> {
+    const actor = await this.user(request);
+    const view = await this.repositories.setEnabled(id, enabled);
+    await this.audit.record({ actor, action: enabled ? "repository.enable" : "repository.disable", target: view.id, details: { url: view.url } });
+    return view;
   }
 
   private async install(bucket: PackageBucket, body: unknown, request: Request): Promise<{ readonly version: string }> {

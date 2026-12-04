@@ -92,7 +92,7 @@ export function WidgetPackagesPage(): JSX.Element {
             <tbody>
               {list.map((pkg) => (
                 <tr key={pkg.manifest.id}>
-                  <td>{pkg.manifest.title} <code>{pkg.manifest.id}</code>{pkg.builtin ? <span className="badge">{t("settings.packages.builtIn")}</span> : null}</td>
+                  <td>{pkg.manifest.title} <code>{pkg.manifest.id}</code></td>
                   <td>{pkg.manifest.version}</td>
                   <td>{status(pkg)}</td>
                   <td>{pkg.widgets}</td>
@@ -113,7 +113,7 @@ export function WidgetPackagesPage(): JSX.Element {
               {!reviewed.enabled || reviewed.needsApproval
                 ? <button type="button" disabled={busy} onClick={() => { void change(() => putJson(`/api/admin/widget-packages/${reviewed.manifest.id}`, { enabled: true }), t("settings.packages.enabledDone", { name: reviewed.manifest.title, version: reviewed.manifest.version })); }}>{t("settings.packages.approve")}</button>
                 : <button type="button" className="secondary" disabled={busy} onClick={() => { void change(() => putJson(`/api/admin/widget-packages/${reviewed.manifest.id}`, { enabled: false }), t("settings.packages.disabledDone", { name: reviewed.manifest.title })); }}>{t("settings.packages.disable")}</button>}
-              {reviewed.builtin ? null : <button type="button" className="secondary" disabled={busy || reviewed.widgets > 0} title={reviewed.widgets > 0 ? t("settings.packages.inUse") : undefined} onClick={() => { setRemoving(reviewed); setDialogError(undefined); }}>{t("common.remove")}</button>}
+              <button type="button" className="secondary" disabled={busy || reviewed.widgets > 0} title={reviewed.widgets > 0 ? t("settings.packages.inUse") : undefined} onClick={() => { setRemoving(reviewed); setDialogError(undefined); }}>{t("common.remove")}</button>
               <button type="button" className="secondary" onClick={closeReview}>{t("settings.packages.close")}</button>
             </>
           )}>

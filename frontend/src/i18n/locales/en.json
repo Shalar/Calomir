@@ -648,7 +648,6 @@
       "version": "Version",
       "status": "Status",
       "used": "Used",
-      "builtIn": "Built in",
       "disabled": "Disabled",
       "enabled": "Enabled",
       "needsApproval": "Needs approving (version {{version}})",
@@ -1020,6 +1019,15 @@
       "lastFailed": "Last refresh failed: {{reason}}",
       "refresh": "Refresh",
       "refreshOne": "Refresh {{name}}",
+      "disabled": "Disabled",
+      "enable": "Enable",
+      "enableOne": "Enable {{name}}",
+      "disable": "Disable",
+      "disableOne": "Disable {{name}}",
+      "enabledNotice": "{{name}} is enabled.",
+      "disabledNotice": "{{name}} is disabled. It isn't contacted and offers nothing until you enable it again.",
+      "notChecked": "Not contacted yet",
+      "offersDisabled": "Nothing while disabled",
       "removeOne": "Remove {{name}}",
       "removeTitle": "Remove {{name}}?",
       "removeText": "Widgets and themes installed from it stay installed, but won't be offered updates.",
@@ -1217,7 +1225,8 @@
       "checksum": "The download doesn't match the repository's signed list.",
       "id_changed": "The repository's list now names a different repository id than when it was added. Remove it and add it again only if you trust the change.",
       "incompatible": "This needs a newer version of Calomir.",
-      "no_handler": "Calomir doesn't install this kind of gemstone."
+      "no_handler": "Calomir doesn't install this kind of gemstone.",
+      "disabled": "The repository is disabled; enable it first."
     }
   },
   "about": {

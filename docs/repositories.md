@@ -2,6 +2,8 @@
 
 A package repository offers widget packages and themes that administrators install and update with one click. It works like a Linux package repository: a folder of static files on any https site, with a signed list of what's in it. Calomir hosts nothing and runs no code from the repository on the server.
 
+A new Calomir lists one repository, [Rawn](https://github.com/diademwom/Rawn), which offers the Calendar widget and Calomir's default theme. It's **disabled**: Calomir doesn't contact it until an administrator enables it, and it can be removed like any other.
+
 Repositories use the gemstone repository format of [@diademwom/repo-client](https://github.com/Shalar/repo-client), which other apps share. One repository can offer several kinds of gemstone (themes, icon packs, widgets and more). Calomir installs **widgets** and **themes** from it, and skips any other kinds without complaint.
 
 ## Using a repository (administrators)
@@ -10,16 +12,16 @@ Repositories use the gemstone repository format of [@diademwom/repo-client](http
    - the **index address**: the https address of the repository's `index.json`;
    - the **public key**: `ed25519:` followed by 44 characters.
 
-   Calomir fetches the index and its signature and checks them before saving anything. The key and the repository's id are kept from then on, so the repository can't swap them later. Only add repositories whose publisher you trust: whatever their key signs is offered for install.
+   Calomir fetches the index and its signature and checks them before saving anything. To use Rawn instead, choose **Enable** next to it: that checks it exactly the same way, and it stays disabled if the check fails. The key and the repository's id are kept from then on, so the repository can't swap them later. Only add repositories whose publisher you trust: whatever their key signs is offered for install.
 2. **Settings → Widgets → Installation** (needs `widgets.manage`) and **Settings → Appearance → Themes** (needs `appearance.manage`) list what the repositories offer under **From repositories**. Each item offers one of these:
    - **Install**: it isn't installed yet.
    - **Update**: a newer version of something installed from that repository.
    - **Replace**: something with the same name came from elsewhere. Calomir asks first.
 
-   Built-in packages can't be replaced. A gemstone that needs a newer Calomir shows **Needs Calomir x.y.z or later** and can't be installed.
+   The built-in theme can't be replaced. A gemstone that needs a newer Calomir shows **Needs Calomir x.y.z or later** and can't be installed.
 3. A widget from a repository is installed like an upload: it stays off until you review and approve it, and every new version needs approving again before its widgets can call anything. A theme goes through the same theme checks as an upload.
 
-The **Refresh package repositories** job (daily by default, under Settings → System → Jobs) fetches every index again so new versions show. It never installs or updates anything by itself. **Refresh** on a repository does the same at once. Removing a repository leaves what was installed from it installed, but no longer offers updates for it.
+The **Refresh package repositories** job (daily by default, under Settings → System → Jobs) fetches every enabled repository's index again so new versions show. It never installs or updates anything by itself. **Refresh** on a repository does the same at once. **Disable** stops Calomir from contacting a repository and hides what it offers, without forgetting it; enabling it again fetches and checks its index first. Removing a repository leaves what was installed from it installed, but no longer offers updates for it.
 
 ### What Calomir checks
 
@@ -31,6 +33,8 @@ The **Refresh package repositories** job (daily by default, under Settings → S
 ### Upgrading from 1.1.0-alpha.1
 
 1.1.0-alpha.1 used an earlier index format (`calomir-repository/1`). Upgrading removes repositories added in that format, so add them again once their publishers have republished. Widgets and themes installed from them stay installed. They show **Replace** until you install them again from the re-added repository.
+
+The Calendar widget no longer ships with Calomir. Calendar widgets on Home keep their settings but show nothing until you install the Calendar again: enable Rawn (it isn't listed on an upgraded instance, so add it with the address and key from its [README](https://github.com/diademwom/Rawn)), then **Replace** the Calendar under Settings → Widgets → Installation and approve it.
 
 ## Publishing a repository
 

@@ -21,7 +21,7 @@ export class WidgetsHandler implements GemstoneHandler<InstallContext, InstallOu
   public constructor(private readonly packages: WidgetPackagesService) {}
 
   public async installed(): Promise<ReadonlyMap<string, InstalledGemstone>> {
-    return new Map((await this.packages.list()).map((view) => [view.manifest.id, { version: view.manifest.version, repositoryId: view.sourceRepo, builtin: view.builtin }]));
+    return new Map((await this.packages.list()).map((view) => [view.manifest.id, { version: view.manifest.version, repositoryId: view.sourceRepo, builtin: false }]));
   }
 
   public async install(gemstone: VerifiedGemstone, context: InstallContext): Promise<InstallOutcome> {

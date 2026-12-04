@@ -100,7 +100,7 @@ import { ScopeRuleStore } from "../widgets/host/scope-rule-store.js";
 import { ServiceHttp } from "../widgets/host/service-http.js";
 import { WidgetAdminService } from "../widgets/host/widget-admin.service.js";
 import { WidgetPackagesController } from "../widgets/host/widget-packages.controller.js";
-import { WIDGETS_DIR, WidgetPackagesService } from "../widgets/host/widget-packages.service.js";
+import { WidgetPackagesService } from "../widgets/host/widget-packages.service.js";
 import { WidgetStore } from "../widgets/host/widget-store.js";
 import { WidgetUiController } from "../widgets/host/widget-ui.controller.js";
 import { WidgetsAdminController } from "../widgets/host/widgets-admin.controller.js";
@@ -121,8 +121,6 @@ export interface NormalModeOptions {
   readonly sessionLifetime: SessionLifetime;
   /** The theme catalog shared with the page renderer; installed themes are loaded into it at startup. */
   readonly themes: ThemeCatalog;
-  /** Built-in widget packages (dist/widgets), if present. */
-  readonly widgetsDir: string | undefined;
   /** How often the job scheduler looks for due jobs; tests shorten it. Default one minute. */
   readonly jobTickMs?: number;
   /** Replaces fetch for the update checker's request to GitHub (tests). */
@@ -159,7 +157,6 @@ export class NormalModeModule {
         { provide: ICON_FETCHER, useValue: options.iconFetcher },
         { provide: SESSION_LIFETIME, useValue: options.sessionLifetime },
         { provide: ThemeCatalog, useValue: options.themes },
-        { provide: WIDGETS_DIR, useValue: options.widgetsDir },
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },

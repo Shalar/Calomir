@@ -7,7 +7,6 @@
  * Notes: Everything else lives in the config file or the database, so it can change without a redeploy.
  *        docs/environment-variables.md lists every variable; keep it in step.
  */
-import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { InvalidEnvironmentError } from "../errors/app-errors.js";
 import { readSessionLifetime, type SessionLifetime } from "./session-lifetime.js";
@@ -27,8 +26,6 @@ export interface RuntimeSettings {
   readonly dataDir: string;
   readonly databaseUrl: string | undefined;
   readonly webRoot: string;
-  /** Built-in widget packages: "widgets" next to the web root (dist/widgets). Not an environment variable. */
-  readonly widgetsDir: string | undefined;
   readonly migrationsDir: string;
   readonly sessionLifetime: SessionLifetime;
 }
@@ -46,7 +43,6 @@ export function readRuntimeSettings(environment: NodeJS.ProcessEnv): RuntimeSett
     dataDir: parsed.DATA_DIR,
     databaseUrl: parsed.DATABASE_URL === "" ? undefined : parsed.DATABASE_URL,
     webRoot: parsed.WEB_ROOT,
-    widgetsDir: join(dirname(resolve(parsed.WEB_ROOT)), "widgets"),
     migrationsDir: parsed.MIGRATIONS_DIR,
     sessionLifetime: readSessionLifetime(environment),
   };

@@ -84,7 +84,10 @@ test.afterAll(async () => {
 test("an admin adds a repository, installs a widget and a theme from it, and updates the widget", async ({ browser }) => {
   const page = await signIn(browser);
   await page.goto(`${server.baseUrl}/settings/system/repositories`);
-  await expect(page.getByText("No repositories yet.")).toBeVisible();
+  const rawn = page.getByRole("row", { name: /Rawn/ });
+  await expect(rawn).toContainText("Disabled");
+  await expect(rawn).toContainText("Not contacted yet");
+  await expect(rawn.getByRole("button", { name: "Enable Rawn" })).toBeVisible();
   await page.getByRole("button", { name: "Add repository" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Index address").fill(indexUrl);

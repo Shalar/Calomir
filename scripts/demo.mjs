@@ -19,10 +19,27 @@
 //        Passwords here are demo values; never reuse them.
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+import { Buffer } from "node:buffer";
 import { URL } from "node:url";
+import { zipSync } from "fflate";
+
+/** The calendar widget's package (test/fixtures/widgets/calendar, a copy of Rawn's) as an upload's base64 zip. */
+function calendarPackageBase64() {
+  const root = resolve("test/fixtures/widgets/calendar");
+  const entries = {};
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else entries[relative(root, full).split(sep).join("/")] = readFileSync(full);
+    }
+  };
+  walk(root);
+  return Buffer.from(zipSync(entries)).toString("base64");
+}
 
 const PORT = 18480;
 const APPS_PORT = 18490;
@@ -287,6 +304,8 @@ async function seed(token) {
   await item("Admin console", "/admin", ["administrators"], { icon: "generative" });
   // A calendar widget on Home, reading the fake Sonarrs and Radarr through secrets Calomir holds.
   const secret = async (name, arr) => (await admin.call("POST", "/api/admin/secrets", { name, value: arr.key, allowedOrigins: [`http://127.0.0.1:${arr.port}`] })).id;
+  // Calomir ships no widgets; the demo uploads the calendar from the test fixtures (a copy of Rawn's package).
+  await admin.call("POST", "/api/admin/widget-packages", { data: calendarPackageBase64() });
   await admin.call("PUT", "/api/admin/widget-packages/calendar", { enabled: true });
   const entries = {
     sonarr: { id: randomUUID(), name: "Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.sonarr.port}`, secretId: await secret("Sonarr key", ARR.sonarr) },

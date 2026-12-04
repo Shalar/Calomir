@@ -33,7 +33,6 @@ export interface Manifest {
 
 export interface PackageView {
   readonly manifest: Manifest;
-  readonly builtin: boolean;
   readonly enabled: boolean;
   readonly approvedVersion: string | null;
   readonly needsApproval: boolean;

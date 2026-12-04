@@ -69,7 +69,7 @@ function literals(file: string): string[] {
 
 describe("interface text", () => {
   it("comes from the translation catalogs, not literals in the code", () => {
-    const files = [...tsxFiles(join(ROOT, "frontend", "src")), ...tsxFiles(join(ROOT, "widgets"))]
+    const files = tsxFiles(join(ROOT, "frontend", "src"))
       .filter((file) => !ALLOWED_FILES.some((pattern) => pattern.test(relative(ROOT, file).replaceAll("\\", "/"))));
     expect(files.flatMap(literals)).toEqual([]);
   });

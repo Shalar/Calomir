@@ -19,10 +19,9 @@
   },
   "scripts": {
     "dev": "tsc -p tsconfig.build.json --watch",
-    "build": "npm run build:server && npm run build:web && npm run build:widgets",
+    "build": "npm run build:server && npm run build:web",
     "build:server": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/themes/builtin', 'dist/server/themes/builtin', { recursive: true })\"",
     "build:web": "vite build",
-    "build:widgets": "vite build -c vite.widgets.config.ts",
     "start": "node dist/server/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
@@ -46,7 +45,7 @@
   "dependencies": {
     "@diademwom/db": "0.1.1",
     "@diademwom/icon-resolver": "0.3.3",
-    "@diademwom/repo-client": "0.1.0",
+    "@diademwom/repo-client": "0.2.0",
     "@diademwom/theme-engine": "0.4.0",
     "@mikro-orm/core": "7.2.8",
     "@mikro-orm/mariadb": "7.2.8",

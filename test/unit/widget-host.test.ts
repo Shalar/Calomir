@@ -67,7 +67,7 @@ describe("widget manifest", () => {
 
 describe("widget package reader", () => {
   const zip = (files: Record<string, string>): Uint8Array => zipSync(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])));
-  const good = { "manifest.json": readFileSync("widgets/calendar/manifest.json", "utf8"), "ui/index.html": "<!doctype html>", "ui/assets/app.js": "1" };
+  const good = { "manifest.json": readFileSync("test/fixtures/widgets/calendar/manifest.json", "utf8"), "ui/index.html": "<!doctype html>", "ui/assets/app.js": "1" };
 
   it("reads a good package and hashes it", () => {
     const read = readWidgetPackage(zip(good));

@@ -1,15 +1,15 @@
 /**
  * Purpose: Browser tests of widgets: setting one up, per-group data, the sandbox, a broken widget, and guests.
- * Responsibilities: An admin approves the built-in calendar and configures it in Settings → Widgets (service, secret,
+ * Responsibilities: An admin approves the uploaded calendar and configures it in Settings → Widgets (service, secret,
  *                   test, groups, tag rules); two users see different releases; the widget's frame has no cookies, no
  *                   network and no access to the page; a widget that never starts shows a fallback while the calendar
  *                   still works; a guest allowed a widget gets a Home page with Sign in in the header.
  * Dependencies: @playwright/test, ./server-process, ../support/fake-arr, ../support/widget-packages
- * Notes: Uses the built calendar (dist/widgets) and an in-process fake Sonarr with releases around today.
+ * Notes: Uploads the calendar package from the test fixtures (a copy of Rawn's) and uses an in-process fake Sonarr with releases around today.
  */
 import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Frame, type Locator, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
-import { packageBase64, writerManifest } from "../support/widget-packages.js";
+import { calendarPackageBase64, packageBase64, writerManifest } from "../support/widget-packages.js";
 import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
 
@@ -73,6 +73,7 @@ test.beforeAll(async () => {
   }
   const secret = await admin.post("/api/admin/secrets", { data: { name: "Sonarr key", value: "e2e-sonarr-key", allowedOrigins: [sonarr.url] } });
   expect(secret.status()).toBe(201);
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: calendarPackageBase64() } })).status()).toBe(201);
 });
 
 test.afterAll(async () => {

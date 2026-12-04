@@ -648,7 +648,6 @@
       "version": "Version",
       "status": "Status",
       "used": "Verwendet",
-      "builtIn": "Eingebaut",
       "disabled": "Deaktiviert",
       "enabled": "Aktiviert",
       "needsApproval": "Muss freigegeben werden (Version {{version}})",
@@ -1020,6 +1019,15 @@
       "lastFailed": "Letzte Aktualisierung fehlgeschlagen: {{reason}}",
       "refresh": "Aktualisieren",
       "refreshOne": "{{name}} aktualisieren",
+      "disabled": "Deaktiviert",
+      "enable": "Aktivieren",
+      "enableOne": "{{name}} aktivieren",
+      "disable": "Deaktivieren",
+      "disableOne": "{{name}} deaktivieren",
+      "enabledNotice": "{{name}} ist aktiviert.",
+      "disabledNotice": "{{name}} ist deaktiviert. Es wird nicht kontaktiert und bietet nichts an, bis du es wieder aktivierst.",
+      "notChecked": "Noch nicht kontaktiert",
+      "offersDisabled": "Nichts, solange deaktiviert",
       "removeOne": "{{name}} entfernen",
       "removeTitle": "{{name}} entfernen?",
       "removeText": "Daraus installierte Widgets und Themes bleiben installiert, bekommen aber keine Updates mehr angeboten.",
@@ -1217,7 +1225,8 @@
       "checksum": "Der Download passt nicht zur signierten Liste der Paketquelle.",
       "id_changed": "Die Liste der Paketquelle nennt jetzt eine andere Quellen-ID als beim Hinzufügen. Entferne sie und füge sie nur dann neu hinzu, wenn du der Änderung vertraust.",
       "incompatible": "Dafür ist eine neuere Calomir-Version nötig.",
-      "no_handler": "Calomir installiert diese Art von Gemstone nicht."
+      "no_handler": "Calomir installiert diese Art von Gemstone nicht.",
+      "disabled": "Das Repository ist deaktiviert; aktiviere es zuerst."
     }
   },
   "about": {

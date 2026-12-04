@@ -1,15 +1,13 @@
 /**
- * Purpose: Installed widget packages: built-in ones from disk, uploaded ones from the database.
+ * Purpose: Installed widget packages, uploaded or installed from a repository, kept in the database.
  * Responsibilities: Load and re-validate packages at startup (skipping any that no longer pass), install or replace
  *                   an uploaded package, enable it (approving its current version) or disable it, remove it, hand out
  *                   manifests (approved ones for running), and serve its UI files.
- * Public APIs: WidgetPackagesService, PackageView, WIDGETS_DIR
- * Dependencies: @nestjs/common, node:fs, node:path, ../../db, ./widget-package-reader, ./widget-manifest
+ * Public APIs: WidgetPackagesService, PackageView
+ * Dependencies: @nestjs/common, ../../db, ./widget-package-reader, ./widget-manifest
  * Notes: A new version of a package keeps its enabled flag but needs approving again before its widgets can call
- *        anything. Built-in packages (dist/widgets/<id>/) can't be replaced or removed, only enabled or disabled.
+ *        anything. Calomir ships no widgets: they come from uploads or repositories.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { Widget, WidgetFile, WidgetPackage } from "../../db/entities/index.js";
@@ -17,12 +15,8 @@ import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from 
 import { widgetManifestSchema, type WidgetManifest } from "./widget-manifest.js";
 import { contentTypeOf, readWidgetPackage, type PackageFile } from "./widget-package-reader.js";
 
-/** Injection token: the directory holding built-in packages (dist/widgets), or undefined. */
-export const WIDGETS_DIR = Symbol("WIDGETS_DIR");
-
 export interface PackageView {
   readonly manifest: WidgetManifest;
-  readonly builtin: boolean;
   readonly enabled: boolean;
   readonly approvedVersion: string | null;
   /** Enabled, but this version hasn't been approved: its widgets can't call anything yet. */
@@ -35,7 +29,6 @@ export interface PackageView {
 
 interface Loaded {
   readonly manifest: WidgetManifest;
-  readonly builtin: boolean;
 }
 
 @Injectable()
@@ -43,26 +36,13 @@ export class WidgetPackagesService implements OnModuleInit {
   private readonly logger = new Logger(WidgetPackagesService.name);
   private readonly loaded = new Map<string, Loaded>();
 
-  public constructor(
-    @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
-    @Inject(WIDGETS_DIR) private readonly builtinDir: string | undefined,
-  ) {}
+  public constructor(@Inject(DatabaseHandle) private readonly database: DatabaseHandle) {}
 
   public async onModuleInit(): Promise<void> {
-    const em = this.database.fork();
-    for (const manifest of this.readBuiltins()) {
-      const row = await em.findOne(WidgetPackage, { id: manifest.id });
-      if (row === null) {
-        await em.insert(WidgetPackage, { id: manifest.id, version: manifest.version, manifest, builtin: true, enabled: false, installedAt: new Date() });
-      } else {
-        await em.nativeUpdate(WidgetPackage, { id: manifest.id }, { version: manifest.version, manifest, builtin: true });
-      }
-      this.loaded.set(manifest.id, { manifest, builtin: true });
-    }
-    for (const row of await em.find(WidgetPackage, { builtin: false })) {
+    for (const row of await this.database.fork().find(WidgetPackage, {})) {
       const parsed = widgetManifestSchema.safeParse(row.manifest);
       if (parsed.success) {
-        this.loaded.set(row.id, { manifest: parsed.data, builtin: false });
+        this.loaded.set(row.id, { manifest: parsed.data });
       } else {
         this.logger.warn(`Widget package "${row.id}" no longer passes the manifest checks and was skipped.`);
       }
@@ -73,13 +53,13 @@ export class WidgetPackagesService implements OnModuleInit {
     const em = this.database.fork();
     const rows = await em.find(WidgetPackage, {});
     const widgets = await em.find(Widget, {});
-    return [...this.loaded.values()].flatMap(({ manifest, builtin }) => {
+    return [...this.loaded.values()].flatMap(({ manifest }) => {
       const row = rows.find((candidate) => candidate.id === manifest.id);
       if (row === undefined) {
         return [];
       }
       return [{
-        manifest, builtin, enabled: row.enabled, approvedVersion: row.approvedVersion ?? null,
+        manifest, enabled: row.enabled, approvedVersion: row.approvedVersion ?? null,
         needsApproval: row.enabled && row.approvedVersion !== manifest.version,
         installedAt: row.installedAt.toISOString(), sha256: row.sha256 ?? null, sourceRepo: row.sourceRepo ?? null,
         widgets: widgets.filter((widget) => widget.type === manifest.id).length,
@@ -97,14 +77,11 @@ export class WidgetPackagesService implements OnModuleInit {
       throw new InvalidInputError(`The package holds ${read.manifest.id} ${read.manifest.version}, not ${expected.id} ${expected.version} as its repository lists.`);
     }
     const existing = this.loaded.get(read.manifest.id);
-    if (existing?.builtin === true) {
-      throw new ConflictError(`"${read.manifest.id}" is a built-in widget and can't be replaced.`);
-    }
     await this.database.fork().transactional(async (em) => {
       const row = await em.findOne(WidgetPackage, { id: read.manifest.id });
       if (row === null) {
         await em.insert(WidgetPackage, {
-          id: read.manifest.id, version: read.manifest.version, manifest: read.manifest, builtin: false, enabled: false,
+          id: read.manifest.id, version: read.manifest.version, manifest: read.manifest, enabled: false,
           installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo,
         });
       } else {
@@ -115,7 +92,7 @@ export class WidgetPackagesService implements OnModuleInit {
         await em.insert(WidgetFile, { package: read.manifest.id, path, contentType: file.contentType, content: Buffer.from(file.content) });
       }
     });
-    this.loaded.set(read.manifest.id, { manifest: read.manifest, builtin: false });
+    this.loaded.set(read.manifest.id, { manifest: read.manifest });
     return { manifest: read.manifest, replaced: existing !== undefined };
   }
 
@@ -129,9 +106,7 @@ export class WidgetPackagesService implements OnModuleInit {
   }
 
   public async remove(id: string): Promise<void> {
-    if (this.require(id).builtin) {
-      throw new ConflictError("Built-in widgets can't be removed; disable them instead.");
-    }
+    this.require(id);
     const used = await this.database.fork().count(Widget, { type: id });
     if (used > 0) {
       throw new ConflictError(`${String(used)} widget${used === 1 ? " uses" : "s use"} this package. Remove ${used === 1 ? "it" : "them"} from Home first.`);
@@ -173,14 +148,6 @@ export class WidgetPackagesService implements OnModuleInit {
       }
       throw error;
     }
-    if (loaded.builtin && this.builtinDir !== undefined) {
-      const root = resolve(this.builtinDir, id, "ui");
-      const full = resolve(root, path);
-      if (!full.startsWith(root + sep) || !existsSync(full)) {
-        throw new NotFoundError("Not found.");
-      }
-      return { contentType, content: readFileSync(full) };
-    }
     const row = await this.database.fork().findOne(WidgetFile, { package: id, path }, { populate: ["content"] });
     if (row === null) {
       throw new NotFoundError("Not found.");
@@ -194,27 +161,5 @@ export class WidgetPackagesService implements OnModuleInit {
       throw new NotFoundError(`There's no widget package "${id}".`);
     }
     return loaded;
-  }
-
-  private readBuiltins(): WidgetManifest[] {
-    if (this.builtinDir === undefined || !existsSync(this.builtinDir)) {
-      return [];
-    }
-    return readdirSync(this.builtinDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).flatMap((entry) => {
-      const file = join(this.builtinDir ?? "", entry.name, "manifest.json");
-      if (!existsSync(file)) {
-        return [];
-      }
-      try {
-        const manifest = widgetManifestSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-        if (manifest.id !== entry.name) {
-          throw new InvalidInputError(`its folder is "${entry.name}" but its id is "${manifest.id}"`);
-        }
-        return [manifest];
-      } catch (error: unknown) {
-        // A broken built-in is a build problem: fail loudly at startup.
-        throw new Error(`Built-in widget "${entry.name}" is invalid: ${error instanceof Error ? error.message : "unknown error"}`, { cause: error });
-      }
-    });
   }
 }

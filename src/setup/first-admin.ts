@@ -2,9 +2,10 @@
  * Purpose: Creates the first administrator, exactly once per database.
  * Responsibilities: Claim the one-time setup slot, save the default password policy chosen in setup (if any),
  *                   check the password against it, create the user, store their confirmed TOTP (if set up),
- *                   add them to administrators, mark setup complete and audit it, all in one transaction.
+ *                   add them to administrators, list the default (disabled) repositories, mark setup complete and
+ *                   audit it, all in one transaction.
  * Public APIs: FirstAdminCreator, FirstAdminInput
- * Dependencies: @mikro-orm/core, ../auth/*, ../db, ../system/*
+ * Dependencies: @mikro-orm/core, ../auth/*, ../db, ../repositories/default-repositories, ../system/*
  * Notes: A passwordless admin is allowed only when the config enables single-user mode; that account
  *        signs in by single-user auto-login or the recovery command.
  *        The claim row's primary key makes a second first admin impossible, even across restarts,
@@ -19,6 +20,7 @@ import type { DatabaseHandle } from "../db/database-handle.js";
 import { AuditEvent, GroupMember, User, UserMfa } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError } from "../errors/app-errors.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
+import { seedDefaultRepositories } from "../repositories/default-repositories.js";
 import type { SecretVault } from "../secrets/secret-vault.js";
 import { BUILTIN_GROUP_KEYS, BuiltinGroups } from "../system/builtin-groups.js";
 import { SystemStateKeys, SystemStateStore } from "../system/system-state-store.js";
@@ -122,6 +124,7 @@ export class FirstAdminCreator {
       }
       const administrators = await this.groups.idOf(em, BUILTIN_GROUP_KEYS.administrators);
       await em.insert(GroupMember, { id: randomUUID(), group: administrators, user: userId, source: "local" });
+      await seedDefaultRepositories(em, now);
       await this.state.write(em, SystemStateKeys.setupCompletedAt, now.toISOString());
       await em.insert(AuditEvent, {
         id: randomUUID(),
