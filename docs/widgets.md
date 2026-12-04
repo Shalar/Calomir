@@ -8,16 +8,26 @@ Widgets are treated as **untrusted code**, even the ones you install yourself. T
 
 | Part | Who manages it | Where |
 |---|---|---|
-| **Secrets** (API keys) | `secrets.manage` | Settings → Widgets → Secrets |
+| **Secrets** (API keys, logins, private addresses) | `secrets.manage` | Added in a widget's settings; looked after in Settings → Widgets → Secrets |
 | **Widget packages** (the widgets' code) | `widgets.manage` | Settings → Widgets → Installation |
 | **Widgets on Home** (instances: settings, services, groups, data rules) | `widgets.manage` | Settings → Widgets → Configuration |
 
 ### Secrets
-A secret is a named value, such as "Anime Sonarr key", with a list of **addresses it may be sent to** (`http://sonarr.lan:8989`).
+A secret is what a widget's service needs to sign in. Each one has a **type**, set by the service it was made for:
 
+| Type | What you enter | How Calomir sends it |
+|---|---|---|
+| **API key** | one value, such as Sonarr's API key or a Home Assistant token | in the header the widget declares, e.g. `X-Api-Key: <key>`, `Authorization: Bearer <token>` or Jellyfin's `Authorization: MediaBrowser Token="<key>"` |
+| **Username and password** | both | as HTTP Basic authentication |
+| **Private address** | a full link with a private token in it, such as a calendar subscription | Calomir fetches the address itself |
+
+- **Added where they're used:** in a widget's settings, each service asks for the kind of secret it needs, named the way the widget names it ("API key"). Choose a saved one of that type, or, with `secrets.manage`, choose **Enter a new one…** and type it there. It's saved when the widget is, named after the service ("Anime Sonarr API key"), and may be sent only to that service's address. A saved secret can serve several widgets: one Sonarr key for every Sonarr widget.
+- **Typed:** a service only accepts secrets of its type, so a Sonarr key can't be chosen for a service that needs a username and password. A secret's type never changes.
+- **Settings → Widgets → Secrets** lists every secret with its type, where it may be sent and what uses it. There you rename one, replace its value, change its addresses or delete it.
 - **Write-only:** values are encrypted at rest and never shown again, not even to administrators, and not through the API. They never appear in logs or the audit log.
-- **Origin-bound:** Calomir sends a secret only in requests to one of its listed addresses. Someone who can configure widgets can point a widget at a secret by name, but can't send that secret anywhere else.
-- **Changing:** typing a new value replaces the old one; leaving the field empty keeps it. A secret that a widget uses can't be deleted.
+- **Origin-bound:** Calomir sends a secret only in requests to one of its listed addresses (`http://sonarr.lan:8989`). Someone who can configure widgets can point a widget at a secret by name, but can't send that secret anywhere else. A private address may only be fetched from its own site, and is itself kept out of the audit log.
+- **Changing:** typing a new value replaces the old one; leaving the field empty keeps it. A username and password are replaced together. A secret that a widget uses can't be deleted.
+- **Upgrading:** secrets made before types existed became API keys, except those used by calendar feeds, which became private addresses.
 
 ### Widget packages
 A package is a widget's code: a `manifest.json` that declares everything the widget may do, plus its user interface.
@@ -32,8 +42,9 @@ Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
 - **Services:** for the calendar, one entry per Sonarr, Radarr, Lidarr, calendar feed (ICS) or Home Assistant calendar.
-  - **Home Assistant calendars:** in Home Assistant, open your profile → Security and create a long-lived access token. Make a secret whose value is that token, allowing Home Assistant's origin (`https://ha.example.com:8123`). Then add a "Home Assistant calendar" service, choose that secret, and give the calendar's full address, with its entity: `https://ha.example.com:8123/api/calendars/calendar.family` (the entity is in Home Assistant under Settings → Entities). The token goes only to that origin, as `Authorization: Bearer <token>`, and never reaches the browser. Add one entry per calendar; they can share the token. There's no **Test** for this kind, since a calendar is only read for a date range; the widget shows a problem line if the address or token is wrong.
-  - **Calendar feeds** cover Nextcloud and other CalDAV share links, Grocy chores, Vikunja tasks, public holiday calendars, and shared Google or Outlook calendars. Their address usually carries a private token, so it is the secret. Make a secret whose value is the feed's full address, allowing its origin (`https://cloud.example.com`). Then add a "Calendar feed (ICS)" service and choose that secret; the address fills in. Events show in the calendar's accent colour. Each entry has a name, the secret to use and its address. Choose the secret first: when it allows one address, the address is filled in; when it allows several, the address field offers them. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). A typed address puts the secrets that allow it first. **Test** checks the address and secret and shows only whether it worked.
+  - **Home Assistant calendars:** in Home Assistant, open your profile → Security and create a long-lived access token. Add a "Home Assistant calendar" service, enter that token as a new API key (or choose a saved one), and give the calendar's full address, with its entity: `https://ha.example.com:8123/api/calendars/calendar.family` (the entity is in Home Assistant under Settings → Entities). The token goes only to that origin, as `Authorization: Bearer <token>`, and never reaches the browser. Add one entry per calendar; they can share the token. There's no **Test** for this kind, since a calendar is only read for a date range; the widget shows a problem line if the address or token is wrong.
+  - **Calendar feeds** cover Nextcloud and other CalDAV share links, Grocy chores, Vikunja tasks, public holiday calendars, and shared Google or Outlook calendars. Their address usually carries a private token, so it is the secret: add a "Calendar feed (ICS)" service and enter the feed's full address as a new private address (or choose a saved one). Events show in the calendar's accent colour.
+  - Every entry has a name, an address and its secret. Choosing a saved secret that allows one address fills the address in; the address field offers the others. You can still add a path below an allowed address (`http://host/sonarr` behind a reverse proxy). Saved secrets that allow the typed address are listed first. **Test** checks the address and secret and shows only whether it worked; a new secret can be tested once the widget is saved.
 - **Access:** a table of groups.
   - Tick **Sees it** for each group that should see the widget; unticked groups don't. Ticking a group includes the groups that inherit from it.
   - **Add a person…** gives one user the widget without making a group for them. Their own access counts like one more group of theirs.
@@ -60,7 +71,7 @@ The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title,
    1. checks that the package is enabled and approved, that the viewer may see the widget, and, for a `write` action, that the viewer isn't a guest and is in one of the widget's groups allowed to change data;
    2. checks the action and its parameters against the manifest;
    3. takes the viewer's groups from their session;
-   4. takes the secret, only for an address it allows;
+   4. takes the secret, only for an address it allows and only of the type the service needs, and adds it to the request as the manifest says;
    5. calls the service (no redirects, 10-second timeout, 5 MB limit);
    6. keeps only the declared response fields;
    7. applies the data rules for this viewer.
@@ -102,7 +113,11 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
   "title": "Calendar",
   "description": "Upcoming episodes and movie releases.",
   "services": {
-    "sonarr": { "label": "Sonarr", "secretHeader": "X-Api-Key", "testPath": "/api/v3/system/status" }
+    "sonarr": {
+      "label": "Sonarr",
+      "secret": { "type": "key", "label": "API key", "help": "In Sonarr: Settings → General → API Key", "header": "X-Api-Key" },
+      "testPath": "/api/v3/system/status"
+    }
   },
   "settings": [
     { "type": "services", "key": "services", "label": "Sonarr", "kinds": ["sonarr"], "min": 1, "max": 10 },
@@ -122,9 +137,11 @@ PNG, SVG and WOFF2 files must be what their names say, and an SVG must not run c
 }
 ```
 
-- **`services`:** the kinds of service the widget talks to, and where the secret goes.
-  - By default (`secretPlacement: "header"`), Calomir puts the secret in `secretHeader`, e.g. `X-Api-Key`. With `secretScheme: "Bearer"` it sends `Bearer <secret>` instead, for `"secretHeader": "Authorization"` (Home Assistant).
-  - With `secretPlacement: "url"`, the secret *is* the address to fetch: a private feed link such as an iCalendar subscription. Calomir fetches it only if its origin is the service entry's, which the secret must allow. The address never reaches the browser. Such services can only be read by `format: "ics"` actions.
+- **`services`:** the kinds of service the widget talks to, and what each needs to sign in (`secret`). The secret's `label` and `help` (optional) shape the form administrators enter it in; without a label, Calomir names the type ("API key").
+  - `"type": "key"`: one value, sent in `header`. `format` puts text around it, with `{secret}` exactly once: `"Bearer {secret}"` for Home Assistant, `"MediaBrowser Token=\"{secret}\""` for Jellyfin. Formats are printable text only, and Calomir refuses values with line breaks, so a value can't add headers of its own.
+  - `"type": "login"`: a username and password, sent as HTTP Basic authentication.
+  - `"type": "address"`: the secret *is* the address to fetch: a private feed link such as an iCalendar subscription. Calomir fetches it only if its origin is the service entry's (which is the secret's own). The address never reaches the browser. Such services can only be read by `format: "ics"` actions, and have no `testPath`.
+  - Manifests written for earlier versions say `secretHeader`, `secretScheme: "Bearer"` and `secretPlacement: "url"`. Calomir still reads them, as the matching `secret`.
 - **`settings`:** what administrators fill in.
   - Types are `number`, `boolean`, `text`, `enum`, and one `services` list (entries of the kinds named).
   - Plain settings are passed to the widget. Service entries are passed as `{ id, name, kind }` only.

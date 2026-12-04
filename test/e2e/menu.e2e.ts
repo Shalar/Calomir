@@ -288,10 +288,11 @@ test("Settings stays loaded while an app is open: an open dialog keeps what was 
   const groups = (await (await admin.get("/api/admin/groups")).json()) as { id: string; key: string }[];
   const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
   const lookup = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Lookup", url: `${appsBase}/wiki`, allowGroups: [administrators] } }));
+  const secret = await created(admin.post("/api/admin/secrets", { data: { name: "Lookup key", value: "lookup-key", allowedOrigins: ["http://lookup.lan:8080"] } }));
   const page = await signIn(browser, ADMIN);
   await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
-  await page.getByRole("button", { name: "Add a secret" }).click();
-  await page.getByLabel("Name").fill("Half-typed key");
+  await page.getByRole("button", { name: "Edit Lookup key" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Half-typed key");
   // Look something up in an app meanwhile.
   await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lookup" }).click();
   await expect(page).toHaveURL(/\/app\//);
@@ -304,4 +305,5 @@ test("Settings stays loaded while an app is open: an open dialog keeps what was 
   await page.getByRole("toolbar").getByRole("button", { name: "Close Settings" }).click();
   await expect(page).toHaveURL(`${server.baseUrl}/`);
   expect((await admin.delete(`/api/admin/menu/entries/${lookup}`, { data: {} })).status()).toBe(204);
+  expect((await admin.delete(`/api/admin/secrets/${secret}`, { data: {} })).status()).toBe(204);
 });

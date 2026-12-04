@@ -21,7 +21,7 @@ import { CurrentRequest } from "../../permissions/current-request.js";
 import { Permissions } from "../../permissions/permission-catalog.js";
 import type { Principal } from "../../permissions/principal.js";
 import { RequirePermission } from "../../permissions/route-access.js";
-import { SecretStoreService } from "../../secrets/secret-store.service.js";
+import { SecretStoreService, type SecretChoice } from "../../secrets/secret-store.service.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { serviceTestSchema, WidgetAdminService, type AdminWidgetView, type ScopeSection } from "./widget-admin.service.js";
 import { scopeRulesSchema, widgetCreateSchema, widgetMoveSchema, widgetUpdateSchema } from "./widget-schemas.js";
@@ -57,7 +57,7 @@ export class WidgetsAdminController {
   }
 
   @Get("secrets")
-  public async secretChoices(): Promise<{ readonly id: string; readonly name: string; readonly allowedOrigins: readonly string[] }[]> {
+  public async secretChoices(): Promise<SecretChoice[]> {
     return this.secrets.choices();
   }
 

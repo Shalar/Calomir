@@ -3,15 +3,17 @@
  * Responsibilities: Run each upgrade once per database (claimed in calomir_system_state, so only one instance
  *                   runs it), in order, at start-up after migrations.
  * Public APIs: DataUpgrades
- * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog
+ * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog,
+ *               ../widgets/host/widget-manifest
  * Notes: Schema changes belong in migrations; these only fix up data. Each upgrade must be safe on an empty
  *        (new) database.
  */
 import { randomUUID } from "node:crypto";
 import type { EntityManager } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
-import { Group, GroupPermission, SystemState } from "../db/entities/index.js";
+import { Group, GroupPermission, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
 import { Permissions } from "../permissions/permission-catalog.js";
+import { serviceEntriesOf, widgetManifestSchema, type WidgetSettings } from "../widgets/host/widget-manifest.js";
 import { SystemStateStore } from "./system-state-store.js";
 
 type Em = EntityManager<AbstractSqlDriver>;
@@ -41,6 +43,32 @@ const UPGRADES: readonly DataUpgrade[] = [
     key: "upgrade.2026-11.guestDescription",
     async run(em): Promise<void> {
       await em.nativeUpdate(Group, { key: "guest", description: OLD_GUEST_DESCRIPTION }, { description: GUEST_DESCRIPTION });
+    },
+  },
+  {
+    // Secrets got a type. They all start as keys; those used where a service takes a private address (calendar feeds)
+    // become addresses. Logins are new, so none existed.
+    key: "upgrade.2026-12.secretTypes",
+    async run(em): Promise<void> {
+      const manifests = new Map((await em.find(WidgetPackage, {})).flatMap((row) => {
+        const parsed = widgetManifestSchema.safeParse(row.manifest);
+        return parsed.success ? [[row.id, parsed.data] as const] : [];
+      }));
+      const addresses = new Set<string>();
+      for (const widget of await em.find(Widget, {})) {
+        const manifest = manifests.get(widget.type);
+        if (manifest === undefined) {
+          continue;
+        }
+        for (const entry of serviceEntriesOf(manifest, widget.settings as WidgetSettings)) {
+          if (manifest.services[entry.kind]?.secret.type === "address" && typeof entry.secretId === "string") {
+            addresses.add(entry.secretId);
+          }
+        }
+      }
+      if (addresses.size > 0) {
+        await em.nativeUpdate(Secret, { id: { $in: [...addresses] } }, { type: "address" });
+      }
     },
   },
 ];

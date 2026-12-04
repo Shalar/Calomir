@@ -1,7 +1,8 @@
 /**
  * Purpose: Makes the actual HTTP request to an outside service for a widget.
- * Responsibilities: Send the request with the secret in the header the manifest names, refuse redirects (so the
- *                   secret never follows one to another host), time out, cap the response size, and parse JSON.
+ * Responsibilities: Send the request with the credential headers it's given (see service-credentials), refuse
+ *                   redirects (so a credential never follows one to another host), time out, cap the response size,
+ *                   and parse JSON.
  * Public APIs: ServiceHttp, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
  * Dependencies: node fetch, ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
@@ -19,8 +20,8 @@ export interface ServiceRequest {
   readonly baseUrl: string;
   readonly path: string;
   readonly query: URLSearchParams;
-  readonly secretHeader: string;
-  readonly secret: string;
+  /** The credential's headers (from credentialHeaders). */
+  readonly headers: Readonly<Record<string, string>>;
   /** Write actions only. */
   readonly body?: Readonly<Record<string, unknown>>;
 }
@@ -30,9 +31,8 @@ export interface TextRequest {
   readonly service: string;
   readonly url: string;
   readonly accept: string;
-  /** For header placement: the header and the secret. */
-  readonly secretHeader?: string;
-  readonly secret?: string;
+  /** The credential's headers, if it travels in headers. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export class ServiceHttp {
@@ -43,7 +43,7 @@ export class ServiceHttp {
     try {
       response = await fetch(request.url, {
         method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
-        headers: { Accept: request.accept, ...(request.secretHeader === undefined || request.secret === undefined ? {} : { [request.secretHeader]: request.secret }) },
+        headers: { ...request.headers, Accept: request.accept },
       });
     } catch (error: unknown) {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -71,7 +71,7 @@ export class ServiceHttp {
         redirect: "manual",
         signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
         headers: {
-          [request.secretHeader]: request.secret,
+          ...request.headers,
           Accept: "application/json",
           ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
         },

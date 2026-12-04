@@ -52,7 +52,7 @@ const PAGES: readonly AdminSection[] = [
   { section: "people", key: "users", path: "users", permission: "users.manage", render: (me) => <UsersPage canResetPasswords={hasPermission(me, "users.manage.passwords")} /> },
   { section: "people", key: "groups", path: "groups", permission: "groups.manage", render: (me) => <GroupsPage held={me.permissions} /> },
   { section: "menu", key: "menu", path: "editor", permission: "menu.manage", render: () => <MenuEditor /> },
-  { section: "widgets", key: "widgets", path: "configuration", permission: "widgets.manage", render: () => <WidgetsAdminPage /> },
+  { section: "widgets", key: "widgets", path: "configuration", permission: "widgets.manage", render: (me) => <WidgetsAdminPage canCreateSecrets={hasPermission(me, "secrets.manage")} /> },
   { section: "widgets", key: "packages", path: "installation", permission: "widgets.manage", render: () => <WidgetPackagesPage /> },
   { section: "widgets", key: "secrets", path: "secrets", permission: "secrets.manage", render: () => <SecretsPage /> },
   { section: "appearance", key: "branding", path: "branding", permission: "appearance.manage", render: () => <BrandingPage /> },

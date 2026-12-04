@@ -87,7 +87,7 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await kid.get("/api/admin/secrets")).status).toBe(403);
     expect((await instance.agent().get("/api/admin/widgets")).status).toBe(401);
     const secrets = (await admin.get("/api/admin/secrets")).body as Record<string, unknown>[];
-    expect(secrets.map((secret) => Object.keys(secret).sort())[0]).toEqual(["allowedOrigins", "description", "id", "name", "usedBy"]);
+    expect(secrets.map((secret) => Object.keys(secret).sort())[0]).toEqual(["allowedOrigins", "description", "id", "name", "type", "usedBy"]);
   });
 
   it("refuses broken packages and records the hash of a good one", async () => {

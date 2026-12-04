@@ -3,13 +3,15 @@
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
- *              settingsSchemaFor, serviceEntriesOf, WidgetSettings, PARAM_NAME
+ *              ServiceKind, SecretSpec, SecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
+ *              serviceEntriesOf, WidgetSettings, PARAM_NAME
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and an optional declarative scope filter the host applies for each viewer.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
- *        settings' service entries and added to requests by the host, in the header the service kind names.
+ *        settings' service entries and added to requests by the host as each service kind's `secret` says; older
+ *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret`.
  */
 import { z } from "zod";
 
@@ -18,20 +20,61 @@ const label = z.string().trim().min(1).max(80);
 export const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
 const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/, "Field paths look like series.title.");
 
-const serviceKindSchema = z.object({
+/** A header name Calomir may put a credential in. */
+const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
+/** Printable text around "{secret}", e.g. 'MediaBrowser Token="{secret}"'. */
+const secretFormat = z.string().max(200).regex(/^[\x20-\x7E]*$/, "Use printable characters only.")
+  .refine((value) => value.split("{secret}").length === 2, "Put {secret} in the format exactly once.");
+const secretHelp = z.string().trim().min(1).max(200);
+
+/**
+ * What a service needs to sign in, and how Calomir sends it. Admins enter it in a form shaped by this:
+ * - "key": one value (an API key or token) sent in `header`, optionally inside `format`;
+ * - "login": a username and password, sent as HTTP Basic authentication;
+ * - "address": the secret is a private address (a feed link) that Calomir fetches itself.
+ */
+export const secretSpecSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName, format: secretFormat.optional() }).strict(),
+  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional() }).strict(),
+  z.object({ type: z.literal("address"), label: label.optional(), help: secretHelp.optional() }).strict(),
+]);
+
+export type SecretSpec = z.infer<typeof secretSpecSchema>;
+export type SecretType = SecretSpec["type"];
+export const SECRET_TYPES: readonly SecretType[] = ["key", "login", "address"];
+
+/**
+ * Manifests written before typed secrets said secretPlacement/secretHeader/secretScheme; they're read as the matching
+ * `secret`. Anything that doesn't map cleanly is left in place for the strict schema to refuse.
+ */
+function upgradeLegacySecret(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return value;
+  }
+  const { secretPlacement, secretHeader, secretScheme, ...rest } = value as Record<string, unknown>;
+  if (secretPlacement === undefined && secretHeader === undefined && secretScheme === undefined) {
+    return value;
+  }
+  if ("secret" in rest) {
+    return value;
+  }
+  if (secretPlacement === "url") {
+    return secretHeader === undefined && secretScheme === undefined ? { ...rest, secret: { type: "address" } } : value;
+  }
+  if ((secretPlacement !== undefined && secretPlacement !== "header") || (secretScheme !== undefined && secretScheme !== "Bearer")) {
+    return value;
+  }
+  return { ...rest, secret: { type: "key", header: secretHeader, ...(secretScheme === "Bearer" ? { format: "Bearer {secret}" } : {}) } };
+}
+
+const serviceKindSchema = z.preprocess(upgradeLegacySecret, z.object({
   label,
-  /**
-   * Where the secret goes: in a header (an API key), or "url": the secret *is* the address to fetch (a private feed
-   * link, such as an iCalendar subscription), sent only if its origin is one the secret allows.
-   */
-  secretPlacement: z.enum(["header", "url"]).default("header"),
-  /** The header Calomir puts the secret in, e.g. X-Api-Key (header placement only). */
-  secretHeader: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/).optional(),
-  /** Sent before the secret in its header, e.g. "Bearer" for "Authorization: Bearer <token>" (header placement only). */
-  secretScheme: z.enum(["Bearer"]).optional(),
+  secret: secretSpecSchema,
   /** A GET path for the admin's "Test" button (only the status is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
-}).strict();
+}).strict());
+
+export type ServiceKind = z.infer<typeof serviceKindSchema>;
 
 const settingFieldSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("number"), key, label, min: z.number().int(), max: z.number().int(), default: z.number().int() }).strict(),
@@ -117,22 +160,16 @@ export const widgetManifestSchema = z.object({
     }
   }
   for (const [name, kind] of Object.entries(manifest.services)) {
-    if (kind.secretPlacement === "header" && kind.secretHeader === undefined) {
-      issue(`Service "${name}" needs a secretHeader.`);
-    }
-    if (kind.secretPlacement === "url" && kind.secretScheme !== undefined) {
-      issue(`Service "${name}" takes its address from the secret, so it can't have a secretScheme.`);
-    }
-    if (kind.secretPlacement === "url" && kind.testPath !== undefined) {
+    if (kind.secret.type === "address" && kind.testPath !== undefined) {
       issue(`Service "${name}" takes its address from the secret, so it can't have a testPath.`);
     }
   }
   for (const action of manifest.actions) {
-    const placement = manifest.services[action.service]?.secretPlacement;
-    if ((action.format === "ics" || placement === "url") && (action.access !== "read" || action.method !== "GET")) {
+    const secretType = manifest.services[action.service]?.secret.type;
+    if ((action.format === "ics" || secretType === "address") && (action.access !== "read" || action.method !== "GET")) {
       issue(`Action "${action.name}" reads a feed, so it must be a GET read.`);
     }
-    if (placement === "url" && action.format !== "ics") {
+    if (secretType === "address" && action.format !== "ics") {
       issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar feeds (format "ics").`);
     }
   }

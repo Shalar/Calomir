@@ -6,13 +6,14 @@
  *                   (2) look the action up in the manifest's allowlist and check its parameters and service entry;
  *                   (3) read the user and their groups from the session (viewers must be allowed to see the widget,
  *                       and a write action needs one of the widget's write groups);
- *                   (4) take the secret, only for an address on its allowed origins;
+ *                   (4) take the credential, only for an address on its allowed origins and of the type the
+ *                       service kind declares, and turn it into request headers (service-credentials);
  *                   (5) call the service;
  *                   (6) keep only the declared response fields;
  *                   (7) apply the action's declarative scope filter for this viewer, on every read.
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
- * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http,
+ * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-credentials,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
  *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
@@ -29,6 +30,7 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyScopeFilter } from "./scope-filter.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
+import { credentialHeaders } from "./service-credentials.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
@@ -92,22 +94,22 @@ export class OutboundCallService {
     const cacheKey = ResponseCache.keyOf(`${entry.url}#${entry.secretId}`, `${manifest.id}.${action.name}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
-      // 4. The secret, only for an address it may go to; 5. the call; 6. only the declared fields.
-      const secret = await this.secrets.valueFor(entry.secretId, entry.url);
+      // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;
+      // 6. only the declared fields.
       const kind = manifest.services[entry.kind];
-      // "Authorization: Bearer <token>" for services that want a scheme before the secret.
-      const headerValue = kind?.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}`;
+      if (kind === undefined) {
+        throw new ForbiddenError("That service isn't one of this widget's.");
+      }
+      const credential = await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
+      const headers = credentialHeaders(kind.secret, credential, entry.name);
       let data: unknown;
       if (action.format === "ics") {
         // The host parses the feed; its range comes from the query and isn't sent on.
-        const url = kind?.secretPlacement === "url" ? secretFeedUrl(secret, entry.url, entry.name) : `${entry.url}${action.path}`;
-        const text = await this.http.requestText({ service: entry.name, url, accept: "text/calendar",
-          ...(kind?.secretPlacement === "url" ? {} : { secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue }) });
-        data = feedEvents(text, entry.name, query);
+        const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${action.path}`;
+        data = feedEvents(await this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers }), entry.name, query);
       } else {
         data = await this.http.requestJson({
-          service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query,
-          secretHeader: kind?.secretHeader ?? "X-Api-Key", secret: headerValue, ...(body === undefined ? {} : { body }),
+          service: entry.name, method: action.method, baseUrl: entry.url, path: action.path, query, headers, ...(body === undefined ? {} : { body }),
         });
       }
       full = projectFields(data, action.fields);

@@ -1,7 +1,7 @@
 /**
  * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
  * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth).
- * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice
+ * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType, SecretSpec, ServiceKind
  * Dependencies: none
  */
 export type SettingField =
@@ -21,12 +21,26 @@ export interface ManifestAction {
   readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
 }
 
+export type SecretType = "key" | "login" | "address";
+
+/** What a service needs to sign in (the manifest's `secret`): shapes the form an admin enters it in. */
+export type SecretSpec =
+  | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header: string; readonly format?: string }
+  | { readonly type: "login"; readonly label?: string; readonly help?: string }
+  | { readonly type: "address"; readonly label?: string; readonly help?: string };
+
+export interface ServiceKind {
+  readonly label: string;
+  readonly secret: SecretSpec;
+  readonly testPath?: string;
+}
+
 export interface Manifest {
   readonly id: string;
   readonly version: string;
   readonly title: string;
   readonly description: string;
-  readonly services: Readonly<Record<string, { readonly label: string; readonly secretPlacement?: "header" | "url"; readonly secretHeader?: string; readonly secretScheme?: "Bearer"; readonly testPath?: string }>>;
+  readonly services: Readonly<Record<string, ServiceKind>>;
   readonly settings: readonly SettingField[];
   readonly actions: readonly ManifestAction[];
 }
@@ -85,5 +99,6 @@ export interface ScopeSection {
 export interface SecretChoice {
   readonly id: string;
   readonly name: string;
+  readonly type: SecretType;
   readonly allowedOrigins: readonly string[];
 }

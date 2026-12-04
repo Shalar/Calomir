@@ -1,7 +1,8 @@
 /**
  * Purpose: Admin routes for the secret store.
- * Responsibilities: GET /api/admin/secrets (names, descriptions, allowed addresses, which widgets use each; never
- *                   values), POST (add), PUT /:id (edit; the value only when given), DELETE /:id. Audited without values.
+ * Responsibilities: GET /api/admin/secrets (names, types, descriptions, allowed addresses, which widgets use each;
+ *                   never values), POST (add a key, login or private address), PUT /:id (edit; the value only when
+ *                   given; the type can't change), DELETE /:id. Audited without values or private addresses.
  * Public APIs: SecretsController
  * Dependencies: @nestjs/common, zod, ../audit, ../auth/principal-resolver, ./secret-store.service
  * Notes: Needs secrets.manage. Changing a secret's value or addresses empties the widget response cache, so no
@@ -17,7 +18,7 @@ import { Permissions } from "../permissions/permission-catalog.js";
 import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { ResponseCache } from "../widgets/host/response-cache.js";
-import { secretCreateSchema, SecretStoreService, secretUpdateSchema, type SecretView } from "./secret-store.service.js";
+import { originOf, secretCreateSchema, SecretStoreService, secretUpdateSchema, type SecretView } from "./secret-store.service.js";
 
 const id = z.uuid();
 
@@ -40,7 +41,9 @@ export class SecretsController {
   public async create(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ id: string }> {
     const input = parseInput(secretCreateSchema, body);
     const created = await this.secrets.create(input);
-    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.create", target: created, details: { name: input.name, allowedOrigins: input.allowedOrigins } });
+    // A private address is itself secret: only its origin is recorded.
+    const allowedOrigins = input.type === "address" ? [originOf(input.address)] : input.allowedOrigins;
+    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.create", target: created, details: { name: input.name, type: input.type, allowedOrigins } });
     return { id: created };
   }
 
@@ -52,7 +55,7 @@ export class SecretsController {
     if (changed.valueChanged || changed.originsChanged) {
       this.cache.clear();
     }
-    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.update", target: secretId, details: { name: input.name, valueChanged: changed.valueChanged, allowedOrigins: input.allowedOrigins } });
+    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.update", target: secretId, details: { name: input.name, type: input.type, valueChanged: changed.valueChanged, allowedOrigins: changed.allowedOrigins } });
   }
 
   @Delete(":id")

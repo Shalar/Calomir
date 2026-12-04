@@ -311,17 +311,14 @@
       "scopesFormat": "Include openid in the scopes."
     },
     "secrets": {
-      "intro": "API keys and similar values that widgets use. Values are encrypted and write-only: nobody can read them back here or through the API. Each secret is only ever sent to the addresses listed for it, whoever configures a widget.",
-      "add": "Add a secret",
-      "addTitle": "Add a secret",
+      "intro": "The API keys, logins and private addresses that widgets use. They're added in a widget's settings, next to the service they're for. Values are encrypted and write-only: nobody can read them back here or through the API. Each secret is only ever sent to the addresses listed for it, whoever configures a widget.",
       "editTitle": "Edit {{name}}",
       "editSecret": "Edit {{name}}",
       "deleteSecret": "Delete {{name}}",
-      "none": "No secrets yet.",
+      "none": "No secrets yet. They're added in a widget's settings, next to the service they're for.",
       "name": "Name",
       "namePlaceholder": "for example Anime Sonarr key",
       "description": "Description",
-      "value": "Value",
       "newValue": "New value (leave empty to keep the current one)",
       "origins": "May be sent to",
       "originsHelp": "One address per line: scheme, host and port, like http://sonarr.lan:8989. A widget pointed at any other address can't use this secret.",
@@ -333,7 +330,15 @@
       "valueRequired": "Enter the secret's value, e.g. the API key.",
       "originsRequired": "Add at least one address this secret may be sent to.",
       "originFormat": "Enter each address like http://sonarr.lan:8989: scheme, host and port, no path.",
-      "nameTaken": "There's already a secret with this name."
+      "nameTaken": "There's already a secret with this name.",
+      "type": "Type",
+      "typeIs": "Type: {{type}}. A secret's type can't change.",
+      "newUsername": "New username",
+      "newPassword": "New password",
+      "newAddress": "New private address",
+      "loginHelp": "Leave both empty to keep the current ones.",
+      "addressHelp": "Leave empty to keep the current one. It's only ever fetched from its own site.",
+      "bothRequired": "Enter both the username and the password, or neither."
     },
     "branding": {
       "intro": "The name and logo appear in the header, on the sign-in page and in the browser tab, for everyone. The defaults apply to visitors and to users who haven't chosen their own.",
@@ -670,7 +675,7 @@
       "tooBig": "That package is larger than 2 MB.",
       "uploaded": "Uploaded {{name}}. Review it, then enable it.",
       "services": "Services it talks to",
-      "serviceLine": "{{service}}: Calomir sends the chosen secret in the header",
+      "serviceLine": "{{service}}: Calomir sends the chosen key as",
       "calls": "Every call it may make",
       "on": "on {{service}}",
       "writes": "Changes data (never for visitors)",
@@ -686,7 +691,8 @@
       "removedDone": "Removed {{name}}.",
       "removeTitle": "Remove {{name}}?",
       "removeText": "Its code and files are deleted. You can upload it again later.",
-      "serviceFeedLine": "{{service}}: the secret is the feed's own address, fetched only at an origin the secret allows"
+      "serviceFeedLine": "{{service}}: the secret is the feed's own address, fetched only at an origin the secret allows",
+      "serviceLoginLine": "{{service}}: Calomir sends the chosen username and password (HTTP Basic)"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -735,13 +741,11 @@
       "kind": "Kind",
       "address": "Address",
       "secret": "Secret",
-      "chooseSecret": "Choose a secret…",
       "mismatch": "“{{name}}” may only be sent to {{origins}}.",
       "test": "Test",
       "testing": "Testing…",
       "works": "It works.",
       "addService": "Add a service",
-      "noSecrets": "There are no secrets yet. Someone with Manage secrets adds them under Widgets → Secrets.",
       "accessHelp": "Who sees the widget on Home. Unticked groups don't see it. Ticking a group includes the groups that inherit from it. Guest means signed-out visitors, who can only look.",
       "accessWriteHelp": "Groups that see it can only look unless “Can change data” is ticked.",
       "accessTable": "Who can see this widget",
@@ -773,13 +777,36 @@
       "secretRequired": "Choose the secret to use with this service.",
       "signedOutVisitors": "(signed-out visitors)",
       "secretAllowsAddress": "{{name}} (allows this address)",
-      "addressChoices": "Choose one of the addresses {{name}} allows, or add a path below it.",
       "personNote": "(person: {{username}})",
       "addPerson": "Add a person",
       "addPersonPlaceholder": "Add a person…",
       "personRow": "{{name}} ({{username}})",
       "groupsHeading": "Groups",
-      "addressIsResource": "Paste the full address of what this connects to, for a Home Assistant calendar e.g. https://ha.lan:8123/api/calendars/calendar.family. Its secret must allow that site."
+      "addressIsResource": "Paste the full address of what this connects to, for a Home Assistant calendar e.g. https://ha.lan:8123/api/calendars/calendar.family. Its secret must allow that site.",
+      "secretTypes": {
+        "key": "API key",
+        "login": "Username and password",
+        "address": "Private address"
+      },
+      "chooseSaved": "Choose a saved one…",
+      "enterNew": "Enter a new one…",
+      "username": "Username",
+      "password": "Password",
+      "privateAddressHelp": "The full private link, such as a calendar's subscription address. It's stored encrypted and never shown again.",
+      "newAddressNote": "Saved as a secret when you save the widget, and only ever fetched from its own site.",
+      "newSecretNote": "Saved as a secret when you save the widget. It will only ever be sent to {{origin}}.",
+      "newSecretNoAddress": "Enter the service's address first: the secret will only ever be sent there.",
+      "noSecretsOfType": "Nothing saved fits this service ({{label}}). Adding one needs Manage secrets.",
+      "testAfterSave": "Save the widget first: a new secret can be tested once it's saved.",
+      "secretValueRequired": "Enter the key.",
+      "secretCharacters": "Leave out line breaks and control characters.",
+      "usernameRequired": "Enter the username.",
+      "usernameCharacters": "Usernames can't contain \":\" or control characters.",
+      "passwordRequired": "Enter the password.",
+      "privateAddressRequired": "Enter the private address.",
+      "privateAddressFormat": "Enter a full address starting with http:// or https://.",
+      "newSecretDescription": "{{label}} for {{service}}, added with the {{widget}} widget",
+      "newSecretField": "{{label}} (new)"
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",
@@ -1173,7 +1200,7 @@
     },
     "secrets_manage": {
       "title": "Manage secrets",
-      "description": "Add, replace and delete the secrets (API keys) widgets use, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back."
+      "description": "Add the secrets widgets use (API keys, logins and private addresses), in a widget's settings; replace and delete them, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back."
     },
     "audit_read": {
       "title": "Read the audit log",

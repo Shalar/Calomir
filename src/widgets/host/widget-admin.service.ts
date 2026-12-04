@@ -9,7 +9,8 @@
  * Public APIs: WidgetAdminService, AdminWidgetView, ScopeOption, ScopeSection
  * Dependencies: @nestjs/common, fractional-indexing, ../../db, ../../system/version-counter,
  *               ../../secrets/secret-store.service, ./widget-store, ./widget-packages.service, ./widget-manifest,
- *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-http, ./widget-schemas
+ *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-http, ./service-credentials,
+ *               ./widget-schemas
  * Notes: Every write takes the widgets-version row lock first, so positions are computed one at a time and open
  *        dashboards hear about it. Settings never hold secret values: service entries reference secrets by id.
  *        Pruning only touches a service whose tags were just listed: a service that didn't answer keeps its rules.
@@ -29,6 +30,7 @@ import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
 import { tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
+import { credentialHeaders } from "./service-credentials.js";
 import { ServiceHttp } from "./service-http.js";
 import { serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
 import { feedEvents, secretFeedUrl } from "./feed-request.js";
@@ -221,18 +223,20 @@ export class WidgetAdminService {
   public async testService(input: z.infer<typeof serviceTestSchema>): Promise<{ readonly ok: true }> {
     const manifest = this.packages.manifest(input.type);
     const kind = manifest.services[input.kind];
-    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
-    if (kind?.secretPlacement === "url") {
-      // A feed: fetch it and check it parses.
-      const secret = await this.secrets.valueFor(input.secretId, entry.url);
-      feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(secret, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
-      return { ok: true };
+    if (kind === undefined) {
+      throw new InvalidInputError("This widget has no such kind of service.");
     }
-    if (kind?.testPath === undefined) {
+    const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
+    if (kind.secret.type !== "address" && kind.testPath === undefined) {
       throw new InvalidInputError("This kind of service has no test.");
     }
-    const secret = await this.secrets.valueFor(input.secretId, entry.url);
-    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath, query: new URLSearchParams(), secretHeader: kind.secretHeader ?? "X-Api-Key", secret: kind.secretScheme === undefined ? secret : `${kind.secretScheme} ${secret}` });
+    const credential = await this.secrets.credentialFor(input.secretId, entry.url, kind.secret.type);
+    if (credential.type === "address") {
+      // A feed: fetch it and check it parses.
+      feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(credential.address, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
+      return { ok: true };
+    }
+    await this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath ?? "/", query: new URLSearchParams(), headers: credentialHeaders(kind.secret, credential, kind.label) });
     return { ok: true };
   }
 
@@ -242,7 +246,10 @@ export class WidgetAdminService {
     const manifest = this.packages.manifest(type);
     const settings = parseInput(settingsSchemaFor(manifest), raw, ["settings"]);
     for (const entry of serviceEntriesOf(manifest, settings)) {
-      await this.secrets.assertUsable(entry.secretId, entry.url);
+      const kind = manifest.services[entry.kind];
+      if (kind !== undefined) {
+        await this.secrets.assertUsable(entry.secretId, entry.url, kind.secret.type);
+      }
     }
     return settings;
   }

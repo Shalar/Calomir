@@ -1,16 +1,16 @@
 /**
  * Purpose: The add/edit dialog for one widget on Home (opens like the menu's item dialog).
  * Responsibilities: In three tabs (Setup, Access, Data filters): choose the package (new widgets), title and enabled
- *                   flag; fill in the settings its manifest declares, including service entries (name, kind, address and secret, with a Test button); choose
+ *                   flag; fill in the settings its manifest declares, including service entries (ServiceEntryEditor:
+ *                   name, kind, address and a secret of the type the service takes, new or existing); choose
  *                   who sees it (read only) and who may also change data; and, once saved, what each of those groups
  *                   sees (e.g. which Sonarr tags). One Save stores all of it.
  * Public APIs: WidgetEditor, EditorTab
  * Dependencies: react, react-i18next, ../../api/http, ../../ui/Dialog, ../../ui/Field, ../../ui/form-errors,
- *               ./WidgetAccessTable, ./ScopeRulesTable,
- *               ./widget-admin-types
- * Notes: The secret comes first: choosing it fills the address from the addresses it allows (one), or offers them
- *        (several); a typed address lists the secrets that allow it first. The server still checks the origin.
- *        Required fields are checked before saving and the server's refusals are shown next to their field (see
+ *               ./WidgetAccessTable, ./ScopeRulesTable, ./ServiceEntryEditor, ./widget-admin-types
+ * Notes: Secrets typed here are created first on Save (named after the service, allowed only to its address), then
+ *        the widget is saved pointing at them; a failed widget save keeps them chosen, so trying again doesn't add
+ *        them twice. Required fields are checked before saving and the server's refusals are shown next to their field (see
  *        ui/form-errors); the tab holding the first problem opens and its field takes focus.
  *        Secrets are chosen by name; their values never reach the browser. A secret can only be used with an address
  *        it allows, which the form points out before the server refuses it. A new widget's tags can only be listed
@@ -18,15 +18,16 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { errorText, postJson, putJson } from "../../api/http.js";
+import { ApiError, errorText, postJson, putJson } from "../../api/http.js";
 import type { FieldIssue } from "../../api/field-issues.js";
 import type { GroupName, PersonName } from "../../app/types.js";
 import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
 import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
+import { newSecretIssues, secretLabel, ServiceEntryEditor, type NewSecret } from "./ServiceEntryEditor.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
-import type { AdminWidget, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
+import type { AdminWidget, Manifest, PackageView, SecretChoice, ServiceEntry, SettingField } from "./widget-admin-types.js";
 
 interface Draft {
   readonly type: string;
@@ -85,14 +86,6 @@ function groupsThatSee(groups: readonly GroupName[], allowed: readonly string[])
   return groups.filter((group) => seeing.has(group.id));
 }
 
-function originOf(url: string): string | undefined {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return undefined;
-  }
-}
-
 export type EditorTab = "setup" | "access" | "filters";
 
 /** The tab that shows the field at `path` (a path in the save request). */
@@ -101,13 +94,23 @@ function tabOf(path: string): EditorTab {
 }
 
 /** Required fields left empty, as the server would report them (so both show the same way). */
-function missingFields(draft: Draft, servicesKey: string | undefined): FieldIssue[] {
+function missingFields(draft: Draft, servicesKey: string | undefined, manifest: Manifest | undefined, creating: Readonly<Record<string, NewSecret>>): FieldIssue[] {
   const issues: FieldIssue[] = draft.title.trim() === "" ? [{ path: "title", code: "required" }] : [];
   draft.services.forEach((entry, index) => {
-    for (const key of ["name", "url", "secretId"] as const) {
-      if (entry[key].trim() === "") {
-        issues.push({ path: `settings.${servicesKey ?? ""}.${String(index)}.${key}`, code: "required" });
-      }
+    const base = `settings.${servicesKey ?? ""}.${String(index)}`;
+    const spec = manifest?.services[entry.kind]?.secret;
+    const typed = creating[entry.id];
+    if (entry.name.trim() === "") {
+      issues.push({ path: `${base}.name`, code: "required" });
+    }
+    // A private address's entry takes its address from the secret.
+    if (spec?.type !== "address" && entry.url.trim() === "") {
+      issues.push({ path: `${base}.url`, code: "required" });
+    }
+    if (typed !== undefined) {
+      issues.push(...newSecretIssues(spec, typed, base));
+    } else if (entry.secretId === "") {
+      issues.push({ path: `${base}.secretId`, code: "required" });
     }
   });
   return issues;
@@ -119,6 +122,8 @@ interface Props {
   readonly groups: readonly GroupName[];
   readonly people: readonly PersonName[];
   readonly secrets: readonly SecretChoice[];
+  /** Whether the admin may add secrets (Manage secrets), right here for a service. */
+  readonly canCreateSecrets: boolean;
   /** After saving; gets the widget's id (new or existing) and whether it was just created. */
   readonly onSaved: (id: string, created: boolean) => Promise<void>;
   readonly onCancel: () => void;
@@ -134,6 +139,11 @@ export function WidgetEditor(props: Props): JSX.Element {
   const [tests, setTests] = useState<Readonly<Record<string, string>>>({});
   const [tab, setTab] = useState<EditorTab>(props.initialTab ?? "setup");
   const [rules, setRules] = useState<readonly ScopeRule[]>(props.widget?.scopeRules ?? []);
+  /** Secrets being typed, by service entry id. */
+  const [creating, setCreating] = useState<Readonly<Record<string, NewSecret>>>({});
+  /** Secrets this dialog created (so a retried save and the choices know them before the page reloads). */
+  const [created, setCreated] = useState<readonly SecretChoice[]>([]);
+  const secrets = [...props.secrets, ...created];
   // A new widget opened before the package list caught up (e.g. right after enabling one) starts once one is usable.
   const firstUsable = usable[0];
   useEffect(() => {
@@ -146,22 +156,8 @@ export function WidgetEditor(props: Props): JSX.Element {
   const servicesField = fields.find((field) => field.type === "services");
 
   const setEntry = (index: number, change: Partial<ServiceEntry>): void => {
-    setDraft({ ...draft, services: draft.services.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) });
+    setDraft((current) => ({ ...current, services: current.services.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) }));
   };
-  /**
-   * Choosing a secret fills the address from it: its only allowed address, or nothing to replace when the address
-   * already fits. With several, the address field offers them (a path below one can still be typed).
-   */
-  const chooseSecret = (index: number, entry: ServiceEntry, secretId: string): void => {
-    const chosen = props.secrets.find((candidate) => candidate.id === secretId);
-    const current = originOf(entry.url);
-    const fits = chosen !== undefined && current !== undefined && chosen.allowedOrigins.includes(current);
-    const only = chosen?.allowedOrigins.length === 1 ? chosen.allowedOrigins[0] : undefined;
-    setEntry(index, { secretId, ...(!fits && only !== undefined ? { url: only } : {}) });
-  };
-  /** Secrets that allow `origin` first, so the address points at the right ones. */
-  const secretsFor = (origin: string | undefined): SecretChoice[] => (origin === undefined ? [...props.secrets]
-    : [...props.secrets.filter((candidate) => candidate.allowedOrigins.includes(origin)), ...props.secrets.filter((candidate) => !candidate.allowedOrigins.includes(origin))]);
   const test = (entry: ServiceEntry): void => {
     setTests({ ...tests, [entry.id]: t("settings.widgetEditor.testing") });
     postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId }).then(
@@ -186,6 +182,11 @@ export function WidgetEditor(props: Props): JSX.Element {
       [`settings.${servicesField.key}.*.kind`]: {},
       [`settings.${servicesField.key}.*.url`]: { required: t("settings.widgetEditor.addressRequired"), invalid_url: t("settings.widgetEditor.addressFormat"), invalid: t("settings.widgetEditor.addressParts") },
       [`settings.${servicesField.key}.*.secretId`]: { required: t("settings.widgetEditor.secretRequired") },
+      [`settings.${servicesField.key}.*.secret.value`]: { required: t("settings.widgetEditor.secretValueRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
+      [`settings.${servicesField.key}.*.secret.username`]: { required: t("settings.widgetEditor.usernameRequired"), invalid: t("settings.widgetEditor.usernameCharacters") },
+      [`settings.${servicesField.key}.*.secret.password`]: { required: t("settings.widgetEditor.passwordRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
+      [`settings.${servicesField.key}.*.secret.address`]: { required: t("settings.widgetEditor.privateAddressRequired"), invalid_url: t("settings.widgetEditor.privateAddressFormat"), invalid: t("settings.widgetEditor.privateAddressFormat") },
+      [`settings.${servicesField.key}.*.secret.name`]: { duplicate: t("settings.secrets.nameTaken") },
     }),
   };
   const fail = (next: FormErrors): void => {
@@ -194,14 +195,60 @@ export function WidgetEditor(props: Props): JSX.Element {
       setTab(tabOf(next.first));
     }
   };
+  /**
+   * Adds the secrets typed in the form, one per entry, and returns the entries pointing at them (undefined if one
+   * failed: its error is shown next to the entry). Each is allowed only to its entry's address.
+   */
+  const createSecrets = async (): Promise<ServiceEntry[] | undefined> => {
+    const names = new Set(secrets.map((secret) => secret.name));
+    let services = [...draft.services];
+    for (const [index, entry] of services.entries()) {
+      const typed = creating[entry.id];
+      const kind = pkg?.manifest.services[entry.kind];
+      if (typed === undefined || kind === undefined) {
+        continue;
+      }
+      const label = secretLabel(kind.secret, t);
+      let name = `${entry.name.trim()} ${label}`.slice(0, 120);
+      for (let count = 2; names.has(name); count += 1) {
+        name = `${entry.name.trim()} ${label} ${String(count)}`.slice(0, 128);
+      }
+      const description = t("settings.widgetEditor.newSecretDescription", { label, service: kind.label, widget: draft.title.trim() });
+      const value = kind.secret.type === "login" ? { username: typed.username, password: typed.password }
+        : kind.secret.type === "address" ? { address: typed.address.trim() } : { value: typed.value };
+      const body = { type: kind.secret.type, name, description, ...value, ...(kind.secret.type === "address" ? {} : { allowedOrigins: [new URL(entry.url).origin] }) };
+      try {
+        const made = await postJson<{ id: string }>("/api/admin/secrets", body);
+        names.add(name);
+        const choice: SecretChoice = { id: made.id, name, type: kind.secret.type, allowedOrigins: kind.secret.type === "address" ? [new URL(typed.address.trim()).origin] : [new URL(entry.url).origin] };
+        setCreated((current) => [...current, choice]);
+        services = services.map((candidate) => (candidate.id === entry.id ? { ...candidate, secretId: made.id } : candidate));
+        setDraft((current) => ({ ...current, services: current.services.map((candidate) => (candidate.id === entry.id ? { ...candidate, secretId: made.id } : candidate)) }));
+        setCreating((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== entry.id)));
+      } catch (caught: unknown) {
+        // The secret's own field issues ("value", "address", ...) belong to this entry's secret fields.
+        const base = servicePath(index, "secret");
+        const local = caught instanceof ApiError && caught.fields.length > 0
+          ? formErrors(caught.fields.map((issue) => ({ ...issue, path: `${base}.${issue.path === "allowedOrigins" || issue.path.startsWith("allowedOrigins.") ? "value" : issue.path}` })), spec)
+          : formErrorsFrom(caught, spec);
+        fail(local);
+        return undefined;
+      }
+    }
+    return services;
+  };
   const save = async (): Promise<void> => {
-    const missing = missingFields(draft, servicesField?.key);
+    const missing = missingFields(draft, servicesField?.key, pkg?.manifest, creating);
     if (missing.length > 0) {
       fail(formErrors(missing, spec));
       return;
     }
     setErrors(NO_ERRORS);
-    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: draft.services }) };
+    const services = await createSecrets();
+    if (services === undefined) {
+      return;
+    }
+    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: services }) };
     try {
       if (props.widget === undefined) {
         const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access() });
@@ -281,63 +328,17 @@ export function WidgetEditor(props: Props): JSX.Element {
               return (
                 <fieldset key={field.key} className="choice service-entries">
                   <legend>{field.label}</legend>
-                  {draft.services.map((entry, index) => {
-                    const secret = props.secrets.find((candidate) => candidate.id === entry.secretId);
-                    const origin = originOf(entry.url);
-                    const mismatch = secret !== undefined && origin !== undefined && !secret.allowedOrigins.includes(origin);
-                    return (
-                      <div key={entry.id} className="service-entry" aria-label={t("settings.widgetEditor.service", { name: entry.name === "" ? String(index + 1) : entry.name })}>
-                        <div className="row service-fields">
-                          <Field id={`service-${entry.id}-name`} label={t("settings.widgetEditor.serviceName")} hideLabel required error={errors.fields[servicePath(index, "name")]}>
-                            {(control) => <input {...control} type="text" placeholder={t("settings.widgetEditor.serviceNamePlaceholder")} value={entry.name} onChange={(event) => { setEntry(index, { name: event.target.value }); }} />}
-                          </Field>
-                          <Field id={`service-${entry.id}-kind`} label={t("settings.widgetEditor.kind")} hideLabel error={errors.fields[servicePath(index, "kind")]}>
-                            {(control) => (
-                              <select {...control} value={entry.kind} onChange={(event) => { setEntry(index, { kind: event.target.value }); }}>
-                                {field.kinds.map((kind) => <option key={kind} value={kind}>{pkg?.manifest.services[kind]?.label ?? kind}</option>)}
-                              </select>
-                            )}
-                          </Field>
-                        </div>
-                        <div className="row service-fields">
-                          <Field id={`service-${entry.id}-secret`} label={t("settings.widgetEditor.secret")} hideLabel required error={errors.fields[servicePath(index, "secretId")]}>
-                            {(control) => (
-                              <select {...control} value={entry.secretId} onChange={(event) => { chooseSecret(index, entry, event.target.value); }}>
-                                <option value="">{t("settings.widgetEditor.chooseSecret")}</option>
-                                {secretsFor(origin).map((candidate) => (
-                                  <option key={candidate.id} value={candidate.id}>
-                                    {origin !== undefined && candidate.allowedOrigins.includes(origin) ? t("settings.widgetEditor.secretAllowsAddress", { name: candidate.name }) : candidate.name}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </Field>
-                          <Field id={`service-${entry.id}-url`} label={t("settings.widgetEditor.address")} hideLabel required error={errors.fields[servicePath(index, "url")]}
-                            {...(pkg?.manifest.actions.some((action) => action.service === entry.kind && action.path === "") === true
-                              ? { help: t("settings.widgetEditor.addressIsResource") }
-                              : (secret?.allowedOrigins.length ?? 0) > 1 ? { help: t("settings.widgetEditor.addressChoices", { name: secret?.name ?? "" }) } : {})}>
-                            {(control) => (
-                              <>
-                                <input {...control} type="text" placeholder="http://sonarr.lan:8989" list={secret === undefined ? undefined : `service-${entry.id}-origins`}
-                                  value={entry.url} onChange={(event) => { setEntry(index, { url: event.target.value }); }} />
-                                {secret === undefined ? null : <datalist id={`service-${entry.id}-origins`}>{secret.allowedOrigins.map((allowed) => <option key={allowed} value={allowed} />)}</datalist>}
-                              </>
-                            )}
-                          </Field>
-                        </div>
-                        {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: secret.name, origins: secret.allowedOrigins.join(", ") })}</p> : null}
-                        <div className="row">
-                          <button type="button" className="secondary" disabled={entry.url === "" || entry.secretId === "" || (pkg?.manifest.services[entry.kind]?.testPath === undefined && pkg?.manifest.services[entry.kind]?.secretPlacement !== "url")} onClick={() => { test(entry); }}>{t("settings.widgetEditor.test")}</button>
-                          <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }}>{t("common.remove")}</button>
-                          {tests[entry.id] === undefined ? null : <span className="muted" role="status">{tests[entry.id]}</span>}
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {draft.services.map((entry, index) => (
+                    <ServiceEntryEditor key={entry.id} entry={entry} position={index + 1} kinds={field.kinds} manifest={pkg?.manifest} secrets={secrets}
+                      canCreateSecrets={props.canCreateSecrets} creating={creating[entry.id]} errors={errors} path={(key) => servicePath(index, key)} testStatus={tests[entry.id]}
+                      onChange={(change) => { setEntry(index, change); }}
+                      onCreating={(next) => { setCreating((current) => ({ ...Object.fromEntries(Object.entries(current).filter(([id]) => id !== entry.id)), ...(next === undefined ? {} : { [entry.id]: next }) })); }}
+                      onTest={() => { test(entry); }}
+                      onRemove={() => { setDraft({ ...draft, services: draft.services.filter((_, at) => at !== index) }); }} />
+                  ))}
                   {draft.services.length < field.max
                     ? <button type="button" className="secondary" onClick={() => { setDraft({ ...draft, services: [...draft.services, { id: crypto.randomUUID(), name: "", kind: field.kinds[0] ?? "", url: "", secretId: "" }] }); }}>{t("settings.widgetEditor.addService")}</button>
                     : null}
-                  {props.secrets.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecrets")}</p> : null}
                 </fieldset>
               );
           }

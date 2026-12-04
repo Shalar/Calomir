@@ -55,8 +55,9 @@ describe(`the calendar's ICS feeds on ${testDialect}`, () => {
     await new Promise<void>((resolve) => { feeds.close(() => { resolve(); }); });
   });
 
-  const secret = async (name: string, value: string): Promise<string> =>
-    ((await admin.post("/api/admin/secrets").send({ name, value, allowedOrigins: [origin] })).body as { id: string }).id;
+  /** A private address: its own origin is the only one it may be fetched from. */
+  const secret = async (name: string, address: string): Promise<string> =>
+    ((await admin.post("/api/admin/secrets").send({ type: "address", name, address })).body as { id: string }).id;
 
   it("tests the feed, then reads it as projected events for the range", async () => {
     const feedSecret = await secret("Family feed", `${origin}/private/s3cret-token.ics`);

@@ -1,7 +1,7 @@
 /**
  * Purpose: Settings → Widgets → Installation: widget packages.
  * Responsibilities: List packages with their state; upload a package (zip); review exactly what a package asks for
- *                   (services, the secret header, every call with its method, path, read/write and kept fields) in a
+ *                   (services, how each one's secret is sent, every call with its method, path, read/write and kept fields) in a
  *                   dialog, and enable (approve), disable or remove it there (removing asks first).
  * Public APIs: WidgetPackagesPage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ./widget-admin-types, ../../ui (Dialog,
@@ -122,7 +122,13 @@ export function WidgetPackagesPage(): JSX.Element {
           <p>{reviewed.manifest.description}</p>
           {reviewed.sha256 === null ? null : <p className="muted">SHA-256 <code>{reviewed.sha256}</code></p>}
           <h3>{t("settings.packages.services")}</h3>
-          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => <li key={kind}>{service.secretPlacement === "url" ? t("settings.packages.serviceFeedLine", { service: service.label }) : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secretHeader}</code></>}</li>)}</ul>
+          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
+            <li key={kind}>
+              {service.secret.type === "address" ? t("settings.packages.serviceFeedLine", { service: service.label })
+                : service.secret.type === "login" ? t("settings.packages.serviceLoginLine", { service: service.label })
+                  : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
+            </li>
+          ))}</ul>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">
             {reviewed.manifest.actions.map((action) => (

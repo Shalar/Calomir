@@ -64,7 +64,7 @@ function WidgetRow(props: RowProps): JSX.Element {
   );
 }
 
-export function WidgetsAdminPage(): JSX.Element {
+export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }): JSX.Element {
   const { t } = useTranslation();
   const data = useResource(useCallback(async (): Promise<Data> => {
     const [packages, widgets, groups, secrets, people] = await Promise.all([
@@ -148,7 +148,7 @@ export function WidgetsAdminPage(): JSX.Element {
             </DndContext>
           )}
           {editing === undefined ? null : (
-            <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets}
+            <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets} canCreateSecrets={props.canCreateSecrets}
               onSaved={async (id, created) => {
                 await data.reload();
                 // A new widget reopens so its services' tags can be given to groups straight away.
