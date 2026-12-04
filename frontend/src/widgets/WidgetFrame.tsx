@@ -55,8 +55,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
       } else if (message.type === "resize") {
         setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
       } else {
-        const { requestId, action, service, query, body } = message;
-        postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(
+        const { requestId, action, service, path, query, body } = message;
+        postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then(
           (result) => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: true, data: result.data }); },
           (caught: unknown) => {
             const error = caught instanceof ApiError ? { code: caught.code, message: caught.message } : { code: "failed", message: "The request failed." };

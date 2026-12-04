@@ -2,8 +2,8 @@
  * Purpose: Makes the actual HTTP request to an outside service for a widget.
  * Responsibilities: Send the request with the credential headers it's given (see service-credentials), refuse
  *                   redirects (so a credential never follows one to another host), time out, cap the response size,
- *                   and parse JSON.
- * Public APIs: ServiceHttp, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
+ *                   and parse JSON, or return the raw bytes (images).
+ * Public APIs: ServiceHttp, ServiceRequest, TextRequest, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
  * Dependencies: node fetch, ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
  *        path the admin considers private) or the key. Only OutboundCallService and the connection test call this.
@@ -60,6 +60,28 @@ export class ServiceHttp {
     return ServiceHttp.readLimited(service, response);
   }
 
+  /** A GET for raw bytes (an image), refused above `maxBytes`; `accept` is sent as the Accept header. */
+  public async requestBytes(request: Omit<ServiceRequest, "method" | "body"> & { readonly accept: string; readonly maxBytes: number }): Promise<Uint8Array> {
+    const { service } = request;
+    const url = `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+    let response: Response;
+    try {
+      response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS), headers: { ...request.headers, Accept: request.accept } });
+    } catch (error: unknown) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      throw new ServiceCallError(timedOut ? `${service} didn't answer in time.` : `${service} couldn't be reached.`);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with a redirect, which isn't followed. Check the connection's address.`);
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ServiceCallError(`${service} answered with HTTP ${String(response.status)}.`);
+    }
+    return ServiceHttp.readBytes(service, response, request.maxBytes);
+  }
+
   /** Sends the request and returns the parsed JSON body (null for an empty body). */
   public async requestJson(request: ServiceRequest): Promise<unknown> {
     const { service } = request;
@@ -102,14 +124,18 @@ export class ServiceHttp {
   }
 
   private static async readLimited(service: string, response: Response): Promise<string> {
+    return Buffer.from(await ServiceHttp.readBytes(service, response, MAX_RESPONSE_BYTES)).toString("utf8");
+  }
+
+  private static async readBytes(service: string, response: Response, limit: number): Promise<Uint8Array> {
     const declared = Number(response.headers.get("content-length") ?? "0");
-    if (declared > MAX_RESPONSE_BYTES) {
+    if (declared > limit) {
       await response.body?.cancel();
       throw new ServiceCallError(`${service} sent more data than a widget may use.`);
     }
     const reader = response.body?.getReader();
     if (reader === undefined) {
-      return "";
+      return new Uint8Array();
     }
     const chunks: Uint8Array[] = [];
     let total = 0;
@@ -119,12 +145,12 @@ export class ServiceHttp {
         break;
       }
       total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) {
+      if (total > limit) {
         await reader.cancel();
         throw new ServiceCallError(`${service} sent more data than a widget may use.`);
       }
       chunks.push(value);
     }
-    return Buffer.concat(chunks).toString("utf8");
+    return new Uint8Array(Buffer.concat(chunks));
   }
 }

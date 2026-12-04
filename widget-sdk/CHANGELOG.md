@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- `host.call()` takes `path`: values for an action's `{name}` path segments (ids only), e.g. `host.call("art", service, { path: { itemId } })`. Needs Calomir 1.1.0-alpha.5.
+- An action with `format: "image"` resolves to a `data:` URL string, ready for `<img src>`.
+
 ## 1.0.1
 
 - First release published from GitHub Actions with npm trusted publishing (provenance attached).

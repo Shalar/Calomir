@@ -1,13 +1,16 @@
 /**
- * Purpose: Turns a widget's requested parameters into the query string or JSON body its action declares.
+ * Purpose: Turns a widget's requested parameters into the path, query string or JSON body its action declares.
  * Responsibilities: Refuse undeclared parameters and ones the widget may not set (fixed), check each value's type,
  *                   and add fixed values.
- * Public APIs: buildQuery, buildBody
+ * Public APIs: buildPath, buildQuery, buildBody
  * Dependencies: ../../errors/app-errors, ./widget-manifest
  * Notes: Pure functions. Values come from an untrusted widget, so every one is checked against the manifest.
  */
 import { InvalidInputError } from "../../errors/app-errors.js";
-import type { ParamSpec, WidgetAction } from "./widget-manifest.js";
+import { PATH_PLACEHOLDER, type ParamSpec, type WidgetAction } from "./widget-manifest.js";
+
+/** An id a path may carry: nothing that could change which endpoint the path reaches. */
+const PATH_ID = /^[A-Za-z0-9_-]+$/;
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
@@ -66,4 +69,22 @@ export function buildQuery(action: WidgetAction, input: Readonly<Record<string, 
 
 export function buildBody(action: WidgetAction, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(values(action.name, action.body ?? {}, input));
+}
+
+/** The action's path with each `{name}` filled from `input`; every declared one is required and must be a plain id. */
+export function buildPath(action: WidgetAction, input: Readonly<Record<string, unknown>>): string {
+  for (const name of Object.keys(input)) {
+    if (!(name in action.pathParams)) {
+      throw new InvalidInputError(`"${name}" isn't a path parameter of "${action.name}".`);
+    }
+  }
+  return action.path.replace(PATH_PLACEHOLDER, (_whole, name: string) => {
+    const spec = action.pathParams[name];
+    const value = input[name];
+    const text = typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : value;
+    if (spec === undefined || typeof text !== "string" || text.length > spec.maxLength || !PATH_ID.test(text)) {
+      throw new InvalidInputError(`"${name}" must be an id (letters, digits, "-" and "_") for "${action.name}".`);
+    }
+    return text;
+  });
 }

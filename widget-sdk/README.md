@@ -40,7 +40,9 @@ try {
   - `locale`: the viewer's language, e.g. `en` or `de`.
   - `readonly`: `true` for viewers who may only look (signed-out visitors, and groups without write access). Hide controls that change data; Calomir refuses those calls anyway.
   - `theme`: `{ mode, vars }`.
-- **`host.call(action, serviceId, { query, body })`:** runs one of your manifest's actions. Calomir checks it against the manifest, adds the secret itself, and filters the answer for the viewer. It throws `CallFailed` (`code`, `message`) when the call is refused or fails.
+- **`host.call(action, serviceId, { path, query, body })`:** runs one of your manifest's actions. Calomir checks it against the manifest, adds the secret itself, and filters the answer for the viewer. It throws `CallFailed` (`code`, `message`) when the call is refused or fails.
+  - `path` fills the action's `{name}` path segments with ids (letters, digits, `-` and `_`); since 1.1.0, for Calomir 1.1.0-alpha.5 and later.
+  - An action with `format: "image"` resolves to a `data:` URL: `img.src = await host.call<string>("art", serviceId, { path: { itemId } })`.
 - **`host.resize(height)`** and **`host.autoResize()`:** size the frame to your content.
 
 ## The rules widgets live under

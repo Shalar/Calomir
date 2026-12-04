@@ -22,6 +22,8 @@ export class CallFailed extends Error {
 }
 
 export interface CallOptions {
+  /** Values for the action's `{name}` path segments: ids (letters, digits, "-" and "_"). Since 1.1.0. */
+  readonly path?: Readonly<Record<string, unknown>>;
   readonly query?: Readonly<Record<string, unknown>>;
   readonly body?: Readonly<Record<string, unknown>>;
 }
@@ -97,7 +99,7 @@ export function connect(): Promise<WidgetHost> {
         counter += 1;
         const requestId = `r${String(counter)}`;
         pending.set(requestId, { resolve: (data) => { resolve(data as T); }, reject });
-        post({ protocol: PROTOCOL, type: "call", requestId, action, service, ...(options.query === undefined ? {} : { query: options.query }), ...(options.body === undefined ? {} : { body: options.body }) });
+        post({ protocol: PROTOCOL, type: "call", requestId, action, service, ...(options.path === undefined ? {} : { path: options.path }), ...(options.query === undefined ? {} : { query: options.query }), ...(options.body === undefined ? {} : { body: options.body }) });
       }),
       resize,
       autoResize: (): void => {

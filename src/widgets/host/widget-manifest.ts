@@ -4,7 +4,7 @@
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
  *              ServiceKind, SecretSpec, SecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
- *              serviceEntriesOf, WidgetSettings, PARAM_NAME
+ *              serviceEntriesOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
@@ -101,6 +101,18 @@ const paramSchema = z.discriminatedUnion("type", [
 
 export type ParamSpec = z.infer<typeof paramSchema>;
 
+/** A value a widget puts into the path: an id, letters, digits, "-" and "_" only, so it can't reach another endpoint. */
+const pathParamSchema = z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict();
+
+export type PathParamSpec = z.infer<typeof pathParamSchema>;
+
+/** `{name}` placeholders in a path, each a whole segment. */
+export const PATH_PLACEHOLDER = /\{([a-zA-Z][a-zA-Z0-9]{0,39})\}/g;
+
+/** Image types an `image` action may accept. SVG must be asked for; it's then checked for active content. */
+export const IMAGE_TYPES = ["png", "jpeg", "webp", "gif", "svg"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+
 /** Declarative per-viewer filters the host applies to an action's response on every read. */
 const scopeFilterSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -121,8 +133,12 @@ const actionSchema = z.object({
   service: key,
   access: z.enum(["read", "write"]).default("read"),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  /** Added to the service address; "" calls the address itself (a service whose address names the resource). */
-  path: z.string().regex(/^(\/[A-Za-z0-9/_.-]*)?$/, "Paths are fixed: no query, no parameters."),
+  /**
+   * Added to the service address; "" calls the address itself (a service whose address names the resource). Fixed,
+   * except for `{name}` segments filled from `pathParams`.
+   */
+  path: z.string().max(500).regex(/^(\/(?:[A-Za-z0-9/_.-]|\{[a-zA-Z][a-zA-Z0-9]{0,39}\})*)?$/, "Paths are fixed: no query; only {name} segments can vary."),
+  pathParams: z.record(z.string().regex(PARAM_NAME), pathParamSchema).default({}),
   query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
   body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
@@ -131,8 +147,12 @@ const actionSchema = z.object({
   /** How long the full response is shared from the server's cache (reads only). */
   cacheSeconds: z.number().int().min(0).max(3600).default(0),
   scope: scopeFilterSchema.optional(),
-  /** "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location). */
-  format: z.enum(["json", "ics"]).default("json"),
+  /**
+   * "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location).
+   * "image": the response is an image the host checks and hands over as a data: URL (`accept` lists the types).
+   */
+  format: z.enum(["json", "ics", "image"]).default("json"),
+  accept: z.array(z.enum(IMAGE_TYPES)).min(1).max(IMAGE_TYPES.length).optional(),
 }).strict();
 
 export type WidgetAction = z.infer<typeof actionSchema>;
@@ -173,6 +193,30 @@ export const widgetManifestSchema = z.object({
     const secretType = manifest.services[action.service]?.secret.type;
     if ((action.format === "ics" || secretType === "address") && (action.access !== "read" || action.method !== "GET")) {
       issue(`Action "${action.name}" reads a feed, so it must be a GET read.`);
+    }
+    const placeholders = [...action.path.matchAll(PATH_PLACEHOLDER)].map((match) => match[1] ?? "");
+    for (const name of placeholders) {
+      if (!new RegExp(`(^|/)\\{${name}\\}(/|$)`).test(action.path)) {
+        issue(`Action "${action.name}": {${name}} must be a whole path segment.`);
+      }
+      if (!(name in action.pathParams)) {
+        issue(`Action "${action.name}" uses {${name}} in its path, which isn't in its pathParams.`);
+      }
+    }
+    for (const name of Object.keys(action.pathParams).filter((candidate) => !placeholders.includes(candidate))) {
+      issue(`Action "${action.name}" declares path parameter "${name}", which its path doesn't use.`);
+    }
+    if (new Set(placeholders).size !== placeholders.length) {
+      issue(`Action "${action.name}" uses a path parameter twice.`);
+    }
+    if (placeholders.length > 0 && secretType === "address") {
+      issue(`Action "${action.name}" fetches the secret's own address, so its path can't have parameters.`);
+    }
+    if (action.format === "image" && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined || secretType === "address")) {
+      issue(`Action "${action.name}" returns an image: it must be a GET read with no fields or scope filter, of a service that isn't a private address.`);
+    }
+    if (action.accept !== undefined && action.format !== "image") {
+      issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);
     }
     if (secretType === "address" && action.format !== "ics") {
       issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar feeds (format "ics").`);

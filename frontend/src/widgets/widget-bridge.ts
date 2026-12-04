@@ -38,13 +38,15 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
       return typeof height === "number" && Number.isFinite(height) ? { protocol: PROTOCOL, type: "resize", height } : undefined;
     }
     case "call": {
-      const { requestId, action, service, query, body } = data;
+      const { requestId, action, service, path, query, body } = data;
       if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID || typeof action !== "string" || !NAME.test(action)
-        || typeof service !== "string" || service.length > 64 || (query !== undefined && !isPlainObject(query)) || (body !== undefined && !isPlainObject(body))) {
+        || typeof service !== "string" || service.length > 64 || (path !== undefined && !isPlainObject(path))
+        || (query !== undefined && !isPlainObject(query)) || (body !== undefined && !isPlainObject(body))) {
         return undefined;
       }
       return {
         protocol: PROTOCOL, type: "call", requestId, action, service,
+        ...(path === undefined ? {} : { path }),
         ...(query === undefined ? {} : { query }),
         ...(body === undefined ? {} : { body }),
       };

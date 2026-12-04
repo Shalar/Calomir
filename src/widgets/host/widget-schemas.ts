@@ -54,6 +54,7 @@ export const linkedAccountSchema = z.object({ widgetId: z.uuid(), serviceEntryId
 /** A widget's request to run one of its actions (from the host page, on behalf of the sandboxed widget). */
 export const actionCallSchema = z.object({
   service: z.uuid(),
+  path: z.record(z.string(), z.unknown()).optional(),
   query: z.record(z.string(), z.unknown()).optional(),
   body: z.record(z.string(), z.unknown()).optional(),
 }).strict();

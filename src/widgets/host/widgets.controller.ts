@@ -57,6 +57,7 @@ export class WidgetsController {
   public async run(@Param("id") widgetId: string, @Param("action") action: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<{ readonly data: unknown }> {
     const input = parseInput(actionCallSchema, body);
     const data = await this.widgets.run(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(actionName, action), input.service, {
+      ...(input.path === undefined ? {} : { path: input.path }),
       ...(input.query === undefined ? {} : { query: input.query }),
       ...(input.body === undefined ? {} : { body: input.body }),
     });

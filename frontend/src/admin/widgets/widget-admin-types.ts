@@ -19,6 +19,9 @@ export interface ManifestAction {
   readonly path: string;
   readonly fields: readonly string[];
   readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
+  readonly format?: "json" | "ics" | "image";
+  /** Image actions: the image types they take ("svg" only when asked for). */
+  readonly accept?: readonly string[];
 }
 
 export type SecretType = "key" | "login" | "address";

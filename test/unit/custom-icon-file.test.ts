@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { InvalidInputError } from "../../src/errors/app-errors.js";
-import { checkIconFile, ICON_NAME_PATTERN, iconNameFromFile, rasterSize } from "../../src/icons/custom-icon-file.js";
+import { checkIconFile, ICON_NAME_PATTERN, iconNameFromFile } from "../../src/icons/custom-icon-file.js";
+import { rasterSize } from "../../src/icons/raster-size.js";
 
 const svg = (body: string): Uint8Array => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`);
 

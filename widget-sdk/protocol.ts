@@ -53,6 +53,8 @@ export type WidgetMessage =
     readonly requestId: string;
     readonly action: string;
     readonly service: string;
+    /** Values for the action's `{name}` path segments (ids only). Since 1.1.0. */
+    readonly path?: Readonly<Record<string, unknown>>;
     readonly query?: Readonly<Record<string, unknown>>;
     readonly body?: Readonly<Record<string, unknown>>;
   }
