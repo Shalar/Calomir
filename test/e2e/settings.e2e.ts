@@ -306,9 +306,13 @@ test("inheritance is added and removed from the groups outline, and loops aren't
   await outline.getByRole("button", { name: "Add a group under Desk" }).click();
   await outline.getByRole("combobox", { name: "Group that will inherit from Desk" }).selectOption({ label: "Desk juniors" });
   await outline.getByRole("button", { name: "Add", exact: true }).click();
-  // Now it's under Desk as well as nowhere else: it has a parent, so it left the top level.
+  // Wait for the change itself, not text: until it's saved, Desk's open picker also says "Desk juniors".
+  await expect(outline.getByRole("combobox", { name: "Group that will inherit from Desk" })).toHaveCount(0);
+  const deskItem = outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Desk", exact: true }) }).first();
+  const underDesk = deskItem.getByRole("list").getByRole("button", { name: "Desk juniors", exact: true });
+  // Now it's under Desk and nowhere else: it has a parent, so it left the top level.
+  await expect(underDesk).toHaveCount(1);
   await expect(juniors).toHaveCount(1);
-  await expect(outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Desk", exact: true }) }).first()).toContainText("Desk juniors");
 
   // Desk inherits nothing from its own inheritor: the picker under Desk juniors leaves Desk out.
   await juniors.click();
@@ -318,6 +322,6 @@ test("inheritance is added and removed from the groups outline, and loops aren't
   await outline.getByRole("button", { name: "Cancel" }).click();
 
   await outline.getByRole("button", { name: "Desk juniors: stop inheriting from Desk" }).click();
-  await expect(outline.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Desk", exact: true }) }).first()).not.toContainText("Desk juniors");
+  await expect(underDesk).toHaveCount(0);
   await expect(juniors).toHaveCount(1);
 });

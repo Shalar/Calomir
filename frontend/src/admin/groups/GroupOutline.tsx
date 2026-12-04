@@ -7,7 +7,8 @@
  *                   inherits from and what inherits from it lit and fade the rest (Escape or selecting it again
  *                   clears); open the selected group in the editor (Open, or double-click its name); mark
  *                   Administrators as holding everything; say why Guest isn't listed; when given `editing`, offer
- *                   inheritance changes on the selected place (OutlineEditActions).
+ *                   inheritance changes on the selected place (OutlineEditActions). A selection whose place goes away
+ *                   moves to the group's first place (selectedPlace).
  * Public APIs: GroupOutline
  * Dependencies: react, react-i18next, ../../app/types, ./group-outline, ./group-layout (related), ./OutlineEditActions
  * Notes: Without `editing` it's read only. Every change goes through the server, which enforces its checks. Nested lists carry
@@ -18,7 +19,7 @@ import { useMemo, useState, type JSX, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { GroupSummary } from "../../app/types.js";
 import { related } from "./group-layout.js";
-import { outlineGroups, type OutlineNode } from "./group-outline.js";
+import { outlineGroups, selectedPlace, type OutlineNode } from "./group-outline.js";
 import { OutlineEditActions, type OutlineEditing } from "./OutlineEditActions.js";
 
 /** Each place's key (its path from the top) for every place that has something under it. */
@@ -50,6 +51,8 @@ export function GroupOutline(props: { readonly groups: readonly GroupSummary[]; 
   /** The place it was selected at, which shows Open (the group's other places are lit too). */
   const [selectedAt, setSelectedAt] = useState<string | undefined>(undefined);
   const select = (id: string | undefined, at?: string): void => { setSelected(id); setSelectedAt(at); };
+  // Where the selection shows now: if its place went away (say the group just got a parent), its first place instead.
+  const shownAt = selectedPlace(outline, selected, selectedAt);
   const family = useMemo(() => (selected === undefined ? undefined : related(outlined, selected)), [outlined, selected]);
   const lit = (id: string): boolean => family === undefined || id === selected || family.above.has(id) || family.below.has(id);
   const guest = props.groups.find((group) => group.key === "guest");
@@ -86,13 +89,13 @@ export function GroupOutline(props: { readonly groups: readonly GroupSummary[]; 
             </button>
           )}
           <button type="button" className="outline-name" aria-pressed={isSelected}
-            onClick={() => { if (selectedAt === key) { select(undefined); } else { select(group.id, key); } }} onDoubleClick={() => { props.onOpen(group.id); }}>{group.name}</button>
+            onClick={() => { if (shownAt === key) { select(undefined); } else { select(group.id, key); } }} onDoubleClick={() => { props.onOpen(group.id); }}>{group.name}</button>
           <span className="muted">{admin ? t("settings.groups.graphAll") : t("settings.groups.graphCounts", { permissions: group.permissions.length, members: group.members.length })}</span>
           {entry.otherParents.length === 0 ? null : <span className="muted">{t("settings.groups.outlineAlso", { names: entry.otherParents.map(name).join(", ") })}</span>}
           {entry.expandedUnder === undefined ? null : <span className="muted">{t("settings.groups.outlineRepeat", { name: name(entry.expandedUnder) })}</span>}
-          {selectedAt === key ? <button type="button" className="secondary small" onClick={() => { props.onOpen(group.id); }}>{t("settings.groups.graphOpen", { name: group.name })}</button> : null}
+          {shownAt === key ? <button type="button" className="secondary small" onClick={() => { props.onOpen(group.id); }}>{t("settings.groups.graphOpen", { name: group.name })}</button> : null}
         </div>
-        {selectedAt === key && props.editing !== undefined
+        {shownAt === key && props.editing !== undefined
           ? <OutlineEditActions editing={props.editing} group={group} parent={entry.parent === undefined ? undefined : byId.get(entry.parent)} />
           : null}
         {entry.children.length === 0 || isFolded ? null : <ul>{entry.children.map((child) => row(child, key))}</ul>}
