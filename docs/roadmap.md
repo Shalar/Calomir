@@ -45,9 +45,22 @@ Done since beta.2, in the order it was built:
 - **Calendar sources** ([#14](https://github.com/Shalar/Calomir/issues/14)): calendar feeds (ICS), Lidarr and Home Assistant calendars, next to Sonarr and Radarr.
 - And the smaller issues from testing the beta: custom icons, enabling and disabling menu items and widgets, single sign-on account linking, email password reset, previewing the dashboard as someone else, per-user widget data filters, forms that name their fields, translations, and phone fixes.
 
-## Next
+## Next: 1.1.0-alpha.5, widgets for nearly everything
 
-Nothing is scheduled yet. Ideas become issues first, and are listed here once they have a place in the order.
+The aim is that practically any widget a dashboard user wants can be built. In the order they'll be built:
+
+1. **Images and path parameters** ([#22](https://github.com/Shalar/Calomir/issues/22)): artwork, snapshots and opt-in, checked SVG, as `data:` images; `{id}` path parameters limited to plain ids.
+2. **Status checks** ([#23](https://github.com/Shalar/Calomir/issues/23)): up or down, HTTP status and latency, with no body.
+3. **Download clients** ([#24](https://github.com/Shalar/Calomir/issues/24)): query-string keys (SABnzbd), reads by POST (Transmission, Deluge), form bodies and sign-in sessions (qBittorrent).
+4. **Services without a secret, and opening links** ([#25](https://github.com/Shalar/Calomir/issues/25)): public APIs; `host.openLink` in the widget SDK.
+5. **Exposure warnings** ([#26](https://github.com/Shalar/Calomir/issues/26)): secrets over plain `http://` beyond the local network, and secrets carried in addresses.
+6. **Per-user storage** ([#27](https://github.com/Shalar/Calomir/issues/27)): declared in the manifest, capped per user and in total by the admin.
+7. **Personal sources** ([#28](https://github.com/Shalar/Calomir/issues/28)): viewers add their own feeds or keys where the admin allows it, public addresses only by default; admins see them under pseudonyms.
+
+Possibly with it: data filters for answers that aren't plain lists, such as Plex libraries in Now playing ([#29](https://github.com/Shalar/Calomir/issues/29)).
 
 ## Later
-Ideas that aren't scheduled yet become issues first; this page lists them once they have a place in the order.
+
+- **Feeds, XML and metrics** ([#30](https://github.com/Shalar/Calomir/issues/30)): RSS/Atom, XML services and Prometheus metrics, sharing one safe XML parser.
+
+Other ideas become issues first; this page lists them once they have a place in the order.
