@@ -1,8 +1,8 @@
 /**
  * Purpose: Integration tests for menu apps' ping addresses, status badges and widget links, on every database.
  * Responsibilities: A ping address is saved and reaches the browser as its origin only; app status needs
- *                   menu.status and reports up (answered) or down, only for apps the viewer has; the badges'
- *                   preference is saved; a widget's link on an app's ping address is rewritten onto its public
+ *                   menu.status and reports up (answered) or down, only for apps the viewer has that have a ping
+ *                   address; the badges' preference is saved; a widget's link on an app's ping address is rewritten onto its public
  *                   address and names the app's frame.
  * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
  */
@@ -48,7 +48,8 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
       items[name] = (created.body as { id: string }).id;
     };
     await add("Up", { url: "https://up.example/", pingUrl: `${origin}/internal/path/` });
-    await add("Down", { url: "http://127.0.0.1:9/" });
+    await add("Down", { url: "https://down.example/", pingUrl: "http://127.0.0.1:9/" });
+    await add("Unpinged", { url: "https://unpinged.example/" });
     const hidden = await admin.post("/api/admin/menu/entries").send({ kind: "item", label: "Hidden", url: "https://hidden.example/", pingUrl: `${origin}/` });
     items["Hidden"] = (hidden.body as { id: string }).id;
     expect((await admin.post("/api/admin/menu/entries").send({ kind: "item", label: "Bad", url: "https://x.example/", pingUrl: "http://u:p@x:1/" })).status).toBe(400);
@@ -78,7 +79,7 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
     expect(up?.["pingOrigin"]).toBe(origin);
     expect(JSON.stringify(menu)).not.toContain("/internal/path");
     expect(up).not.toHaveProperty("pingUrl");
-    expect(menu.entries.find((entry) => entry["id"] === items["Down"])?.["pingOrigin"]).toBeNull();
+    expect(menu.entries.find((entry) => entry["id"] === items["Unpinged"])?.["pingOrigin"]).toBeNull();
   });
 
   it("reports app status only with menu.status, for the viewer's own apps, checking each at most once a minute", async () => {
@@ -87,7 +88,7 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
     expect((await admin.put(`/api/admin/groups/${team}/permissions/menu.status`).send({})).status).toBe(204);
     const status = await viewer.get("/api/menu/status");
     expect(status.status).toBe(200);
-    // A 401 still means the app is up; nothing listens on port 9.
+    // A 401 still means the app is up; nothing listens on port 9; an app without a ping address gets no badge.
     expect(status.body).toEqual({ [items["Up"] ?? ""]: "up", [items["Down"] ?? ""]: "down" });
     const before = pings;
     await viewer.get("/api/menu/status");

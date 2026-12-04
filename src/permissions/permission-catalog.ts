@@ -75,7 +75,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   {
     name: Permissions.menuStatus,
     title: "See app status",
-    description: "See on menu icons whether each app the viewer has answers (a green badge) or not (red), and choose for themselves whether to show it. Calomir checks each app from the server, at its ping address if it has one.",
+    description: "See on menu icons whether each app the viewer has answers (a green badge) or not (red), and choose for themselves whether to show it. Calomir checks each app that has a ping address, from the server.",
   },
   {
     name: Permissions.appearanceManage,

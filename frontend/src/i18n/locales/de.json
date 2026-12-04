@@ -924,7 +924,7 @@
       "deletedPerson": "(gelöschte Person)",
       "yourIcons": "Eigene Symbole",
       "pingUrl": "Ping-Adresse",
-      "pingUrlHelp": "Wie der Calomir-Server diese App erreicht, falls nicht unter der Adresse oben, z. B. ihr Docker-Name http://sonarr:8989/. Für ihr Erreichbar-Abzeichen, und damit Links von Widgets zu ihr hier öffnen.",
+      "pingUrlHelp": "Wie der Calomir-Server diese App erreicht, z. B. ihr Docker-Name http://sonarr:8989/. Nur Apps mit Ping-Adresse bekommen ein Erreichbar-Abzeichen, und Links von Widgets zu dieser Adresse öffnen die App hier. Hat die App eine URL-Basis (etwa /sonarr), gib sie hier wie in der Adresse oben an.",
       "pingUrlFormat": "Gib eine Adresse wie http://sonarr:8989/ ein, ohne Benutzernamen oder Passwort."
     },
     "signInOrder": {
@@ -1216,7 +1216,7 @@
     },
     "menu_status": {
       "title": "App-Status sehen",
-      "description": "An den Menüsymbolen sehen, ob jede App, die man hat, antwortet (grünes Abzeichen) oder nicht (rot), und selbst wählen, ob das angezeigt wird. Calomir prüft jede App vom Server aus, unter ihrer Ping-Adresse, falls sie eine hat."
+      "description": "An den Menüsymbolen sehen, ob jede App, die man hat, antwortet (grünes Abzeichen) oder nicht (rot), und selbst wählen, ob das angezeigt wird. Calomir prüft jede App mit Ping-Adresse vom Server aus."
     },
     "appearance_manage": {
       "title": "Darstellung verwalten",

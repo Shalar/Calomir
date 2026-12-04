@@ -1,7 +1,8 @@
 /**
  * Purpose: Whether each menu app answers, for the up/down badges on menu icons (menu.status).
- * Responsibilities: Check an item at its ping address (or its address) from the server, at most once a minute,
- *                   sharing a check among viewers asking at once; report "up" (it answered below 500) or "down".
+ * Responsibilities: Check an item at its ping address from the server, at most once a minute, sharing a check among
+ *                   viewers asking at once; report "up" (it answered below 500) or "down". Items without a ping
+ *                   address get no badge: the server often can't reach an app's public address from inside Docker.
  * Public APIs: MenuStatusService, AppStatus
  * Dependencies: @nestjs/common, ../widgets/host/service-http, ./menu-types
  * Notes: Checks run only when someone with menu.status asks (the sidebar does, while badges are shown), never in the
@@ -29,10 +30,10 @@ export class MenuStatusService {
 
   public constructor(@Inject(ServiceHttp) private readonly http: ServiceHttp) {}
 
-  /** The status of each of these (visible) items, by id. */
+  /** The status of each of these (visible) items that has a ping address, by id. */
   public async statusOf(items: readonly SnapshotEntry[]): Promise<Record<string, AppStatus>> {
     const results = await Promise.all(items.flatMap((item) => {
-      const address = item.pingUrl ?? item.url;
+      const address = item.pingUrl;
       return item.kind === "item" && address !== null ? [this.check(address).then((status) => [item.id, status] as const)] : [];
     }));
     return Object.fromEntries(results);

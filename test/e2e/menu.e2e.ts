@@ -313,11 +313,14 @@ test("apps' up/down badges show on menu icons with the permission, and can be tu
   const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
   // Calomir itself answers, so it's up; nothing listens on port 9.
   const up = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Answers", url: "https://answers.example/", pingUrl: `${server.baseUrl}/`, allowGroups: [administrators] } }));
-  const down = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Silent", url: "http://127.0.0.1:9/", allowGroups: [administrators] } }));
+  const down = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Silent", url: "https://silent.example/", pingUrl: "http://127.0.0.1:9/", allowGroups: [administrators] } }));
+  const unpinged = await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Unpinged", url: "https://unpinged.example/", allowGroups: [administrators] } }));
   const page = await signIn(browser, ADMIN);
   const nav = page.getByRole("navigation", { name: "Navigation" });
   await expect(nav.getByRole("link", { name: "Answers (up)" }).locator(".app-status.up")).toBeVisible();
   await expect(nav.getByRole("link", { name: "Silent (down)" }).locator(".app-status.down")).toBeVisible();
+  // No ping address, no badge.
+  await expect(nav.getByRole("link", { name: "Unpinged", exact: true }).locator(".app-status")).toHaveCount(0);
 
   await page.goto(`${server.baseUrl}/account/appearance`);
   await page.getByRole("switch", { name: "Show whether apps are up on their menu icons" }).click();
@@ -326,7 +329,7 @@ test("apps' up/down badges show on menu icons with the permission, and can be tu
   await page.getByRole("switch", { name: "Show whether apps are up on their menu icons" }).click();
   await expect(nav.locator(".app-status.up")).toHaveCount(1);
 
-  for (const id of [up, down]) {
+  for (const id of [up, down, unpinged]) {
     expect((await admin.delete(`/api/admin/menu/entries/${id}`, { data: {} })).status()).toBe(204);
   }
 });
