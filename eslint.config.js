@@ -61,4 +61,7 @@ export default defineConfig(
       "@typescript-eslint/explicit-member-accessibility": "off",
     },
   },
+
+  // Tests stub collaborators they never call as `{} as SomeClass`.
+  { files: ["test/**/*.ts"], rules: { "@typescript-eslint/no-unsafe-class-instance-assignment": "off" } },
 );

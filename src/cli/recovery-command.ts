@@ -58,6 +58,8 @@ export class RecoveryCommand {
       }
       const app = await NestFactory.createApplicationContext(
         NormalModeModule.forRoot({ database, connector, vault: SecretVault.openOrCreate(paths), config, oidcClients: new OpenIdClientFactory(), iconFetcher: new IconFetcher({ store: new FileSystemIconStore(paths.iconCacheDir) }), sessionLifetime: this.settings.sessionLifetime, themes: await ThemeCatalog.create() }),
+        // Nest types its options as a class, but its API takes a plain object.
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
         { logger: false, abortOnError: false },
       );
       try {

@@ -44,6 +44,8 @@ export class NestAppFactory {
     instance.use(ICON_UPLOAD_PATH, express.json({ limit: "2mb" }));
     // And theme bundles (a zip up to 6 MiB, as base64).
     instance.use(THEME_BUNDLE_PATH, express.json({ limit: "9mb" }));
+    // Nest types its options as a class, but its API takes a plain object.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
     const app = await NestFactory.create<NestExpressApplication>(module, new ExpressAdapter(instance), {
       logger: this.logger,
       bodyParser: false,
