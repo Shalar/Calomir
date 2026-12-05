@@ -103,6 +103,18 @@ describe(`widget secrets never leak on ${testDialect}`, () => {
     expect(elsewhere.requests).toEqual([]);
   });
 
+  it("sends a secret bound to a base address with a path only at or below that path", async () => {
+    const based = ((await call(admin.post("/api/admin/secrets").send({ name: "Sonarr under a path", value: CANARY, allowedOrigins: [`${sonarr.url}/sonarr/`] }))).body as { id: string });
+    const listed = (await call(admin.get("/api/admin/secrets"))).body as { id: string; allowedOrigins: string[] }[];
+    expect(listed.find((candidate) => candidate.id === based.id)?.allowedOrigins).toEqual([`${sonarr.url}/sonarr`]);
+    const test = (url: string): supertest.Test => admin.post("/api/admin/widgets/service-test").send({ type: "calendar", kind: "sonarr", url, secretId: based.id });
+    // Sent (the fake answers 404 there, so the test fails with the service's answer, not a refusal).
+    expect((await call(test(`${sonarr.url}/sonarr`))).status).toBe(502);
+    for (const refused of [sonarr.url, `${sonarr.url}/sonarr-other`, `${sonarr.url}/other/sonarr`]) {
+      expect((await call(test(refused))).status).toBe(403);
+    }
+  });
+
   it("replaces a value without ever showing it, and the new one is used", async () => {
     await call(admin.put(`/api/admin/secrets/${secret}`).send({ name: "Sonarr key", description: "", allowedOrigins: [sonarr.url], value: NEW_CANARY }));
     expect((await call(admin.post(`/api/widgets/${widget}/actions/sonarrTags`).send({ service: ENTRY }))).status).toBe(502);

@@ -1,8 +1,9 @@
 /**
  * Purpose: One service entry in the widget editor: its name, kind, address and secret.
  * Responsibilities: Shape the secret part by what the service kind's manifest declares: an API key, a username and
- *                   password, a private address (whose origin becomes the entry's address), or nothing at all. Offer the existing
- *                   secrets of that type (those allowing the address first), or, for admins with Manage secrets, a
+ *                   password, a private address (whose origin becomes the entry's address), or nothing at all. Offer the
+ *                   saved secrets of that type, then their base addresses as the entry's address (the secret decides
+ *                   where it may go; the widget adds its own paths), or, for admins with Manage secrets, a
  *                   new one typed right here and saved with the widget. Warn when the secret would go unencrypted
  *                   beyond the local network, and note when it travels in the address (exposure). Test the entry and
  *                   remove it.
@@ -20,7 +21,7 @@ import type { FieldIssue } from "../../api/field-issues.js";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
 import { PasswordInput } from "../../ui/PasswordInput.js";
-import { exposureOf } from "./exposure.js";
+import { allowsAddress, exposureOf } from "./exposure.js";
 import type { Manifest, SecretChoice, SecretSpec, ServiceEntry } from "./widget-admin-types.js";
 
 /** A secret typed in the editor, not saved yet. Only the fields of the service's secret type are used. */
@@ -96,12 +97,13 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   const isOpen = type === "none";
   // For a private address, what matters is the address the secret holds, as far as it's known (typed or chosen).
   const exposure = exposureOf(spec, isAddress && props.creating !== undefined && props.creating.address.trim() !== "" ? props.creating.address.trim() : entry.url);
-  const origin = originOf(entry.url);
-  const ofType = props.secrets.filter((candidate) => candidate.type === type);
-  const choices = isAddress || origin === undefined ? ofType
-    : [...ofType.filter((candidate) => candidate.allowedOrigins.includes(origin)), ...ofType.filter((candidate) => !candidate.allowedOrigins.includes(origin))];
+  const choices = props.secrets.filter((candidate) => candidate.type === type);
   const chosen = props.secrets.find((candidate) => candidate.id === entry.secretId);
-  const mismatch = !isAddress && props.creating === undefined && chosen !== undefined && origin !== undefined && !chosen.allowedOrigins.includes(origin);
+  // A saved secret's addresses are its services' base addresses: the entry's address is one of them. An entry saved
+  // earlier may sit below one (a path under an origin); it stays as it is, offered as the current choice.
+  const bases = chosen?.allowedOrigins ?? [];
+  const legacy = entry.url !== "" && !bases.includes(entry.url) && allowsAddress(bases, entry.url);
+  const mismatch = !isAddress && props.creating === undefined && chosen !== undefined && entry.url !== "" && !allowsAddress(bases, entry.url);
   const creating = props.creating;
   const setCreating = (change: Partial<NewSecret>): void => {
     const next = { ...(creating ?? EMPTY_NEW_SECRET), ...change };
@@ -119,10 +121,10 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
     }
     props.onCreating(undefined);
     const picked = props.secrets.find((candidate) => candidate.id === value);
-    const fits = picked !== undefined && origin !== undefined && picked.allowedOrigins.includes(origin);
-    const only = picked?.allowedOrigins.length === 1 ? picked.allowedOrigins[0] : undefined;
-    // A private address's entry takes its origin; a key's fills an empty or unfitting address from its only one.
-    props.onChange({ secretId: value, ...((isAddress || !fits) && only !== undefined ? { url: only } : {}) });
+    const allowed = picked?.allowedOrigins ?? [];
+    // The address is one of the secret's: kept if it already is, else its only one, else chosen next.
+    const url = allowed.includes(entry.url) ? entry.url : allowed.length === 1 ? (allowed[0] ?? "") : "";
+    props.onChange({ secretId: value, url });
   };
   const changeKind = (next: string): void => {
     const nextType = props.manifest?.services[next]?.secret.type ?? "key";
@@ -153,32 +155,32 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
           )}
         </Field>
       </div>
-      {isAddress ? null : (
-        <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} hideLabel required error={error("url")}
-          {...(resourceAddress ? { help: t("settings.widgetEditor.addressIsResource") } : {})}>
-          {(control) => (
-            <>
-              <input {...control} type="text" placeholder="http://sonarr.lan:8989" list={chosen === undefined ? undefined : fieldId("origins")}
-                value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />
-              {chosen === undefined ? null : <datalist id={fieldId("origins")}>{chosen.allowedOrigins.map((allowed) => <option key={allowed} value={allowed} />)}</datalist>}
-            </>
-          )}
-        </Field>
-      )}
       {isOpen ? <p className="muted">{t("settings.widgetEditor.noSecretNeeded")}</p> : (
       <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec?.help === undefined || creating !== undefined ? {} : { help: spec.help })}>
         {(control) => (
           <select {...control} value={creating === undefined ? entry.secretId : NEW} onChange={(event) => { choose(event.target.value); }}>
             <option value="">{t("settings.widgetEditor.chooseSaved")}</option>
-            {choices.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {!isAddress && origin !== undefined && candidate.allowedOrigins.includes(origin) ? t("settings.widgetEditor.secretAllowsAddress", { name: candidate.name }) : candidate.name}
-              </option>
-            ))}
+            {choices.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
             {props.canCreateSecrets ? <option value={NEW}>{t("settings.widgetEditor.enterNew")}</option> : null}
           </select>
         )}
       </Field>)}
+      {isAddress ? null : (
+        <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")}
+          {...(resourceAddress && creating === undefined && !isOpen ? { help: t("settings.widgetEditor.addressIsResource") } : {})}>
+          {(control) => (isOpen || creating !== undefined
+            // No saved secret to restrict it: the address is typed (for a new secret, it becomes the secret's address).
+            ? <input {...control} type="text" inputMode="url" placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />
+            : (
+              <select {...control} value={entry.url} disabled={chosen === undefined} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
+                {chosen === undefined ? <option value="">{t("settings.widgetEditor.chooseSecretFirst", { label })}</option> : null}
+                {chosen !== undefined && bases.length > 1 && !bases.includes(entry.url) && !legacy ? <option value="">{t("settings.widgetEditor.chooseAddress")}</option> : null}
+                {legacy ? <option value={entry.url}>{t("settings.widgetEditor.currentAddress", { address: entry.url })}</option> : null}
+                {bases.map((base) => <option key={base} value={base}>{base}</option>)}
+              </select>
+            ))}
+        </Field>
+      )}
       {creating === undefined ? null : (
         <div className="new-secret">
           {type === "key" ? (
@@ -201,13 +203,13 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
               {(control) => <PasswordInput control={control} autoComplete="off" value={creating.address} onChange={(address) => { setCreating({ address }); }} />}
             </Field>
           ) : null}
-          <p className="muted">{isAddress ? t("settings.widgetEditor.newAddressNote") : origin === undefined ? t("settings.widgetEditor.newSecretNoAddress") : t("settings.widgetEditor.newSecretNote", { origin })}</p>
+          <p className="muted">{isAddress ? t("settings.widgetEditor.newAddressNote") : originOf(entry.url) === undefined ? t("settings.widgetEditor.newSecretNoAddress") : t("settings.widgetEditor.newSecretNote", { origin: entry.url.replace(/\/+$/, "") })}</p>
         </div>
       )}
       {exposure.unencrypted ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
       {exposure.inAddress ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
       {type === "login" ? <p className="muted">{t("settings.widgetEditor.sharedLogin")}</p> : null}
-      {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: chosen.allowedOrigins.join(", ") })}</p> : null}
+      {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: bases.join(", ") })}</p> : null}
       {!isOpen && !props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
       <div className="row">
         <button type="button" className="secondary" disabled={!testable || entry.url === "" || (entry.secretId === "" && !isOpen) || creating !== undefined}

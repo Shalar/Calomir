@@ -8,8 +8,9 @@
  * Dependencies: @nestjs/common, ../db, ./secret-vault, ./secret-schemas, ../widgets/host/service-credentials
  * Notes: Values are encrypted with the vault (context "secret:<id>") and never returned, logged or audited. A login
  *        is stored as JSON ({ username, password }). Allowed origins bind each secret to where it may go: whoever
- *        configures a widget can point it at a secret but can't send that secret anywhere else. A private address
- *        may only go to its own origin. Only secrets.manage changes values and origins.
+ *        configures a widget can point it at a secret but can't send that secret anywhere else. Allowed addresses
+ *        are services' base addresses (path included); an address below one by whole path segments counts. A
+ *        private address may only go to its own origin. Only secrets.manage changes values and origins.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -18,10 +19,10 @@ import { Secret, Widget } from "../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import type { Credential } from "../widgets/host/service-credentials.js";
 import type { StoredSecretType as SecretType } from "../widgets/host/widget-manifest.js";
-import { originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
+import { allowsAddress, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
 import { SecretVault } from "./secret-vault.js";
 
-export { originOf, secretCreateSchema, secretUpdateSchema } from "./secret-schemas.js";
+export { allowsAddress, baseAddressOf, originOf, secretCreateSchema, secretUpdateSchema } from "./secret-schemas.js";
 
 export interface SecretView {
   readonly id: string;
@@ -153,8 +154,8 @@ export class SecretStoreService {
     if (typeOf(secret) !== type) {
       throw new ForbiddenError(`The secret "${secret.name}" is ${TYPE_NAMES[typeOf(secret)]}, but this service needs ${TYPE_NAMES[type]}.`);
     }
-    if (!secret.allowedOrigins.includes(originOf(targetUrl))) {
-      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${originOf(targetUrl)}. ${remedy}`);
+    if (!allowsAddress(secret.allowedOrigins, targetUrl)) {
+      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${originOf(targetUrl)}${new URL(targetUrl).pathname === "/" ? "" : " at that path"}. ${remedy}`);
     }
   }
 

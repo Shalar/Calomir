@@ -143,11 +143,11 @@ export function WidgetEditor(props: Props): JSX.Element {
       const description = t("settings.widgetEditor.newSecretDescription", { label, service: kind.label, widget: draft.title.trim() });
       const value = kind.secret.type === "login" ? { username: typed.username, password: typed.password }
         : kind.secret.type === "address" ? { address: typed.address.trim() } : { value: typed.value };
-      const body = { type: kind.secret.type, name, description, ...value, ...(kind.secret.type === "address" ? {} : { allowedOrigins: [new URL(entry.url).origin] }) };
+      const body = { type: kind.secret.type, name, description, ...value, ...(kind.secret.type === "address" ? {} : { allowedOrigins: [entry.url.trim().replace(/\/+$/, "")] }) };
       try {
         const made = await postJson<{ id: string }>("/api/admin/secrets", body);
         names.add(name);
-        const choice: SecretChoice = { id: made.id, name, type: kind.secret.type, allowedOrigins: kind.secret.type === "address" ? [new URL(typed.address.trim()).origin] : [new URL(entry.url).origin] };
+        const choice: SecretChoice = { id: made.id, name, type: kind.secret.type, allowedOrigins: kind.secret.type === "address" ? [new URL(typed.address.trim()).origin] : [entry.url.trim().replace(/\/+$/, "")] };
         setCreated((current) => [...current, choice]);
         services = services.map((candidate) => (candidate.id === entry.id ? { ...candidate, secretId: made.id } : candidate));
         setDraft((current) => ({ ...current, services: current.services.map((candidate) => (candidate.id === entry.id ? { ...candidate, secretId: made.id } : candidate)) }));

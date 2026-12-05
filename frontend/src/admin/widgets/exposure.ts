@@ -3,7 +3,7 @@
  * Responsibilities: Tell private hosts (the local network) from others; warn when a secret goes over plain http://
  *                   beyond the local network; note when a secret travels in the address itself (where proxies and
  *                   access logs may record it).
- * Public APIs: isPrivateHost, exposureOf, Exposure
+ * Public APIs: isPrivateHost, exposureOf, Exposure, allowsAddress
  * Dependencies: ./widget-admin-types
  * Notes: Pure, unit tested. These inform and never block saving: a private-looking name proves nothing about the path
  *        a request takes, so the address note shows whatever the host.
@@ -59,4 +59,24 @@ export function exposureOf(spec: SecretSpec | undefined, address: string): Expos
     unencrypted: url?.protocol === "http:" && !isPrivateHost(url.hostname),
     inAddress: spec.type === "address" || (spec.type === "key" && spec.query !== undefined),
   };
+}
+
+/** Whether `url` is one of a secret's base addresses, or below one by whole path segments (as the server checks). */
+export function allowsAddress(bases: readonly string[], url: string): boolean {
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    return false;
+  }
+  const path = target.pathname.replace(/\/+$/, "");
+  return bases.some((base) => {
+    try {
+      const allowed = new URL(base);
+      const prefix = allowed.pathname.replace(/\/+$/, "");
+      return allowed.origin === target.origin && (prefix === "" || path === prefix || path.startsWith(`${prefix}/`));
+    } catch {
+      return false;
+    }
+  });
 }

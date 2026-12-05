@@ -5,7 +5,7 @@
  *               ../../src/secrets/secret-schemas, ../support/widget-packages
  */
 import { describe, expect, it } from "vitest";
-import { secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
+import { allowsAddress, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
 import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
 import { widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
@@ -99,5 +99,32 @@ describe("secret input", () => {
     expect(secretUpdateSchema.safeParse({ type: "login", name: "L", description: "", allowedOrigins: origins }).success).toBe(true);
     expect(secretUpdateSchema.safeParse({ type: "login", name: "L", description: "", allowedOrigins: origins, username: "a", password: "b" }).success).toBe(true);
     expect(secretUpdateSchema.safeParse({ type: "login", name: "L", description: "", allowedOrigins: origins, username: "a" }).success).toBe(false);
+  });
+});
+
+describe("a secret's base addresses", () => {
+  it("are stored without a trailing slash, path included", () => {
+    expect(baseAddressOf("http://host:8989/")).toBe("http://host:8989");
+    expect(baseAddressOf("HTTP://Host/sonarr/")).toBe("http://host/sonarr");
+    const parsed = secretCreateSchema.parse({ type: "key", name: "HA", value: "t", allowedOrigins: ["https://ha.lan:8123/api/calendars/calendar.family"] });
+    expect(parsed.type === "address" ? [] : parsed.allowedOrigins).toEqual(["https://ha.lan:8123/api/calendars/calendar.family"]);
+  });
+
+  it("refuse queries, fragments and credentials", () => {
+    for (const bad of ["http://host/x?a=1", "http://host/#x", "http://u:p@host", "ftp://host"]) {
+      expect(secretCreateSchema.safeParse({ type: "key", name: "k", value: "t", allowedOrigins: [bad] }).success).toBe(false);
+    }
+  });
+
+  it("allow their own address and below it by whole path segments only", () => {
+    const bases = ["http://host/sonarr", "https://ha.lan:8123/api/calendars/calendar.family"];
+    expect(allowsAddress(bases, "http://host/sonarr")).toBe(true);
+    expect(allowsAddress(bases, "http://host/sonarr/api/v3/tag?x=1")).toBe(true);
+    expect(allowsAddress(bases, "https://ha.lan:8123/api/calendars/calendar.family?start=1")).toBe(true);
+    expect(allowsAddress(bases, "http://host/sonarr-other")).toBe(false);
+    expect(allowsAddress(bases, "http://host/")).toBe(false);
+    expect(allowsAddress(bases, "https://host/sonarr")).toBe(false);
+    expect(allowsAddress(bases, "https://ha.lan:8123/api/calendars/calendar.work")).toBe(false);
+    expect(allowsAddress(["http://host:8989"], "http://host:8989/anything")).toBe(true);
   });
 });

@@ -105,15 +105,9 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   await editor.getByLabel("Name").fill("Sonarr");
   // Sonarr takes an API key: its field is named for that, and offers the saved keys.
   await editor.getByLabel("API key").selectOption({ label: "Sonarr key" });
-  // The secret allows one address, so choosing it fills the address in.
-  await expect(editor.getByLabel("Address")).toHaveValue(new URL(sonarr.url).origin);
-  // The server's refusal of an address shows under the address, not as validator text.
-  await editor.getByLabel("Address").fill("ftp://sonarr.lan");
-  await editor.getByRole("button", { name: "Save" }).click();
-  await expect(editor.getByText("Enter an address like http://sonarr.lan:8989.")).toBeVisible();
-  await expect(editor.getByLabel("Address")).toBeFocused();
-  await expect(editor.getByText(/settings\.services/)).toHaveCount(0);
-  await editor.getByLabel("Address").fill(sonarr.url);
+  // The address is chosen from the secret's base addresses; it allows one, so choosing it fills the address in.
+  await expect(editor.getByLabel("Address")).toHaveValue(sonarr.url);
+  expect(await editor.getByLabel("Address").evaluate((element) => element.tagName)).toBe("SELECT");
   await editor.getByRole("button", { name: "Test" }).click();
   await expect(editor.getByText("It works.")).toBeVisible();
   // Opening on the list keeps the checks below independent of where today falls in the month grid.
@@ -296,9 +290,12 @@ test("a service's new API key is typed in the widget editor and saved with the w
   // Fields stay one line high (row rules once stretched them inside their stacked field).
   expect((await editor.getByLabel("Name").boundingBox())?.height ?? 0).toBeLessThan(60);
   await editor.getByLabel("Name").fill("Second Sonarr");
-  await editor.getByLabel("Address").fill(sonarr.url);
+  // Until a secret is chosen there's no address to pick from.
+  await expect(editor.getByLabel("Address")).toBeDisabled();
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-  await expect(editor.getByText(`It will only ever be sent to ${new URL(sonarr.url).origin}.`)).toBeVisible();
+  // A new secret's address is typed, and becomes the address it may be sent to.
+  await editor.getByLabel("Address").fill(`${sonarr.url}/`);
+  await expect(editor.getByText(`It will only ever be sent to ${sonarr.url}.`)).toBeVisible();
   // A new key can't be tested until it's saved.
   await expect(editor.getByRole("button", { name: "Test" })).toBeDisabled();
   await editor.getByRole("button", { name: "Save" }).click();
@@ -390,6 +387,7 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
   await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Calendar" });
   await editor.getByRole("button", { name: "Add a service" }).click();
   const warning = editor.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
+  await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
   await editor.getByLabel("Address").fill("http://sonarr.example.com:8989");
   await expect(warning).toBeVisible();
   await editor.getByLabel("Address").fill("https://sonarr.example.com");
