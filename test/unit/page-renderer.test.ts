@@ -26,4 +26,18 @@ describe("page renderer", () => {
     expect(renderer.render({ theme: "calomir", mode: '"><script>', title: "x", language: '"><x' })).toContain('<html lang="en" data-theme="calomir" data-mode="dark">');
     expect(renderer.render({ theme: "calomir", mode: "system", title: "x", language: "en" })).toContain('data-mode="system"');
   });
+
+  it("writes the visitor's card choice only for known values, and nothing for the theme's own cards", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "calomir-page-")), "index.html");
+    writeFileSync(file, '<!doctype html><html lang="en"><head><title>x</title></head><body></body></html>');
+    const renderer = new PageRenderer(file, await ThemeCatalog.create());
+    const base = { theme: "calomir", mode: "dark", title: "x", language: "en" };
+    expect(renderer.render({ ...base, card: "frosted", cardOpacity: 80 })).toContain('data-mode="dark" data-card="frosted" data-card-opacity="80">');
+    expect(renderer.render({ ...base, card: "theme", cardOpacity: null })).toContain('data-mode="dark">');
+    expect(renderer.render({ ...base, card: "tinted", cardOpacity: null })).toContain('data-mode="dark" data-card="tinted">');
+    // Anything else is left out rather than written into the page.
+    const odd = renderer.render({ ...base, card: '"><script>', cardOpacity: 82 });
+    expect(odd).toContain('data-mode="dark">');
+    expect(odd).not.toContain("data-card");
+  });
 });

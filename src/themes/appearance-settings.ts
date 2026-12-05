@@ -2,7 +2,7 @@
  * Purpose: Shapes for the instance's look: branding (name, logo) and the admin form that also sets the defaults.
  * Responsibilities: The stored branding schema, the admin input schema, user appearance input, theme install input.
  * Public APIs: Branding, brandingSchema, DEFAULT_BRANDING, BRANDING_KEY, AppearanceSettings, appearanceSettingsSchema,
- *              userAppearanceSchema, themeInstallSchema, themeBundleSchema
+ *              userAppearanceSchema, UserAppearanceInput, themeInstallSchema, themeBundleSchema
  * Dependencies: zod, ../preferences/preference-catalog
  * Notes: Branding is an instance setting (system state). The default theme, mode and language are Guest's
  *        preferences (src/preferences): admins edit them here as "defaults". The logo is an icon resolver string
@@ -32,11 +32,18 @@ export const appearanceSettingsSchema = brandingSchema.extend({
 
 export type AppearanceSettings = z.infer<typeof appearanceSettingsSchema>;
 
-/** A user's own choice; null for either means "use the instance default". */
+/**
+ * A user's own choice. null means "use the default" (the instance's theme and mode, the theme's cards); a field
+ * that's left out stays as it is, so the theme, mode and card controls can each save on their own.
+ */
 export const userAppearanceSchema = z.object({
-  theme: PREFERENCES.theme.schema.nullable(),
-  mode: PREFERENCES.mode.schema.nullable(),
+  theme: PREFERENCES.theme.schema.nullable().optional(),
+  mode: PREFERENCES.mode.schema.nullable().optional(),
+  card: PREFERENCES.card.schema.nullable().optional(),
+  cardOpacity: PREFERENCES.cardOpacity.schema.nullable().optional(),
 }).strict();
+
+export type UserAppearanceInput = z.infer<typeof userAppearanceSchema>;
 
 export const themeInstallSchema = z.object({
   name: PREFERENCES.theme.schema,

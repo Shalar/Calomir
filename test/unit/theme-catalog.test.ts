@@ -22,8 +22,8 @@ describe("theme catalog", () => {
     const result = await catalog.install("harbor", HARBOR);
     expect(result).toMatchObject({ ok: true, displayName: "Harbor", modes: ["dark", "light"] });
     expect(catalog.summaries()).toEqual([
-      { name: "calomir", displayName: "Calomir", builtin: true, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null } },
-      { name: "harbor", displayName: "Harbor", builtin: false, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null } },
+      { name: "calomir", displayName: "Calomir", builtin: true, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null }, cards: { dark: { glass: "solid", opacity: 85 }, light: { glass: "solid", opacity: 85 } } },
+      { name: "harbor", displayName: "Harbor", builtin: false, modes: ["dark", "light"], logos: { dark: "color", light: "light" }, icons: { dark: null, light: null }, cards: { dark: { glass: "solid", opacity: 85 }, light: { glass: "solid", opacity: 85 } } },
     ]);
     // No choice → the default; a choice that isn't installed (e.g. removed) → the built-in theme, not the default.
     expect(catalog.select(null, "light", "harbor").theme).toBe("harbor");
@@ -36,10 +36,12 @@ describe("theme catalog", () => {
   it("writes system mode as media queries holding only that mode's values", async () => {
     const catalog = await ThemeCatalog.create();
     const css = catalog.cssFor("calomir");
-    const light = /@media \(prefers-color-scheme: light\) \{\n([^{}]+\{[^{}]*\})\n?\}/.exec(css)?.[1] ?? "";
+    // The media block holds the engine's rule for that mode and then its card properties (card-glass.ts).
+    const light = /@media \(prefers-color-scheme: light\) \{\n((?:[^{}]+\{[^{}]*\}\n?)+)\}/.exec(css)?.[1] ?? "";
     expect(light).toContain('[data-theme="calomir"][data-mode="system"]');
     expect(light).toContain("color-scheme: light");
     expect(light).not.toContain("color-scheme: dark");
+    expect(light).toContain("--card-theme-glass: 0;");
     expect(css).not.toContain("<");
     expect(css).not.toContain("data-calomir-unused");
   });

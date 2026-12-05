@@ -1,7 +1,8 @@
 /**
  * Purpose: The allowlist of theme tokens the dashboard reads, shared by server and browser.
  * Responsibilities: Declare every token, its type, the contrast pairs a theme must pass, and the color scheme token.
- * Public APIs: themeContract, DashboardTokens, THEME_MODES, ThemeMode
+ * Public APIs: themeContract, DashboardTokens, THEME_MODES, ThemeMode, CARD_GLASS_MODES, CardGlassMode, CARD_OPACITY_STEPS,
+ *              CardOpacityStep
  * Dependencies: @diademwom/theme-engine/runtime (no parser, safe for the browser bundle)
  * Notes: Token names come from the V2 light and dark palettes (kebab-case, as the engine requires). Adding a token makes every installed
  *        theme provide it, so add tokens deliberately.
@@ -10,6 +11,17 @@ import { defineContract, token, type ContractTokens } from "@diademwom/theme-eng
 
 export const THEME_MODES = ["dark", "light"] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
+
+/** How cards are drawn over the backdrop: opaque, a translucent tint, or a translucent tint over a blur. */
+export const CARD_GLASS_MODES = ["solid", "tinted", "frosted"] as const;
+export type CardGlassMode = (typeof CARD_GLASS_MODES)[number];
+
+/**
+ * A glass card's opacity in percent. The engine has no number token, so it's a choice of steps; 60% is the floor so
+ * text stays readable over a busy backdrop image (which no check can see).
+ */
+export const CARD_OPACITY_STEPS = ["60", "65", "70", "75", "80", "85", "90", "95", "100"] as const;
+export type CardOpacityStep = (typeof CARD_OPACITY_STEPS)[number];
 
 export const themeContract = defineContract(
   {
@@ -47,6 +59,10 @@ export const themeContract = defineContract(
     "backdrop.layout": token.id(["tile", "cover", "contain"]),
     "backdrop.tile-size": token.dimension(),
     "brand.icon": token.image("icon"),
+    // Cards over the backdrop: solid, tinted glass or frosted glass (theme-css.ts turns these into CSS variables).
+    "card.glass": token.id(CARD_GLASS_MODES),
+    "card.glass-opacity": token.id(CARD_OPACITY_STEPS),
+    "card.glass-blur": token.dimension(),
   },
   {
     contrastPairs: [

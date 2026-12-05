@@ -2,12 +2,15 @@
  * Purpose: Builds the CSS for one theme, including the "follow my system" mode.
  * Responsibilities: The engine's own rules ([data-theme] plus one per mode), then, for data-mode="system", each
  *                   mode's values inside a prefers-color-scheme media query; and preview CSS scoped to an element.
+ *                   Each rule's card properties (card-glass.ts) follow it under the same selector.
  * Public APIs: themeCss, previewCss, themeModes, SYSTEM_MODE
- * Dependencies: @diademwom/theme-engine (Theme)
- * Notes: All CSS comes from the engine, which writes only validated values. A theme without a "mode" modifier has
- *        one look, so system mode is simply its default rule.
+ * Dependencies: @diademwom/theme-engine (Theme), ./card-glass
+ * Notes: All CSS comes from the engine, which writes only validated values, except the card properties, which
+ *        card-glass.ts builds from validated token values (numbers, a unit and fixed keywords). A theme without a
+ *        "mode" modifier has one look, so system mode is simply its default rule.
  */
 import type { Theme } from "@diademwom/theme-engine";
+import { cardDeclarations } from "./card-glass.js";
 import type { DashboardTokens } from "./theme-contract.js";
 
 export const SYSTEM_MODE = "system";
@@ -28,14 +31,30 @@ export function themeModes(theme: Theme<DashboardTokens>): string[] {
   return [...(theme.modifiers.find((modifier) => modifier.name === "mode")?.contexts ?? [])];
 }
 
+/** One rule of card properties for a variant (input), under `selector`. */
+function cardRule(theme: Theme<DashboardTokens>, selector: string, input: Readonly<Record<string, string>>): string {
+  return `${selector} {\n${cardDeclarations(theme, input)}}\n`;
+}
+
+/** The card rules matching the engine's default selectors: [data-theme] for the default, then one per mode. */
+function cardRules(theme: Theme<DashboardTokens>): string {
+  const own = `[data-theme="${theme.name}"]`;
+  const rules = [cardRule(theme, own, theme.variant().input)];
+  for (const mode of themeModes(theme)) {
+    rules.push(cardRule(theme, `${own}[data-mode="${mode}"]`, { mode }));
+  }
+  return rules.join("");
+}
+
 /** The theme's full CSS: default rule, one rule per mode, and system mode via media queries. */
 export function themeCss(theme: Theme<DashboardTokens>): string {
-  const parts = [theme.toCss()];
+  const parts = [theme.toCss(), cardRules(theme)];
   for (const mode of themeModes(theme).filter((candidate) => candidate === "dark" || candidate === "light")) {
     const rules = withoutUnused(theme.toCss({
       selector: (variant, name) => (variant.input["mode"] === mode ? `[data-theme="${name}"][data-mode="${SYSTEM_MODE}"]` : UNUSED),
     }));
-    parts.push(`@media (prefers-color-scheme: ${mode}) {\n${rules}}\n`);
+    const cards = cardRule(theme, `[data-theme="${theme.name}"][data-mode="${SYSTEM_MODE}"]`, { mode });
+    parts.push(`@media (prefers-color-scheme: ${mode}) {\n${rules}${cards}}\n`);
   }
   return parts.join("\n");
 }
@@ -45,12 +64,12 @@ export function themeCss(theme: Theme<DashboardTokens>): string {
  * admin can see a theme before installing it without changing the page around it.
  */
 export function previewCss(theme: Theme<DashboardTokens>, name: string): string {
-  return theme.toCss({
-    // With a selector the engine writes one rule per variant; the default variant also styles a preview with no mode.
-    selector: (variant) => {
-      const scoped = `[data-theme-preview="${name}"]`;
-      const withMode = variant.input["mode"] === undefined ? scoped : `${scoped}[data-mode="${variant.input["mode"]}"]`;
-      return variant.isDefault ? `${scoped}, ${withMode}` : withMode;
-    },
-  });
+  // With a selector the engine writes one rule per variant; the default variant also styles a preview with no mode.
+  const selector = (variant: { readonly input: Readonly<Record<string, string>>; readonly isDefault: boolean }): string => {
+    const scoped = `[data-theme-preview="${name}"]`;
+    const withMode = variant.input["mode"] === undefined ? scoped : `${scoped}[data-mode="${variant.input["mode"]}"]`;
+    return variant.isDefault ? `${scoped}, ${withMode}` : withMode;
+  };
+  const cards = theme.variants.map((variant) => cardRule(theme, selector(variant), variant.input)).join("");
+  return `${theme.toCss({ selector })}${cards}`;
 }

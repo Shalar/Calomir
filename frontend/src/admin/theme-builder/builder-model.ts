@@ -7,7 +7,7 @@
  *              hexToDtcg, asText, plainGradient, isPlainGradient, ONE_LOOK
  * Dependencies: ../../../../src/themes/builder-values, ./builder-tokens
  * Notes: No React. The document has the same shape as the built-in theme: a "base" set with the first mode's values
- *        and a "mode" modifier whose light context holds only what differs. Optional tokens (backdrop, theme icon)
+ *        and a "mode" modifier whose light context holds only what differs. Optional tokens (backdrop, theme icon, cards)
  *        are written only when they differ from what the hidden base would give, so a theme stays as small as it can.
  */
 import type { BuilderDimension, BuilderGradientStop, BuilderShadowLayer, BuilderValue, BuilderValues } from "../../../../src/themes/builder-values.js";
@@ -76,6 +76,9 @@ function baseValue(path: string): BuilderValue | undefined {
     case "backdrop.layout": return "cover";
     case "backdrop.tile-size": return { value: 0, unit: "px" };
     case "brand.icon": return "none";
+    case "card.glass": return "solid";
+    case "card.glass-opacity": return "85";
+    case "card.glass-blur": return { value: 12, unit: "px" };
     default: return undefined;
   }
 }

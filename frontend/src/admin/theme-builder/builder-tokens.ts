@@ -5,11 +5,12 @@
  * Public APIs: BUILDER_TOKENS, BUILDER_GROUPS, BuilderToken, BuilderTokenKind, BuilderGroup
  * Dependencies: none
  * Notes: test/unit/theme-builder.test.ts keeps these paths equal to src/themes/theme-contract.ts. Optional tokens
- *        (the backdrop and theme icon) are edited in their own sections and only written when the theme sets them.
+ *        (the backdrop, theme icon and cards) are only written when the theme sets them; the backdrop and icon are
+ *        edited in their own sections, the cards with the ordinary fields.
  */
 
 export type BuilderTokenKind = "color" | "dimension" | "shadow" | "choice" | "angle" | "gradient" | "image";
-export type BuilderGroup = "surfaces" | "text" | "accent" | "status" | "shape" | "browser" | "backdrop" | "icon";
+export type BuilderGroup = "surfaces" | "text" | "accent" | "status" | "shape" | "cards" | "browser" | "backdrop" | "icon";
 
 export interface BuilderToken {
   readonly path: string;
@@ -21,7 +22,7 @@ export interface BuilderToken {
   readonly optional?: boolean;
 }
 
-export const BUILDER_GROUPS: readonly BuilderGroup[] = ["surfaces", "text", "accent", "status", "shape", "browser", "backdrop", "icon"];
+export const BUILDER_GROUPS: readonly BuilderGroup[] = ["surfaces", "text", "accent", "status", "shape", "cards", "browser", "backdrop", "icon"];
 
 const color = (path: string, group: BuilderGroup): BuilderToken => ({ path, kind: "color", group });
 
@@ -60,4 +61,7 @@ export const BUILDER_TOKENS: readonly BuilderToken[] = [
   { path: "backdrop.layout", kind: "choice", group: "backdrop", choices: ["cover", "contain", "tile"], optional: true },
   { path: "backdrop.tile-size", kind: "dimension", group: "backdrop", optional: true },
   { path: "brand.icon", kind: "image", group: "icon", choices: ["none", "icon", "icon-dark", "icon-light"], optional: true },
+  { path: "card.glass", kind: "choice", group: "cards", choices: ["solid", "tinted", "frosted"], optional: true },
+  { path: "card.glass-opacity", kind: "choice", group: "cards", choices: ["60", "65", "70", "75", "80", "85", "90", "95", "100"], optional: true },
+  { path: "card.glass-blur", kind: "dimension", group: "cards", optional: true },
 ];

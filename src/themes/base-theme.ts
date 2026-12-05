@@ -1,7 +1,8 @@
 /**
  * Purpose: The hidden base every theme extends, so themes may leave out the tokens added after they were written.
  * Responsibilities: Build the base from the built-in theme's own base set (one look, no modes) plus neutral values for
- *                   the backdrop and theme icon: a flat gradient in the theme's background colour, no image, no icon.
+ *                   the backdrop, theme icon and cards: a flat gradient in the theme's background colour, no image, no
+ *                   icon, solid cards (85% and a 12px blur when a visitor picks glass).
  * Public APIs: BASE_THEME, baseTheme, OPTIONAL_TOKENS
  * Dependencies: none (works on the parsed built-in document)
  * Notes: The base has no "mode" modifier, so a theme without modes stays a single look and a theme with modes keeps
@@ -24,6 +25,12 @@ const DEFAULTS = {
   },
   brand: {
     icon: { $type: "string", $value: "none" },
+  },
+  // Solid cards unless a theme asks for glass; the opacity and blur are what glass uses when it's chosen.
+  card: {
+    glass: { $type: "string", $value: "solid" },
+    "glass-opacity": { $type: "string", $value: "85" },
+    "glass-blur": { $type: "dimension", $value: { value: 12, unit: "px" } },
   },
 } as const;
 

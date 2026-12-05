@@ -23,9 +23,13 @@ interface View {
   logo: string | null;
   defaultTheme: string;
   themes: { name: string; builtin: boolean; modes: string[] }[];
-  preference: { theme: string | null; mode: string | null } | null;
-  effective: { theme: string; mode: string };
+  preference: { theme: string | null; mode: string | null; card: string | null; cardOpacity: number | null } | null;
+  effective: { theme: string; mode: string; card: string; cardOpacity: number | null };
 }
+
+/** The theme's own cards (no card choice of one's own). */
+const THEME_CARDS = { card: "theme", cardOpacity: null } as const;
+const NO_CARD_CHOICE = { card: null, cardOpacity: null } as const;
 
 /** Harbor with its primary text made almost the colour of its background. */
 function unreadable(): unknown {
@@ -116,11 +120,26 @@ describe(`themes and branding on ${testDialect}`, () => {
     expect((await instance.agent().put("/api/me/appearance").send({ theme: "harbor", mode: "light" })).status).toBe(401);
     const chosen = await user.put("/api/me/appearance").send({ theme: "harbor", mode: "light" });
     expect(chosen.status).toBe(200);
-    expect((chosen.body as View).effective).toEqual({ theme: "harbor", mode: "light" });
+    expect((chosen.body as View).effective).toEqual({ theme: "harbor", mode: "light", ...THEME_CARDS });
     expect((await user.get("/")).text).toContain('data-theme="harbor" data-mode="light"');
     expect((await admin.get("/")).text).toContain('data-theme="calomir" data-mode="dark"');
     await user.put("/api/me/appearance").send({ theme: "harbor", mode: "system" });
     expect((await user.get("/")).text).toContain('data-theme="harbor" data-mode="system"');
+  });
+
+  it("saves a user's cards on their own, renders them into the page, and resets them", async () => {
+    expect((await user.put("/api/me/appearance").send({ cardOpacity: 82 })).status).toBe(400);
+    expect((await user.put("/api/me/appearance").send({ card: "mirror" })).status).toBe(400);
+    const chosen = await user.put("/api/me/appearance").send({ card: "frosted", cardOpacity: 80 });
+    expect(chosen.status).toBe(200);
+    // Saving the cards leaves the theme and mode as they were.
+    expect((chosen.body as View).effective).toEqual({ theme: "harbor", mode: "system", card: "frosted", cardOpacity: 80 });
+    expect((chosen.body as View).preference).toEqual({ theme: "harbor", mode: "system", card: "frosted", cardOpacity: 80 });
+    expect((await user.get("/")).text).toContain('data-mode="system" data-card="frosted" data-card-opacity="80"');
+    await user.put("/api/me/appearance").send({ card: null, cardOpacity: null });
+    const page = (await user.get("/")).text;
+    expect(page).toContain('data-theme="harbor" data-mode="system">');
+    expect(page).not.toContain("data-card");
   });
 
   it("changes branding and the defaults for everyone who hasn't chosen", async () => {
@@ -141,8 +160,8 @@ describe(`themes and branding on ${testDialect}`, () => {
     expect((await admin.post("/api/admin/users").send({ username: "newcomer", password: "velvet kettle orbit" })).status).toBe(201);
     expect((await fresh.post("/api/auth/login").send({ username: "newcomer", password: "velvet kettle orbit" })).status).toBe(200);
     const view = (await fresh.get("/api/appearance")).body as View;
-    expect(view.preference).toEqual({ theme: null, mode: null });
-    expect(view.effective).toEqual({ theme: "harbor", mode: "light" });
+    expect(view.preference).toEqual({ theme: null, mode: null, ...NO_CARD_CHOICE });
+    expect(view.effective).toEqual({ theme: "harbor", mode: "light", ...THEME_CARDS });
     expect((await admin.get("/api/admin/appearance")).body).toEqual({ instanceName: "Home <Lab>", logo: "mdi-home", defaultTheme: "harbor", defaultMode: "light", defaultLanguage: "en" });
   });
 
@@ -151,7 +170,7 @@ describe(`themes and branding on ${testDialect}`, () => {
     await start();
     const view = (await user.get("/api/appearance")).body as View;
     expect(view.themes.map((theme) => theme.name)).toEqual(["calomir", "harbor"]);
-    expect(view.preference).toEqual({ theme: "harbor", mode: "system" });
+    expect(view.preference).toEqual({ theme: "harbor", mode: "system", ...NO_CARD_CHOICE });
     expect(view.instanceName).toBe("Home <Lab>");
   });
 
@@ -162,8 +181,8 @@ describe(`themes and branding on ${testDialect}`, () => {
     expect(((await admin.get("/api/admin/appearance")).body as { defaultTheme: string }).defaultTheme).toBe("harbor");
     expect((await admin.delete("/api/admin/themes/harbor").send({})).status).toBe(204);
     const view = (await user.get("/api/appearance")).body as View;
-    expect(view.preference).toEqual({ theme: "calomir", mode: "system" });
-    expect(view.effective).toEqual({ theme: "calomir", mode: "system" });
+    expect(view.preference).toEqual({ theme: "calomir", mode: "system", ...NO_CARD_CHOICE });
+    expect(view.effective).toEqual({ theme: "calomir", mode: "system", ...THEME_CARDS });
     expect((await user.get("/")).text).toContain('data-theme="calomir" data-mode="system"');
     expect(((await admin.get("/api/admin/appearance")).body as { defaultTheme: string }).defaultTheme).toBe("calomir");
     expect((await instance.agent().get("/")).text).toContain('data-theme="calomir" data-mode="light"');

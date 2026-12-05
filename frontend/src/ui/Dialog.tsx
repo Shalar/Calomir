@@ -4,12 +4,14 @@
  *                   (the first field, or an element marked data-autofocus), keep Tab inside it, and give focus back to
  *                   whatever had it when the dialog closes. As a form, submit runs onSubmit.
  * Public APIs: Dialog
- * Dependencies: react
+ * Dependencies: react, react-dom (createPortal)
  * Notes: The caller renders the dialog only while it's open, and supplies the buttons (actions). Errors are shown
  *        inside the dialog, above the fields, so they're seen without scrolling the page. After a failed save
- *        (a new `failure` object), focus moves to the first field marked aria-invalid.
+ *        (a new `failure` object), focus moves to the first field marked aria-invalid. It renders into <body>
+ *        through a portal (React events still bubble to the component that opened it).
  */
 import { useEffect, useId, useRef, type JSX, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 interface DialogProps {
   readonly title: string;
@@ -88,11 +90,14 @@ export function Dialog(props: DialogProps): JSX.Element {
     ref: box, className: `card dialog${props.className === undefined ? "" : ` ${props.className}`}`, role: "dialog", "aria-modal": true,
     "aria-labelledby": props.label === undefined ? titleId : undefined, "aria-label": props.label,
   } as const;
-  return (
+  // Rendered at the end of <body>: a dialog opened from inside a card (a widget's Sources) mustn't be confined by
+  // anything the card does, such as a frosted card's backdrop filter, which would trap the fixed overlay inside it.
+  return createPortal(
     <div className="overlay" onKeyDown={onKeyDown}>
       {props.onSubmit === undefined
         ? <div {...common}>{content}</div>
         : <form {...common} onSubmit={(event) => { event.preventDefault(); props.onSubmit?.(); }}>{content}</form>}
-    </div>
+    </div>,
+    document.body,
   );
 }

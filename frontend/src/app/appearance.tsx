@@ -1,9 +1,9 @@
 /**
  * Purpose: The dashboard's look in the browser: instance branding, the theme list, and the visitor's theme.
- * Responsibilities: Load /api/appearance, apply the effective theme and mode to <html> (fetching another theme's
+ * Responsibilities: Load /api/appearance, apply the effective theme, mode and cards to <html> (fetching another theme's
  *                   CSS from /api/themes/:name/css when needed), save the user's choice, and pick the logo.
- * Public APIs: AppearanceProvider, useAppearance, applyTheme, logoFor, themeIconFor, resolvedMode, AppearanceView, ThemeSummary,
- *              ModeChoice
+ * Public APIs: AppearanceProvider, useAppearance, applyTheme, applyCards, themeCards, logoFor, themeIconFor, resolvedMode,
+ *              AppearanceView, ThemeSummary, ModeChoice, CardChoice, CardGlass, CARD_OPACITY_CHOICES
  * Dependencies: react, ../api/http
  * Notes: The server already rendered the right theme into the page for the first paint; this only follows changes.
  *        Theme CSS is built by the server's theme engine; the browser never sees a theme document.
@@ -13,6 +13,13 @@ import { getJson, putJson } from "../api/http.js";
 
 export type ModeChoice = "dark" | "light" | "system";
 export type LogoVariant = "color" | "light" | "dark";
+/** How a theme draws its cards in one mode (src/themes/card-glass.ts). */
+export type CardGlass = "solid" | "tinted" | "frosted";
+/** A visitor's card choice: the theme's own, or one look for every theme. */
+export type CardChoice = "theme" | CardGlass;
+
+/** The glass opacities a visitor can pick, in percent (the server accepts only these). */
+export const CARD_OPACITY_CHOICES: readonly number[] = [60, 65, 70, 75, 80, 85, 90, 95, 100];
 
 export interface ThemeSummary {
   readonly name: string;
@@ -22,6 +29,8 @@ export interface ThemeSummary {
   readonly logos: Readonly<Record<string, LogoVariant>>;
   /** The theme's own icon (an address on this server) per mode, or null where it has none. */
   readonly icons: Readonly<Record<string, string | null>>;
+  /** The theme's cards per mode ("default" for one look): solid or glass, and the glass opacity in percent. */
+  readonly cards: Readonly<Record<string, { readonly glass: CardGlass; readonly opacity: number }>>;
 }
 
 export interface AppearanceView {
@@ -30,8 +39,13 @@ export interface AppearanceView {
   readonly defaultTheme: string;
   readonly defaultMode: ModeChoice;
   readonly themes: readonly ThemeSummary[];
-  readonly preference: { readonly theme: string | null; readonly mode: ModeChoice | null } | null;
-  readonly effective: { readonly theme: string; readonly mode: ModeChoice };
+  readonly preference: {
+    readonly theme: string | null;
+    readonly mode: ModeChoice | null;
+    readonly card: CardChoice | null;
+    readonly cardOpacity: number | null;
+  } | null;
+  readonly effective: { readonly theme: string; readonly mode: ModeChoice; readonly card: CardChoice; readonly cardOpacity: number | null };
 }
 
 const FALLBACK: AppearanceView = {
@@ -41,7 +55,7 @@ const FALLBACK: AppearanceView = {
   defaultMode: "dark",
   themes: [],
   preference: null,
-  effective: { theme: "calomir", mode: "dark" },
+  effective: { theme: "calomir", mode: "dark", card: "theme", cardOpacity: null },
 };
 
 const LINK_ID = "calomir-theme-link";
@@ -62,6 +76,29 @@ export function applyTheme(theme: string, mode: ModeChoice): void {
   }
   root.dataset["theme"] = theme;
   root.dataset["mode"] = mode;
+}
+
+/**
+ * Sets data-card and data-card-opacity on <html> (styles.css turns them into the cards' look); the theme's own cards
+ * and the theme's own opacity need neither attribute.
+ */
+export function applyCards(card: CardChoice, opacity: number | null): void {
+  const root = document.documentElement;
+  if (card === "theme") {
+    delete root.dataset["card"];
+  } else {
+    root.dataset["card"] = card;
+  }
+  if (opacity === null || !CARD_OPACITY_CHOICES.includes(opacity)) {
+    delete root.dataset["cardOpacity"];
+  } else {
+    root.dataset["cardOpacity"] = String(opacity);
+  }
+}
+
+/** The theme's cards in a mode: its own entry for the mode, else its single look's, else solid. */
+export function themeCards(summary: ThemeSummary | undefined, mode: ModeChoice): { readonly glass: CardGlass; readonly opacity: number } {
+  return summary?.cards[resolvedMode(mode)] ?? summary?.cards["default"] ?? { glass: "solid", opacity: 85 };
 }
 
 /** The mode actually showing: "system" becomes the device's light or dark. */
@@ -97,6 +134,8 @@ interface AppearanceContextValue {
   readonly reload: () => Promise<void>;
   /** Saves the signed-in user's choice (null = instance default) and applies it at once. */
   readonly choose: (theme: string | null, mode: ModeChoice | null) => Promise<void>;
+  /** Saves the user's cards (null = the theme's own look, or the theme's own opacity) and applies them at once. */
+  readonly chooseCards: (card: CardChoice | null, opacity: number | null) => Promise<void>;
 }
 
 const AppearanceContext = createContext<AppearanceContextValue>({
@@ -104,6 +143,7 @@ const AppearanceContext = createContext<AppearanceContextValue>({
   deviceLight: false,
   reload: () => Promise.resolve(),
   choose: () => Promise.resolve(),
+  chooseCards: () => Promise.resolve(),
 });
 
 export function useAppearance(): AppearanceContextValue {
@@ -124,6 +164,7 @@ export function AppearanceProvider(props: { readonly identity: string; readonly 
   useEffect(() => {
     if (view !== FALLBACK) {
       applyTheme(view.effective.theme, view.effective.mode);
+      applyCards(view.effective.card, view.effective.cardOpacity);
     }
     document.title = view.instanceName;
   }, [view]);
@@ -138,6 +179,9 @@ export function AppearanceProvider(props: { readonly identity: string; readonly 
   const choose = useCallback(async (theme: string | null, mode: ModeChoice | null): Promise<void> => {
     setView(await putJson<AppearanceView>("/api/me/appearance", { theme, mode }));
   }, []);
-  const value = useMemo(() => ({ view, reload, choose, deviceLight }), [view, reload, choose, deviceLight]);
+  const chooseCards = useCallback(async (card: CardChoice | null, opacity: number | null): Promise<void> => {
+    setView(await putJson<AppearanceView>("/api/me/appearance", { card, cardOpacity: opacity }));
+  }, []);
+  const value = useMemo(() => ({ view, reload, choose, chooseCards, deviceLight }), [view, reload, choose, chooseCards, deviceLight]);
   return <AppearanceContext.Provider value={value}>{props.children}</AppearanceContext.Provider>;
 }

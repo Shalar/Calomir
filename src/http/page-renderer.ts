@@ -1,15 +1,17 @@
 /**
  * Purpose: Renders the frontend's index.html with the theme applied before first paint.
- * Responsibilities: Set <html lang>, add data-theme and data-mode to <html>, inline the theme's CSS custom properties, set the
+ * Responsibilities: Set <html lang>, add data-theme and data-mode (and the visitor's data-card, data-card-opacity) to <html>,
+ *                   inline the theme's CSS custom properties, set the
  *                   <title> to the instance name, and cache the template.
  * Public APIs: PageRenderer, PageContext
- * Dependencies: node:fs, ../themes/theme-catalog
+ * Dependencies: node:fs, ../themes/theme-catalog, ../themes/card-glass
  * Notes: The CSS comes from the theme engine, which builds it only from validated typed values. As a
  *        second guard, "<" is refused so the CSS can never close the <style> element. The theme name and mode are
  *        re-checked by the catalog (only loaded names and known modes come out), and the title is HTML-escaped.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from "../i18n/languages.js";
+import { CARD_CHOICES, isCardOpacity } from "../themes/card-glass.js";
 import type { ThemeCatalog } from "../themes/theme-catalog.js";
 
 /** What to render for one request. */
@@ -19,6 +21,16 @@ export interface PageContext {
   readonly title: string;
   /** A supported language code (src/i18n/languages), for <html lang>. */
   readonly language: string;
+  /** The visitor's card choice ("theme" writes nothing) and glass opacity in percent (null writes nothing). */
+  readonly card?: string;
+  readonly cardOpacity?: number | null;
+}
+
+/** data-card and data-card-opacity for <html>, only from known values; the theme's own cards need neither. */
+function cardAttributes(context: PageContext | undefined): string {
+  const card = CARD_CHOICES.find((choice) => choice !== "theme" && choice === context?.card);
+  const opacity = isCardOpacity(context?.cardOpacity) ? context.cardOpacity : undefined;
+  return `${card === undefined ? "" : ` data-card="${card}"`}${opacity === undefined ? "" : ` data-card-opacity="${String(opacity)}"`}`;
 }
 
 function escapeHtml(text: string): string {
@@ -48,7 +60,7 @@ export class PageRenderer {
     return this.template
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<html lang="[^"]*"/, `<html lang="${language}"`)
-      .replace(/<html([^>]*)>/, `<html$1 data-theme="${selection.theme}" data-mode="${selection.mode}">`)
+      .replace(/<html([^>]*)>/, `<html$1 data-theme="${selection.theme}" data-mode="${selection.mode}"${cardAttributes(context)}>`)
       .replace("</head>", `<style id="calomir-theme">${selection.css}</style>\n</head>`);
   }
 }
