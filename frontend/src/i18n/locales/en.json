@@ -753,7 +753,11 @@
       "serviceOpenLine": "{{service}}: no secret (a public service)",
       "linksServicesOnly": "It can open links only to its services' own addresses.",
       "linksAlso": "It can open links to its services' own addresses, and to:",
-      "storage": "It keeps data for each signed-in viewer ({{size}} KB each recommended): {{purpose}}"
+      "storage": "It keeps data for each signed-in viewer ({{size}} KB each recommended): {{purpose}}",
+      "feed": "RSS/Atom feed",
+      "xml": "XML",
+      "metrics": "Metrics",
+      "keepsMetrics": "Keeps the metrics: {{metrics}}"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

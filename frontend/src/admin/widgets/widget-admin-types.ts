@@ -21,7 +21,9 @@ export interface ManifestAction {
   readonly path: string;
   readonly fields: readonly string[];
   readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
-  readonly format?: "json" | "ics" | "image" | "status";
+  readonly format?: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "status";
+  /** Metrics actions: the metric names (or prefixes ending in "*") kept. */
+  readonly metrics?: readonly string[];
   /** Body values: fixed ones are shown in the review. */
   readonly body?: Readonly<Record<string, { readonly type: string; readonly value?: unknown }>>;
   readonly bodyFormat?: "json" | "form";

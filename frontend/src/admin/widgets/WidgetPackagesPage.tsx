@@ -163,9 +163,13 @@ export function WidgetPackagesPage(): JSX.Element {
                 {action.scope === undefined ? null : <span className="badge">{t("settings.packages.filtered")}</span>}
                 {action.format === "image" ? <span className="badge">{t("settings.packages.image")}</span> : null}
                 {action.format === "status" ? <span className="badge">{t("settings.packages.statusCheck")}</span> : null}
+                {action.format === "feed" ? <span className="badge">{t("settings.packages.feed")}</span> : null}
+                {action.format === "xml" ? <span className="badge">{t("settings.packages.xml")}</span> : null}
+                {action.format === "metrics" ? <span className="badge">{t("settings.packages.metrics")}</span> : null}
                 {action.access === "read" && action.method !== "GET" ? <span className="badge warn">{t("settings.packages.readsByPost")}</span> : null}
                 {action.format === "image" && action.accept?.includes("svg") === true ? <span className="badge warn">{t("settings.packages.acceptsSvg")}</span> : null}
-                {action.format === "image" || action.format === "status" ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
+                {action.format === "metrics" ? <span className="detail-line muted">{t("settings.packages.keepsMetrics", { metrics: (action.metrics ?? []).join(", ") })}</span> : null}
+                {action.format === "image" || action.format === "status" || action.fields.length === 0 ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
                 {fixedBody(action) === "" ? null : <span className="detail-line muted">{t(action.bodyFormat === "form" ? "settings.packages.sendsForm" : "settings.packages.sends")} <code>{fixedBody(action)}</code></span>}
               </li>
             ))}

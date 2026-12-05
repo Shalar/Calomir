@@ -43,7 +43,7 @@ import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetMani
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetRecord } from "./widget-store.js";
 import { canWrite, isWidgetVisible } from "./widget-visibility.js";
-import { feedEvents, secretFeedUrl } from "./feed-request.js";
+import { FEED_ACCEPT, feedEntries, feedEvents, METRICS_ACCEPT, metricSamples, secretFeedUrl, XML_ACCEPT, xmlAnswer } from "./feed-request.js";
 
 /** "view": someone looking at the widget (filtered for them). "configure": an admin setting it up. */
 export type CallPurpose = "view" | "configure";
@@ -147,11 +147,26 @@ export class OutboundCallService {
         return image;
       }
       let data: unknown;
+      const request = { service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
       if (action.format === "ics") {
         // The host parses the feed; its range comes from the query and isn't sent on (only a key placed in it is).
         const keyQuery = new URLSearchParams(placement.query);
         const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${path}${keyQuery.size > 0 ? `?${keyQuery.toString()}` : ""}`;
         data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers, publicOnly })), entry.name, query);
+      } else if (action.format === "feed") {
+        // A private feed's address is the secret; any other feed is fetched like a JSON read, its query sent on.
+        const text = credential.type === "address"
+          ? await signedIn((headers) => this.http.requestText({ service: entry.name, url: secretFeedUrl(credential.address, entry.url, entry.name), accept: FEED_ACCEPT, headers, publicOnly }))
+          : await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: FEED_ACCEPT }));
+        data = feedEntries(text, entry.name);
+      } else if (action.format === "xml") {
+        // The lists data filters read (this action's own, or another's that takes its tags from this one) are always
+        // lists too, so filtering never meets a lone element.
+        const lists = [...(action.lists ?? []), ...(action.scope?.listPath === undefined ? [] : [action.scope.listPath]),
+          ...manifest.actions.flatMap((other) => (other.scope?.tagSource.action === action.name && other.scope.tagSource.listPath !== undefined ? [other.scope.tagSource.listPath] : []))];
+        data = xmlAnswer(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: XML_ACCEPT })), lists, entry.name);
+      } else if (action.format === "metrics") {
+        data = metricSamples(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: METRICS_ACCEPT })), action.metrics ?? [], entry.name);
       } else {
         data = await signedIn((headers) => this.http.requestJson({
           service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }),

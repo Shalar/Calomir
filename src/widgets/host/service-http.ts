@@ -108,6 +108,17 @@ export class ServiceHttp {
     return ServiceHttp.readBytes(request.service, response, request.maxBytes);
   }
 
+  /** Sends the request (with its declared body) and returns the answer as text: XML, or a metrics page. */
+  public async requestDocument(request: ServiceRequest & { readonly accept: string }): Promise<string> {
+    const body = ServiceHttp.bodyOf(request);
+    const response = await ServiceHttp.open(request.service, ServiceHttp.urlOf(request), {
+      method: request.method,
+      headers: { ...request.headers, Accept: request.accept, ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
+      ...(body === undefined ? {} : { body: body.text }),
+    }, request.publicOnly);
+    return ServiceHttp.readText(request.service, response, MAX_RESPONSE_BYTES);
+  }
+
   /** Sends the request and returns the parsed JSON body (null for an empty body). */
   public async requestJson(request: ServiceRequest): Promise<unknown> {
     const { service } = request;

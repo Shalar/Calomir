@@ -250,11 +250,18 @@ const actionSchema = z.object({
   scope: scopeFilterSchema.optional(),
   /**
    * "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location).
+   * "feed": an RSS or Atom feed the host parses into items (id, title, link, date, summary, author).
+   * "xml": an XML answer the host turns into JSON (see xml-document.ts), then projected and filtered like JSON.
+   * "metrics": a Prometheus text page, as samples { name, labels, value } of the metrics named in `metrics`.
    * "image": the response is an image the host checks and hands over as a data: URL (`accept` lists the types).
    * "status": the body isn't read; the widget gets whether the service answered, its HTTP status and the time taken.
    */
-  format: z.enum(["json", "ics", "image", "status"]).default("json"),
+  format: z.enum(["json", "ics", "feed", "xml", "metrics", "image", "status"]).default("json"),
   accept: z.array(z.enum(IMAGE_TYPES)).min(1).max(IMAGE_TYPES.length).optional(),
+  /** "xml" only: paths (converted names, from the root element) that are always lists, e.g. "MediaContainer.Video". */
+  lists: z.array(fieldPath).max(20).optional(),
+  /** "metrics" only: the metric names kept, or prefixes ending in "*" (e.g. "node_filesystem_*"). */
+  metrics: z.array(z.string().regex(/^[a-zA-Z_:][a-zA-Z0-9_:]*\*?$/, "Metric names look like node_load1, or node_filesystem_* for a prefix.")).min(1).max(50).optional(),
 }).strict();
 
 export type WidgetAction = z.infer<typeof actionSchema>;
@@ -322,8 +329,14 @@ const manifestObjectSchema = z.object({
   }
   for (const action of manifest.actions) {
     const secretType = manifest.services[action.service]?.secret.type;
-    if ((action.format === "ics" || secretType === "address") && (action.access !== "read" || action.method !== "GET")) {
-      issue(`Action "${action.name}" reads a feed, so it must be a GET read.`);
+    if ((action.format === "ics" || action.format === "feed" || action.format === "metrics" || secretType === "address") && (action.access !== "read" || action.method !== "GET")) {
+      issue(`Action "${action.name}" reads a feed or page, so it must be a GET read.`);
+    }
+    if (action.lists !== undefined && action.format !== "xml") {
+      issue(`Action "${action.name}" lists paths that are always lists, which only XML answers need (format "xml").`);
+    }
+    if ((action.metrics !== undefined) !== (action.format === "metrics")) {
+      issue(action.format === "metrics" ? `Action "${action.name}" reads metrics, so it must name the ones it keeps in "metrics".` : `Action "${action.name}" names metrics, but it doesn't read them (format "metrics").`);
     }
     const placeholders = [...action.path.matchAll(PATH_PLACEHOLDER)].map((match) => match[1] ?? "");
     for (const name of placeholders) {
@@ -349,8 +362,8 @@ const manifestObjectSchema = z.object({
     if (action.accept !== undefined && action.format !== "image") {
       issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);
     }
-    if (secretType === "address" && action.format !== "ics") {
-      issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar feeds (format "ics").`);
+    if (secretType === "address" && action.format !== "ics" && action.format !== "feed") {
+      issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar, RSS and Atom feeds (format "ics" or "feed").`);
     }
   }
   if (manifest.settings.filter((field) => field.type === "services").length > 1) {
