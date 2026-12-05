@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { allowsAddress, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
 import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
-import { urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
+import { legacyManifestSchema, urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
 function withServices(services: Record<string, unknown>): Record<string, unknown> {
@@ -22,8 +22,8 @@ function issues(manifest: unknown): string {
 describe("the manifest's secret block", () => {
   it("accepts a key with a header and format, a login and a private address", () => {
     const parsed = widgetManifestSchema.parse(withServices({
-      jellyfin: { label: "Jellyfin", secret: { type: "key", label: "API key", help: "Dashboard → API Keys", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" } },
-      transmission: { label: "Transmission", secret: { type: "login" }, testPath: "/transmission/rpc" },
+      jellyfin: { label: "Jellyfin", url: "base", secret: { type: "key", label: "API key", help: "Dashboard → API Keys", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" } },
+      transmission: { label: "Transmission", url: "base", secret: { type: "login" }, testPath: "/transmission/rpc" },
       feed: { label: "Feed", secret: { type: "address" } },
     }));
     expect(parsed.services["jellyfin"]?.secret).toMatchObject({ type: "key", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" });
@@ -32,19 +32,19 @@ describe("the manifest's secret block", () => {
   });
 
   it("refuses formats without exactly one {secret}, unprintable formats, keys without a header and mixed declarations", () => {
-    expect(issues(withServices({ a: { label: "A", secret: { type: "key", header: "X", format: "Token" } } }))).toContain("exactly once");
-    expect(issues(withServices({ a: { label: "A", secret: { type: "key", header: "X", format: "{secret}{secret}" } } }))).toContain("exactly once");
-    expect(issues(withServices({ a: { label: "A", secret: { type: "key", header: "X", format: "a\r\nb {secret}" } } }))).toContain("printable");
-    expect(issues(withServices({ a: { label: "A", secret: { type: "key" } } }))).not.toBe("");
-    expect(issues(withServices({ a: { label: "A", secret: { type: "login", header: "X" } } }))).not.toBe("");
-    expect(issues(withServices({ a: { label: "A", secret: { type: "key", header: "X" }, secretHeader: "X" } }))).not.toBe("");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "key", header: "X", format: "Token" } } }))).toContain("exactly once");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "key", header: "X", format: "{secret}{secret}" } } }))).toContain("exactly once");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "key", header: "X", format: "a\r\nb {secret}" } } }))).toContain("printable");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "key" } } }))).not.toBe("");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "login", header: "X" } } }))).not.toBe("");
+    expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "key", header: "X" }, secretHeader: "X" } }))).not.toBe("");
     expect(issues(withServices({ a: { label: "A", secret: { type: "address" }, testPath: "/x" } }))).toContain("can't have a testPath");
   });
 
   it("reads older manifests' secretHeader, secretScheme and secretPlacement as the matching secret", () => {
     const parsed = widgetManifestSchema.parse(withServices({
-      sonarr: { label: "Sonarr", secretHeader: "X-Api-Key" },
-      ha: { label: "HA", secretPlacement: "header", secretHeader: "Authorization", secretScheme: "Bearer" },
+      sonarr: { label: "Sonarr", secretHeader: "X-Api-Key", url: "base" },
+      ha: { label: "HA", secretPlacement: "header", secretHeader: "Authorization", secretScheme: "Bearer", url: "full" },
       ics: { label: "Feed", secretPlacement: "url" },
     }));
     expect(parsed.services["sonarr"]?.secret).toEqual({ type: "key", header: "X-Api-Key" });
@@ -144,8 +144,10 @@ describe("the address each service takes", () => {
     expect(Object.fromEntries(Object.entries(parsed.services).map(([name, kind]) => [name, urlTypeOf(kind)]))).toEqual({ sonarr: "base", ha: "full", feed: "secret" });
   });
 
-  it("is worked out for older manifests from their actions' paths", () => {
-    const parsed = widgetManifestSchema.parse(manifest({
+  it("is required, and worked out from the actions' paths only when reading stored older packages for upgrades", () => {
+    expect(issues(manifest({ sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } } }, [action("tags", "sonarr", "/api/v3/tag")])))
+      .toContain('must say which address it takes');
+    const parsed = legacyManifestSchema.parse(manifest({
       sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } },
       ha: { label: "HA", secretHeader: "Authorization", secretScheme: "Bearer" },
       feed: { label: "Feed", secretPlacement: "url" },

@@ -20,7 +20,7 @@ const ENTRY = "b1111111-1111-4111-8111-111111111111";
 function weatherManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "weather", version: "1.0.0", title: "Weather", description: "Test widget for a public service.",
-    services: { meteo: { label: "Open-Meteo", secret: { type: "none" }, testPath: "/v1/forecast" } },
+    services: { meteo: { label: "Open-Meteo", url: "base", secret: { type: "none" }, testPath: "/v1/forecast" } },
     settings: [{ type: "services", key: "services", label: "Weather", kinds: ["meteo"], min: 1, max: 1 }],
     actions: [{ name: "forecast", service: "meteo", method: "GET", path: "/v1/forecast", fields: ["temperature"] }],
     links: ["https://www.imdb.com/title/"],

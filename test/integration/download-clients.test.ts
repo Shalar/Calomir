@@ -28,11 +28,11 @@ function downloadsManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "downloads", version: "1.0.0", title: "Downloads", description: "Test widget for download clients.",
     services: {
-      sab: { label: "SABnzbd", secret: { type: "key", query: "apikey" } },
-      qbit: { label: "qBittorrent", secret: login({ signIn: { method: "POST", path: "/api/v2/auth/login", form: { username: "{username}", password: "{password}" } }, keep: { from: "cookie", names: ["SID"] } }) },
-      transmission: { label: "Transmission", secret: login({ keep: { from: "header", name: "X-Transmission-Session-Id" }, handshakeStatus: 409, basic: true }) },
-      deluge: { label: "Deluge", secret: login({ signIn: { method: "POST", path: "/json", json: { method: "auth.login", params: ["{password}"], id: 1 } }, keep: { from: "cookie", names: ["_session_id"] } }) },
-      pihole: { label: "Pi-hole", secret: login({ signIn: { method: "POST", path: "/api/auth", json: { password: "{password}" } }, keep: { from: "json", path: "session.sid", sendAs: "X-FTL-SID" } }) },
+      sab: { label: "SABnzbd", url: "base", secret: { type: "key", query: "apikey" } },
+      qbit: { label: "qBittorrent", url: "base", secret: login({ signIn: { method: "POST", path: "/api/v2/auth/login", form: { username: "{username}", password: "{password}" } }, keep: { from: "cookie", names: ["SID"] } }) },
+      transmission: { label: "Transmission", url: "base", secret: login({ keep: { from: "header", name: "X-Transmission-Session-Id" }, handshakeStatus: 409, basic: true }) },
+      deluge: { label: "Deluge", url: "base", secret: login({ signIn: { method: "POST", path: "/json", json: { method: "auth.login", params: ["{password}"], id: 1 } }, keep: { from: "cookie", names: ["_session_id"] } }) },
+      pihole: { label: "Pi-hole", url: "base", secret: login({ signIn: { method: "POST", path: "/api/auth", json: { password: "{password}" } }, keep: { from: "json", path: "session.sid", sendAs: "X-FTL-SID" } }) },
     },
     settings: [{ type: "services", key: "services", label: "Clients", kinds: ["sab", "qbit", "transmission", "deluge", "pihole"], min: 1, max: 10 }],
     actions: [

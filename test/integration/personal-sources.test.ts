@@ -24,8 +24,8 @@ function manifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "feeds", version: "1.0.0", title: "Feeds", description: "Test widget with own sources.", ui: { entry: "index.html" },
     services: {
-      shared: { label: "Shared", secret: { type: "key", header: "X-Key" } },
-      mine: { label: "My feed", secret: { type: "key", label: "Feed key", header: "X-Key" } },
+      shared: { label: "Shared", url: "base", secret: { type: "key", header: "X-Key" } },
+      mine: { label: "My feed", url: "base", secret: { type: "key", label: "Feed key", header: "X-Key" } },
     },
     settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["shared", "mine"], min: 1, max: 4, perUser: { kinds: ["mine"], max: 3 } }],
     actions: [

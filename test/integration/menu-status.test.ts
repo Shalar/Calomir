@@ -56,7 +56,7 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
 
     const manifest = {
       sdk: 1, id: "linky", version: "1.0.0", title: "Linky", description: "Links into apps.", ui: { entry: "index.html" }, actions: [],
-      services: { app: { label: "App", secret: { type: "none" } } },
+      services: { app: { label: "App", url: "base", secret: { type: "none" } } },
       settings: [{ type: "services", key: "services", label: "App", kinds: ["app"], min: 1, max: 1 }],
     };
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) })).status).toBe(201);

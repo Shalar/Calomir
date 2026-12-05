@@ -29,7 +29,7 @@ function png(width: number, height: number): Buffer {
 function artManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "art", version: "1.0.0", title: "Art", description: "Test widget with image actions.",
-    services: { media: { label: "Media", secret: { type: "key", header: "X-Api-Key" } } },
+    services: { media: { label: "Media", url: "base", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Media", kinds: ["media"], min: 1, max: 2 }],
     actions: [
       { name: "poster", service: "media", method: "GET", path: "/items/{itemId}/poster", pathParams: { itemId: { type: "id" } }, query: { maxWidth: { type: "fixed", value: "300" } }, fields: [], format: "image", cacheSeconds: 60 },

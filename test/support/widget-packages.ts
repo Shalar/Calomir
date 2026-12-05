@@ -51,7 +51,7 @@ export function calendarPackageBase64(): string {
 export function writerManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "writer", version: "1.0.0", title: "Writer", description: "Test widget with a write action.",
-    services: { sonarr: { label: "Sonarr", secretHeader: "X-Api-Key" } },
+    services: { sonarr: { label: "Sonarr", secretHeader: "X-Api-Key", url: "base" } },
     settings: [{ type: "services", key: "services", label: "Sonarr", kinds: ["sonarr"], min: 1, max: 1 }],
     actions: [
       { name: "tags", service: "sonarr", method: "GET", path: "/api/v3/tag", fields: ["id", "label"] },

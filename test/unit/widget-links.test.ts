@@ -11,7 +11,7 @@ import { calendarManifest } from "../support/widget-packages.js";
 function manifest(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     ...calendarManifest(),
-    services: { weather: { label: "Open-Meteo", secret: { type: "none" } }, sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } } },
+    services: { weather: { label: "Open-Meteo", url: "base", secret: { type: "none" } }, sonarr: { label: "Sonarr", url: "base", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Services", kinds: ["weather", "sonarr"], min: 0, max: 5 }],
     actions: [],
     ...extra,

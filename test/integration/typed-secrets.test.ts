@@ -26,8 +26,8 @@ function signInManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "signin", version: "1.0.0", title: "Sign-in", description: "Test widget with typed secrets.",
     services: {
-      media: { label: "Media", secret: { type: "key", label: "API key", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" }, testPath: "/whoami" },
-      torrent: { label: "Torrent", secret: { type: "login" }, testPath: "/whoami" },
+      media: { label: "Media", url: "base", secret: { type: "key", label: "API key", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" }, testPath: "/whoami" },
+      torrent: { label: "Torrent", url: "base", secret: { type: "login" }, testPath: "/whoami" },
     },
     settings: [{ type: "services", key: "services", label: "Servers", kinds: ["media", "torrent"], min: 1, max: 2 }],
     actions: [

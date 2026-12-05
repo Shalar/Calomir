@@ -328,7 +328,7 @@ test("a widget opens an allowed link in a new tab, or in the menu app it belongs
   const origin = new URL(sonarr.url).origin;
   const linker = {
     sdk: 1, id: "linker", version: "1.0.0", title: "Linker", description: "Opens links.", ui: { entry: "index.html" }, actions: [],
-    services: { page: { label: "Page", secret: { type: "none" } } },
+    services: { page: { label: "Page", url: "base", secret: { type: "none" } } },
     settings: [{ type: "services", key: "services", label: "Page", kinds: ["page"], min: 1, max: 1 }],
   };
   // No SDK bundling here: the page speaks the protocol directly, as the SDK would.
@@ -471,7 +471,7 @@ test("people add sources of their own where allowed, and admins see and stop the
   const origin = new URL(sonarr.url).origin;
   const feeds = {
     sdk: 1, id: "feeds", version: "1.0.0", title: "Feeds", description: "Lists its sources.", ui: { entry: "index.html" }, actions: [],
-    services: { mine: { label: "My feed", secret: { type: "key", label: "Feed key", header: "X-Api-Key" } } },
+    services: { mine: { label: "My feed", url: "base", secret: { type: "key", label: "Feed key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["mine"], min: 0, max: 2, perUser: { kinds: ["mine"], max: 2 } }],
   };
   // Lists the services it was given, marking the viewer's own.

@@ -137,11 +137,8 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   };
   const fieldId = (key: string): string => `service-${entry.id}-${key}`;
   const error = (key: string): string | undefined => props.errors.fields[props.path(key)];
-  // The manifest says whether the widget builds its requests on a base address or reads the address as it is
-  // (older packages: worked out from their actions' paths, as the server does).
-  const kindActions = props.manifest?.actions.filter((action) => action.service === entry.kind) ?? [];
-  const declared = props.manifest?.services[entry.kind]?.url;
-  const fullAddress = declared === undefined ? kindActions.length > 0 && kindActions.every((action) => action.path === "") : declared === "full";
+  // The manifest says whether the widget builds its requests on a base address or reads the address as it is.
+  const fullAddress = props.manifest?.services[entry.kind]?.url === "full";
   const testable = kind !== undefined && (kind.testPath !== undefined || isAddress);
 
   return (

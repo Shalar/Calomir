@@ -8,16 +8,19 @@
     "sonarr": {
       "label": "Sonarr",
       "secretHeader": "X-Api-Key",
+      "url": "base",
       "testPath": "/api/v3/system/status"
     },
     "radarr": {
       "label": "Radarr",
       "secretHeader": "X-Api-Key",
+      "url": "base",
       "testPath": "/api/v3/system/status"
     },
     "lidarr": {
       "label": "Lidarr",
       "secretHeader": "X-Api-Key",
+      "url": "base",
       "testPath": "/api/v1/system/status"
     },
     "ics": {
@@ -27,7 +30,8 @@
     "homeassistant": {
       "label": "Home Assistant calendar",
       "secretHeader": "Authorization",
-      "secretScheme": "Bearer"
+      "secretScheme": "Bearer",
+      "url": "full"
     }
   },
   "settings": [

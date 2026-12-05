@@ -4,7 +4,7 @@
  *                   runs it), in order, at start-up after migrations.
  * Public APIs: DataUpgrades
  * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog,
- *               ../secrets/secret-schemas, ../widgets/host/widget-manifest
+ *               ../secrets/secret-schemas, ../widgets/host/widget-manifest (legacyManifestSchema: upgrades also read packages that no longer load)
  * Notes: Schema changes belong in migrations; these only fix up data. Each upgrade must be safe on an empty
  *        (new) database.
  */
@@ -14,7 +14,7 @@ import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Group, GroupPermission, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import { baseAddressOf, MAX_ADDRESSES, originOf } from "../secrets/secret-schemas.js";
-import { serviceEntriesOf, widgetManifestSchema, type WidgetSettings } from "../widgets/host/widget-manifest.js";
+import { legacyManifestSchema, serviceEntriesOf, type WidgetSettings } from "../widgets/host/widget-manifest.js";
 import { SystemStateStore } from "./system-state-store.js";
 
 type Em = EntityManager<AbstractSqlDriver>;
@@ -52,7 +52,7 @@ const UPGRADES: readonly DataUpgrade[] = [
     key: "upgrade.2026-12.secretTypes",
     async run(em): Promise<void> {
       const manifests = new Map((await em.find(WidgetPackage, {})).flatMap((row) => {
-        const parsed = widgetManifestSchema.safeParse(row.manifest);
+        const parsed = legacyManifestSchema.safeParse(row.manifest);
         return parsed.success ? [[row.id, parsed.data] as const] : [];
       }));
       const addresses = new Set<string>();
@@ -78,7 +78,7 @@ const UPGRADES: readonly DataUpgrade[] = [
     key: "upgrade.2026-12.secretAddresses",
     async run(em): Promise<void> {
       const manifests = new Map((await em.find(WidgetPackage, {})).flatMap((row) => {
-        const parsed = widgetManifestSchema.safeParse(row.manifest);
+        const parsed = legacyManifestSchema.safeParse(row.manifest);
         return parsed.success ? [[row.id, parsed.data] as const] : [];
       }));
       const secrets = new Map((await em.find(Secret, {})).map((secret) => [secret.id, secret] as const));

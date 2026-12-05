@@ -19,7 +19,7 @@ const PLEX = "c1111111-1111-4111-8111-111111111111";
 function manifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "playing", version: "1.0.0", title: "Playing", description: "Test widget filtered by library.", ui: { entry: "index.html" },
-    services: { plex: { label: "Plex", secret: { type: "key", header: "X-Plex-Token" } } },
+    services: { plex: { label: "Plex", url: "base", secret: { type: "key", header: "X-Plex-Token" } } },
     settings: [{ type: "services", key: "services", label: "Plex", kinds: ["plex"], min: 1, max: 1 }],
     actions: [
       { name: "sessions", service: "plex", method: "GET", path: "/status/sessions", fields: ["MediaContainer.Metadata.title", "MediaContainer.Metadata.librarySectionID"],

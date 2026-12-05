@@ -19,29 +19,29 @@ function issues(raw: unknown): string {
   return parsed.success ? "" : parsed.error.issues.map((issue) => issue.message).join(" | ");
 }
 
-const sab = { label: "SABnzbd", secret: { type: "key", query: "apikey" } };
-const qbit = { label: "qBittorrent", secret: { type: "login", session: {
+const sab = { label: "SABnzbd", url: "base", secret: { type: "key", query: "apikey" } };
+const qbit = { label: "qBittorrent", url: "base", secret: { type: "login", session: {
   signIn: { method: "POST", path: "/api/v2/auth/login", form: { username: "{username}", password: "{password}" } },
   keep: { from: "cookie", names: ["SID"] },
 } } };
-const transmission = { label: "Transmission", secret: { type: "login", session: { keep: { from: "header", name: "X-Transmission-Session-Id" }, handshakeStatus: 409, basic: true } } };
+const transmission = { label: "Transmission", url: "base", secret: { type: "login", session: { keep: { from: "header", name: "X-Transmission-Session-Id" }, handshakeStatus: 409, basic: true } } };
 
 describe("download clients in the manifest", () => {
   it("takes a key in the query, and sign-in sessions of each kind", () => {
     expect(issues(manifest({ sab, qbit, transmission }))).toBe("");
-    expect(issues(manifest({ deluge: { label: "Deluge", secret: { type: "login", session: {
+    expect(issues(manifest({ deluge: { label: "Deluge", url: "base", secret: { type: "login", session: {
       signIn: { method: "POST", path: "/json", json: { method: "auth.login", params: ["{password}"], id: 1 } }, keep: { from: "cookie", names: ["_session_id"] },
     } } } }))).toBe("");
-    expect(issues(manifest({ pihole: { label: "Pi-hole", secret: { type: "login", session: {
+    expect(issues(manifest({ pihole: { label: "Pi-hole", url: "base", secret: { type: "login", session: {
       signIn: { method: "POST", path: "/api/auth", json: { password: "{password}" } }, keep: { from: "json", path: "session.sid", sendAs: "X-FTL-SID" },
     } } } }))).toBe("");
   });
 
   it("refuses a key in both or neither place, a session with no way to start, and a sign-in with two bodies", () => {
-    expect(issues(manifest({ a: { label: "A", secret: { type: "key", header: "X-Api-Key", query: "apikey" } } }))).toContain("exactly one");
-    expect(issues(manifest({ a: { label: "A", secret: { type: "key" } } }))).toContain("exactly one");
-    expect(issues(manifest({ a: { label: "A", secret: { type: "login", session: { keep: { from: "cookie", names: ["SID"] } } } } }))).toContain("signs in first");
-    expect(issues(manifest({ a: { label: "A", secret: { type: "login", session: {
+    expect(issues(manifest({ a: { label: "A", url: "base", secret: { type: "key", header: "X-Api-Key", query: "apikey" } } }))).toContain("exactly one");
+    expect(issues(manifest({ a: { label: "A", url: "base", secret: { type: "key" } } }))).toContain("exactly one");
+    expect(issues(manifest({ a: { label: "A", url: "base", secret: { type: "login", session: { keep: { from: "cookie", names: ["SID"] } } } } }))).toContain("signs in first");
+    expect(issues(manifest({ a: { label: "A", url: "base", secret: { type: "login", session: {
       signIn: { method: "POST", path: "/login", form: { u: "{username}" }, json: {} }, keep: { from: "cookie", names: ["SID"] },
     } } } }))).toContain("form or a JSON body");
   });
