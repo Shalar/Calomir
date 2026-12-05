@@ -6,7 +6,7 @@
  *                   Opens widgets' links in the menu app they belong to (frame-links) once the server allows them,
  *                   else in a new tab (widgets/widget-links).
  * Public APIs: AppShell
- * Dependencies: react, react-router, ../api/http, ../app/*, ../admin/AdminArea, ../widgets/widget-links, ./*
+ * Dependencies: react, react-router, ../api/http, ../app/*, ../admin/AdminArea, ../widgets/widget-links, ../ui/dialog-host, ./*
  * Notes: Guests get the shell too, with the items allowed for Guest and the sign-in form as Home.
  *        Hovering the sidebar overlays the header and canvas; only pinning moves them. On phone widths the
  *        sidebar is a drawer opened from the header and closed by navigating, its X, Escape or the backdrop;
@@ -40,6 +40,7 @@ import { useOpenFrames } from "./use-open-frames.js";
 import { getJson, postJson } from "../api/http.js";
 import { openInNewTab, WidgetLinkContext } from "../widgets/widget-links.js";
 import { frameItemFor } from "./frame-links.js";
+import { DialogHost } from "../ui/dialog-host.js";
 
 const PINNED_KEY = "calomir.navPinned";
 
@@ -236,6 +237,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
           <FrameCanvas frames={openFrames} activeId={activeItem?.id} reloads={reloads} targets={targets} />
           {activeItem === undefined ? (
             <div className="canvas-page" hidden={keptSettings.active || keptAccount.active}>
+              <DialogHost>
               <Routes>
                 <Route path="/" element={me.principal.kind !== "guest" ? <HomePage me={me} widgets={widgets} />
                   : guestHasHome ? <section className="page"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
@@ -252,19 +254,20 @@ export function AppShell(props: AppShellProps): JSX.Element {
                 <Route path="/app/:id" element={null} />
                 <Route path="*" element={<section className="page"><h1>{t("shell.notFoundTitle")}</h1><p className="muted">{t("shell.notFoundText")}</p></section>} />
               </Routes>
+              </DialogHost>
             </div>
           ) : null}
           {keptSettings.location === undefined ? null : (
             <div className="canvas-page kept-pane" hidden={!keptSettings.active || activeItem !== undefined}>
               <RevealContext.Provider value={keptSettings.reveals}>
-                <Routes location={keptSettings.location}><Route path="/settings/*" element={<AdminArea me={me} />} /></Routes>
+                <DialogHost><Routes location={keptSettings.location}><Route path="/settings/*" element={<AdminArea me={me} />} /></Routes></DialogHost>
               </RevealContext.Provider>
             </div>
           )}
           {keptAccount.location === undefined ? null : (
             <div className="canvas-page kept-pane" hidden={!keptAccount.active || activeItem !== undefined}>
               <RevealContext.Provider value={keptAccount.reveals}>
-                <Routes location={keptAccount.location}><Route path="/account/:tab?" element={<AccountArea me={me} reloadMe={props.reloadMe} />} /></Routes>
+                <DialogHost><Routes location={keptAccount.location}><Route path="/account/:tab?" element={<AccountArea me={me} reloadMe={props.reloadMe} />} /></Routes></DialogHost>
               </RevealContext.Provider>
             </div>
           )}
