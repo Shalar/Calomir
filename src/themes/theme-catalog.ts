@@ -5,7 +5,7 @@
  *                   logo variants, resolve a requested theme and mode (falling back safely), and cache each theme's CSS.
  * Public APIs: ThemeCatalog, THEME_NAME, ThemeSelection, ThemeSummary, ThemeCheck, ThemeProblem, DEFAULT_THEME, DEFAULT_MODE,
  *              ModeChoice, MODE_CHOICES
- * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./builtin/calomir.theme.json
+ * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./card-glass, ./builtin/calomir.theme.json
  * Notes: Theme documents are untrusted; only the engine reads them. Storage is AppearanceService's job; this class
  *        is memory only, shared by the page renderer and the normal-mode app. Every theme, the built-in one
  *        included, extends the hidden base (BASE_THEME), which gives the tokens a theme leaves out (the backdrop and
@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { ThemeEngine, type Diagnostic, type ThemeImage } from "@diademwom/theme-engine";
 import type { CheckedImage } from "@diademwom/theme-engine/bundle";
 import { BASE_THEME, baseTheme, OPTIONAL_TOKENS } from "./base-theme.js";
+import { cardDefaults, glassContrastProblems, type CardDefaults } from "./card-glass.js";
 import type { BuilderValues } from "./builder-values.js";
 import { readBuilderValues } from "./builder-values-reader.js";
 import { themeContract, type DashboardTokens } from "./theme-contract.js";
@@ -53,6 +54,8 @@ export interface ThemeSummary {
   readonly logos: Readonly<Record<string, LogoVariant>>;
   /** The theme's own icon for the header logo in each mode (its address), or null where it has none. */
   readonly icons: Readonly<Record<string, string | null>>;
+  /** The theme's cards in each mode ("default" for a theme without modes): solid or glass, and the glass opacity. */
+  readonly cards: Readonly<Record<string, CardDefaults>>;
 }
 
 export interface ThemeProblem {
@@ -161,6 +164,11 @@ export class ThemeCatalog {
     if (!result.ok) {
       return { ok: false, errors: result.errors.map(problem), warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
+    // Glass cards let the backdrop through, so their text must stay readable over it (card-glass.ts).
+    const glass = glassContrastProblems(result.theme);
+    if (glass.length > 0) {
+      return { ok: false, errors: glass, warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
+    }
     return { ok: true, errors: [], warnings: result.warnings.map(problem), displayName, modes: themeModes(result.theme), previewCss: previewCss(result.theme, name) };
   }
 
@@ -240,6 +248,7 @@ export class ThemeCatalog {
       const icon = this.engine.getToken(name, "brand.icon", input).name;
       icons[mode] = icon === null ? null : themeImageUrl(icon);
     }
-    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos, icons };
+    const cards = cardDefaults(this.engine.getTheme(name), modes);
+    return { name, displayName: this.displayName(name), builtin: this.isBuiltin(name), modes, logos, icons, cards };
   }
 }

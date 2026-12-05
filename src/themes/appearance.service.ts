@@ -1,12 +1,12 @@
 /**
  * Purpose: Everything about how the dashboard looks: installed themes, instance branding, and the theme, mode and
- *          language each visitor gets.
+ *          language each visitor gets, and how their cards are drawn.
  * Responsibilities: Load stored themes into the catalog at startup (skipping any that no longer pass), install and
  *                   remove themes, read and save branding and the defaults, save a user's theme and mode, and work
  *                   out the effective theme, mode, title and language for a request (the server-rendered first paint).
  * Public APIs: AppearanceService, AppearanceView, PageContext, InstalledThemeView, ThemeSource
  * Dependencies: @nestjs/common, ../db, ../system/system-state-store, ../auth/principal-resolver, ../icons/icon-cache,
- *               ../preferences/preference.service, ../i18n/languages, ./theme-catalog, ./appearance-settings
+ *               ../preferences/preference.service, ../i18n/languages, ./theme-catalog, ./appearance-settings, ./card-glass
  * Notes: The defaults are Guest's preferences: a user without their own value gets Guest's. Branding is cached in
  *        memory and refreshed on write (single process). A removed or missing theme falls back to the built-in
  *        theme: removing one switches everyone using it (the default too) to the built-in theme.
@@ -23,7 +23,8 @@ import { parseAcceptLanguage, resolveLanguage, type LanguageCode } from "../i18n
 import type { Principal } from "../permissions/principal.js";
 import { PreferenceService } from "../preferences/preference.service.js";
 import { SystemStateStore } from "../system/system-state-store.js";
-import { BRANDING_KEY, brandingSchema, DEFAULT_BRANDING, type AppearanceSettings, type Branding } from "./appearance-settings.js";
+import { BRANDING_KEY, brandingSchema, DEFAULT_BRANDING, type AppearanceSettings, type Branding, type UserAppearanceInput } from "./appearance-settings.js";
+import type { CardChoice } from "./card-glass.js";
 import { readThemeBundle } from "@diademwom/theme-engine/bundle";
 import { DEFAULT_THEME, ThemeCatalog, type ModeChoice, type ThemeCheck, type ThemeImages, type ThemeSummary } from "./theme-catalog.js";
 import { ThemeImageStore } from "./theme-images.js";
@@ -40,6 +41,9 @@ export interface PageContext {
   readonly title: string;
   /** The page's language (<html lang>): the user's choice, else the browser's if supported, else the default. */
   readonly language: LanguageCode;
+  /** The visitor's cards: "theme" for the theme's own, else solid or a glass mode; and their glass opacity, if chosen. */
+  readonly card: CardChoice;
+  readonly cardOpacity: number | null;
 }
 
 /** What every visitor's browser needs to draw the shell. Nothing here is secret. */
@@ -50,9 +54,14 @@ export interface AppearanceView {
   readonly defaultMode: ModeChoice;
   readonly themes: readonly ThemeSummary[];
   /** The signed-in user's own choice; null for guests. */
-  readonly preference: { readonly theme: string | null; readonly mode: ModeChoice | null } | null;
-  /** What this visitor gets: their choice where valid, else the defaults. */
-  readonly effective: { readonly theme: string; readonly mode: ModeChoice };
+  readonly preference: {
+    readonly theme: string | null;
+    readonly mode: ModeChoice | null;
+    readonly card: CardChoice | null;
+    readonly cardOpacity: number | null;
+  } | null;
+  /** What this visitor gets: their choice where valid, else the defaults ("theme" cards: the theme's own). */
+  readonly effective: { readonly theme: string; readonly mode: ModeChoice; readonly card: CardChoice; readonly cardOpacity: number | null };
 }
 
 export interface InstalledThemeView extends ThemeSummary {
@@ -116,14 +125,16 @@ export class AppearanceService implements OnModuleInit {
     const defaults = await this.preferences.defaults();
     const own = principal.kind === "user" ? await this.preferences.stored(principal.userId) : undefined;
     const selection = this.catalog.select(own?.theme, own?.mode ?? defaults.mode, defaults.theme);
+    const card = own?.card ?? defaults.card;
+    const cardOpacity = own?.cardOpacity ?? defaults.cardOpacity;
     return {
       instanceName: branding.instanceName,
       logo: branding.logo,
       defaultTheme: this.catalog.select(null, undefined, defaults.theme).theme,
       defaultMode: defaults.mode,
       themes: this.catalog.summaries(),
-      preference: own === undefined ? null : { theme: own.theme ?? null, mode: own.mode ?? null },
-      effective: { theme: selection.theme, mode: selection.mode },
+      preference: own === undefined ? null : { theme: own.theme ?? null, mode: own.mode ?? null, card: own.card ?? null, cardOpacity: own.cardOpacity ?? null },
+      effective: { theme: selection.theme, mode: selection.mode, card, cardOpacity },
     };
   }
 
@@ -133,14 +144,21 @@ export class AppearanceService implements OnModuleInit {
     const view = await this.viewFor(principal);
     const own = principal.kind === "user" ? (await this.preferences.stored(principal.userId)).language : undefined;
     const language = resolveLanguage(own ?? null, parseAcceptLanguage(request.get("accept-language")), (await this.preferences.defaults()).language).code;
-    return { theme: view.effective.theme, mode: view.effective.mode, title: view.instanceName, language };
+    return { theme: view.effective.theme, mode: view.effective.mode, title: view.instanceName, language, card: view.effective.card, cardOpacity: view.effective.cardOpacity };
   }
 
-  public async setPreference(userId: string, theme: string | null, mode: ModeChoice | null): Promise<void> {
-    if (theme !== null && !this.catalog.has(theme)) {
-      throw new InvalidInputError(`There's no theme called "${theme}".`);
+  /** Saves a user's own appearance; null resets a value to the default, and a value that's left out is kept. */
+  public async setPreference(userId: string, input: UserAppearanceInput): Promise<void> {
+    if (typeof input.theme === "string" && !this.catalog.has(input.theme)) {
+      throw new InvalidInputError(`There's no theme called "${input.theme}".`);
     }
-    await this.preferences.set(userId, { theme, mode });
+    // Only what was sent: an omitted field keeps the user's current value.
+    await this.preferences.set(userId, {
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+      ...(input.mode === undefined ? {} : { mode: input.mode }),
+      ...(input.card === undefined ? {} : { card: input.card }),
+      ...(input.cardOpacity === undefined ? {} : { cardOpacity: input.cardOpacity }),
+    });
   }
 
   public async installedThemes(): Promise<InstalledThemeView[]> {

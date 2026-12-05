@@ -2,7 +2,7 @@
  * Purpose: Appearance routes for everyone: what the shell looks like, theme CSS, and a user's own choice.
  * Responsibilities: GET /api/appearance (public: name, logo, themes, defaults and this visitor's effective theme),
  *                   GET /api/themes/:name/css (public; unknown names get the built-in theme), and
- *                   PUT /api/me/appearance (signed in: save the caller's theme and mode).
+ *                   PUT /api/me/appearance (signed in: save the caller's theme, mode and cards).
  * Public APIs: AppearanceController
  * Dependencies: @nestjs/common, ../auth/principal-resolver, ./appearance.service, ./theme-catalog
  * Notes: Themes and branding aren't secret, so they're public; the sign-in page needs them too. Identity comes
@@ -51,7 +51,7 @@ export class AppearanceController {
     if (principal.kind !== "user") {
       throw new Error("Guard let a guest through to an account route.");
     }
-    await this.appearance.setPreference(principal.userId, input.theme, input.mode);
+    await this.appearance.setPreference(principal.userId, input);
     return this.appearance.viewFor(principal);
   }
 }

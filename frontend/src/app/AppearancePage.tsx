@@ -1,16 +1,17 @@
 /**
- * Purpose: A signed-in user's own appearance: which theme, and light, dark or following the device.
+ * Purpose: A signed-in user's own appearance: which theme, light, dark or following the device, and how cards look.
  * Responsibilities: Offer "Instance default" and then each installed theme as a card with a small live swatch, offer
  *                   the theme's modes plus "Follow my device", and save each choice at once (null = the default).
  * Public APIs: AppearancePage
- * Dependencies: react, ./appearance, ../api/http
- * Notes: This is the only per-user customization. The swatches use each theme's server-built CSS, scoped by the
+ * Dependencies: react, ./appearance, ./CardStyleSetting, ../api/http
+ * Notes: These are the only per-user customizations (with the app status badges). The swatches use each theme's server-built CSS, scoped by the
  *        data-theme attribute on the swatch itself.
  */
 import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../api/http.js";
 import { useAppearance, type ModeChoice, type ThemeSummary } from "./appearance.js";
+import { CardStyleSetting } from "./CardStyleSetting.js";
 
 const MODE_KEYS: Readonly<Record<ModeChoice, "appearance.dark" | "appearance.light" | "appearance.system">> = {
   dark: "appearance.dark",
@@ -86,6 +87,7 @@ export function AppearancePage(): JSX.Element {
         </div>
         {shownTheme?.modes.length === 0 ? <p className="muted">{t("appearance.singleLook", { theme: shownTheme.displayName })}</p> : null}
       </div>
+      <CardStyleSetting />
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       {saved ? <p className="muted" role="status">{t("appearance.saved")}</p> : null}
     </section>

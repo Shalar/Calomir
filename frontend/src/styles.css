@@ -13,11 +13,41 @@
   background-attachment: fixed;
   min-height: 100%;
 }
+/* Cards over the backdrop: solid, tinted glass or frosted glass. The theme's CSS sets --card-theme-* for each mode
+   (src/themes/card-glass.ts); the visitor's own choice, data-card and data-card-opacity on <html>, overrides them.
+   --card-filter is "none" unless cards are frosted, so a solid or tinted card never gets a backdrop filter.
+   Theme previews (data-theme-preview) work it out again from their own theme, without the visitor's choice. */
+:root, [data-theme-preview] {
+  --card-user-opacity: var(--card-theme-opacity, 0.85);
+  --card-opacity: calc(1 - var(--card-theme-glass, 0) * (1 - var(--card-user-opacity)));
+  --card-blur: var(--card-theme-blur, 0px);
+  --card-filter: var(--card-theme-filter, none);
+  --card-frost: var(--card-theme-frost, 0);
+}
+:root[data-card="solid"] { --card-opacity: 1; --card-blur: 0px; --card-filter: none; --card-frost: 0; }
+:root[data-card="tinted"] { --card-opacity: var(--card-user-opacity); --card-blur: 0px; --card-filter: none; --card-frost: 0; }
+:root[data-card="frosted"] { --card-opacity: var(--card-user-opacity); --card-blur: var(--card-glass-blur, 12px); --card-filter: blur(var(--card-blur)); --card-frost: 1; }
+:root[data-card-opacity="60"] { --card-user-opacity: 0.6; }
+:root[data-card-opacity="65"] { --card-user-opacity: 0.65; }
+:root[data-card-opacity="70"] { --card-user-opacity: 0.7; }
+:root[data-card-opacity="75"] { --card-user-opacity: 0.75; }
+:root[data-card-opacity="80"] { --card-user-opacity: 0.8; }
+:root[data-card-opacity="85"] { --card-user-opacity: 0.85; }
+:root[data-card-opacity="90"] { --card-user-opacity: 0.9; }
+:root[data-card-opacity="95"] { --card-user-opacity: 0.95; }
+:root[data-card-opacity="100"] { --card-user-opacity: 1; }
 body { margin: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
-.card { background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); padding: 24px; width: min(520px, 100%); box-sizing: border-box; }
+.card { background: color-mix(in srgb, var(--color-surface) calc(var(--card-opacity, 1) * 100%), transparent); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); padding: 24px; width: min(520px, 100%); box-sizing: border-box; }
+/* Glass is for outer page cards only (widgets, settings): a dialog sits over page text, and nested cards keep solid
+   fills, as do the rows, pills and inputs inside a card. Only the outer card gets the backdrop filter. */
+.card:not(.dialog):not(.card .card) { -webkit-backdrop-filter: var(--card-filter, none); backdrop-filter: var(--card-filter, none); box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(var(--card-frost, 0) * 0.08)), var(--shadow-raised); }
+.card.dialog, .card .card { background: var(--color-surface); }
+@media (prefers-reduced-transparency: reduce) {
+  .card:not(.dialog):not(.card .card) { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow-raised); }
+}
 .card h1 { margin-top: 0; font-size: 1.4rem; }
 label { display: block; margin: 12px 0 4px; font-weight: 600; color: var(--color-text-secondary); }
 input[type="text"], input[type="password"], input[type="email"], input[type="url"], input[type="search"], input[type="tel"] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface-strong); color: var(--color-text-primary); font: inherit; }
@@ -288,7 +318,7 @@ dl.review dd { margin: 0; word-break: break-word; }
 .logo-preview { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); }
 
 /* Theme choices (AppearancePage) and swatches */
-input[type="radio"], input[type="checkbox"] { accent-color: var(--color-accent); }
+input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color: var(--color-accent); }
 .choice-group { width: min(720px, 100%); margin: 16px 0; }
 .choice-heading { margin: 0 0 12px; font-size: 1.05rem; }
 .choice-row { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }

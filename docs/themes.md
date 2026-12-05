@@ -9,7 +9,9 @@ Open the menu under your name (top right) → **Account** → **Appearance**:
 - **Theme:** any installed theme, or *Instance default* (whatever the administrators chose, which follows their changes).
 - **Mode:** *Dark*, *Light*, *Follow my device* (your system's light or dark setting, switching live when it changes), or *Instance default*. A mode the theme doesn't have is greyed out.
 
-Your choice applies at once and is saved with your account, so it follows you to every browser. Visitors who aren't signed in get the instance defaults.
+- **Cards:** how cards (Home's widgets, Settings and your Account pages) sit over the theme's backdrop. *Theme default* is whatever the theme asks for in each mode (most themes: solid); *Solid*, *Tinted glass* (a translucent card, so the backdrop's lines stay sharp behind it) and *Frosted glass* (translucent over a blur, with a faint highlight along the top edge) apply to every theme. **Glass opacity** (60 to 100%) sets how much of the card's colour covers the backdrop; it only matters for glass, and *Use the theme's opacity* goes back to the theme's own. Dialogs, and the rows, pills and fields inside a card, stay solid. If your device asks for less transparency (`prefers-reduced-transparency: reduce`), cards are always solid.
+
+Your choice applies at once and is saved with your account, so it follows you to every browser. Visitors who aren't signed in get the instance defaults (and each theme's own cards).
 
 **No flash of the wrong colours.** The server writes your theme's CSS and `data-theme` / `data-mode` into the page before sending it, so the first paint is already right, including *Follow my device* (done with a `prefers-color-scheme` media query, no script needed).
 
@@ -39,6 +41,7 @@ Calomir treats every theme as untrusted, even one an administrator installs with
 - It must provide **every** token below, with the right type, and nothing else. The backdrop and icon tokens are the exception: leave them out and the theme gets a plain background in its own background colour and no icon.
 - **Contrast is enforced:** a theme whose text would be hard to read is refused (WCAG AA, 4.5:1) for these pairs in every mode: primary text on the page background and on surfaces; secondary and muted text on surfaces; text on the accent colour.
 - **Contrast against the backdrop:** primary text must also be readable on every stop of the backdrop gradient (translucent stops are laid over the page background first).
+- **Contrast on glass cards:** in every mode whose cards are glass, primary, secondary and muted text must be readable on the translucent card laid over the page background and over every stop of the backdrop gradient. A backdrop *image* can't be checked (no one knows what's in it), which is why glass can't go below 60% opacity.
 - Size, nesting and value limits stop oversized or deeply nested files.
 - **Bundle images are checked too** (see below), and are served from Calomir itself: visitors' browsers never load anything from elsewhere.
 
@@ -66,6 +69,7 @@ Settings → Appearance → Themes → **New theme** (or **Edit a copy** on any 
 - **Dark and light** themes are edited one mode at a time (**Editing Dark** / **Editing Light**); **One look** makes a theme without modes.
 - **Backdrop:** a plain background colour, or a gradient (linear at an angle, or radial) of 2 to 16 stops. Each stop is one of the theme's colours, so it follows that colour, or its own colour, at a position from 0 to 100%. Over it goes an optional image (SVG, PNG, JPEG or WebP), filling the screen, fitting inside it, or tiled at a width you set.
 - **Icon:** an optional theme icon (SVG, PNG or WebP), shown as the header logo unless an admin set a logo under Branding.
+- **Cards:** solid, tinted glass or frosted glass in each mode, with the glass opacity and the frosted blur. The preview shows them over the backdrop, and the glass contrast check runs as you edit.
 - An image can be the same in both modes or one mode's own (the bundle's `backdrop-dark` / `icon-light` files, for example), and a mode can have none. Each image may be 1 MB at most; the builder refuses the wrong type or size right away.
 - The **preview** shows a small page in each mode, with the backdrop and icon, and follows every change.
 - The server's checks run as you edit. A problem shows next to the field it's about; for too little contrast, on both colours of the pair. **Install** is only possible once the theme passes.
@@ -113,6 +117,20 @@ These are optional. Without them a theme gets the values in brackets:
 | `backdrop.layout` | `tile` (repeat it), `cover` (fill the screen, cropping) or `contain` (fit inside it) (`$type: "string"`; `cover`) |
 | `backdrop.tile-size` | The tile width for `tile`; `0` means the image's own size (`$type: "dimension"`; `0px`) |
 | `brand.icon` | The header logo (also above the sign-in form): `"icon"` to use the bundle's shared icon, `"icon-dark"` or `"icon-light"` for a mode's own, or `"none"` for the built-in Calomir logo in the `brand.logo` variant. A logo set under Branding and defaults still wins (`$type: "string"`; `none`) |
+| `card.glass` | How cards sit over the backdrop: `solid`, `tinted` (a translucent fill, no blur, so the backdrop's lines stay sharp) or `frosted` (a translucent fill over a blur, with a faint top-edge highlight). Visitors can override it under Appearance (`$type: "string"`; `solid`) |
+| `card.glass-opacity` | A glass card's opacity in percent: `"60"`, `"65"`, … `"100"` in steps of 5 (`$type: "string"`; `"85"`). 80 to 85 keeps text easy to read over most backdrops |
+| `card.glass-blur` | How much frosted glass blurs the backdrop behind it (`$type: "dimension"`; `12px`). Ignored unless `card.glass` is `frosted` |
+
+For example, frosted cards at 85% in dark mode and solid cards in light mode:
+
+```json
+"card": {
+  "glass": { "$type": "string", "$value": "frosted" },
+  "glass-opacity": { "$type": "string", "$value": "85" }
+}
+```
+
+in the base set, and `"card": { "glass": { "$value": "solid" } }` in the light context. In CSS, the theme's cards become `--card-opacity` and `--card-blur` (with the visitor's own choice applied), and only the outer card gets a `backdrop-filter`.
 
 Like any token, each can differ between modes, so a theme can tile an image in dark mode and show a plain gradient in light mode, or give each mode its own icon: set `brand.icon` to `"icon-dark"` in the dark mode and `"icon-light"` in the light mode, and put `icon-dark.svg` and `icon-light.svg` in the bundle. A plain `icon` or `backdrop` is the same file in every mode that uses it. In CSS, `--backdrop-layers`, `--backdrop-repeat`, `--backdrop-size` and `--backdrop-position` put the image over the gradient on the page behind everything.
 

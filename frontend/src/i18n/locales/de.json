@@ -188,7 +188,22 @@
     "saved": "Gespeichert.",
     "appStatusTitle": "App-Status",
     "appStatus": "An den Menüsymbolen zeigen, ob Apps erreichbar sind",
-    "appStatusHelp": "Ein grüner Haken heißt, die App hat auf Calomirs letzte Prüfung (in der letzten Minute) geantwortet; ein rotes Kreuz heißt, sie hat es nicht."
+    "appStatusHelp": "Ein grüner Haken heißt, die App hat auf Calomirs letzte Prüfung (in der letzten Minute) geantwortet; ein rotes Kreuz heißt, sie hat es nicht.",
+    "cards": {
+      "title": "Karten",
+      "intro": "Wie Karten über dem Hintergrund des Designs liegen. Glas lässt den Hintergrund durchscheinen.",
+      "themeDefault": "Standard des Designs",
+      "themeDefaultIs": "Standard des Designs ({{look}})",
+      "solid": "Deckend",
+      "tinted": "Getöntes Glas",
+      "frosted": "Milchglas",
+      "glassLook": "{{mode}}, {{opacity}} %",
+      "opacity": "Deckkraft des Glases",
+      "opacityValue": "{{value}} %",
+      "opacityHelp": "Wie viel von der Kartenfarbe den Hintergrund verdeckt. Gilt nur für Glaskarten.",
+      "themeOpacity": "Deckkraft des Designs verwenden ({{value}} %)",
+      "reduced": "Dein Gerät wünscht weniger Transparenz, deshalb werden Karten hier deckend gezeigt."
+    }
   },
   "common": {
     "save": "Speichern",
@@ -469,6 +484,7 @@
           "accent": "Akzent und Fokus",
           "status": "Statusfarben",
           "shape": "Ecken und Schatten",
+          "cards": "Karten",
           "browser": "Browser und Logo",
           "backdrop": "Hintergrund",
           "icon": "Symbol"
@@ -517,6 +533,11 @@
             "image": "Hintergrundbild",
             "layout": "Bildanordnung",
             "tile-size": "Kachelbreite"
+          },
+          "card": {
+            "glass": "Kartenstil",
+            "glass-opacity": "Deckkraft des Glases",
+            "glass-blur": "Unschärfe des Milchglases"
           }
         },
         "choices": {
@@ -534,7 +555,19 @@
           "tile": "Kacheln",
           "icon": "Gemeinsames Symbol",
           "icon-dark": "Symbol des dunklen Modus",
-          "icon-light": "Symbol des hellen Modus"
+          "icon-light": "Symbol des hellen Modus",
+          "solid": "Deckend",
+          "tinted": "Getöntes Glas",
+          "frosted": "Milchglas",
+          "60": "60 %",
+          "65": "65 %",
+          "70": "70 %",
+          "75": "75 %",
+          "80": "80 %",
+          "85": "85 %",
+          "90": "90 %",
+          "95": "95 %",
+          "100": "100 %"
         },
         "opacityOf": "Deckkraft von {{label}}",
         "percent": "{{value}} %",

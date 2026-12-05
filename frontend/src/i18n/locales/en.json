@@ -188,7 +188,22 @@
     "saved": "Saved.",
     "appStatusTitle": "App status",
     "appStatus": "Show whether apps are up on their menu icons",
-    "appStatusHelp": "A green check means the app answered Calomir's last check (within the last minute); a red cross means it didn't."
+    "appStatusHelp": "A green check means the app answered Calomir's last check (within the last minute); a red cross means it didn't.",
+    "cards": {
+      "title": "Cards",
+      "intro": "How cards sit over the theme's backdrop. Glass lets the backdrop show through.",
+      "themeDefault": "Theme default",
+      "themeDefaultIs": "Theme default ({{look}})",
+      "solid": "Solid",
+      "tinted": "Tinted glass",
+      "frosted": "Frosted glass",
+      "glassLook": "{{mode}}, {{opacity}}%",
+      "opacity": "Glass opacity",
+      "opacityValue": "{{value}}%",
+      "opacityHelp": "How much of the card's colour covers the backdrop. Applies only to glass cards.",
+      "themeOpacity": "Use the theme's opacity ({{value}}%)",
+      "reduced": "Your device asks for less transparency, so cards are shown solid here."
+    }
   },
   "common": {
     "save": "Save",
@@ -469,6 +484,7 @@
           "accent": "Accent and focus",
           "status": "Status colours",
           "shape": "Corners and shadow",
+          "cards": "Cards",
           "browser": "Browser and logo",
           "backdrop": "Backdrop",
           "icon": "Icon"
@@ -517,6 +533,11 @@
             "image": "Backdrop image",
             "layout": "Image layout",
             "tile-size": "Tile width"
+          },
+          "card": {
+            "glass": "Card style",
+            "glass-opacity": "Glass opacity",
+            "glass-blur": "Frosted glass blur"
           }
         },
         "choices": {
@@ -534,7 +555,19 @@
           "tile": "Tile",
           "icon": "Shared icon",
           "icon-dark": "Dark mode's icon",
-          "icon-light": "Light mode's icon"
+          "icon-light": "Light mode's icon",
+          "solid": "Solid",
+          "tinted": "Tinted glass",
+          "frosted": "Frosted glass",
+          "60": "60%",
+          "65": "65%",
+          "70": "70%",
+          "75": "75%",
+          "80": "80%",
+          "85": "85%",
+          "90": "90%",
+          "95": "95%",
+          "100": "100%"
         },
         "opacityOf": "Opacity of {{label}}",
         "percent": "{{value}}%",
