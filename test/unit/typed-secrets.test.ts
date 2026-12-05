@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { allowsAddress, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
 import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
-import { widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
+import { urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
 function withServices(services: Record<string, unknown>): Record<string, unknown> {
@@ -116,15 +116,49 @@ describe("a secret's base addresses", () => {
     }
   });
 
-  it("allow their own address and below it by whole path segments only", () => {
-    const bases = ["http://host/sonarr", "https://ha.lan:8123/api/calendars/calendar.family"];
+  it("allow exactly their own addresses, a trailing slash aside", () => {
+    const bases = ["http://host/sonarr", "https://ha.lan:8123/api/calendars/calendar.family", "http://host:8989"];
     expect(allowsAddress(bases, "http://host/sonarr")).toBe(true);
-    expect(allowsAddress(bases, "http://host/sonarr/api/v3/tag?x=1")).toBe(true);
-    expect(allowsAddress(bases, "https://ha.lan:8123/api/calendars/calendar.family?start=1")).toBe(true);
+    expect(allowsAddress(bases, "http://host/sonarr/")).toBe(true);
+    expect(allowsAddress(bases, "https://ha.lan:8123/api/calendars/calendar.family")).toBe(true);
+    expect(allowsAddress(bases, "http://host:8989/")).toBe(true);
+    expect(allowsAddress(bases, "http://host/sonarr/api")).toBe(false);
+    expect(allowsAddress(bases, "http://host:8989/anything")).toBe(false);
     expect(allowsAddress(bases, "http://host/sonarr-other")).toBe(false);
-    expect(allowsAddress(bases, "http://host/")).toBe(false);
     expect(allowsAddress(bases, "https://host/sonarr")).toBe(false);
     expect(allowsAddress(bases, "https://ha.lan:8123/api/calendars/calendar.work")).toBe(false);
-    expect(allowsAddress(["http://host:8989"], "http://host:8989/anything")).toBe(true);
+    expect(allowsAddress(bases, "not a url")).toBe(false);
+  });
+});
+
+describe("the address each service takes", () => {
+  const action = (name: string, service: string, path: string): Record<string, unknown> => ({ name, service, method: "GET", path, fields: [] });
+  const manifest = (services: Record<string, unknown>, actions: Record<string, unknown>[]): Record<string, unknown> => ({ ...calendarManifest(), services, settings: [], actions });
+
+  it("is declared per service: a base address, a full one, or the secret itself", () => {
+    const parsed = widgetManifestSchema.parse(manifest({
+      sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" }, url: "base" },
+      ha: { label: "HA", secret: { type: "key", header: "Authorization", format: "Bearer {secret}" }, url: "full" },
+      feed: { label: "Feed", secret: { type: "address" } },
+    }, [action("tags", "sonarr", "/api/v3/tag"), action("events", "ha", ""), { ...action("feed", "feed", "/"), format: "ics" }]));
+    expect(Object.fromEntries(Object.entries(parsed.services).map(([name, kind]) => [name, urlTypeOf(kind)]))).toEqual({ sonarr: "base", ha: "full", feed: "secret" });
+  });
+
+  it("is worked out for older manifests from their actions' paths", () => {
+    const parsed = widgetManifestSchema.parse(manifest({
+      sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } },
+      ha: { label: "HA", secretHeader: "Authorization", secretScheme: "Bearer" },
+      feed: { label: "Feed", secretPlacement: "url" },
+    }, [action("tags", "sonarr", "/api/v3/tag"), action("events", "ha", ""), { ...action("feed", "feed", "/"), format: "ics" }]));
+    expect(Object.fromEntries(Object.entries(parsed.services).map(([name, kind]) => [name, urlTypeOf(kind)]))).toEqual({ sonarr: "base", ha: "full", feed: "secret" });
+  });
+
+  it("refuses a full address with paths added, and a declared one where the secret is the address", () => {
+    expect(issues(manifest({ ha: { label: "HA", secret: { type: "key", header: "Authorization" }, url: "full" } }, [action("events", "ha", "/api/x")])))
+      .toContain("reads its full address as it is");
+    expect(issues(manifest({ ha: { label: "HA", secret: { type: "key", header: "Authorization" }, url: "full", testPath: "/api/" } }, [action("events", "ha", "")])))
+      .toContain("can't have a testPath");
+    expect(issues(manifest({ feed: { label: "Feed", secret: { type: "address" }, url: "base" } }, [{ ...action("feed", "feed", "/"), format: "ics" }])))
+      .toContain("doesn't declare a url type");
   });
 });

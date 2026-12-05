@@ -157,4 +157,30 @@ describe(`typed secrets on ${testDialect}`, () => {
       await orm.close(true);
     }
   });
+
+  it("adds each address a service already uses under one of its secret's origins to that secret, once", async () => {
+    const calendar = `${origin}/api/calendars/calendar.family`;
+    const ha = await create({ type: "key", name: "Old HA", value: "abc", allowedOrigins: [origin, calendar] });
+    const saved = await admin.post("/api/admin/widgets").send({
+      type: "calendar", title: "Old HA calendar", allowGroups: [], settings: { services: [
+        { id: "99999999-9999-4999-8999-999999999999", name: "Family", kind: "homeassistant", url: calendar, secretId: ha },
+      ] },
+    });
+    expect(saved.status).toBe(201);
+    const opener = new DatabaseOpener(new DatabaseConnector(), "migrations");
+    const orm = await opener.connect(database.url);
+    try {
+      const em = orm.em.fork();
+      const q = (name: string): string => (testDialect === "mariadb" ? `\`${name}\`` : `"${name}"`);
+      // As before: the secret listed only the origin, which then allowed any path on it.
+      await em.getConnection().execute(`update ${q("calomir_secret")} set ${q("allowed_origins")} = '${JSON.stringify([origin])}' where ${q("id")} = '${ha}'`);
+      await em.getConnection().execute(`delete from ${q("calomir_system_state")} where ${q("key")} = 'upgrade.2026-12.secretAddresses'`);
+      await new DataUpgrades().run(em);
+      await new DataUpgrades().run(em);
+    } finally {
+      await orm.close(true);
+    }
+    const listed = ((await admin.get("/api/admin/secrets")).body as { id: string; allowedOrigins: string[] }[]).find((secret) => secret.id === ha);
+    expect(listed?.allowedOrigins).toEqual([origin, calendar]);
+  });
 });

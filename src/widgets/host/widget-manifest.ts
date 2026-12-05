@@ -3,7 +3,7 @@
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
- *              ServiceKind, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
+ *              ServiceKind, UrlType, urlTypeOf, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
  *              serviceEntriesOf, personalOf, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
@@ -12,7 +12,9 @@
  *        `requires` names the oldest Calomir a package works with; installing refuses it on an older one.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
  *        settings' service entries and added to requests by the host as each service kind's `secret` says; older
- *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret`.
+ *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret`. Each service
+ *        says which address it takes (`url`: "base" or "full"; none when its secret is the address); older manifests
+ *        get it from their actions' paths.
  */
 import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
@@ -112,9 +114,47 @@ function upgradeLegacySecret(value: unknown): unknown {
 const serviceKindSchema = z.preprocess(upgradeLegacySecret, z.object({
   label,
   secret: secretSpecSchema,
+  /**
+   * The address the widget takes: "base" (a service's base address it adds its actions' paths to) or "full" (an
+   * address it reads as it is; its actions' paths are empty). A service whose secret is an address declares neither:
+   * the secret is its address. Older manifests leave it out, and it's worked out from their actions' paths.
+   */
+  url: z.enum(["base", "full"]).optional(),
   /** A GET path for the admin's "Test" button (only the status is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
 }).strict());
+
+/** What a service's address is: built on ("base"), read as it is ("full"), or the secret itself ("secret"). */
+export type UrlType = "base" | "full" | "secret";
+
+export function urlTypeOf(kind: ServiceKind): UrlType {
+  return kind.secret.type === "address" ? "secret" : kind.url ?? "base";
+}
+
+/** Gives an older manifest's services the `url` their actions imply: "full" when they all have an empty path. */
+function upgradeLegacyUrls(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("services" in value) || typeof value.services !== "object" || value.services === null) {
+    return value;
+  }
+  const actions = "actions" in value && Array.isArray(value.actions) ? (value.actions as unknown[]) : [];
+  const pathsOf = (name: string): unknown[] => actions.flatMap((action) =>
+    (typeof action === "object" && action !== null && "service" in action && action.service === name ? ["path" in action ? action.path : undefined] : []));
+  const services = Object.fromEntries(Object.entries(value.services as Record<string, unknown>).map(([name, kind]) => {
+    if (typeof kind !== "object" || kind === null || "url" in kind) {
+      return [name, kind];
+    }
+    const record = kind as Record<string, unknown>;
+    const secret = record["secret"];
+    const takesAddress = (typeof secret === "object" && secret !== null && "type" in secret && secret.type === "address")
+      || (secret === undefined && record["secretPlacement"] === "url" && record["secretHeader"] === undefined && record["secretScheme"] === undefined);
+    if (takesAddress) {
+      return [name, kind];
+    }
+    const paths = pathsOf(name);
+    return [name, { ...record, url: paths.length > 0 && paths.every((path) => path === "") ? "full" : "base" }];
+  }));
+  return { ...value, services };
+}
 
 export type ServiceKind = z.infer<typeof serviceKindSchema>;
 
@@ -229,7 +269,7 @@ const linkPrefix = z.string().max(500).refine((value) => {
   }
 }, "Give link prefixes like https://www.imdb.com/title/ (https, ending in /).");
 
-export const widgetManifestSchema = z.object({
+export const widgetManifestSchema = z.preprocess(upgradeLegacyUrls, z.object({
   sdk: z.literal(1),
   id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
   version: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/),
@@ -266,6 +306,15 @@ export const widgetManifestSchema = z.object({
   for (const [name, kind] of Object.entries(manifest.services)) {
     if (kind.secret.type === "address" && kind.testPath !== undefined) {
       issue(`Service "${name}" takes its address from the secret, so it can't have a testPath.`);
+    }
+    if (kind.secret.type === "address" && kind.url !== undefined) {
+      issue(`Service "${name}" takes its address from the secret, so it doesn't declare a url type.`);
+    }
+    if (kind.url === "full" && kind.testPath !== undefined) {
+      issue(`Service "${name}" reads its full address as it is, so it can't have a testPath.`);
+    }
+    for (const action of kind.url === "full" ? manifest.actions.filter((candidate) => candidate.service === name && candidate.path !== "") : []) {
+      issue(`Action "${action.name}" adds a path, but service "${name}" reads its full address as it is ("url": "full").`);
     }
   }
   for (const action of manifest.actions) {
@@ -350,7 +399,7 @@ export const widgetManifestSchema = z.object({
       issue(`Action "${action.name}" takes its tags from "${source.action}", which must be an unfiltered read of the same service keeping ${idField} and ${labelField}.`);
     }
   }
-});
+}));
 
 export type WidgetManifest = z.infer<typeof widgetManifestSchema>;
 

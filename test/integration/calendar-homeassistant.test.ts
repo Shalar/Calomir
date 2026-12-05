@@ -61,7 +61,7 @@ describe(`the calendar's Home Assistant source on ${testDialect}`, () => {
   });
 
   const secret = async (name: string, value: string): Promise<string> =>
-    ((await admin.post("/api/admin/secrets").send({ name, value, allowedOrigins: [origin] })).body as { id: string }).id;
+    ((await admin.post("/api/admin/secrets").send({ name, value, allowedOrigins: [`${origin}/api/calendars/calendar.family`] })).body as { id: string }).id;
   const groups = async (): Promise<string[]> => ((await admin.get("/api/admin/groups")).body as { id: string; key: string }[]).filter((group) => group.key === "administrators").map((group) => group.id);
 
   it("reads the calendar at its full address with the token as a Bearer header", async () => {

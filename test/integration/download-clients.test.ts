@@ -72,6 +72,9 @@ describe(`download clients on ${testDialect}`, () => {
   let transmissionToken = "token-1";
   const basic = `Basic ${Buffer.from("me:p:ss").toString("base64")}`;
 
+  /** Each service's address, as the secrets list them (a service's address must be one of its secret's). */
+  const addresses = (): string[] => [origin, `${origin}/sab`, `${origin}/qbit`, `${alias}/qbit`, `${origin}/deluge`, `${origin}/pihole`];
+
   beforeAll(async () => {
     clients = createServer((request, response) => {
       void (async (): Promise<void> => {
@@ -164,7 +167,7 @@ describe(`download clients on ${testDialect}`, () => {
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(downloadsManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/downloads").send({ enabled: true })).status).toBe(204);
     const add = async (name: string, body: Record<string, unknown>): Promise<void> => {
-      const created = await admin.post("/api/admin/secrets").send({ name, allowedOrigins: [origin, alias], ...body });
+      const created = await admin.post("/api/admin/secrets").send({ name, allowedOrigins: addresses(), ...body });
       expect(created.status, name).toBe(201);
       secrets[name] = (created.body as { id: string }).id;
     };
@@ -263,7 +266,7 @@ describe(`download clients on ${testDialect}`, () => {
 
   it("drops a secret's sessions when the secret changes", async () => {
     const before = counts.qbitLogins;
-    expect((await admin.put(`/api/admin/secrets/${secrets["qbit"] ?? ""}`).send({ type: "login", name: "qbit", description: "", allowedOrigins: [origin, alias], username: "me", password: QBIT_PASSWORD })).status).toBe(204);
+    expect((await admin.put(`/api/admin/secrets/${secrets["qbit"] ?? ""}`).send({ type: "login", name: "qbit", description: "", allowedOrigins: addresses(), username: "me", password: QBIT_PASSWORD })).status).toBe(204);
     expect((await call("qbitTorrents", ids.qbit)).status).toBe(200);
     expect(counts.qbitLogins).toBe(before + 1);
   });

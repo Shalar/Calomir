@@ -4,7 +4,7 @@
  *                   runs it), in order, at start-up after migrations.
  * Public APIs: DataUpgrades
  * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog,
- *               ../widgets/host/widget-manifest
+ *               ../secrets/secret-schemas, ../widgets/host/widget-manifest
  * Notes: Schema changes belong in migrations; these only fix up data. Each upgrade must be safe on an empty
  *        (new) database.
  */
@@ -13,6 +13,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Group, GroupPermission, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
 import { Permissions } from "../permissions/permission-catalog.js";
+import { baseAddressOf, MAX_ADDRESSES, originOf } from "../secrets/secret-schemas.js";
 import { serviceEntriesOf, widgetManifestSchema, type WidgetSettings } from "../widgets/host/widget-manifest.js";
 import { SystemStateStore } from "./system-state-store.js";
 
@@ -69,6 +70,37 @@ const UPGRADES: readonly DataUpgrade[] = [
       if (addresses.size > 0) {
         await em.nativeUpdate(Secret, { id: { $in: [...addresses] } }, { type: "address" });
       }
+    },
+  },
+  {
+    // A service's address used to need only to be on one of its secret's origins; now it must be one of the secret's
+    // listed addresses. Each address already in use under a listed origin is added to its secret, so nothing breaks.
+    key: "upgrade.2026-12.secretAddresses",
+    async run(em): Promise<void> {
+      const manifests = new Map((await em.find(WidgetPackage, {})).flatMap((row) => {
+        const parsed = widgetManifestSchema.safeParse(row.manifest);
+        return parsed.success ? [[row.id, parsed.data] as const] : [];
+      }));
+      const secrets = new Map((await em.find(Secret, {})).map((secret) => [secret.id, secret] as const));
+      for (const widget of await em.find(Widget, {})) {
+        const manifest = manifests.get(widget.type);
+        for (const entry of manifest === undefined ? [] : serviceEntriesOf(manifest, widget.settings as WidgetSettings)) {
+          const secret = typeof entry.secretId === "string" ? secrets.get(entry.secretId) : undefined;
+          if (secret === undefined || secret.type === "address" || manifest?.services[entry.kind]?.secret.type === "address") {
+            continue;
+          }
+          let address: string;
+          try {
+            address = baseAddressOf(entry.url);
+          } catch {
+            continue;
+          }
+          if (!secret.allowedOrigins.includes(address) && secret.allowedOrigins.includes(originOf(address)) && secret.allowedOrigins.length < MAX_ADDRESSES) {
+            secret.allowedOrigins = [...secret.allowedOrigins, address];
+          }
+        }
+      }
+      await em.flush();
     },
   },
 ];

@@ -3,7 +3,7 @@
  * Responsibilities: The zod schemas for creating and updating a key, a login or a private address, with the checks
  *                   that keep a value from breaking out of the header it's sent in.
  * Public APIs: secretCreateSchema, secretUpdateSchema, SecretCreate, SecretUpdate, originOf, baseAddressOf,
- *              allowsAddress, hasControl
+ *              allowsAddress, hasControl, MAX_ADDRESSES
  * Dependencies: zod
  * Notes: A secret's type can't change: an update names the type it expects, and the store refuses a mismatch.
  *        A private address's allowed origin is its own, so it takes no allowedOrigins.
@@ -39,25 +39,17 @@ export function baseAddressOf(url: string): string {
   return `${parsed.origin}${path}`;
 }
 
-/** Whether `url` is one of `bases`, or below one by whole path segments. */
+/**
+ * Whether `url` is exactly one of `bases` (a trailing slash aside). A widget either builds its requests from that
+ * address (adding the paths its manifest declares) or reads it as it is; either way it starts from one of these.
+ */
 export function allowsAddress(bases: readonly string[], url: string): boolean {
-  let target: URL;
   try {
-    target = new URL(url);
+    const address = baseAddressOf(url);
+    return bases.some((base) => base === address);
   } catch {
     return false;
   }
-  const path = target.pathname.replace(/\/+$/, "");
-  return bases.some((base) => {
-    let allowed: URL;
-    try {
-      allowed = new URL(base);
-    } catch {
-      return false;
-    }
-    const prefix = allowed.pathname.replace(/\/+$/, "");
-    return allowed.origin === target.origin && (prefix === "" || path === prefix || path.startsWith(`${prefix}/`));
-  });
 }
 
 const origin = z.string().trim().max(500)
@@ -65,7 +57,9 @@ const origin = z.string().trim().max(500)
   .transform((value) => baseAddressOf(value));
 const name = z.string().trim().min(1).max(128);
 const description = z.string().trim().max(500);
-const origins = z.array(origin).min(1, "Add at least one address this secret may be sent to.").max(20);
+/** How many addresses one secret may list. */
+export const MAX_ADDRESSES = 20;
+const origins = z.array(origin).min(1, "Add at least one address this secret may be sent to.").max(MAX_ADDRESSES);
 // (Named "origins" for history: since 1.1.0-alpha.6 these are base addresses, path included.)
 const value = z.string().min(1, "Enter the value.").max(4096).refine((text) => !hasControl(text), CONTROL_FREE);
 const username = z.string().min(1, "Enter the username.").max(200).refine((text) => !hasControl(text) && !text.includes(":"), "Usernames can't contain \":\" or control characters.");

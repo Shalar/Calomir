@@ -61,22 +61,13 @@ export function exposureOf(spec: SecretSpec | undefined, address: string): Expos
   };
 }
 
-/** Whether `url` is one of a secret's base addresses, or below one by whole path segments (as the server checks). */
+/** Whether `url` is exactly one of a secret's listed addresses (a trailing slash aside), as the server checks. */
 export function allowsAddress(bases: readonly string[], url: string): boolean {
-  let target: URL;
   try {
-    target = new URL(url);
+    const parsed = new URL(url);
+    const address = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+    return bases.includes(address);
   } catch {
     return false;
   }
-  const path = target.pathname.replace(/\/+$/, "");
-  return bases.some((base) => {
-    try {
-      const allowed = new URL(base);
-      const prefix = allowed.pathname.replace(/\/+$/, "");
-      return allowed.origin === target.origin && (prefix === "" || path === prefix || path.startsWith(`${prefix}/`));
-    } catch {
-      return false;
-    }
-  });
 }

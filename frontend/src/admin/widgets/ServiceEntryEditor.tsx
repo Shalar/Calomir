@@ -99,10 +99,9 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   const exposure = exposureOf(spec, isAddress && props.creating !== undefined && props.creating.address.trim() !== "" ? props.creating.address.trim() : entry.url);
   const choices = props.secrets.filter((candidate) => candidate.type === type);
   const chosen = props.secrets.find((candidate) => candidate.id === entry.secretId);
-  // A saved secret's addresses are its services' base addresses: the entry's address is one of them. An entry saved
-  // earlier may sit below one (a path under an origin); it stays as it is, offered as the current choice.
+  // The entry's address is one of the chosen secret's listed addresses (a trailing slash aside).
   const bases = chosen?.allowedOrigins ?? [];
-  const legacy = entry.url !== "" && !bases.includes(entry.url) && allowsAddress(bases, entry.url);
+  const current = bases.find((base) => allowsAddress([base], entry.url)) ?? "";
   const mismatch = !isAddress && props.creating === undefined && chosen !== undefined && entry.url !== "" && !allowsAddress(bases, entry.url);
   const creating = props.creating;
   const setCreating = (change: Partial<NewSecret>): void => {
@@ -138,7 +137,11 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
   };
   const fieldId = (key: string): string => `service-${entry.id}-${key}`;
   const error = (key: string): string | undefined => props.errors.fields[props.path(key)];
-  const resourceAddress = props.manifest?.actions.some((action) => action.service === entry.kind && action.path === "") === true;
+  // The manifest says whether the widget builds its requests on a base address or reads the address as it is
+  // (older packages: worked out from their actions' paths, as the server does).
+  const kindActions = props.manifest?.actions.filter((action) => action.service === entry.kind) ?? [];
+  const declared = props.manifest?.services[entry.kind]?.url;
+  const fullAddress = declared === undefined ? kindActions.length > 0 && kindActions.every((action) => action.path === "") : declared === "full";
   const testable = kind !== undefined && (kind.testPath !== undefined || isAddress);
 
   return (
@@ -167,15 +170,14 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
       </Field>)}
       {isAddress ? null : (
         <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")}
-          {...(resourceAddress && creating === undefined && !isOpen ? { help: t("settings.widgetEditor.addressIsResource") } : {})}>
+          help={fullAddress ? t("settings.widgetEditor.addressIsFull") : t("settings.widgetEditor.addressIsBase")}>
           {(control) => (isOpen || creating !== undefined
             // No saved secret to restrict it: the address is typed (for a new secret, it becomes the secret's address).
-            ? <input {...control} type="text" inputMode="url" placeholder="http://sonarr.lan:8989" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />
+            ? <input {...control} type="text" inputMode="url" placeholder={fullAddress ? "https://ha.lan:8123/api/calendars/calendar.family" : "http://sonarr.lan:8989"} value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />
             : (
-              <select {...control} value={entry.url} disabled={chosen === undefined} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
+              <select {...control} value={current} disabled={chosen === undefined} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
                 {chosen === undefined ? <option value="">{t("settings.widgetEditor.chooseSecretFirst", { label })}</option> : null}
-                {chosen !== undefined && bases.length > 1 && !bases.includes(entry.url) && !legacy ? <option value="">{t("settings.widgetEditor.chooseAddress")}</option> : null}
-                {legacy ? <option value={entry.url}>{t("settings.widgetEditor.currentAddress", { address: entry.url })}</option> : null}
+                {chosen !== undefined && current === "" ? <option value="">{t("settings.widgetEditor.chooseAddress")}</option> : null}
                 {bases.map((base) => <option key={base} value={base}>{base}</option>)}
               </select>
             ))}

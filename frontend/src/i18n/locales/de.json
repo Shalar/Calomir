@@ -363,7 +363,7 @@
       "description": "Beschreibung",
       "newValue": "Neuer Wert (leer lassen, um den aktuellen zu behalten)",
       "origins": "Darf gesendet werden an",
-      "originsHelp": "Eine Adresse pro Zeile: die Basisadresse des Dienstes, z. B. http://sonarr.lan:8989 oder http://host/sonarr. Sie darf einen Pfad enthalten (die vollständige Adresse eines Home-Assistant-Kalenders, https://ha.lan:8123/api/calendars/calendar.family). Ein Widget kann nur auf eine davon zeigen, und das Geheimnis wird nur unterhalb davon gesendet.",
+      "originsHelp": "Eine Adresse pro Zeile, jeweils wo ein Widget beginnen darf: die Basisadresse eines Dienstes, an die das Widget seine Pfade hängt (http://sonarr.lan:8989, http://host/sonarr), oder eine vollständige Adresse, die ein Widget unverändert liest (https://ha.lan:8123/api/calendars/calendar.family bei einem Home-Assistant-Kalender). Der Dienst eines Widgets kann nur eine davon nutzen.",
       "usedBy": "Verwendet von",
       "inUse": "Wird von einem Widget verwendet",
       "deleteTitle": "{{name}} löschen?",
@@ -842,7 +842,6 @@
       "addPersonPlaceholder": "Person hinzufügen …",
       "personRow": "{{name}} ({{username}})",
       "groupsHeading": "Gruppen",
-      "addressIsResource": "Bei einem Home-Assistant-Kalender ist die vollständige Adresse jedes Kalenders (mit Entität, z. B. …/api/calendars/calendar.family) eine der Adressen des Tokens. Weitere unter Einstellungen → Widgets → Geheimnisse hinzufügen.",
       "secretTypes": {
         "key": "API-Schlüssel",
         "login": "Benutzername und Passwort",
@@ -898,7 +897,8 @@
       "ownSourcesOriginsHelp": "Eine pro Zeile, etwa https://nextcloud.lan. Jede andere Adresse muss öffentlich sein, damit niemand Calomir in dein Netz greifen lassen kann.",
       "chooseSecretFirst": "Wähle zuerst: {{label}}",
       "chooseAddress": "Adresse wählen…",
-      "currentAddress": "{{address}} (aktuell)"
+      "addressIsBase": "Die Basisadresse des Dienstes aus der Liste des Geheimnisses. Das Widget hängt seine eigenen Pfade an.",
+      "addressIsFull": "Die vollständige Adresse, die das Widget liest, aus der Liste des Geheimnisses (bei einem Home-Assistant-Kalender mit Entität, z. B. …/api/calendars/calendar.family). Das Widget hängt nichts an."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

@@ -49,6 +49,8 @@ export type SecretSpec =
 export interface ServiceKind {
   readonly label: string;
   readonly secret: SecretSpec;
+  /** "base": the widget adds its paths to the address; "full": it reads the address as it is. None when the secret is the address. */
+  readonly url?: "base" | "full";
   readonly testPath?: string;
 }
 

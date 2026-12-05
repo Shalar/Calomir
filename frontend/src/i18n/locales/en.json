@@ -363,7 +363,7 @@
       "description": "Description",
       "newValue": "New value (leave empty to keep the current one)",
       "origins": "May be sent to",
-      "originsHelp": "One address per line: the service's base address, like http://sonarr.lan:8989 or http://host/sonarr. It may include a path (a Home Assistant calendar's full address, https://ha.lan:8123/api/calendars/calendar.family). A widget can only be pointed at one of these, and the secret is only sent below them.",
+      "originsHelp": "One address per line, each where a widget may start: a service's base address that the widget adds its own paths to (http://sonarr.lan:8989, http://host/sonarr), or a full address a widget reads as it is (a Home Assistant calendar's https://ha.lan:8123/api/calendars/calendar.family). A widget's service can only use one of these.",
       "usedBy": "Used by",
       "inUse": "In use by a widget",
       "deleteTitle": "Delete {{name}}?",
@@ -842,7 +842,6 @@
       "addPersonPlaceholder": "Add a person…",
       "personRow": "{{name}} ({{username}})",
       "groupsHeading": "Groups",
-      "addressIsResource": "For a Home Assistant calendar, each calendar's full address (with its entity, e.g. …/api/calendars/calendar.family) is one of the token's addresses. Add more under Settings → Widgets → Secrets.",
       "secretTypes": {
         "key": "API key",
         "login": "Username and password",
@@ -898,7 +897,8 @@
       "ownSourcesOriginsHelp": "One per line, like https://nextcloud.lan. Any other address must be public, so nobody can make Calomir reach into your network.",
       "chooseSecretFirst": "Choose the {{label}} first",
       "chooseAddress": "Choose an address…",
-      "currentAddress": "{{address}} (current)"
+      "addressIsBase": "The service's base address, from the secret's list. The widget adds its own paths to it.",
+      "addressIsFull": "The full address the widget reads, from the secret's list (for a Home Assistant calendar, one with its entity, like …/api/calendars/calendar.family). The widget adds nothing to it."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

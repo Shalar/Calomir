@@ -2,15 +2,16 @@
  * Purpose: The named secrets (API keys, logins and private addresses) Calomir holds for widgets.
  * Responsibilities: List secrets without values; create, update (values optional, write-only) and delete them (not
  *                   while a widget uses one); and give the outbound call path a credential only for a request going
- *                   to one of the secret's allowed origins, and only of the type the service needs.
+ *                   from one of the secret's listed addresses, and only of the type the service needs.
  * Public APIs: SecretStoreService, SecretView, SecretChoice, originOf, secretCreateSchema, secretUpdateSchema
  *              (assertUsable and choices serve widget configuration; credentialFor serves only the call path)
  * Dependencies: @nestjs/common, ../db, ./secret-vault, ./secret-schemas, ../widgets/host/service-credentials
  * Notes: Values are encrypted with the vault (context "secret:<id>") and never returned, logged or audited. A login
  *        is stored as JSON ({ username, password }). Allowed origins bind each secret to where it may go: whoever
- *        configures a widget can point it at a secret but can't send that secret anywhere else. Allowed addresses
- *        are services' base addresses (path included); an address below one by whole path segments counts. A
- *        private address may only go to its own origin. Only secrets.manage changes values and origins.
+ *        configures a widget can point it at a secret but can't send that secret anywhere else. Listed addresses
+ *        are where a widget starts: a service's base address it adds its declared paths to, or the full address it
+ *        reads as it is. A service's address must be exactly one of them. A private address may only go to its own
+ *        origin. Only secrets.manage changes values and origins.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -19,7 +20,7 @@ import { Secret, Widget } from "../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import type { Credential } from "../widgets/host/service-credentials.js";
 import type { StoredSecretType as SecretType } from "../widgets/host/widget-manifest.js";
-import { allowsAddress, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
+import { allowsAddress, baseAddressOf, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
 import { SecretVault } from "./secret-vault.js";
 
 export { allowsAddress, baseAddressOf, originOf, secretCreateSchema, secretUpdateSchema } from "./secret-schemas.js";
@@ -154,8 +155,10 @@ export class SecretStoreService {
     if (typeOf(secret) !== type) {
       throw new ForbiddenError(`The secret "${secret.name}" is ${TYPE_NAMES[typeOf(secret)]}, but this service needs ${TYPE_NAMES[type]}.`);
     }
-    if (!allowsAddress(secret.allowedOrigins, targetUrl)) {
-      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${originOf(targetUrl)}${new URL(targetUrl).pathname === "/" ? "" : " at that path"}. ${remedy}`);
+    // A private address is fetched from its own site; any other secret goes only to one of its listed addresses.
+    const fits = type === "address" ? secret.allowedOrigins.includes(originOf(targetUrl)) : allowsAddress(secret.allowedOrigins, targetUrl);
+    if (!fits) {
+      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${type === "address" ? originOf(targetUrl) : baseAddressOf(targetUrl)}. ${remedy}`);
     }
   }
 
