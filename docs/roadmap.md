@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.5** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.6** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -17,6 +17,13 @@ Releases are tagged so the update checker can sort them by channel:
 | **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
+
+## In 1.1.0-alpha.6: feeds, metrics and glass
+
+- **Feeds, XML and metrics** ([#30](https://github.com/Shalar/Calomir/issues/30)): widgets can read RSS and Atom feeds (public, keyed, or a private link that is itself the secret), XML services (turned into JSON, then kept and filtered like any answer), and Prometheus metrics pages. XML with a DOCTYPE is refused, so nothing external is ever read.
+- **Secrets list where they may go, exactly:** a secret lists the addresses a widget may use, and in a widget's settings a service's address is picked from its secret's list. Each service in a manifest now says which address it takes: `"url": "base"` (the widget adds its own paths) or `"full"` (read as it is, such as a Home Assistant calendar with its entity); a calendar feed's secret is still its address. **Widget packages must declare it**: older packages stop loading until updated (Calendar 1.7.0 and Now playing 1.3.0 do). Addresses your widgets already use are added to their secrets when you upgrade.
+- **Glass cards:** themes can make cards solid, tinted or frosted over their backdrop, and visitors can choose for themselves under Account → Appearance ([docs/themes.md](themes.md)).
+- **Fixes:** widgets that gain storage in an update get it without being set up again; form fields no longer grow tall in some editors; a Settings dialog stays with Settings while an app is open.
 
 ## In 1.1.0-alpha.5: widgets for nearly everything
 
@@ -60,10 +67,6 @@ Done since beta.2, in the order it was built:
 
 ## Next
 
-- **Personal credentials for shared services** ([#31](https://github.com/Shalar/Calomir/issues/31)): your own key on the admin's service, such as "my requests" in Overseerr.
-
-## Later
-
-- **Feeds, XML and metrics** ([#30](https://github.com/Shalar/Calomir/issues/30)): RSS/Atom, XML services and Prometheus metrics, sharing one safe XML parser.
+Nothing is scheduled yet.
 
 Other ideas become issues first; this page lists them once they have a place in the order.
