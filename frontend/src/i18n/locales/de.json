@@ -893,7 +893,7 @@
       "groupAddsSources": "{{name}} darf eigene Quellen hinzufügen",
       "visitorsNoSources": "Besucher können keine Quellen hinzufügen",
       "ownSources": "Eigene Quellen",
-      "ownSourcesHelp": "Wer im Tab Zugriff „Darf eigene Quellen hinzufügen“ hat, kann hier eigene hinzufügen ({{kinds}}). Nur diese Person sieht und nutzt sie.",
+      "ownSourcesHelp": "Wer im Tab Zugriff „Darf eigene Quellen hinzufügen“ hat, kann hier eigene hinzufügen, von diesen Arten: {{kinds}}. Nur diese Person sieht und nutzt sie.",
       "ownSourcesMax": "Jede Person darf hinzufügen (höchstens {{max}})",
       "ownSourcesOrigins": "Interne Adressen, die sie nutzen dürfen",
       "ownSourcesOriginsHelp": "Eine pro Zeile, etwa https://nextcloud.lan. Jede andere Adresse muss öffentlich sein, damit niemand Calomir in dein Netz greifen lassen kann."

@@ -514,3 +514,9 @@ td.row-actions button + button { margin-left: 6px; }
 .repository-package { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--color-border-subtle); }
 .repository-package:first-child { border-top: none; }
 .repository-package button { margin-top: 0; }
+
+/* A field stacks its parts, so the row rules' flex basis (meant to share a row's width) would become a height.
+   At the end and as specific as those rules (.row input[type], .service-entry .row input[type]), so it wins. */
+.field > input, .field > select, .field > textarea,
+.row .field > input[type], .row .field > select, .row .field > textarea,
+.service-entry .row .field > input[type], .service-entry .row .field > select { flex: none; }

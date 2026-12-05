@@ -293,6 +293,8 @@ test("a service's new API key is typed in the widget editor and saved with the w
   await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Calendar" });
   await editor.getByLabel("Title").fill("Typed key");
   await editor.getByRole("button", { name: "Add a service" }).click();
+  // Fields stay one line high (row rules once stretched them inside their stacked field).
+  expect((await editor.getByLabel("Name").boundingBox())?.height ?? 0).toBeLessThan(60);
   await editor.getByLabel("Name").fill("Second Sonarr");
   await editor.getByLabel("Address").fill(sonarr.url);
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });

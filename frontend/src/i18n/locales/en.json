@@ -893,7 +893,7 @@
       "groupAddsSources": "{{name}} can add own sources",
       "visitorsNoSources": "Visitors can't add sources",
       "ownSources": "Sources of their own",
-      "ownSourcesHelp": "People ticked \"Can add own sources\" on the Access tab can add their own here ({{kinds}}). Only they see and use them.",
+      "ownSourcesHelp": "People ticked \"Can add own sources\" on the Access tab can add their own here, of these kinds: {{kinds}}. Only they see and use them.",
       "ownSourcesMax": "Each person may add (at most {{max}})",
       "ownSourcesOrigins": "Internal addresses they may use",
       "ownSourcesOriginsHelp": "One per line, like https://nextcloud.lan. Any other address must be public, so nobody can make Calomir reach into your network."

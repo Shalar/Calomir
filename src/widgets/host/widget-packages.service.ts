@@ -6,7 +6,8 @@
  * Public APIs: WidgetPackagesService, PackageView
  * Dependencies: @nestjs/common, @diademwom/repo-client (version check), ../../config/app-version, ../../db,
  *               ./widget-package-reader, ./widget-manifest
- * Notes: A package whose manifest `requires` a newer Calomir is refused at install. A new version of a package keeps its enabled flag but needs approving again before its widgets can call
+ * Notes: A package whose manifest `requires` a newer Calomir is refused at install. Approving a version that adds
+ *        storage (and every start) gives existing widgets without a storage limit the manifest's recommended one. A new version of a package keeps its enabled flag but needs approving again before its widgets can call
  *        anything. Calomir ships no widgets: they come from uploads or repositories.
  */
 import { unmetRequirement } from "@diademwom/repo-client";
@@ -49,6 +50,10 @@ export class WidgetPackagesService implements OnModuleInit {
       } else {
         this.logger.warn(`Widget package "${row.id}" no longer passes the manifest checks and was skipped.`);
       }
+    }
+    // Widgets made before their package declared storage get its recommended limit (approved earlier versions too).
+    for (const [id, { manifest }] of this.loaded) {
+      await this.giveStorage(id, manifest);
     }
   }
 
@@ -110,6 +115,19 @@ export class WidgetPackagesService implements OnModuleInit {
       ? { enabled: true, approvedVersion: loaded.manifest.version, approvedBy: actorId, approvedAt: new Date() }
       : { enabled: false };
     await this.database.fork().nativeUpdate(WidgetPackage, { id }, update);
+    if (enabled) {
+      await this.giveStorage(id, loaded.manifest);
+    }
+  }
+
+  /**
+   * A version that adds storage gives the package's widgets that have none its recommended per-person limit (the
+   * total stays unlimited), as a new widget would start with. Widgets with a limit already keep theirs.
+   */
+  private async giveStorage(id: string, manifest: WidgetManifest): Promise<void> {
+    if (manifest.storage !== undefined) {
+      await this.database.fork().nativeUpdate(Widget, { type: id, storagePerUser: null }, { storagePerUser: manifest.storage.perUser });
+    }
   }
 
   public async remove(id: string): Promise<void> {

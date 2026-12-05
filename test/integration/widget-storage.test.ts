@@ -192,6 +192,18 @@ describe(`widget storage on ${testDialect}`, () => {
     expect((await alice.get(`/api/admin/widgets/${notes}/storage`)).status).toBe(403);
   });
 
+  it("gives a widget made before its package had storage the new version's recommended limit when it's approved", async () => {
+    const older = { ...manifest("plain", false), version: "1.0.0" };
+    const newer = { ...manifest("plain", true), version: "1.1.0" };
+    expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(older) })).status).toBe(201);
+    expect((await widgetOf(plain)).storagePerUser).toBeNull();
+    expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(newer) })).status).toBe(201);
+    expect((await admin.put("/api/admin/widget-packages/plain").send({ enabled: true })).status).toBe(204);
+    expect(await widgetOf(plain)).toMatchObject({ storagePerUser: 2048, storageTotal: null });
+    expect((await admin.get(`/api/admin/widgets/${plain}/storage`)).status).toBe(200);
+    expect((await put(alice, "after", "upgrade", plain)).status).toBe(204);
+  });
+
   it("deletes a user's data with the user, and everyone's with the widget", async () => {
     expect((await put(bob, "b", "bbb")).status).toBe(204);
     expect((await admin.delete(`/api/admin/users/${bobId}`).send({})).status).toBe(204);
