@@ -4,7 +4,7 @@
  * Public APIs: themeContract, DashboardTokens, THEME_MODES, ThemeMode, CARD_GLASS_MODES, CardGlassMode, CARD_OPACITY_STEPS,
  *              CardOpacityStep
  * Dependencies: @diademwom/theme-engine/runtime (no parser, safe for the browser bundle)
- * Notes: Token names come from the V2 light and dark palettes (kebab-case, as the engine requires). Adding a token makes every installed
+ * Notes: Token names come from the built-in theme's light and dark palettes (kebab-case, as the engine requires). Adding a token makes every installed
  *        theme provide it, so add tokens deliberately.
  */
 import { defineContract, token, type ContractTokens } from "@diademwom/theme-engine/runtime";

@@ -105,7 +105,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .mfa-manual { margin-bottom: 1rem; }
 .mfa-manual summary { cursor: pointer; }
 
-/* ---- Shell: sidebar | header + canvas (layout follows V2) ---- */
+/* ---- Shell: sidebar | header + canvas ---- */
 /* The sidebar's column stays 64px unless pinned: hovering widens the sidebar over the header and canvas. */
 /* dvh: the visible height. On phones, vh counts the area behind the browser's toolbars, which hid the bottom
    of the shell (and of apps in frames, such as Sonarr's Manual Import buttons) with no way to scroll to it. */

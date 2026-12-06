@@ -5,7 +5,7 @@
  * Public APIs: MenuEntryDialog, EntryDraft, draftFor, entrySpec
  * Dependencies: react, react-i18next, ../../app/types, ../../ui/Dialog, ../../ui/Field, ../../ui/form-errors,
  *               ./GroupPicker, ./IconField
- * Notes: New items allow Administrators by default (as in V2), so a new item never shows to everyone by
+ * Notes: New items allow Administrators by default, so a new item never shows to everyone by
  *        accident. Denied groups win over allowed ones. The dialog only collects input; MenuEditor saves and
  *        hands back the server's refusal (field errors per entrySpec), shown next to each field.
  */
