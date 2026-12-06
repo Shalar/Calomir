@@ -188,12 +188,20 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 /* Admin tables whose rows become cards on narrow screens (the actions wrap instead of being cut off). */
 td .row button { white-space: nowrap; }
 .page code { overflow-wrap: anywhere; }
+/* In a table, "anywhere" lets the browser shrink a code column to one letter wide (a theme's name, an audit action
+   broken letter by letter on phones). break-word still breaks a long value when it must, but sizes the column to
+   its longest word, so a wide table scrolls instead. */
+.page td code { overflow-wrap: break-word; }
 @media (max-width: 640px) {
   table.stack-on-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.stack-on-phone, table.stack-on-phone tbody, table.stack-on-phone tr, table.stack-on-phone td { display: block; width: 100%; }
   table.stack-on-phone tr { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
   table.stack-on-phone td { border: none; padding: 2px 0; }
   table.stack-on-phone td .row { flex-wrap: wrap; margin-top: 6px; }
+  /* The column headers are hidden, so a value that needs one carries it (data-label). Empty cells take no line. */
+  table.stack-on-phone td[data-label]::before { content: attr(data-label) ": "; color: var(--color-text-secondary); font-weight: 600; }
+  table.stack-on-phone td[data-label]:empty { display: none; }
+  table.stack-on-phone .theme-cell { flex-wrap: wrap; }
 }
 /* ---- Menu editor ---- */
 .menu-tree, .menu-children { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }

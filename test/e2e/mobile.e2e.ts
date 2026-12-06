@@ -3,7 +3,8 @@
  * Responsibilities: Nothing scrolls sideways (sign-in, home, Account, Settings); the navigation is a drawer that
  *                   opens from the header, takes focus, and closes on its own X (focus returns to the menu button),
  *                   when an item is opened, on the backdrop and on Escape; menu
- *                   items open in frames; the account menu reaches Account, where the theme can be changed.
+ *                   items open in frames; the account menu reaches Account, where the theme can be changed; Settings'
+ *                   tables stack their rows and squeeze no column.
  * Dependencies: @playwright/test, node:http, ./server-process
  */
 import { createServer, type Server } from "node:http";
@@ -106,4 +107,29 @@ test("a phone user signs in, uses the navigation drawer and their Account", asyn
   await page.goto(`${server.baseUrl}/settings/appearance/themes`);
   await expect(page.getByRole("heading", { name: "Installed themes" })).toBeVisible();
   expect(await fitsWidth(page)).toBe(true);
+});
+
+test("Settings' tables fit a phone: rows stack, and no column is squeezed to a letter a line", async ({ page }) => {
+  await page.goto(`${server.baseUrl}/signin`);
+  await page.getByLabel("Username").fill(ADMIN.username);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "admin" })).toBeVisible();
+  for (const path of ["/settings/appearance/themes", "/settings/system/audit-log", "/settings/people/users", "/settings/widgets/secrets", "/settings/widgets/installation", "/settings/system/repositories"]) {
+    await page.goto(`${server.baseUrl}${path}`);
+    await expect(page.locator(".page h1")).toBeVisible();
+    // A table's own scroll area hid columns off its right edge (the themes table's dates and buttons).
+    const wide = await page.evaluate(() => [...document.querySelectorAll(".table-wrap")].filter((wrap) => wrap.scrollWidth > wrap.clientWidth + 1).length);
+    expect(wide, path).toBe(0);
+    // Code in a cell was broken letter by letter ("calomir" down the page).
+    const squeezed = await page.evaluate(() => [...document.querySelectorAll("td code")].filter((code) => {
+      const box = code.getBoundingClientRect();
+      return code.textContent.length >= 4 && box.height > 3 * (parseFloat(getComputedStyle(code).lineHeight) || 20) && box.width < 60;
+    }).map((code) => code.textContent));
+    expect(squeezed, path).toEqual([]);
+    expect(await fitsWidth(page), path).toBe(true);
+  }
+  // A stacked row says what each value is, since the column headers are hidden.
+  await page.goto(`${server.baseUrl}/settings/appearance/themes`);
+  expect(await page.locator("td[data-label]").first().evaluate((cell) => getComputedStyle(cell, "::before").content)).toContain("Modes");
 });
