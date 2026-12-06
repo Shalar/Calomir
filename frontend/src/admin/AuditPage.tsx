@@ -36,7 +36,7 @@ export function AuditPage(): JSX.Element {
       <p className="muted">{t("settings.audit.intro")}</p>
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       <div className="table-wrap">
-        <table className="stack-on-phone">
+        <table className="stack-on-tablet">
           <thead><tr><th scope="col">{t("settings.audit.when")}</th><th scope="col">{t("settings.audit.who")}</th><th scope="col">{t("settings.audit.action")}</th><th scope="col">{t("settings.audit.target")}</th><th scope="col">{t("settings.audit.details")}</th><th scope="col">{t("settings.audit.ip")}</th></tr></thead>
           <tbody>
             {entries.map((entry) => (

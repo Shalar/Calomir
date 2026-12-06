@@ -10,6 +10,7 @@ Calomir is a self-hosted dashboard, licensed under the AGPL-3.0-or-later (see `L
 - **Errors** are custom classes in `src/errors/app-errors.ts`, narrowed from `unknown` with `instanceof`. Unknown errors are logged and answered with a generic 500.
 - **Form errors name their field.** `parseInput` sends a machine-readable `fields` list (`{ path, code, limit? }`) next to the readable issues, and a conflict about one field (a name already used) passes `fields` to `ConflictError`. Forms show these next to the field with `Field` and `ui/form-errors` (or `ui/use-form-errors`), in plain, translated words. They never show validator text.
 - **Secrets** (passwords, tokens, API keys, DB passwords) never appear in responses, logs or audit details.
+- **Every page and dialog works on desktops, tablets and phones.** `test/e2e/layout.e2e.ts` visits every page, the main dialogs and the widgets on all three and fails on anything that scrolls sideways, squeezed or clipped text, controls cut off or covered, and (on touch screens) buttons under 24px. A new Settings page goes in its `PAGES`; a part meant to scroll sideways goes in `ALLOWED_SCROLLERS` (`test/e2e/layout-checks.ts`) with the reason. Wide tables use `stack-on-phone` (or `stack-on-tablet`), with `data-label` on cells whose value needs its column's name.
 
 ## TypeScript style
 

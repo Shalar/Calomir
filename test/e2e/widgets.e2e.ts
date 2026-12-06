@@ -86,10 +86,10 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/installation`);
   await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.4.0" });
+  const review = page.getByRole("dialog", { name: "Calendar 1.7.1" });
   await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
   await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.4.0.")).toBeVisible();
+  await expect(page.getByText("Enabled Calendar 1.7.1.")).toBeVisible();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
@@ -106,8 +106,8 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   // Sonarr takes an API key: its field is named for that, and offers the saved keys.
   await editor.getByLabel("API key").selectOption({ label: "Sonarr key" });
   // The address is chosen from the secret's base addresses; it allows one, so choosing it fills the address in.
-  await expect(editor.getByLabel("Address")).toHaveValue(sonarr.url);
-  expect(await editor.getByLabel("Address").evaluate((element) => element.tagName)).toBe("SELECT");
+  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
+  expect(await editor.getByLabel("Address", { exact: true }).evaluate((element) => element.tagName)).toBe("SELECT");
   await editor.getByRole("button", { name: "Test" }).click();
   await expect(editor.getByText("It works.")).toBeVisible();
   // Opening on the list keeps the checks below independent of where today falls in the month grid.
@@ -121,7 +121,7 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   await expect(editor.getByText("Save the widget first")).toBeVisible();
   // Switching tabs keeps what was typed.
   await editor.getByRole("tab", { name: "Setup" }).click();
-  await expect(editor.getByLabel("Address")).toHaveValue(sonarr.url);
+  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("listitem", { name: "Widget Calendar" })).toBeVisible();
 
@@ -268,6 +268,8 @@ test("widgets on Home are reordered with the drag handle, by keyboard too", asyn
 test("the board fits a phone screen", async ({ browser }) => {
   const page = await signIn(browser, KID, { ...devices["Pixel 7"] });
   const frame = await calendarFrame(page);
+  // The calendar opens where this person left it (it keeps their last view), so pick the list first.
+  await frame.getByRole("button", { name: "List", exact: true }).click();
   await expect(frame.getByText("Family Show", { exact: true })).toBeVisible();
   // On a narrow widget the month shows coloured dots; tapping a day opens it.
   await frame.getByRole("button", { name: "Month", exact: true }).click();
@@ -291,10 +293,10 @@ test("a service's new API key is typed in the widget editor and saved with the w
   expect((await editor.getByLabel("Name").boundingBox())?.height ?? 0).toBeLessThan(60);
   await editor.getByLabel("Name").fill("Second Sonarr");
   // Until a secret is chosen there's no address to pick from.
-  await expect(editor.getByLabel("Address")).toBeDisabled();
+  await expect(editor.getByLabel("Address", { exact: true })).toBeDisabled();
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
   // A new secret's address is typed, and becomes the address it may be sent to.
-  await editor.getByLabel("Address").fill(`${sonarr.url}/`);
+  await editor.getByLabel("Address", { exact: true }).fill(`${sonarr.url}/`);
   await expect(editor.getByText(`It will only ever be sent to ${sonarr.url}.`)).toBeVisible();
   // A new key can't be tested until it's saved.
   await expect(editor.getByRole("button", { name: "Test" })).toBeDisabled();
@@ -388,11 +390,11 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
   await editor.getByRole("button", { name: "Add a service" }).click();
   const warning = editor.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-  await editor.getByLabel("Address").fill("http://sonarr.example.com:8989");
+  await editor.getByLabel("Address", { exact: true }).fill("http://sonarr.example.com:8989");
   await expect(warning).toBeVisible();
-  await editor.getByLabel("Address").fill("https://sonarr.example.com");
+  await editor.getByLabel("Address", { exact: true }).fill("https://sonarr.example.com");
   await expect(warning).toBeHidden();
-  await editor.getByLabel("Address").fill("http://sonarr:8989");
+  await editor.getByLabel("Address", { exact: true }).fill("http://sonarr:8989");
   await expect(warning).toBeHidden();
   // A calendar feed's secret is its address.
   await editor.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });
@@ -506,7 +508,7 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
   await card.getByRole("button", { name: "Your sources" }).click();
   const dialog = kid.getByRole("dialog", { name: "Your sources in Feeds" });
   await dialog.getByLabel("Name").fill("My private feed");
-  await dialog.getByLabel("Address").fill(origin);
+  await dialog.getByLabel("Address", { exact: true }).fill(origin);
   await dialog.getByLabel("Feed key").fill("e2e-sonarr-key");
   await dialog.getByRole("button", { name: "Add" }).click();
   const seenAs = dialog.getByText(/^Admins see this as /);

@@ -1,36 +1,63 @@
 {
   "sdk": 1,
   "id": "calendar",
-  "version": "1.4.0",
+  "version": "1.7.1",
+  "requires": {
+    "calomir": "1.1.0-alpha.6"
+  },
   "title": "Calendar",
-  "description": "Upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds (ICS) and Home Assistant calendars. Each group sees only the releases its tag rules allow.",
+  "description": "Upcoming episodes from Sonarr, movie releases from Radarr, album releases from Lidarr, and events from calendar feeds (ICS) and Home Assistant calendars. Each group sees only the releases its tag rules allow. People can add their own calendar feeds where an admin allows it, and each person chooses which sources to show.",
   "services": {
     "sonarr": {
       "label": "Sonarr",
-      "secretHeader": "X-Api-Key",
+      "secret": {
+        "type": "key",
+        "label": "API key",
+        "help": "In Sonarr: Settings → General → API Key",
+        "header": "X-Api-Key"
+      },
       "url": "base",
       "testPath": "/api/v3/system/status"
     },
     "radarr": {
       "label": "Radarr",
-      "secretHeader": "X-Api-Key",
+      "secret": {
+        "type": "key",
+        "label": "API key",
+        "help": "In Radarr: Settings → General → API Key",
+        "header": "X-Api-Key"
+      },
       "url": "base",
       "testPath": "/api/v3/system/status"
     },
     "lidarr": {
       "label": "Lidarr",
-      "secretHeader": "X-Api-Key",
+      "secret": {
+        "type": "key",
+        "label": "API key",
+        "help": "In Lidarr: Settings → General → API Key",
+        "header": "X-Api-Key"
+      },
       "url": "base",
       "testPath": "/api/v1/system/status"
     },
     "ics": {
       "label": "Calendar feed (ICS)",
-      "secretPlacement": "url"
+      "secret": {
+        "type": "address",
+        "label": "Feed address",
+        "help": "The calendar's private subscription link (ICS), such as a Nextcloud or Google Calendar secret address."
+      }
     },
     "homeassistant": {
       "label": "Home Assistant calendar",
-      "secretHeader": "Authorization",
-      "secretScheme": "Bearer",
+      "secret": {
+        "type": "key",
+        "label": "Long-lived access token",
+        "help": "In Home Assistant: your profile → Security → Long-lived access tokens.",
+        "header": "Authorization",
+        "format": "Bearer {secret}"
+      },
       "url": "full"
     }
   },
@@ -47,7 +74,13 @@
         "homeassistant"
       ],
       "min": 1,
-      "max": 10
+      "max": 10,
+      "perUser": {
+        "kinds": [
+          "ics"
+        ],
+        "max": 5
+      }
     },
     {
       "type": "enum",
@@ -290,6 +323,10 @@
       "cacheSeconds": 60
     }
   ],
+  "storage": {
+    "perUser": 4096,
+    "purpose": "Which sources you show, and the view you last used."
+  },
   "ui": {
     "entry": "index.html",
     "minHeight": 220,

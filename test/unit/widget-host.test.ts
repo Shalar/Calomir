@@ -51,7 +51,8 @@ describe("widget manifest", () => {
 
   it("lets an action call the service address itself, with a Bearer token (Home Assistant)", () => {
     expect(action(calendar, "haEvents").path).toBe("");
-    expect(calendar.services["homeassistant"]?.secret).toEqual({ type: "key", header: "Authorization", format: "Bearer {secret}" });
+    expect(calendar.services["homeassistant"]?.secret).toMatchObject({ type: "key", header: "Authorization", format: "Bearer {secret}" });
+    expect(calendar.services["homeassistant"]?.url).toBe("full");
   });
 
   it("builds a settings schema from the manifest, with defaults and service entries", () => {

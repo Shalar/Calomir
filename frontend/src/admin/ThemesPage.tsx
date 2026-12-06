@@ -68,7 +68,7 @@ export function ThemesPage(): JSX.Element {
           <button type="button" onClick={() => { setParams({ builder: "calomir" }); }}>{t("settings.themes.builder.new")}</button>
         </div>
         <div className="table-wrap">
-          <table className="stack-on-phone">
+          <table className="stack-on-tablet">
             <thead><tr><th scope="col">{t("settings.themes.theme")}</th><th scope="col">{t("settings.themes.modes")}</th><th scope="col">{t("settings.themes.usedBy")}</th><th scope="col">{t("settings.themes.installedCol")}</th><th scope="col"><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
             <tbody>
               {list.map((theme) => (
