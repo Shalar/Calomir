@@ -2,7 +2,7 @@
 
 A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
 
-**Status:** alpha (1.1.0-alpha.7). There won't be a 1.0.0 release: what the 1.0 betas found, together with the new features, went into 1.1, whose first stable release will be 1.1.0. The 1.1 alphas add the job scheduler, update checker, theme builder, package repositories and more calendar sources; alpha.2 moves repositories to the shared gemstone format and the calendar to the Rawn repository, alpha.3 adds the groups outline, alpha.4 types widget secrets (API keys, logins, private addresses) and has them entered where they're used, and alpha.5 lets widgets do nearly anything a dashboard needs: images, status checks, download clients, links into apps, per-person storage and people's own sources, plus app status badges in the menu; alpha.6 adds RSS/Atom feeds, XML and Prometheus metrics for widgets, and glass cards for themes, and alpha.7 fixes phones, frosted glass and highlight contrast. Expect rough edges. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
+**Status:** alpha (1.1.0-alpha.8). There won't be a 1.0.0 release: what the 1.0 betas found, together with the new features, went into 1.1, whose first stable release will be 1.1.0. The 1.1 alphas add the job scheduler, update checker, theme builder, package repositories and more calendar sources; alpha.2 moves repositories to the shared gemstone format and the calendar to the Rawn repository, alpha.3 adds the groups outline, alpha.4 types widget secrets (API keys, logins, private addresses) and has them entered where they're used, and alpha.5 lets widgets do nearly anything a dashboard needs: images, status checks, download clients, links into apps, per-person storage and people's own sources, plus app status badges in the menu; alpha.6 adds RSS/Atom feeds, XML and Prometheus metrics for widgets, and glass cards for themes, alpha.7 fixes phones, frosted glass and highlight contrast, and alpha.8 makes every page fit desktops, tablets and phones and lets themes set backdrops for phones. Expect rough edges. Please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What comes next is in the [roadmap](docs/roadmap.md).
 
 What's included:
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
@@ -14,7 +14,7 @@ What's included:
 ## Run with Docker
 
 ```sh
-docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.7
+docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.8
 docker logs calomir    # shows the one-time setup token
 ```
 
