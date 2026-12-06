@@ -433,6 +433,8 @@ table caption { text-align: left; font-weight: 700; padding: 8px 0 4px; }
 .widget-dialog { min-height: min(560px, 90vh); min-height: min(560px, 90dvh); }
 .data-filter { margin-top: 12px; }
 .data-filter .row select { width: auto; min-width: 14rem; }
+/* At least 24px, so small buttons can be tapped whatever the font's metrics (WCAG 2.5.8). */
+button.small, label.button.small { min-height: 24px; }
 button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }
 
 /* Switch (ui/Switch): an on/off control that saves at once. */
