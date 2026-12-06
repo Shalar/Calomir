@@ -89,9 +89,12 @@ export class AppearanceService implements OnModuleInit {
   public async onModuleInit(): Promise<void> {
     const rows = await this.database.fork().find(InstalledTheme, {}, { orderBy: { name: "asc" } });
     for (const row of rows) {
-      const result = await this.catalog.install(row.name, row.document, "installed");
+      const result = await this.catalog.install(row.name, row.document, "installed", true);
       if (!result.ok) {
         this.logger.warn(`Installed theme "${row.name}" no longer passes the checks and was skipped: ${result.errors.map((error) => error.message).join("; ")}`);
+      }
+      for (const warning of result.ok ? result.warnings.filter((item) => item.message.includes("contrast ratio")) : []) {
+        this.logger.warn(`Installed theme "${row.name}": ${warning.message} Reinstalling it will need this fixed.`);
       }
     }
   }

@@ -37,6 +37,8 @@ export const themeContract = defineContract(
     "color.accent": token.color(),
     "color.accent-soft": token.color(),
     "color.on-accent": token.color(),
+    // Text on danger buttons; optional (the base makes it color.on-accent).
+    "color.on-danger": token.color(),
     "color.focus": token.color(),
     "color.overlay": token.color(),
     "color.danger": token.color(),

@@ -13,7 +13,7 @@ import { resolvedMode, type ModeChoice } from "../app/appearance.js";
 export const THEME_VARIABLES: readonly string[] = [
   "--color-background", "--color-surface", "--color-surface-strong", "--color-surface-raised", "--color-border-subtle",
   "--color-border-strong", "--color-text-primary", "--color-text-secondary", "--color-text-muted", "--color-accent",
-  "--color-accent-soft", "--color-on-accent", "--color-focus", "--color-overlay", "--color-danger", "--color-danger-soft",
+  "--color-accent-soft", "--color-on-accent", "--color-on-danger", "--color-focus", "--color-overlay", "--color-danger", "--color-danger-soft",
   "--color-warning", "--color-warning-soft", "--color-success", "--color-success-soft", "--color-info", "--color-info-soft",
   "--shadow-raised", "--radius-card", "--radius-control",
 ];

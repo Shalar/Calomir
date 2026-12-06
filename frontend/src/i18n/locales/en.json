@@ -507,6 +507,7 @@
             "focus": "Keyboard focus ring",
             "danger": "Errors",
             "danger-soft": "Error background",
+            "on-danger": "Text on danger buttons",
             "warning": "Warnings",
             "warning-soft": "Warning background",
             "success": "Success",

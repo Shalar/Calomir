@@ -1,7 +1,7 @@
 /**
  * Purpose: The hidden base every theme extends, so themes may leave out the tokens added after they were written.
  * Responsibilities: Build the base from the built-in theme's own base set (one look, no modes) plus neutral values for
- *                   the backdrop, theme icon and cards: a flat gradient in the theme's background colour, no image, no
+ *                   danger buttons' text (color.on-accent), the backdrop, theme icon and cards: a flat gradient in the theme's background colour, no image, no
  *                   icon, solid cards (85% and a 20px blur when a visitor picks glass).
  * Public APIs: BASE_THEME, baseTheme, OPTIONAL_TOKENS
  * Dependencies: none (works on the parsed built-in document)
@@ -15,6 +15,10 @@ export const BASE_THEME = "calomir-base";
 
 /** The values a theme gets for the tokens it doesn't set (DTCG, as a theme would write them). */
 const DEFAULTS = {
+  // Danger buttons' text: the accent's, unless a theme's danger colour needs another (a bright one, in dark modes).
+  color: {
+    "on-danger": { $type: "color", $value: "{color.on-accent}" },
+  },
   backdrop: {
     gradient: { $type: "gradient", $value: [{ color: "{color.background}", position: 0 }, { color: "{color.background}", position: 1 }] },
     "gradient-shape": { $type: "string", $value: "linear" },

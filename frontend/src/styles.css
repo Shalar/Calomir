@@ -209,7 +209,7 @@ td .row button { white-space: nowrap; }
 .badge { display: inline-block; margin-left: 6px; padding: 0 6px; font-size: 12px; border-radius: 999px; border: 1px solid var(--color-border-strong); color: var(--color-text-secondary); }
 .badge.warn { border-color: var(--color-warning); color: var(--color-warning); }
 .drop-hint { padding: 8px; }
-button.danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-accent); }
+button.danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-danger, var(--color-on-accent)); }
 .overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--color-overlay, rgba(0, 0, 0, 0.45)); overflow-y: auto; }
 .dialog { width: min(760px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .dialog-actions { margin-top: 16px; }

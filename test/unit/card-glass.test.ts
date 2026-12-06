@@ -88,7 +88,7 @@ describe("glass cards", () => {
     const withBackdrop = (card: TokenGroup, stop = 0.4): ThemeDocument => {
       const theme = harborWith(card, { glass: { $value: "solid" } });
       const base = theme.sets.base.sources[0] ?? {};
-      const colors = { ...(base["color"] as TokenGroup), surface: grey(0.06), background: grey(0.06), "text-primary": grey(1), "text-muted": grey(0.55) };
+      const colors = { ...(base["color"] as TokenGroup), surface: grey(0.06), "surface-strong": grey(0.06), background: grey(0.06), "text-primary": grey(1), "text-muted": grey(0.55) };
       const gradient = { $type: "gradient", $value: [{ color: "{color.background}", position: 0 }, { color: grey(stop)["$value"], position: 1 }] };
       theme.sets.base.sources[0] = { ...base, color: colors, backdrop: { gradient } };
       // Light mode keeps a flat backdrop, so only dark mode is in question.

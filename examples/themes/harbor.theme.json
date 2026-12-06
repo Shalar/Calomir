@@ -125,7 +125,7 @@
                   0.7647,
                   0.8118
                 ],
-                "alpha": 1
+                "alpha": 0.28
               }
             },
             "on-accent": {
@@ -135,6 +135,17 @@
                   1.0,
                   1.0,
                   1.0
+                ],
+                "alpha": 1
+              }
+            },
+            "on-danger": {
+              "$value": {
+                "colorSpace": "srgb",
+                "components": [
+                  0.0588,
+                  0.1098,
+                  0.1412
                 ],
                 "alpha": 1
               }
@@ -441,6 +452,17 @@
                 }
               },
               "on-accent": {
+                "$value": {
+                  "colorSpace": "srgb",
+                  "components": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "alpha": 1
+                }
+              },
+              "on-danger": {
                 "$value": {
                   "colorSpace": "srgb",
                   "components": [

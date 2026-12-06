@@ -41,6 +41,7 @@ Calomir treats every theme as untrusted, even one an administrator installs with
 - It must provide **every** token below, with the right type, and nothing else. The backdrop and icon tokens are the exception: leave them out and the theme gets a plain background in its own background colour and no icon.
 - **Contrast is enforced:** a theme whose text would be hard to read is refused (WCAG AA, 4.5:1) for these pairs in every mode: primary text on the page background and on surfaces; secondary and muted text on surfaces; text on the accent colour.
 - **Contrast against the backdrop:** primary text must also be readable on every stop of the backdrop gradient (translucent stops are laid over the page background first).
+- **Contrast on highlights and layers:** text must also be readable where Calomir draws it on its other backgrounds: `color.text-primary` on `color.accent-soft` (selected tabs, menu entries and pills, laid over the surface and the page), on `color.surface-raised` (the header bar), on `color.surface-strong` (hovers, code; with `color.text-secondary` and `color.text-muted` too) and on each status `-soft` colour (notes), and `color.on-danger` on `color.danger` (danger buttons). Translucent colours such as a 28% `accent-soft` are judged as they show, over what they sit on. A theme installed before this check (1.1.0-alpha.7) keeps loading if it fails it, with a warning in the server log, but can't be installed again until it's fixed.
 - **Contrast on glass cards:** in every mode whose cards are glass, primary, secondary and muted text must be readable on the translucent card laid over the page background and over every stop of the backdrop gradient (for frosted glass, whose fill is 35 points lighter, over their average, since the blur blends them). A backdrop *image* can't be checked (no one knows what's in it), which is why glass can't go below 60% opacity.
 - Size, nesting and value limits stop oversized or deeply nested files.
 - **Bundle images are checked too** (see below), and are served from Calomir itself: visitors' browsers never load anything from elsewhere.
@@ -97,7 +98,7 @@ In CSS they appear as custom properties, for example `color.surface-raised` → 
 | `color.surface`, `color.surface-strong`, `color.surface-raised` | Cards and panels; inputs and hover states; header bar and menus |
 | `color.border-subtle`, `color.border-strong` | Dividers and outlines; input borders |
 | `color.text-primary`, `color.text-secondary`, `color.text-muted` | Main text; labels; hints |
-| `color.accent`, `color.accent-soft`, `color.on-accent` | Buttons and links; highlights; text on buttons |
+| `color.accent`, `color.accent-soft`, `color.on-accent` | Buttons and links; highlights (selected tabs, menu entries and pills); text on buttons |
 | `color.focus` | Keyboard focus ring |
 | `color.overlay` | Behind dialogs |
 | `color.danger`, `color.warning`, `color.success`, `color.info` (each with a `-soft` variant) | Errors, warnings, success and information, with their tinted backgrounds |
@@ -110,6 +111,7 @@ These are optional. Without them a theme gets the values in brackets:
 
 | Token | Used for |
 |---|---|
+| `color.on-danger` | Text on danger buttons (`$type: "color"`; `color.on-accent`). Set it when `color.danger` is bright, as in dark modes, where white text on it is too faint |
 | `backdrop.gradient` | The page background under the backdrop image: a DTCG `gradient` of 2 to 16 `{ "color", "position" }` stops; stops may be aliases such as `"{color.background}"`, so each mode gets its own (a flat `color.background`) |
 | `backdrop.gradient-shape` | `linear` or `radial` (`$type: "string"`; `linear`) |
 | `backdrop.gradient-angle` | The angle of a linear gradient in degrees, 0 to 360 (`$type: "number"`; `180`, top to bottom) |

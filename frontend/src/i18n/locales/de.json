@@ -507,6 +507,7 @@
             "focus": "Tastaturfokus",
             "danger": "Fehler",
             "danger-soft": "Fehlerhintergrund",
+            "on-danger": "Text auf Gefahr-Schaltflächen",
             "warning": "Warnungen",
             "warning-soft": "Warnungshintergrund",
             "success": "Erfolg",

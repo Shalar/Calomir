@@ -43,6 +43,7 @@ export const BUILDER_TOKENS: readonly BuilderToken[] = [
   color("color.focus", "accent"),
   color("color.danger", "status"),
   color("color.danger-soft", "status"),
+  { ...color("color.on-danger", "status"), optional: true },
   color("color.warning", "status"),
   color("color.warning-soft", "status"),
   color("color.success", "status"),

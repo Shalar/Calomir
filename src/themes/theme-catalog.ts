@@ -5,7 +5,7 @@
  *                   logo variants, resolve a requested theme and mode (falling back safely), and cache each theme's CSS.
  * Public APIs: ThemeCatalog, THEME_NAME, ThemeSelection, ThemeSummary, ThemeCheck, ThemeProblem, DEFAULT_THEME, DEFAULT_MODE,
  *              ModeChoice, MODE_CHOICES
- * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./card-glass, ./builtin/calomir.theme.json
+ * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./card-glass, ./layered-contrast, ./builtin/calomir.theme.json
  * Notes: Theme documents are untrusted; only the engine reads them. Storage is AppearanceService's job; this class
  *        is memory only, shared by the page renderer and the normal-mode app. Every theme, the built-in one
  *        included, extends the hidden base (BASE_THEME), which gives the tokens a theme leaves out (the backdrop and
@@ -18,6 +18,7 @@ import { BASE_THEME, baseTheme, OPTIONAL_TOKENS } from "./base-theme.js";
 import { cardDefaults, glassContrastProblems, type CardDefaults } from "./card-glass.js";
 import type { BuilderValues } from "./builder-values.js";
 import { readBuilderValues } from "./builder-values-reader.js";
+import { layeredContrastProblems } from "./layered-contrast.js";
 import { themeContract, type DashboardTokens } from "./theme-contract.js";
 import { previewCss, SYSTEM_MODE, themeCss, themeModes } from "./theme-css.js";
 
@@ -151,8 +152,11 @@ export class ThemeCatalog {
       .map((name) => this.summary(name));
   }
 
-  /** Runs every install check without storing anything. */
-  public async check(name: string, document: unknown, images?: ThemeImages): Promise<ThemeCheck> {
+  /**
+   * Runs every install check without storing anything. `stored` is for themes installed before: text on Calomir's
+   * layered backgrounds (checked since 1.1.0-alpha.7) only warns for them, so an upgrade never drops a theme in use.
+   */
+  public async check(name: string, document: unknown, images?: ThemeImages, stored = false): Promise<ThemeCheck> {
     const displayName = displayNameOf(document, name);
     // On its own, the theme may only lack the optional tokens; the base fills those in.
     const own = await this.engine.validate(name, document, { file: `${name}.json`, ...(images === undefined ? {} : { images }) });
@@ -164,17 +168,20 @@ export class ThemeCatalog {
     if (!result.ok) {
       return { ok: false, errors: result.errors.map(problem), warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
-    // Glass cards let the backdrop through, so their text must stay readable over it (card-glass.ts).
-    const glass = glassContrastProblems(result.theme);
-    if (glass.length > 0) {
-      return { ok: false, errors: glass, warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
+    // Glass cards let the backdrop through, so their text must stay readable over it (card-glass.ts); and text on
+    // Calomir's soft and layered backgrounds, which the engine can't judge (layered-contrast.ts).
+    const layered = layeredContrastProblems(result.theme);
+    const blockingLayers = [...glassContrastProblems(result.theme), ...(stored ? [] : layered)];
+    if (blockingLayers.length > 0) {
+      return { ok: false, errors: blockingLayers, warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
-    return { ok: true, errors: [], warnings: result.warnings.map(problem), displayName, modes: themeModes(result.theme), previewCss: previewCss(result.theme, name) };
+    const warnings = [...result.warnings.map(problem), ...(stored ? layered : [])];
+    return { ok: true, errors: [], warnings, displayName, modes: themeModes(result.theme), previewCss: previewCss(result.theme, name) };
   }
 
-  /** Loads (or replaces) a theme. A failed check leaves any previous version in place. */
-  public async install(name: string, document: unknown, images?: ThemeImages): Promise<ThemeInstall> {
-    const check = await this.check(name, document, images);
+  /** Loads (or replaces) a theme. A failed check leaves any previous version in place. `stored`: see check. */
+  public async install(name: string, document: unknown, images?: ThemeImages, stored = false): Promise<ThemeInstall> {
+    const check = await this.check(name, document, images, stored);
     if (!check.ok) {
       return { ...check, images: [], staleImages: [] };
     }
