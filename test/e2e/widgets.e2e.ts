@@ -347,7 +347,9 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
   const kid = await signIn(browser, KID);
   await expect(kid.getByRole("region", { name: "Linker" })).toBeVisible();
   const isLinker = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/linker/");
-  // Widget frames load lazily, and the calendar above can push this one below the fold: scroll to it, as a person would.
+  // Widget frames load lazily, and the calendar above can push this one below the fold: once the calendar has
+  // loaded (and stopped growing), scroll to it, as a person would.
+  await kid.waitForLoadState("networkidle");
   await kid.getByRole("region", { name: "Linker" }).scrollIntoViewIfNeeded();
   await expect.poll(() => kid.frames().some(isLinker)).toBe(true);
   const frame = kid.frames().find(isLinker);
@@ -367,12 +369,12 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
   expect(item.status()).toBe(201);
   const itemId = ((await item.json()) as { id: string }).id;
   await kid.goto(server.baseUrl);
+  await kid.waitForLoadState("networkidle");
   await kid.getByRole("region", { name: "Linker" }).scrollIntoViewIfNeeded();
-  await expect.poll(() => kid.frames().some(isLinker)).toBe(true);
-  const again = kid.frames().find(isLinker);
   let popups = 0;
   kid.on("popup", () => { popups += 1; });
-  await again?.getByRole("button", { name: "Allowed" }).click();
+  // Found through the widget's card, so it's this page's frame, not one from before the reload.
+  await kid.getByRole("region", { name: "Linker" }).frameLocator("iframe").getByRole("button", { name: "Allowed" }).click();
   await kid.waitForURL(`${server.baseUrl}/app/${itemId}`);
   await expect(kid.locator("iframe.frame")).toHaveAttribute("src", `${origin}/series/linked`);
   expect(popups).toBe(0);
@@ -441,7 +443,9 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
 
   const kid = await signIn(browser, KID);
   const isCounter = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/counter/");
-  // Widget frames load lazily, and the calendar above can push this one below the fold: scroll to it, as a person would.
+  // Widget frames load lazily, and the calendar above can push this one below the fold: once the calendar has
+  // loaded (and stopped growing), scroll to it, as a person would.
+  await kid.waitForLoadState("networkidle");
   await kid.getByRole("region", { name: "Counter" }).scrollIntoViewIfNeeded();
   await expect.poll(() => kid.frames().some(isCounter)).toBe(true);
   let frame = kid.frames().find(isCounter);
@@ -451,6 +455,7 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
   await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("2");
   // It's kept: after a reload the widget reads it back.
   await kid.reload();
+  await kid.waitForLoadState("networkidle");
   await kid.getByRole("region", { name: "Counter" }).scrollIntoViewIfNeeded();
   await expect.poll(() => kid.frames().some(isCounter)).toBe(true);
   frame = kid.frames().find(isCounter);
