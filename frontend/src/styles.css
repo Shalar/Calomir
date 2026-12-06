@@ -19,14 +19,16 @@
    Theme previews (data-theme-preview) work it out again from their own theme, without the visitor's choice. */
 :root, [data-theme-preview] {
   --card-user-opacity: var(--card-theme-opacity, 0.85);
-  --card-opacity: calc(1 - var(--card-theme-glass, 0) * (1 - var(--card-user-opacity)));
+  /* Frosted glass is 0.35 lighter than its opacity (FROSTED_LIGHTER in src/themes/card-glass.ts): the blur keeps
+     text readable, and a fill as heavy as tinted glass's hides the backdrop altogether. */
+  --card-opacity: calc(1 - var(--card-theme-glass, 0) * (1 - var(--card-user-opacity)) - var(--card-theme-frost, 0) * 0.35);
   --card-blur: var(--card-theme-blur, 0px);
   --card-filter: var(--card-theme-filter, none);
   --card-frost: var(--card-theme-frost, 0);
 }
 :root[data-card="solid"] { --card-opacity: 1; --card-blur: 0px; --card-filter: none; --card-frost: 0; }
 :root[data-card="tinted"] { --card-opacity: var(--card-user-opacity); --card-blur: 0px; --card-filter: none; --card-frost: 0; }
-:root[data-card="frosted"] { --card-opacity: var(--card-user-opacity); --card-blur: var(--card-glass-blur, 12px); --card-filter: blur(var(--card-blur)); --card-frost: 1; }
+:root[data-card="frosted"] { --card-opacity: calc(var(--card-user-opacity) - 0.35); --card-blur: var(--card-glass-blur, 20px); --card-filter: blur(var(--card-blur)) saturate(1.8); --card-frost: 1; }
 :root[data-card-opacity="60"] { --card-user-opacity: 0.6; }
 :root[data-card-opacity="65"] { --card-user-opacity: 0.65; }
 :root[data-card-opacity="70"] { --card-user-opacity: 0.7; }

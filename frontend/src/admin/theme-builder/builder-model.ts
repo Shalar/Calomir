@@ -78,7 +78,7 @@ function baseValue(path: string): BuilderValue | undefined {
     case "brand.icon": return "none";
     case "card.glass": return "solid";
     case "card.glass-opacity": return "85";
-    case "card.glass-blur": return { value: 12, unit: "px" };
+    case "card.glass-blur": return { value: 20, unit: "px" };
     default: return undefined;
   }
 }

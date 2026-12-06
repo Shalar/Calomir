@@ -61,7 +61,10 @@ describe("glass cards", () => {
     expect(dark).toContain("--card-theme-glass: 1;");
     expect(dark).toContain("--card-theme-opacity: 0.8;");
     expect(dark).toContain("--card-theme-blur: 10px;");
-    expect(dark).toContain("--card-theme-filter: blur(10px);");
+    expect(dark).toContain("--card-theme-filter: blur(10px) saturate(1.8);");
+    // A visitor who picks frosted glass gets the theme's blur, in every mode.
+    expect(dark).toContain("--card-glass-blur: 10px;");
+    expect(rule(css, '[data-theme="glassy"][data-mode="light"]')).toContain("--card-glass-blur: 10px;");
     expect(dark).toContain("--card-theme-frost: 1;");
     expect(rule(css, '[data-theme="glassy"][data-mode="light"]')).toContain("--card-theme-filter: none;");
     // Follow my device: each media query carries that mode's cards.
@@ -82,11 +85,11 @@ describe("glass cards", () => {
     const grey = (value: number): TokenGroup => ({ $value: { colorSpace: "srgb", components: [value, value, value], alpha: 1 } });
     // Dark mode: white text, mid-grey hints on a near-black card (5.2:1), and a mid-grey backdrop stop that white text
     // still reads on (5.7:1). On a 60% card over that stop the hints fall to about 3.6:1: only the glass check sees it.
-    const withBackdrop = (card: TokenGroup): ThemeDocument => {
+    const withBackdrop = (card: TokenGroup, stop = 0.4): ThemeDocument => {
       const theme = harborWith(card, { glass: { $value: "solid" } });
       const base = theme.sets.base.sources[0] ?? {};
       const colors = { ...(base["color"] as TokenGroup), surface: grey(0.06), background: grey(0.06), "text-primary": grey(1), "text-muted": grey(0.55) };
-      const gradient = { $type: "gradient", $value: [{ color: "{color.background}", position: 0 }, { color: grey(0.4)["$value"], position: 1 }] };
+      const gradient = { $type: "gradient", $value: [{ color: "{color.background}", position: 0 }, { color: grey(stop)["$value"], position: 1 }] };
       theme.sets.base.sources[0] = { ...base, color: colors, backdrop: { gradient } };
       // Light mode keeps a flat backdrop, so only dark mode is in question.
       const light = theme.modifiers.mode.contexts.light[0] ?? {};
@@ -96,8 +99,15 @@ describe("glass cards", () => {
     const refused = await catalog.check("thin", withBackdrop({ glass: { $type: "string", $value: "tinted" }, "glass-opacity": { $type: "string", $value: "60" } }));
     expect(refused.ok).toBe(false);
     expect(refused.errors).toEqual([expect.objectContaining({ tokenPath: "card.glass-opacity", variant: "mode=dark" })]);
-    expect(refused.errors[0]?.message).toContain("color.text-muted on a 60% glass card over the backdrop");
+    expect(refused.errors[0]?.message).toContain("color.text-muted on a tinted glass card (60% fill) over the backdrop");
     expect((await catalog.check("solid", withBackdrop({ glass: { $type: "string", $value: "solid" } }))).ok).toBe(true);
+    // Frosted glass is 35 points lighter, but judged over the blurred (average) backdrop: at 60% (a 25% fill) over the
+    // same backdrop the hints still read, since the blur blends the grey stop into the dark page; over a lighter
+    // one (that white text still reads on) they don't.
+    expect((await catalog.check("frosted", withBackdrop({ glass: { $type: "string", $value: "frosted" }, "glass-opacity": { $type: "string", $value: "60" } }))).ok).toBe(true);
+    const thinFrost = await catalog.check("frost", withBackdrop({ glass: { $type: "string", $value: "frosted" }, "glass-opacity": { $type: "string", $value: "60" } }, 0.45));
+    expect(thinFrost.ok).toBe(false);
+    expect(thinFrost.errors.map((error) => error.message)).toContainEqual(expect.stringContaining("color.text-muted on a frosted glass card (25% fill) over the backdrop"));
   });
 
   it("accepts a user's card choice on its own, and only the opacity steps", () => {
