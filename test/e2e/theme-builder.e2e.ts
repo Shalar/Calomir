@@ -59,7 +59,8 @@ test("an admin builds a theme with a live preview and checks, then installs and 
   // Unreadable hints show the problem on both colours, and block installing.
   await builder.getByLabel("Hints", { exact: true }).fill("#25223f");
   await expect(builder.getByText("Too little contrast with Cards and panels", { exact: false })).toBeVisible();
-  await expect(builder.getByText("Too little contrast with Hints", { exact: false })).toBeVisible();
+  // Hints also fail on inputs and hovers (surface-strong), so the problem shows on more than one field.
+  await expect(builder.getByText("Too little contrast with Hints", { exact: false }).first()).toBeVisible();
   await builder.getByLabel("Name", { exact: true }).fill("teal");
   await expect(builder.getByRole("button", { name: "Install" })).toBeDisabled();
   await page.screenshot({ path: "test-results/theme-builder.png", fullPage: true });

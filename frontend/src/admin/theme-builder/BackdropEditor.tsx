@@ -1,7 +1,8 @@
 /**
  * Purpose: The theme builder's backdrop and icon editors for the mode being edited.
  * Responsibilities: Choose a plain background or a gradient (shape, angle, 2 to 16 stops, each one of the theme's
- *                   colours or its own), a backdrop image and its layout, and the theme icon; images are shared by
+ *                   colours or its own), a backdrop image, its layout and focal point, a backdrop for phones, and
+ *                   the theme icon; images are shared by
  *                   every mode or the mode's own, with a thumbnail, and are checked for type and size on choosing.
  * Public APIs: BackdropEditor, IconEditor
  * Dependencies: react, react-i18next, ../../ui/Field, ./builder-model, ./builder-tokens, ./builder-bundle,
@@ -13,7 +14,7 @@ import { useEffect, useId, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuilderGradientStop, BuilderImageFile, BuilderValue } from "../../../../src/themes/builder-values.js";
 import { Field } from "../../ui/Field.js";
-import { imageProblem, IMAGE_TYPES, type BuilderImages } from "./builder-bundle.js";
+import { imageProblem, IMAGE_TYPES, type BuilderImages, type ImageSlot } from "./builder-bundle.js";
 import { asText, isPlainGradient, ONE_LOOK, plainGradient, type BuilderTheme } from "./builder-model.js";
 import { BUILDER_TOKENS, type BuilderToken } from "./builder-tokens.js";
 import { TokenField } from "./BuilderFields.js";
@@ -75,7 +76,7 @@ function GradientStops(props: { readonly stops: readonly BuilderGradientStop[]; 
 }
 
 /** The image token's choice (none, shared, this mode's own), a file chooser and a thumbnail. */
-function ImageChooser(props: EditorProps & { readonly slot: "backdrop" | "icon"; readonly path: string }): JSX.Element {
+function ImageChooser(props: EditorProps & { readonly slot: ImageSlot; readonly path: string; readonly help?: string }): JSX.Element {
   const { t } = useTranslation();
   const id = `image-${useId().replace(/:/g, "")}`;
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -87,7 +88,8 @@ function ImageChooser(props: EditorProps & { readonly slot: "backdrop" | "icon";
   const missing = file !== undefined && image === undefined ? t("settings.themes.builder.chooseFile") : undefined;
   const choose = (next: string): void => { props.onValue(props.path, next === "none" ? "none" : next === "shared" ? props.slot : own ?? props.slot); };
   return (
-    <Field id={id} label={t(`settings.themes.builder.tokens.${props.path}`, { defaultValue: props.path })} error={problem ?? missing ?? props.errors[props.path]} className="builder-field builder-image">
+    <Field id={id} label={t(`settings.themes.builder.tokens.${props.path}`, { defaultValue: props.path })} error={problem ?? missing ?? props.errors[props.path]} className="builder-field builder-image"
+      {...(props.help === undefined ? {} : { help: props.help })}>
       {(control) => (
         <span className="builder-image-controls">
           <select {...control} value={choice} onChange={(event) => { setProblem(undefined); choose(event.target.value); }}>
@@ -153,6 +155,8 @@ export function BackdropEditor(props: EditorProps): JSX.Element {
       <ImageChooser {...props} slot="backdrop" path="backdrop.image" />
       {asText(values["backdrop.image"]) === "none" ? null : field("backdrop.layout")}
       {asText(values["backdrop.image"]) !== "none" && asText(values["backdrop.layout"]) === "tile" ? field("backdrop.tile-size") : null}
+      {asText(values["backdrop.image"]) !== "none" && asText(values["backdrop.layout"]) !== "tile" ? field("backdrop.focus") : null}
+      {asText(values["backdrop.image"]) === "none" ? null : <ImageChooser {...props} slot="backdrop-narrow" path="backdrop.narrow-image" help={t("settings.themes.builder.narrowHelp")} />}
     </div>
   );
 }

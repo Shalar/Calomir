@@ -533,7 +533,9 @@
             "gradient-angle": "Verlaufswinkel",
             "image": "Hintergrundbild",
             "layout": "Bildanordnung",
-            "tile-size": "Kachelbreite"
+            "tile-size": "Kachelbreite",
+            "focus": "Fokuspunkt",
+            "narrow-image": "Hintergrund auf Telefonen"
           },
           "card": {
             "glass": "Kartenstil",
@@ -624,11 +626,19 @@
         "chooseFile": "Wähle eine Bilddatei.",
         "badType": {
           "backdrop": "Ein Hintergrundbild muss ein SVG-, PNG-, JPEG- oder WebP-Bild sein.",
-          "icon": "Ein Symbol muss ein SVG-, PNG- oder WebP-Bild sein."
+          "icon": "Ein Symbol muss ein SVG-, PNG- oder WebP-Bild sein.",
+          "backdrop-narrow": "Wähle ein SVG-, PNG-, JPEG- oder WebP-Bild."
         },
         "tooBig": "Das Bild ist zu groß (höchstens 1 MB).",
         "iconHelp": "Wird als Logo in der Kopfzeile gezeigt, außer ein Admin hat unter Branding ein Logo gesetzt.",
-        "export": "Als .zip herunterladen"
+        "export": "Als .zip herunterladen",
+        "position": {
+          "x": "Von links",
+          "y": "Von oben",
+          "xLabel": "{{token}}: von links",
+          "yLabel": "{{token}}: von oben"
+        },
+        "narrowHelp": "Optional: ein Bild für Bildschirme bis 640 Pixel Breite, für Motive, die auf einem Telefon eine andere Form brauchen. Ohne zeigen Telefone den Hintergrund, um den Fokuspunkt zugeschnitten."
       }
     },
     "audit": {

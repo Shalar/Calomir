@@ -1,7 +1,8 @@
 /**
  * Purpose: The hidden base every theme extends, so themes may leave out the tokens added after they were written.
  * Responsibilities: Build the base from the built-in theme's own base set (one look, no modes) plus neutral values for
- *                   danger buttons' text (color.on-accent), the backdrop, theme icon and cards: a flat gradient in the theme's background colour, no image, no
+ *                   danger buttons' text (color.on-accent), the backdrop, theme icon and cards: a flat gradient
+ *                   (centred, with no separate narrow backdrop) in the theme's background colour, no image, no
  *                   icon, solid cards (85% and a 20px blur when a visitor picks glass).
  * Public APIs: BASE_THEME, baseTheme, OPTIONAL_TOKENS
  * Dependencies: none (works on the parsed built-in document)
@@ -25,6 +26,9 @@ const DEFAULTS = {
     "gradient-angle": { $type: "number", $value: 180 },
     image: { $type: "string", $value: "none" },
     layout: { $type: "string", $value: "cover" },
+    // The centre stays in view, and phones get the same backdrop.
+    focus: { $type: "string", $value: "50% 50%" },
+    "narrow-image": { $type: "string", $value: "none" },
     "tile-size": { $type: "dimension", $value: { value: 0, unit: "px" } },
   },
   brand: {

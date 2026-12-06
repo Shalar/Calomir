@@ -5,7 +5,7 @@
  *                   the wrong type or size before upload, zip theme.json with the used images, encode it for the API,
  *                   and swap the engine's image addresses in preview CSS for the chosen files' blob URLs.
  * Public APIs: BuilderImage, BuilderImages, usedImageFiles, imageProblem, bundleFileName, buildBundle, toBase64,
- *              previewCssWithImages, IMAGE_TYPES
+ *              previewCssWithImages, IMAGE_TYPES, ImageSlot
  * Dependencies: fflate (zipSync), ../../../../src/themes/builder-values, ./builder-model
  * Notes: The server reads every bundle again with theme-engine's strict reader; these checks only save a round trip.
  *        A bundle holds only images some mode uses, since the engine refuses unused ones.
@@ -23,21 +23,25 @@ export interface BuilderImage {
 export type BuilderImages = Readonly<Partial<Record<BuilderImageFile, BuilderImage>>>;
 
 /** The types theme-engine accepts per slot, with their bundle extension. */
-export const IMAGE_TYPES: Readonly<Record<"backdrop" | "icon", Readonly<Record<string, string>>>> = {
+export const IMAGE_TYPES: Readonly<Record<ImageSlot, Readonly<Record<string, string>>>> = {
   backdrop: { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" },
   icon: { "image/svg+xml": "svg", "image/png": "png", "image/webp": "webp" },
+  "backdrop-narrow": { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" },
 };
+
+/** theme-engine's image slots: the backdrop, the icon, and the backdrop for narrow screens. */
+export type ImageSlot = "backdrop" | "icon" | "backdrop-narrow";
 
 /** theme-engine's per-image limit. */
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
-const slotOf = (file: BuilderImageFile): "backdrop" | "icon" => (file.startsWith("icon") ? "icon" : "backdrop");
+const slotOf = (file: BuilderImageFile): ImageSlot => (file.startsWith("icon") ? "icon" : file.startsWith("backdrop-narrow") ? "backdrop-narrow" : "backdrop");
 
 /** The image files any mode of the theme refers to. */
 export function usedImageFiles(theme: BuilderTheme): BuilderImageFile[] {
   const used = new Set<BuilderImageFile>();
   for (const mode of theme.modes) {
-    for (const path of ["backdrop.image", "brand.icon"]) {
+    for (const path of ["backdrop.image", "backdrop.narrow-image", "brand.icon"]) {
       const value = asText(theme.values[mode]?.[path]);
       if (value !== "" && value !== "none") {
         used.add(value as BuilderImageFile);

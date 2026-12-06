@@ -5,7 +5,8 @@
  *                   text stays readable on a translucent card laid over the backdrop gradient.
  * Public APIs: cardDeclarations, cardDefaults, glassContrastProblems, CardDefaults, GLASS_MIN_CONTRAST, CARD_CHOICES,
  *              CardChoice, CARD_OPACITY_CHOICES, isCardOpacity, FROSTED_LIGHTER, FROSTED_SATURATE
- * Dependencies: @diademwom/theme-engine (Theme, ColorValue, DimensionValue, GradientValue), ./theme-contract
+ * Dependencies: @diademwom/theme-engine (Theme, ColorValue, DimensionValue, GradientValue, and its compositeColor,
+ *               averageColor and contrastRatio), ./theme-contract
  * Notes: The engine doesn't write ID tokens to CSS, so card.glass and card.glass-opacity are turned into numbers
  *        here; card.glass-blur is a dimension and only ever written through its validated number and unit. A card's
  *        fill is color-mix(in srgb, surface <opacity>, transparent) in styles.css, so the check composites the same
@@ -14,7 +15,7 @@
  *        boosted, as frosted glass is elsewhere: the blur keeps text readable, so the check composites a frosted card
  *        over the backdrop's average colour rather than over each stop.
  */
-import { ColorValue, DimensionValue, GradientValue, type Theme } from "@diademwom/theme-engine";
+import { averageColor, ColorValue, compositeColor, contrastRatio, DimensionValue, GradientValue, type Theme } from "@diademwom/theme-engine";
 import { CARD_GLASS_MODES, CARD_OPACITY_STEPS, type CardGlassMode, type DashboardTokens } from "./theme-contract.js";
 
 /** A visitor's card choice: the theme's own, or one of the glass modes for every theme. */
@@ -98,35 +99,12 @@ export function cardDefaults(theme: Theme<DashboardTokens>, modes: readonly stri
   return Object.fromEntries(entries);
 }
 
-/** `top` drawn over the opaque `bottom`, in gamma-encoded sRGB (as browsers composite). */
-function over(top: ColorValue, bottom: ColorValue): ColorValue {
-  if (top.alpha >= 1) {
-    return top;
-  }
-  const t = top.toSrgb();
-  const b = bottom.toSrgb();
-  const a = top.alpha;
-  return new ColorValue("srgb", [t[0] * a + b[0] * (1 - a), t[1] * a + b[1] * (1 - a), t[2] * a + b[2] * (1 - a)]);
-}
-
-function contrast(a: ColorValue, b: ColorValue): number {
-  const [high, low] = [a.luminance(), b.luminance()].sort((x, y) => y - x) as [number, number];
-  return (high + 0.05) / (low + 0.05);
-}
-
 /** What shows behind a card: the page background, and each backdrop gradient stop laid over it. */
 function underlays(tokens: Tokens): ColorValue[] {
-  const background = over(tokens["color.background"], new ColorValue("srgb", [0, 0, 0]));
+  const background = compositeColor(tokens["color.background"], new ColorValue("srgb", [0, 0, 0]));
   const gradient: unknown = tokens["backdrop.gradient"];
-  const stops = gradient instanceof GradientValue ? gradient.stops.map((stop) => over(stop.color, background)) : [];
+  const stops = gradient instanceof GradientValue ? gradient.stops.map((stop) => compositeColor(stop.color, background)) : [];
   return [background, ...stops];
-}
-
-/** The average of opaque colours, in gamma-encoded sRGB (roughly what a wide blur leaves). */
-function average(colors: readonly ColorValue[]): ColorValue {
-  const channels = colors.map((color) => color.toSrgb());
-  const mean = (index: number): number => channels.reduce((sum, channel) => sum + (channel[index] ?? 0), 0) / channels.length;
-  return new ColorValue("srgb", [mean(0), mean(1), mean(2)]);
 }
 
 /**
@@ -146,10 +124,10 @@ export function glassContrastProblems(theme: Theme<DashboardTokens>): { readonly
     // color-mix(in srgb, surface p%, transparent) keeps the colour and scales its alpha.
     const fill = new ColorValue("srgb", surface.toSrgb(), surface.alpha * opacity);
     // Behind frosted glass, the blur blends the backdrop into its average; tinted glass shows each part sharp.
-    const behind = frosted ? [average(underlays(tokens))] : underlays(tokens);
-    const cards = behind.map((under) => over(fill, under));
+    const behind = frosted ? [averageColor(underlays(tokens))] : underlays(tokens);
+    const cards = behind.map((under) => compositeColor(fill, under));
     for (const path of CARD_TEXT) {
-      const lowest = Math.min(...cards.map((card) => contrast(over(tokens[path], card), card)));
+      const lowest = Math.min(...cards.map((card) => contrastRatio(tokens[path], card)));
       if (lowest < GLASS_MIN_CONTRAST) {
         problems.push({
           tokenPath: "card.glass-opacity",

@@ -32,13 +32,15 @@ export interface BuilderGradientStop {
   readonly position: number;
 }
 
-/** The bundle files a theme can carry (theme-engine 0.4.0), without their extension. */
-export const BUILDER_IMAGE_FILES = ["backdrop", "backdrop-dark", "backdrop-light", "icon", "icon-dark", "icon-light"] as const;
+/** The bundle files a theme can carry (theme-engine 0.5.0), without their extension. */
+export const BUILDER_IMAGE_FILES = [
+  "backdrop", "backdrop-dark", "backdrop-light", "icon", "icon-dark", "icon-light", "backdrop-narrow", "backdrop-narrow-dark", "backdrop-narrow-light",
+] as const;
 export type BuilderImageFile = (typeof BUILDER_IMAGE_FILES)[number];
 
 /**
  * One token's value: a colour (hex), a size, shadow layers, a choice (string), an angle (number), gradient stops,
- * or an image file stem / "none" (also a string).
+ * an image file stem / "none", or a position ("70% 30%"; both also strings).
  */
 export type BuilderValue = BuilderColor | BuilderDimension | readonly BuilderShadowLayer[] | number | readonly BuilderGradientStop[];
 

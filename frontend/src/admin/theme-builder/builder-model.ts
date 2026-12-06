@@ -73,6 +73,8 @@ function baseValue(path: string): BuilderValue | undefined {
     case "backdrop.gradient-shape": return "linear";
     case "backdrop.gradient-angle": return 180;
     case "backdrop.image": return "none";
+    case "backdrop.focus": return "50% 50%";
+    case "backdrop.narrow-image": return "none";
     case "backdrop.layout": return "cover";
     case "backdrop.tile-size": return { value: 0, unit: "px" };
     case "brand.icon": return "none";
@@ -146,6 +148,7 @@ function tokenJson(token: BuilderToken, value: BuilderValue): { readonly $type: 
       return { $type: "number", $value: Number(value) };
     case "choice":
     case "image":
+    case "position":
       return { $type: "string", $value: asText(value) };
   }
 }

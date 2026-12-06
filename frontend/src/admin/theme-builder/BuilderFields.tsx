@@ -100,6 +100,19 @@ export function TokenField(props: { readonly token: BuilderToken; readonly value
                 {(token.choices ?? []).map((choice) => <option key={choice} value={choice}>{t(`settings.themes.builder.choices.${choice}`, { defaultValue: choice })}</option>)}
               </select>
             );
+          case "position": {
+            // "x% y%": where the backdrop stays in view when a screen crops it.
+            const [x = 50, y = 50] = asText(value).split(" ").map((part) => Number.parseFloat(part));
+            const axis = (which: "x" | "y", current: number): JSX.Element => (
+              <label className="builder-position-axis">
+                <span>{t(`settings.themes.builder.position.${which}`)}</span>
+                <input type="range" min={0} max={100} value={current} aria-label={t(`settings.themes.builder.position.${which}Label`, { token: label })}
+                  onChange={(event) => { props.onChange(which === "x" ? `${event.target.value}% ${String(y)}%` : `${String(x)}% ${event.target.value}%`); }} />
+                <span aria-hidden="true">{t("settings.themes.builder.percent", { value: current })}</span>
+              </label>
+            );
+            return <span className="builder-position" id={control.id}>{axis("x", x)}{axis("y", y)}</span>;
+          }
           case "gradient":
             return null;
         }

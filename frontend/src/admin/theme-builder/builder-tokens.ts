@@ -9,7 +9,7 @@
  *        edited in their own sections, the cards with the ordinary fields.
  */
 
-export type BuilderTokenKind = "color" | "dimension" | "shadow" | "choice" | "angle" | "gradient" | "image";
+export type BuilderTokenKind = "color" | "dimension" | "shadow" | "choice" | "angle" | "gradient" | "image" | "position";
 export type BuilderGroup = "surfaces" | "text" | "accent" | "status" | "shape" | "cards" | "browser" | "backdrop" | "icon";
 
 export interface BuilderToken {
@@ -59,6 +59,8 @@ export const BUILDER_TOKENS: readonly BuilderToken[] = [
   { path: "backdrop.gradient-shape", kind: "choice", group: "backdrop", choices: ["linear", "radial"], optional: true },
   { path: "backdrop.gradient-angle", kind: "angle", group: "backdrop", optional: true },
   { path: "backdrop.image", kind: "image", group: "backdrop", choices: ["none", "backdrop", "backdrop-dark", "backdrop-light"], optional: true },
+  { path: "backdrop.focus", kind: "position", group: "backdrop", optional: true },
+  { path: "backdrop.narrow-image", kind: "image", group: "backdrop", choices: ["none", "backdrop-narrow", "backdrop-narrow-dark", "backdrop-narrow-light"], optional: true },
   { path: "backdrop.layout", kind: "choice", group: "backdrop", choices: ["cover", "contain", "tile"], optional: true },
   { path: "backdrop.tile-size", kind: "dimension", group: "backdrop", optional: true },
   { path: "brand.icon", kind: "image", group: "icon", choices: ["none", "icon", "icon-dark", "icon-light"], optional: true },

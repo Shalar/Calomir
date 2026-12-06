@@ -524,6 +524,8 @@ td.row-actions button + button { margin-left: 6px; }
 .builder-shadow { display: grid; gap: 6px; }
 .builder-shadow-part { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
 .builder-angle { display: flex; align-items: center; gap: 8px; }
+.builder-position { display: grid; gap: 4px; }
+.builder-position-axis { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) 3rem; gap: 8px; align-items: center; }
 .builder-angle input { flex: 1 1 auto; }
 .builder-preview { display: grid; gap: 12px; }
 .builder-page { display: grid; gap: 0; overflow: hidden; border-radius: var(--radius-card); border: 1px solid var(--color-border-strong); color: var(--color-text-primary);

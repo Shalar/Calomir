@@ -17,8 +17,9 @@ export const CARD_GLASS_MODES = ["solid", "tinted", "frosted"] as const;
 export type CardGlassMode = (typeof CARD_GLASS_MODES)[number];
 
 /**
- * A glass card's opacity in percent. The engine has no number token, so it's a choice of steps; 60% is the floor so
- * text stays readable over a busy backdrop image (which no check can see).
+ * A glass card's opacity in percent, as a choice of steps (themes published before the engine had number tokens
+ * write it as a string, "85"). 60% is the floor so text stays readable over a busy backdrop image, which no check
+ * can see.
  */
 export const CARD_OPACITY_STEPS = ["60", "65", "70", "75", "80", "85", "90", "95", "100"] as const;
 export type CardOpacityStep = (typeof CARD_OPACITY_STEPS)[number];
@@ -60,6 +61,9 @@ export const themeContract = defineContract(
     "backdrop.image": token.image("backdrop"),
     "backdrop.layout": token.id(["tile", "cover", "contain"]),
     "backdrop.tile-size": token.dimension(),
+    // The part of the backdrop kept in view when a screen crops it, and an optional second backdrop for phones.
+    "backdrop.focus": token.position(),
+    "backdrop.narrow-image": token.image("backdrop-narrow"),
     "brand.icon": token.image("icon"),
     // Cards over the backdrop: solid, tinted glass or frosted glass (theme-css.ts turns these into CSS variables).
     "card.glass": token.id(CARD_GLASS_MODES),
@@ -74,9 +78,29 @@ export const themeContract = defineContract(
       { foreground: "color.text-muted", background: "color.surface" },
       { foreground: "color.on-accent", background: "color.accent" },
       { foreground: "color.text-primary", background: "backdrop.gradient", under: "color.background" },
+      // Text on Calomir's softer and layered backgrounds; translucent ones are judged over what they sit on.
+      // Selected tabs, menu entries and pills, on cards and on the page:
+      { foreground: "color.text-primary", background: "color.accent-soft", under: ["color.surface", "color.background"] },
+      // The header bar and hovered tabs:
+      { foreground: "color.text-primary", background: "color.surface-raised", under: "color.background" },
+      // Hovered entries, code, highlighted rows and widgets' items:
+      { foreground: "color.text-primary", background: "color.surface-strong", under: "color.surface" },
+      { foreground: "color.text-secondary", background: "color.surface-strong", under: "color.surface" },
+      { foreground: "color.text-muted", background: "color.surface-strong", under: "color.surface" },
+      // Warning, error, success and information notes:
+      { foreground: "color.text-primary", background: "color.warning-soft", under: "color.surface" },
+      { foreground: "color.text-primary", background: "color.danger-soft", under: "color.surface" },
+      { foreground: "color.text-primary", background: "color.success-soft", under: "color.surface" },
+      { foreground: "color.text-primary", background: "color.info-soft", under: "color.surface" },
+      // Danger buttons:
+      { foreground: "color.on-danger", background: "color.danger", under: "color.surface" },
     ],
     colorScheme: "scheme",
-    backdrop: { image: "backdrop.image", layout: "backdrop.layout", tileSize: "backdrop.tile-size", gradient: "backdrop.gradient" },
+    backdrop: {
+      image: "backdrop.image", layout: "backdrop.layout", tileSize: "backdrop.tile-size", gradient: "backdrop.gradient",
+      // Phones and narrow windows: the same width at which Settings' tables stack.
+      focus: "backdrop.focus", narrowImage: "backdrop.narrow-image", narrowWidth: 640,
+    },
   },
 );
 

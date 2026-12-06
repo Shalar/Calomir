@@ -533,7 +533,9 @@
             "gradient-angle": "Gradient angle",
             "image": "Backdrop image",
             "layout": "Image layout",
-            "tile-size": "Tile width"
+            "tile-size": "Tile width",
+            "focus": "Focal point",
+            "narrow-image": "Backdrop on phones"
           },
           "card": {
             "glass": "Card style",
@@ -624,11 +626,19 @@
         "chooseFile": "Choose an image file.",
         "badType": {
           "backdrop": "A backdrop must be an SVG, PNG, JPEG or WebP image.",
-          "icon": "An icon must be an SVG, PNG or WebP image."
+          "icon": "An icon must be an SVG, PNG or WebP image.",
+          "backdrop-narrow": "Choose an SVG, PNG, JPEG or WebP image."
         },
         "tooBig": "That image is too big (1 MB at most).",
         "iconHelp": "Shown as the logo in the header, unless an admin set a logo under Branding.",
-        "export": "Download as .zip"
+        "export": "Download as .zip",
+        "position": {
+          "x": "From the left",
+          "y": "From the top",
+          "xLabel": "{{token}}: from the left",
+          "yLabel": "{{token}}: from the top"
+        },
+        "narrowHelp": "Optional: a picture for screens up to 640 pixels wide, for art that needs a different shape on a phone. Without it, phones show the backdrop, cropped around the focal point."
       }
     },
     "audit": {

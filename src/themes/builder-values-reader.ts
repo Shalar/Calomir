@@ -8,7 +8,7 @@
  * Notes: Uses resolved values, so it works however the theme's JSON was written (aliases, sets, inheritance).
  *        Images inherited from the hidden base aren't listed: the base has none.
  */
-import { AngleValue, ColorValue, DimensionValue, GradientValue, ImageValue, ShadowValue, imageFile, type Theme, type TokenValue } from "@diademwom/theme-engine";
+import { AngleValue, ColorValue, DimensionValue, GradientValue, ImageValue, PositionValue, ShadowValue, imageFile, type Theme, type TokenValue } from "@diademwom/theme-engine";
 import type { BuilderDimension, BuilderImageFile, BuilderValue, BuilderValues } from "./builder-values.js";
 import type { DashboardTokens } from "./theme-contract.js";
 import { themeModes } from "./theme-css.js";
@@ -37,6 +37,9 @@ function convert(value: TokenValue): BuilderValue {
   }
   if (value instanceof ImageValue) {
     return value.slot === null ? "none" : imageFile(value.slot, value.mode);
+  }
+  if (value instanceof PositionValue) {
+    return value.toCss();
   }
   if (typeof value === "string") {
     return value;

@@ -5,7 +5,7 @@
  *                   logo variants, resolve a requested theme and mode (falling back safely), and cache each theme's CSS.
  * Public APIs: ThemeCatalog, THEME_NAME, ThemeSelection, ThemeSummary, ThemeCheck, ThemeProblem, DEFAULT_THEME, DEFAULT_MODE,
  *              ModeChoice, MODE_CHOICES
- * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./card-glass, ./layered-contrast, ./builtin/calomir.theme.json
+ * Dependencies: @diademwom/theme-engine, ./theme-contract, ./theme-css, ./base-theme, ./card-glass, ./builtin/calomir.theme.json
  * Notes: Theme documents are untrusted; only the engine reads them. Storage is AppearanceService's job; this class
  *        is memory only, shared by the page renderer and the normal-mode app. Every theme, the built-in one
  *        included, extends the hidden base (BASE_THEME), which gives the tokens a theme leaves out (the backdrop and
@@ -18,7 +18,6 @@ import { BASE_THEME, baseTheme, OPTIONAL_TOKENS } from "./base-theme.js";
 import { cardDefaults, glassContrastProblems, type CardDefaults } from "./card-glass.js";
 import type { BuilderValues } from "./builder-values.js";
 import { readBuilderValues } from "./builder-values-reader.js";
-import { layeredContrastProblems } from "./layered-contrast.js";
 import { themeContract, type DashboardTokens } from "./theme-contract.js";
 import { previewCss, SYSTEM_MODE, themeCss, themeModes } from "./theme-css.js";
 
@@ -115,7 +114,10 @@ export class ThemeCatalog {
   public static async create(): Promise<ThemeCatalog> {
     const engine = new ThemeEngine<DashboardTokens>({ contract: themeContract, defaultTheme: DEFAULT_THEME, contrast: "reject", imageUrl: themeImageUrl });
     const builtin: unknown = JSON.parse(readFileSync(new URL("./builtin/calomir.theme.json", import.meta.url), "utf8"));
-    const base = await engine.load(BASE_THEME, baseTheme(builtin), { protected: true });
+    // The base only supplies defaults and is never shown, so its contrast isn't judged (its on-danger default, the
+    // accent's text colour, isn't meant for the built-in's bright dark-mode danger). Every theme that extends it is
+    // checked with those defaults in place.
+    const base = await engine.load(BASE_THEME, baseTheme(builtin), { protected: true, contrast: "warn" });
     if (!base.ok) {
       throw new Error(`The base theme is invalid: ${base.errors.map((error) => error.message).join("; ")}`);
     }
@@ -153,30 +155,28 @@ export class ThemeCatalog {
   }
 
   /**
-   * Runs every install check without storing anything. `stored` is for themes installed before: text on Calomir's
-   * layered backgrounds (checked since 1.1.0-alpha.7) only warns for them, so an upgrade never drops a theme in use.
+   * Runs every install check without storing anything. `stored` is for themes installed before: their contrast
+   * problems only warn (they passed when installed; later Calomir versions check more pairs), so an upgrade never
+   * drops a theme in use. Glass contrast still refuses.
    */
   public async check(name: string, document: unknown, images?: ThemeImages, stored = false): Promise<ThemeCheck> {
     const displayName = displayNameOf(document, name);
     // On its own, the theme may only lack the optional tokens; the base fills those in.
-    const own = await this.engine.validate(name, document, { file: `${name}.json`, ...(images === undefined ? {} : { images }) });
+    const own = await this.engine.validate(name, document, { file: `${name}.json`, ...(images === undefined ? {} : { images }), ...(stored ? { contrast: "warn" as const } : {}) });
     const blocking = own.ok ? [] : own.errors.filter((error) => !(error.code === "missing-token" && error.tokenPath !== undefined && OPTIONAL_TOKENS.has(error.tokenPath)));
     if (blocking.length > 0) {
       return { ok: false, errors: blocking.map(problem), warnings: own.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
-    const result = await this.engine.validate(name, document, this.loadOptions(name, images));
+    const result = await this.engine.validate(name, document, this.loadOptions(name, images, stored));
     if (!result.ok) {
       return { ok: false, errors: result.errors.map(problem), warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
-    // Glass cards let the backdrop through, so their text must stay readable over it (card-glass.ts); and text on
-    // Calomir's soft and layered backgrounds, which the engine can't judge (layered-contrast.ts).
-    const layered = layeredContrastProblems(result.theme);
-    const blockingLayers = [...glassContrastProblems(result.theme), ...(stored ? [] : layered)];
-    if (blockingLayers.length > 0) {
-      return { ok: false, errors: blockingLayers, warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
+    // Glass cards let the backdrop through, so their text must stay readable over it (card-glass.ts).
+    const glass = glassContrastProblems(result.theme);
+    if (glass.length > 0) {
+      return { ok: false, errors: glass, warnings: result.warnings.map(problem), displayName, modes: [], previewCss: "" };
     }
-    const warnings = [...result.warnings.map(problem), ...(stored ? layered : [])];
-    return { ok: true, errors: [], warnings, displayName, modes: themeModes(result.theme), previewCss: previewCss(result.theme, name) };
+    return { ok: true, errors: [], warnings: result.warnings.map(problem), displayName, modes: themeModes(result.theme), previewCss: previewCss(result.theme, name) };
   }
 
   /** Loads (or replaces) a theme. A failed check leaves any previous version in place. `stored`: see check. */
@@ -185,7 +185,7 @@ export class ThemeCatalog {
     if (!check.ok) {
       return { ...check, images: [], staleImages: [] };
     }
-    const result = await this.engine.load(name, document, this.loadOptions(name, images));
+    const result = await this.engine.load(name, document, this.loadOptions(name, images, stored));
     if (!result.ok) {
       return { ...check, ok: false, errors: result.errors.map(problem), previewCss: "", images: [], staleImages: [] };
     }
@@ -241,8 +241,8 @@ export class ThemeCatalog {
     return new Set(this.engine.imagesInUse());
   }
 
-  private loadOptions(name: string, images: ThemeImages | undefined): { file: string; extends: string; images?: ThemeImages } {
-    return { file: `${name}.json`, extends: BASE_THEME, ...(images === undefined ? {} : { images }) };
+  private loadOptions(name: string, images: ThemeImages | undefined, stored: boolean): { file: string; extends: string; images?: ThemeImages; contrast?: "warn" } {
+    return { file: `${name}.json`, extends: BASE_THEME, ...(images === undefined ? {} : { images }), ...(stored ? { contrast: "warn" as const } : {}) };
   }
 
   private summary(name: string): ThemeSummary {

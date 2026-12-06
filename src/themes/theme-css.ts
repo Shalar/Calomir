@@ -20,10 +20,32 @@ const UNUSED = ":root[data-calomir-unused]";
 
 /** Removes the rules written for UNUSED. Engine CSS is flat rules whose values never contain braces. */
 function withoutUnused(css: string): string {
-  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((rule) => (rule[1] ?? "").trim() !== UNUSED)
-    .map((rule) => `${(rule[1] ?? "").trim()} {${rule[2] ?? ""}}\n`)
-    .join("");
+  // Top-level blocks are rules, or @media blocks holding rules (a narrow backdrop): keep the @media around what's
+  // left of its rules, so a phone's backdrop never applies everywhere. Engine CSS never has braces in values.
+  const kept: string[] = [];
+  let at = 0;
+  for (let open = css.indexOf("{", at); open !== -1; open = css.indexOf("{", at)) {
+    const head = css.slice(at, open).trim();
+    if (head.startsWith("@media")) {
+      let depth = 1;
+      let end = open + 1;
+      for (; end < css.length && depth > 0; end += 1) {
+        depth += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
+      }
+      const inner = withoutUnused(css.slice(open + 1, end - 1));
+      if (inner !== "") {
+        kept.push(`${head} {\n${inner}}\n`);
+      }
+      at = end;
+    } else {
+      const close = css.indexOf("}", open);
+      if (head !== UNUSED) {
+        kept.push(`${head} {${css.slice(open + 1, close)}}\n`);
+      }
+      at = close + 1;
+    }
+  }
+  return kept.join("");
 }
 
 /** The modes ("dark", "light", ...) the theme defines, in its own order; empty if it has only one look. */

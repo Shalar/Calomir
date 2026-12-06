@@ -1,7 +1,7 @@
 /**
  * Purpose: Unit tests for the contrast of text on Calomir's highlights and layers (selected tabs on accent-soft,
- *          danger buttons, notes): translucent colours judged as they show, the built-in and example themes passing,
- *          and themes installed before the check only warning.
+ *          danger buttons, notes), declared as contract pairs with "under" (theme-engine 0.5): translucent colours
+ *          judged as they show, the built-in and example themes passing, and themes installed before only warning.
  * Dependencies: vitest, node:fs, ../../src/themes/theme-catalog
  */
 import { readFileSync } from "node:fs";
@@ -48,14 +48,15 @@ describe("contrast on highlights and layers", () => {
     const solid = await catalog.check("solid", harborWith({ "accent-soft": pink(1) }));
     expect(solid.ok).toBe(false);
     expect(solid.errors).toEqual([expect.objectContaining({ tokenPath: "color.text-primary", variant: "mode=dark" })]);
-    expect(solid.errors[0]?.message).toContain("color.text-primary on color.accent-soft (selected tabs, menu entries and pills)");
+    // A translucent highlight is judged over the card and the page (the contract's "under"); a solid one needs neither.
+    expect(solid.errors[0]?.message).toMatch(/color\.text-primary on color\.accent-soft( over color\.(surface|background))? has a contrast ratio/);
   });
 
   it("checks danger buttons' text, which follows on-accent unless a theme sets on-danger", async () => {
     const catalog = await ThemeCatalog.create();
     const bright = { danger: pink(1) };
     const unset = await catalog.check("unset", harborWith({ ...bright, "on-danger": undefined }));
-    expect(unset.errors.map((error) => error.message)).toContainEqual(expect.stringContaining("color.on-danger on color.danger (danger buttons)"));
+    expect(unset.errors.map((error) => error.message)).toContainEqual(expect.stringContaining("color.on-danger on color.danger"));
     const dark: TokenGroup = { $value: { colorSpace: "srgb", components: [0.06, 0.06, 0.1], alpha: 1 } };
     expect((await catalog.check("dark", harborWith({ ...bright, "on-danger": dark }))).ok).toBe(true);
   });
