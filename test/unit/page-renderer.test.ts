@@ -1,7 +1,7 @@
 /**
  * Purpose: Unit tests for PageRenderer: attributes and inline theme CSS on the served HTML.
  */
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -39,5 +39,15 @@ describe("page renderer", () => {
     const odd = renderer.render({ ...base, card: '"><script>', cardOpacity: 82 });
     expect(odd).toContain('data-mode="dark">');
     expect(odd).not.toContain("data-card");
+  });
+
+  it("reads index.html again when it changes, as after a rebuild", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "calomir-page-")), "index.html");
+    writeFileSync(file, '<!doctype html><html lang="en"><head><title>x</title><script src="/assets/index-old.js"></script></head><body></body></html>');
+    const renderer = new PageRenderer(file, await ThemeCatalog.create());
+    expect(renderer.render(undefined)).toContain("index-old.js");
+    writeFileSync(file, '<!doctype html><html lang="en"><head><title>x</title><script src="/assets/index-new.js"></script></head><body></body></html>');
+    utimesSync(file, new Date(), new Date(Date.now() + 5000));
+    expect(renderer.render(undefined)).toContain("index-new.js");
   });
 });

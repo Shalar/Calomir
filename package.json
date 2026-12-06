@@ -36,6 +36,7 @@
     "oidc:up": "docker compose -f docker-compose.oidc.yml up -d --wait && docker compose -f docker-compose.oidc.yml exec -T authentik-worker ak apply_blueprint /blueprints/custom/calomir-test.yaml > /dev/null 2>&1",
     "oidc:down": "docker compose -f docker-compose.oidc.yml down -v",
     "demo": "node scripts/demo.mjs",
+    "demo:shots": "node scripts/demo-shots.mjs",
     "demo:setup": "node scripts/demo.mjs --setup",
     "migrations:generate": "npm run build:server && diadem-db-generate --entities dist/server/db/entities/index.js --path migrations",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",

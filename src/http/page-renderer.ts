@@ -2,14 +2,14 @@
  * Purpose: Renders the frontend's index.html with the theme applied before first paint.
  * Responsibilities: Set <html lang>, add data-theme and data-mode (and the visitor's data-card, data-card-opacity) to <html>,
  *                   inline the theme's CSS custom properties, set the
- *                   <title> to the instance name, and cache the template.
+ *                   <title> to the instance name, and cache the template until the file changes.
  * Public APIs: PageRenderer, PageContext
  * Dependencies: node:fs, ../themes/theme-catalog, ../themes/card-glass
  * Notes: The CSS comes from the theme engine, which builds it only from validated typed values. As a
  *        second guard, "<" is refused so the CSS can never close the <style> element. The theme name and mode are
  *        re-checked by the catalog (only loaded names and known modes come out), and the title is HTML-escaped.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from "../i18n/languages.js";
 import { CARD_CHOICES, isCardOpacity } from "../themes/card-glass.js";
 import type { ThemeCatalog } from "../themes/theme-catalog.js";
@@ -39,6 +39,7 @@ function escapeHtml(text: string): string {
 
 export class PageRenderer {
   private template: string | undefined;
+  private templateTime = 0;
 
   public constructor(
     private readonly indexFile: string,
@@ -50,7 +51,12 @@ export class PageRenderer {
   }
 
   public render(context: PageContext | undefined): string {
-    this.template ??= readFileSync(this.indexFile, "utf8");
+    // Read again when the file changes: a rebuild renames the assets it points to (the demo rebuilds while running).
+    const modified = statSync(this.indexFile).mtimeMs;
+    if (this.template === undefined || modified !== this.templateTime) {
+      this.template = readFileSync(this.indexFile, "utf8");
+      this.templateTime = modified;
+    }
     const selection = this.themes.select(context?.theme, context?.mode);
     const title = context === undefined ? "Calomir" : context.title;
     const language = isSupportedLanguage(context?.language) ? context.language : DEFAULT_LANGUAGE;

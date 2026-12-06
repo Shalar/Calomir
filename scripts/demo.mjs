@@ -48,7 +48,8 @@ const APPS = `http://127.0.0.1:${APPS_PORT}`;
 const args = new Set(process.argv.slice(2));
 const SETUP_ONLY = args.has("--setup");
 const DATA_DIR = resolve(SETUP_ONLY ? "demo-setup-data" : "demo-data");
-const ADMIN = { username: "admin", password: "correct horse battery" };
+// Strong enough for the Administrators' policy below, so admin can use Settings straight away.
+const ADMIN = { username: "admin", password: "Velvet-Kettle-Orbit-Lantern-73!" };
 const USERS = [
   { username: "dana", password: "demo horse battery", displayName: "Dana (Staff)", email: "dana@demo.test", groups: ["staff"] },
   { username: "olly", password: "demo horse battery", displayName: "Olly (Ops)", email: "olly@demo.test", groups: ["ops"] },
@@ -260,6 +261,37 @@ Data lives in ./demo-setup-data. Press Ctrl+C to stop.`);
 }
 
 // ---- Seeding -----------------------------------------------------------------------------------
+/** What seeding installed from Rawn, for the summary. */
+const seeded = { rawn: { widgets: [], themes: [], notes: [] } };
+
+/**
+ * Enables Rawn and installs every widget and theme it offers that this Calomir can take, approving the widgets.
+ * Never fails the demo: anything Rawn can't give (offline, too new, refused by a check) is noted instead.
+ */
+async function installFromRawn(admin) {
+  const result = { widgets: [], themes: [], notes: [] };
+  try {
+    await admin.call("POST", "/api/admin/repositories/rawn/enable", {});
+  } catch (error) {
+    result.notes.push(`Rawn unreachable, so nothing came from it (${String(error.message).slice(0, 120)})`);
+    return result;
+  }
+  for (const bucket of ["widgets", "themes"]) {
+    for (const gemstone of await admin.call("GET", `/api/admin/repositories/${bucket}`)) {
+      try {
+        await admin.call("POST", `/api/admin/repositories/${bucket}/install`, { repository: gemstone.repository.id, id: gemstone.id });
+        if (bucket === "widgets") {
+          await admin.call("PUT", `/api/admin/widget-packages/${gemstone.id}`, { enabled: true });
+        }
+        result[bucket].push(gemstone.id);
+      } catch (error) {
+        result.notes.push(`${gemstone.id} ${gemstone.version}: not installed (${String(error.message).replace(/^.*answered \d+: /, "").slice(0, 160)})`);
+      }
+    }
+  }
+  return result;
+}
+
 async function seed(token) {
   const setup = new Client({ "x-setup-token": token });
   const status = await setup.call("GET", "/api/setup/status");
@@ -277,8 +309,8 @@ async function seed(token) {
   await admin.call("PUT", `/api/admin/groups/${group.ops}/parents/${group.staff}`, {});
   await admin.call("PUT", `/api/admin/groups/${group.ops}/permissions/audit.read`, {});
   // Policies: each user gets the maximum of every rule across the default policy and their groups.
-  // Administrators need a stronger password, so admin's demo password no longer passes: they're asked to change it.
-  // Ops members must use two-factor sign-in, so Olly is asked to set it up.
+  // Administrators need a stronger password (admin's already passes). Ops members must use two-factor sign-in, so
+  // Olly is asked to set it up.
   const base = { minLength: 12, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 2, disallowUsername: true, requireMfa: false };
   await admin.call("PUT", `/api/admin/password-policy/groups/${group.administrators}`, { ...base, minLength: 16, minUppercase: 1, minDigits: 1, minSymbols: 1, minStrength: 3 });
   await admin.call("PUT", `/api/admin/password-policy/groups/${group.ops}`, { ...base, requireMfa: true });
@@ -304,9 +336,15 @@ async function seed(token) {
   await item("Admin console", "/admin", ["administrators"], { icon: "generative" });
   // A calendar widget on Home, reading the fake Sonarrs and Radarr through secrets Calomir holds.
   const secret = async (name, arr) => (await admin.call("POST", "/api/admin/secrets", { name, value: arr.key, allowedOrigins: [`http://127.0.0.1:${arr.port}`] })).id;
-  // Calomir ships no widgets; the demo uploads the calendar from the test fixtures (a copy of Rawn's package).
-  await admin.call("POST", "/api/admin/widget-packages", { data: calendarPackageBase64() });
-  await admin.call("PUT", "/api/admin/widget-packages/calendar", { enabled: true });
+  // Calomir ships no widgets or themes: like a real instance, the demo installs them from Rawn.
+  const rawn = await installFromRawn(admin);
+  if (!rawn.widgets.includes("calendar")) {
+    // Offline (or Rawn lacks it): the calendar from the test fixtures, a copy of Rawn's package.
+    await admin.call("POST", "/api/admin/widget-packages", { data: calendarPackageBase64() });
+    await admin.call("PUT", "/api/admin/widget-packages/calendar", { enabled: true });
+    rawn.notes.push("calendar: uploaded from test/fixtures instead");
+  }
+  seeded.rawn = rawn;
   const entries = {
     sonarr: { id: randomUUID(), name: "Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.sonarr.port}`, secretId: await secret("Sonarr key", ARR.sonarr) },
     anime: { id: randomUUID(), name: "Anime Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.anime.port}`, secretId: await secret("Anime Sonarr key", ARR.anime) },
@@ -323,7 +361,7 @@ async function seed(token) {
     ...[scope(entries.sonarr, 1), scope(entries.sonarr, 2), scope(entries.sonarr), scope(entries.anime, 1), scope(entries.radarr, 1), scope(entries.radarr)].map((s) => ({ groupId: group.administrators, scope: s })),
   ] });
 
-  // A second theme to pick under Appearance (the example from examples/themes).
+  // The example theme from examples/themes, next to Rawn's.
   await admin.call("POST", "/api/admin/themes", { name: "harbor", document: JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) });
 
   const providers = [];
@@ -387,14 +425,15 @@ try {
       console.log("Loading sample data…");
       providers = await seed(token);
     }
+    const rawn = seeded.rawn;
+    const fromRawn = !fresh ? "" : `\nFrom Rawn: widgets ${rawn.widgets.join(", ") || "none"}; themes ${rawn.themes.join(", ") || "none"} (plus Harbor from examples/themes).${rawn.notes.map((note) => `\n  ${note}`).join("")}\n`;
     console.log(`
-Calomir demo is running: ${BASE}
+Calomir demo is running: ${BASE}${fromRawn}
 (Open it in a normal and a private window to watch live updates between two users.)
 
 Sign in as                         Sees
-  admin / ${ADMIN.password}   everything; Settings (menu editor, users, groups, audit…)
-                                   (first asked for a new password: Administrators need 16+ characters with an
-                                   uppercase letter, a digit and a symbol, rated Strong)
+  admin / ${ADMIN.password}
+                                   everything; Settings (menu editor, users, groups, audit…)
   dana  / ${USERS[0].password}      Staff items, including "Grown-ups only"
   olly  / ${USERS[1].password}      Staff items via Ops inheriting Staff, plus "Status"; can read the audit log
                                    (first asked to set up two-factor sign-in: Ops requires it)

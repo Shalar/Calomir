@@ -7,12 +7,17 @@ npm run demo                          # build, start fresh
 npm run demo -- --no-build            # skip the build
 npm run demo -- --no-build --keep     # also keep the data from last time (./demo-data)
 npm run demo:setup                    # try the setup wizard instead (see below)
+npm run demo:shots -- /account         # screenshot pages on desktop, tablet and phone (demo running)
 npm run oidc:up && npm run demo       # with Keycloak and Authentik sign-in buttons
 ```
 
 Each start wipes `./demo-data` unless you pass `--keep`. Port 18480 is also used by the Keycloak and Authentik browser tests, so stop the demo before running `npm run test:e2e:oidc`; the demo refuses to start if the port is taken.
 
 The demo also starts a few tiny sample apps on port 18490 for the menu to open.
+
+Widgets and themes come from [Rawn](https://github.com/diademwom/Rawn), as on a real instance: the demo enables it and installs everything it offers that this Calomir can take (widgets approved), so you see what's actually published. It prints what it installed and anything it couldn't (a theme a newer check refuses, say). Without internet it falls back to the test copy of the Calendar and the Harbor example theme. A rebuild (`npm run build`) while the demo runs is picked up on the next page load.
+
+To see a page on a desktop, a tablet and a phone at once, run `npm run demo:shots -- /settings/appearance/themes` (any paths, `--as dana` or `--as kim` for another user, `--signed-out` for visitors) while the demo runs. It saves full-page screenshots in `./demo-shots` and lists any layout problems, with the same checks as `test/e2e/layout.e2e.ts`, widgets included.
 
 ## Trying the setup wizard
 
@@ -66,7 +71,7 @@ After **Finish setup**, Calomir switches to normal mode in place and you can sig
 
 | Username | Password | Email | Groups | Notes |
 |---|---|---|---|---|
-| `admin` | `correct horse battery` | | Administrators | Sees everything, including Settings. **Asked to choose a new password at first sign-in**, because the Administrators policy needs 16 characters, an uppercase letter, a digit, a symbol and a "Strong" rating. |
+| `admin` | `Velvet-Kettle-Orbit-Lantern-73!` | | Administrators | Sees everything, including Settings. The password already meets the Administrators policy (16 characters, an uppercase letter, a digit, a symbol, rated "Strong"). |
 | `dana` | `demo horse battery` | `dana@demo.test` | Staff | An ordinary staff member. |
 | `olly` | `demo horse battery` | `olly@demo.test` | Ops (inherits Staff) | Gets Staff's items through inheritance, plus "Status", and can read the audit log. **Asked to set up two-factor sign-in at first sign-in**, because Ops requires it. |
 | `kim` | `demo horse battery` | `kim@demo.test` | Staff, Kids | Like Dana, but doesn't see "Grown-ups only" because Kids is on its deny list. |
@@ -119,7 +124,7 @@ The empty folder is hidden from everyone's menu (it has nothing to show) but app
 3. **Deny lists.** Compare `dana` and `kim`: only Dana sees "Grown-ups only".
 4. **Frames.** Open Notes and Status, click their counters or type in Notes, then switch between them: each keeps its state until you close it with the ✕ in the header.
 5. **Blocked framing.** Open "Blocked site": the site sends `X-Frame-Options: DENY`, so the dashboard offers a new tab instead.
-6. **Password policies.** Sign in as `admin` to see the "Before you continue" screen and the strength meter. Then edit policies under Settings → System → Sign-in (default) and Settings → Users & Groups → Groups → a group → Password policy, and sign in again as someone affected.
+6. **Password policies.** Sign in as `olly` to see the "Before you continue" screen (Ops requires two-factor sign-in), or tighten the default policy and sign in as `dana` to be asked for a new password with the strength meter. Edit policies under Settings → System → Sign-in (default) and Settings → Users & Groups → Groups → a group → Password policy, and sign in again as someone affected.
 7. **Two-factor.** Sign in as `olly` and set up an authenticator app from the QR code.
 8. **Access check.** Settings → Users & Groups → Groups → *Check a user's access*: ask why Olly can read the audit log.
 9. **Icons.** Settings → Menu → Edit an item and try icon names like `mdi-rocket`, `si-plex`, `hl-sonarr`, `fa-film` or an emoji.
