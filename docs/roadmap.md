@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.6** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.7** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -17,6 +17,12 @@ Releases are tagged so the update checker can sort them by channel:
 | **Cutting edge** | `-alpha` (e.g. `v1.1.0-alpha.1`) | Features in progress; for testers, not general use |
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
+
+## In 1.1.0-alpha.7: fixes
+
+- **Phones:** the bottom of the screen no longer hides behind the browser's toolbar, so apps in frames (Sonarr's and Radarr's Manual Import) can reach their bottom buttons.
+- **Frosted glass** looks like frosted glass: a lighter tint over a stronger blur that brings out the backdrop's colours. Picking it on any theme uses that theme's blur.
+- **Readable highlights:** the built-in theme's selected tabs, menu entries and pills in dark mode are a tint again, not solid pink. Themes are now checked for text on highlights, the header, hovers, notes and danger buttons; a theme installed before keeps loading and logs a warning. A new optional token, `color.on-danger`, sets danger buttons' text ([docs/themes.md](themes.md)).
 
 ## In 1.1.0-alpha.6: feeds, metrics and glass
 
