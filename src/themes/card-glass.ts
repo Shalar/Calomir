@@ -7,8 +7,8 @@
  *              CardChoice, CARD_OPACITY_CHOICES, isCardOpacity, FROSTED_LIGHTER, FROSTED_SATURATE
  * Dependencies: @diademwom/theme-engine (Theme, ColorValue, DimensionValue, GradientValue, and its compositeColor,
  *               averageColor and contrastRatio), ./theme-contract
- * Notes: The engine doesn't write ID tokens to CSS, so card.glass and card.glass-opacity are turned into numbers
- *        here; card.glass-blur is a dimension and only ever written through its validated number and unit. A card's
+ * Notes: card.glass and card.glass-opacity are choices, so the CSS styles.css needs (a 0/1 glass flag, the opacity
+ *        as a fraction, the filter) is derived here rather than written as the tokens themselves; card.glass-blur is a dimension and only ever written through its validated number and unit. A card's
  *        fill is color-mix(in srgb, surface <opacity>, transparent) in styles.css, so the check composites the same
  *        way. A backdrop image can't be checked (its pixels are unknown): that's why opacity can't go below 60%.
  *        Frosted glass is lighter than its opacity says (FROSTED_LIGHTER), with the backdrop blurred and its colours

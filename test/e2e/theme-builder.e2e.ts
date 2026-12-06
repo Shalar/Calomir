@@ -94,12 +94,9 @@ test("Edit a copy starts from the chosen theme and keeps its name apart", async 
   await expect(page.getByRole("row", { name: /My theme copy teal-copy/ })).toBeVisible();
   const values = (await (await admin.get("/api/admin/themes/teal-copy/values")).json()) as { modes: string[] };
   expect(values.modes).toEqual(["default"]);
-  // Back returns to the list without installing; on a phone the builder doesn't scroll sideways.
+  // Back returns to the list without installing. (How the builder fits each screen is layout.e2e.ts's job.)
   await page.getByRole("button", { name: "New theme" }).click();
-  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("region", { name: "Theme builder" }).getByText("This theme passes every check.")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: "test-results/theme-builder-phone.png" });
   await page.getByRole("button", { name: "Back to themes" }).click();
   await expect(page.getByRole("button", { name: "New theme" })).toBeVisible();
 });

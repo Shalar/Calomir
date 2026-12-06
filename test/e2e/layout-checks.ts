@@ -2,8 +2,8 @@
  * Purpose: Layout rules every page and dialog must keep on desktops, tablets and phones, checked in the browser.
  * Responsibilities: layoutProblems(page or frame, touch) reports, as readable lines: anything that scrolls sideways (the page,
  *                   a table's or panel's own scroll area); text squeezed to a letter or two a line; text clipped
- *                   without an ellipsis; controls cut off by the screen's edge or covered by something else; and, on
- *                   touch screens, buttons too small to tap.
+ *                   without an ellipsis; controls cut off by the screen's edge or covered by something else; one-line
+ *                   fields and dropdowns stretched tall; and, on touch screens, buttons too small to tap.
  * Public APIs: layoutProblems, ALLOWED_SCROLLERS
  * Dependencies: @playwright/test (Page)
  * Notes: The rules are general on purpose: they catch the next squeezed column, not only the last one. A part that is
@@ -99,6 +99,11 @@ export async function layoutProblems(target: Page | Frame, touch: boolean): Prom
         if (covered && top.closest("label, .switch") === null) {
           problems.push(`covered by ${describe(top)}: ${describe(control)}`);
         }
+      }
+      // A one-line field or dropdown stretched tall (row rules once turned a flex basis into a height).
+      const oneLine = (control instanceof HTMLInputElement && !["checkbox", "radio", "range", "color", "file"].includes(control.type)) || (control instanceof HTMLSelectElement && !control.multiple);
+      if (oneLine && box.height > 60) {
+        problems.push(`one-line field ${String(Math.round(box.height))}px tall: ${describe(control)}`);
       }
       const inlineLink = control.tagName === "A" && getComputedStyle(control).display === "inline";
       const tiny = control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio");

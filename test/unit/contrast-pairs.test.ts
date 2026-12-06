@@ -1,5 +1,5 @@
 /**
- * Purpose: Unit tests for the contrast of text on Calomir's highlights and layers (selected tabs on accent-soft,
+ * Purpose: Unit tests for the theme contract's contrast pairs on Calomir's highlights and layers (selected tabs on accent-soft,
  *          danger buttons, notes), declared as contract pairs with "under" (theme-engine 0.5): translucent colours
  *          judged as they show, the built-in and example themes passing, and themes installed before only warning.
  * Dependencies: vitest, node:fs, ../../src/themes/theme-catalog
