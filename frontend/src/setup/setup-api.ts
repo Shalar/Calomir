@@ -29,6 +29,8 @@ export interface DatabaseCheck {
   readonly report: { readonly ok: boolean; readonly target?: string; readonly orderedChecks: readonly VerifyCheck[] };
   readonly foreignTables: readonly string[];
   readonly existingInstallation: boolean;
+  /** An installation from a Calomir before 1.1.0-alpha.9, which this version can't continue. */
+  readonly olderInstallation: boolean;
   readonly usesEnvironmentUrl: boolean;
 }
 

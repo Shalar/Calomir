@@ -27,7 +27,7 @@ export function databaseStepReady(state: WizardState, status: SetupStatus): bool
     return true;
   }
   const check = state.verified;
-  return check?.url === currentDatabaseUrl(state, status) && check.check.report.ok && !check.check.existingInstallation
+  return check?.url === currentDatabaseUrl(state, status) && check.check.report.ok && !check.check.existingInstallation && !check.check.olderInstallation
     && (check.check.foreignTables.length === 0 || state.acknowledgedForeignTables);
 }
 
@@ -146,7 +146,11 @@ export function DatabaseStep(props: Props): JSX.Element {
               <li key={item.name}><span className={`status-${item.status}`}>{item.status === "passed" ? "✓" : item.status === "failed" ? "✗" : "–"}</span> {item.message}</li>
             ))}
           </ul>
-          {verified.existingInstallation ? (
+          {verified.olderInstallation ? (
+            <div className="warning" role="alert">
+              <p>This database holds a Calomir installation from before 1.1.0-alpha.9, which this version can't continue. Choose a new, empty database (for SQLite, a new data directory) and set Calomir up again.</p>
+            </div>
+          ) : verified.existingInstallation ? (
             <div className="info" role="status">
               <p>This database already holds a Calomir installation. You can use it as it is: its accounts, groups and settings are kept, and the rest of this wizard is skipped. If it was never finished, setup continues where it stopped.</p>
               <button type="button" disabled={busy} onClick={() => { setBusy(true); void props.onUseExisting(url).catch((caught: unknown) => { setError(caught instanceof ApiError ? caught.message : "Something went wrong."); }).finally(() => { setBusy(false); }); }}>Use this installation</button>

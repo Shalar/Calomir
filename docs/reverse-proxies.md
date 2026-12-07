@@ -59,7 +59,7 @@ The resulting file looks like this:
 
 **Keep Calomir reachable only through the proxy.** Anyone who can reach Calomir directly from a trusted address can claim any visitor address in `X-Forwarded-For`. With a proxy on the same Docker network, don't publish Calomir's port at all (no `ports:`). With a proxy on the host, publish it on `127.0.0.1` only (`127.0.0.1:8080:8080`).
 
-The visitor's address also matters for [single-user mode](../README.md#single-user-mode)'s `allowedNetworks`, which only sees real visitor addresses once the proxy is trusted.
+The visitor's address also matters for [single-user mode](sign-in.md#single-user-mode)'s `allowedNetworks`, which only sees real visitor addresses once the proxy is trusted.
 
 ## Step 2: configure your proxy
 
@@ -153,7 +153,7 @@ Labels on the `calomir` service. This assumes an entrypoint named `websecure` an
 ```yaml
 services:
   calomir:
-    image: ghcr.io/shalar/calomir:1.1.0-alpha.8
+    image: ghcr.io/shalar/calomir:1.1.0-alpha.9
     restart: unless-stopped
     volumes:
       - calomir-data:/data

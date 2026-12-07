@@ -28,6 +28,8 @@ Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the ne
 - **Calendar feeds:** events written without a time zone ("9:00 wherever you are") now show at that time in each viewer's own zone, whatever the server's, so `TZ` is never needed. A feed's own time zone definitions now apply to that feed only: before, one feed (such as someone's own source) could change how another read its times.
 - **Security:** OpenID Connect sign-in state is encrypted like every other stored secret, and the vault refuses shortened encryption tags. The README's security notes say what's hashed, what's encrypted and where the key lives; the example `docker-compose.yml` drops every privilege, and running as another user is documented.
 
+- **Documentation:** the README is a short front page with an index; installation, signing in, the menu, running Calomir and security have guides of their own. The setup wizard says plainly when a database comes from a Calomir before 1.1.0-alpha.9, instead of offering to reuse it.
+
 ## In 1.1.0-alpha.8: every screen size, and backdrops on phones
 
 - **Backdrops on phones:** a theme can set a **focal point** (`backdrop.focus`), the part of its backdrop kept in view when a phone crops it, and an optional **backdrop for phones** (`backdrop.narrow-image`) used on screens up to 640 pixels wide. Both are in the theme builder ([docs/themes.md](themes.md)).

@@ -3,12 +3,14 @@
  * Responsibilities: One call saves the database, the chosen default policy, the first admin and their TOTP;
  *                   a password failing the chosen policy, or a policy requiring two-factor without it, saves
  *                   nothing; wrong codes are refused; an existing install is reported and reused.
- * Dependencies: otplib, ../support/test-instance, ../support/test-databases
+ * Dependencies: otplib, @diademwom/db, ../../src/db/database-opener, ../support/test-instance, ../support/test-databases
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseConnector } from "@diademwom/db";
 import { generate } from "otplib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DatabaseOpener } from "../../src/db/database-opener.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TEST_SETUP_TOKEN, TestInstance } from "../support/test-instance.js";
 
@@ -100,5 +102,25 @@ describe(`setup wizard on ${testDialect}`, () => {
     expect(finished.body).toMatchObject({ alreadySetUp: true, recoveryCodes: [] });
     const signIn = await instance?.agent().post("/api/auth/login").send({ username: "admin", password: "correct horse battery" });
     expect(signIn?.status).toBe(200);
+  });
+
+  it("won't reuse an install from before 1.1.0-alpha.9", async () => {
+    const first = await TestInstance.start();
+    await first.completeSetup(database.url);
+    await first.stop();
+    // As if an earlier Calomir had run a migration this version doesn't have.
+    const orm = await new DatabaseOpener(new DatabaseConnector(), "migrations").connect(database.url);
+    try {
+      await orm.em.getConnection().execute(`insert into calomir_migrations (name, executed_at) values ('Migration20261126042333_initial_schema', ${testDialect === "sqlite" ? "'2026-11-26 00:00:00'" : "current_timestamp"})`);
+    } finally {
+      await orm.close(true);
+    }
+
+    const client = await setupClient();
+    const check = await client.post("/api/setup/database/check").send({ url: database.url });
+    expect(check.body).toMatchObject({ existingInstallation: false, olderInstallation: true });
+    const finished = await client.post("/api/setup/finish").send({ database: { url: database.url }, policy: NIST, admin: { username: "someone", password: "a different long passphrase" } });
+    expect(finished.status).toBe(409);
+    expect(JSON.stringify(finished.body)).toContain("older Calomir");
   });
 });

@@ -1,8 +1,9 @@
 /**
  * Purpose: The database step of first-run setup.
  * Responsibilities: Verify a URL with @diademwom/db, report tables the dashboard doesn't own and whether it
- *                   already holds a dashboard install, and on
- *                   apply: re-verify, refuse unacknowledged foreign tables, save settings, then migrate.
+ *                   already holds a dashboard install (or one from before 1.1.0-alpha.9, which can't be used), and on
+ *                   apply: re-verify, refuse an older install and unacknowledged foreign tables, save settings, then
+ *                   migrate.
  * Public APIs: DatabaseSetup, DatabaseCheckResult
  * Dependencies: @diademwom/db, ../config/config-store, ../db/database-opener, ../db/table-ownership
  * Notes: Nothing is saved unless every verify() check passes. With DATABASE_URL set, the submitted
@@ -11,7 +12,7 @@
 import type { DatabaseConnector, VerificationReport } from "@diademwom/db";
 import type { ConfigStore } from "../config/config-store.js";
 import type { DatabaseHandle } from "../db/database-handle.js";
-import type { DatabaseOpener } from "../db/database-opener.js";
+import { OLDER_DATABASE, type DatabaseOpener } from "../db/database-opener.js";
 import { ConnectionUrlParser } from "@diademwom/db";
 import { MIGRATIONS_TABLE, TableOwnership } from "../db/table-ownership.js";
 import { ConflictError, VerificationFailedError } from "../errors/app-errors.js";
@@ -22,6 +23,8 @@ export interface DatabaseCheckResult {
   readonly foreignTables: readonly string[];
   /** The database already holds the dashboard's tables (an earlier install, or a setup that stopped partway). */
   readonly existingInstallation: boolean;
+  /** It holds an installation from a Calomir before 1.1.0-alpha.9, which this version can't continue. */
+  readonly olderInstallation: boolean;
   readonly usesEnvironmentUrl: boolean;
 }
 
@@ -38,8 +41,11 @@ export class DatabaseSetup {
   public async check(submittedUrl: string): Promise<DatabaseCheckResult> {
     const url = this.effectiveUrl(submittedUrl);
     const report = await this.connector.verify({ url });
-    const tables = report.ok ? await this.listTables(url) : { own: [], foreign: [] };
-    return { report, foreignTables: tables.foreign, existingInstallation: tables.own.includes(MIGRATIONS_TABLE), usesEnvironmentUrl: this.environmentUrl !== undefined };
+    const tables = report.ok ? await this.listTables(url) : { own: [], foreign: [], older: false };
+    return {
+      report, foreignTables: tables.foreign, existingInstallation: tables.own.includes(MIGRATIONS_TABLE) && !tables.older, olderInstallation: tables.older,
+      usesEnvironmentUrl: this.environmentUrl !== undefined,
+    };
   }
 
   /** Verifies again, saves the settings and migrates. Returns the open database for the next step. */
@@ -47,6 +53,9 @@ export class DatabaseSetup {
     const result = await this.check(submittedUrl);
     if (!result.report.ok) {
       throw new VerificationFailedError("The database didn't pass verification. Nothing was saved.");
+    }
+    if (result.olderInstallation) {
+      throw new ConflictError(OLDER_DATABASE);
     }
     if (result.foreignTables.length > 0 && !acknowledgeForeignTables) {
       throw new ConflictError(
@@ -65,10 +74,11 @@ export class DatabaseSetup {
     return this.environmentUrl ?? submittedUrl;
   }
 
-  private async listTables(url: string): Promise<{ own: string[]; foreign: string[] }> {
+  private async listTables(url: string): Promise<{ own: string[]; foreign: string[]; older: boolean }> {
     const orm = await this.opener.connect(url);
     try {
-      return await this.ownership.listTables(orm, new ConnectionUrlParser().parse(url).dialect);
+      const tables = await this.ownership.listTables(orm, new ConnectionUrlParser().parse(url).dialect);
+      return { ...tables, older: tables.own.includes(MIGRATIONS_TABLE) && (await this.opener.isFromOlderCalomir(orm)) };
     } finally {
       await orm.close(true);
     }

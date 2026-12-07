@@ -79,3 +79,7 @@ A password policy has these rules:
 - **At every sign-in.** If the password no longer meets the user's policy (the policy changed, or they joined a stricter group), they must change it before they can do anything else. Likewise, a user whose policy requires two-factor sign-in must set it up first. The server refuses every other request until then; signing out still works.
 
 Accounts from a sign-in provider follow the provider's own password and two-factor rules. Recovery links and single-user mode aren't held back by these checks.
+
+## See as
+
+To check what someone gets without signing in as them, use **See as a member** on a group (**See as a visitor** on Guest) or **See as** on a user. Home and the menu then show their view, built on the server by the same rules that enforce access, with a banner and **Stop previewing**. It's read only: nothing can be changed and widgets don't run. You stay signed in as yourself, and nothing of theirs (sessions, tokens, linked accounts, secrets) is used. You need Manage groups (or Manage users, for a user), and you can only preview views whose permissions you hold yourself. Starting and stopping are audited.

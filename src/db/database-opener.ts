@@ -2,7 +2,7 @@
  * Purpose: Opens the dashboard's database and brings its schema up to date.
  * Responsibilities: connect() through @diademwom/db with the app's entities, run migrations, and
  *                   return a DatabaseHandle. Refuse a database whose migration history this version doesn't have.
- * Public APIs: DatabaseOpener
+ * Public APIs: DatabaseOpener, OLDER_DATABASE
  * Dependencies: @diademwom/db, node:fs, ./entities, ./table-ownership, ../errors/app-errors
  * Notes: migrate() holds a database lock, so instances starting together are safe.
  */
@@ -15,6 +15,9 @@ import { IncompatibleDatabaseError } from "../errors/app-errors.js";
 import { DatabaseHandle } from "./database-handle.js";
 import { entities } from "./entities/index.js";
 import { MIGRATIONS_TABLE } from "./table-ownership.js";
+
+/** Why an older database is refused, for the log and the setup wizard. */
+export const OLDER_DATABASE = "This database was set up by an older Calomir (before 1.1.0-alpha.9), whose database history this version doesn't continue. Start with a new, empty database (or data directory, for SQLite) and set Calomir up again.";
 
 export class DatabaseOpener {
   public constructor(
@@ -43,6 +46,13 @@ export class DatabaseOpener {
    * were folded into a fresh start. Migrating it would fail halfway; it needs a new database instead.
    */
   private async assertKnownHistory(orm: MikroORM<AbstractSqlDriver>): Promise<void> {
+    if (await this.isFromOlderCalomir(orm)) {
+      throw new IncompatibleDatabaseError(OLDER_DATABASE);
+    }
+  }
+
+  /** Whether the database ran migrations this Calomir doesn't have (set up before 1.1.0-alpha.9). */
+  public async isFromOlderCalomir(orm: MikroORM<AbstractSqlDriver>): Promise<boolean> {
     const known = new Set(["sqlite", "postgresql", "mariadb"].flatMap((dialect) => {
       const folder = join(this.migrationsDir, dialect);
       return existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith(".js")).map((file) => file.slice(0, -3)) : [];
@@ -53,12 +63,9 @@ export class DatabaseOpener {
       applied = rows.map((row) => String(row.name).replace(/\.(js|ts)$/, ""));
     } catch {
       // No migrations table yet: a new database.
-      return;
+      return false;
     }
-    const unknown = applied.filter((name) => !known.has(name));
-    if (unknown.length > 0) {
-      throw new IncompatibleDatabaseError("This database was set up by an older Calomir (before 1.1.0-alpha.9), whose database history this version doesn't continue. Start with a new, empty database (or data directory, for SQLite) and set Calomir up again.");
-    }
+    return applied.some((name) => !known.has(name));
   }
 
   public async openAndMigrate(url: string, retry?: RetryPolicy): Promise<DatabaseHandle> {
