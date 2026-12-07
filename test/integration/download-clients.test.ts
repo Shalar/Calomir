@@ -44,6 +44,8 @@ function downloadsManifest(): Record<string, unknown> {
         body: { method: { type: "fixed", value: "torrent-get" }, arguments: { type: "json", value: { fields: ["id", "name"] } } } },
       { name: "delugeTorrents", service: "deluge", method: "POST", path: "/json", fields: ["result.torrents.*.name"],
         body: { method: { type: "fixed", value: "web.update_ui" }, params: { type: "json", value: [["name"], {}] }, id: { type: "json", value: 2 } } },
+      { name: "delugePause", service: "deluge", access: "write", method: "POST", path: "/json", fields: ["result"], inputs: { hashes: { type: "ids", max: 10 } },
+        body: { method: { type: "fixed", value: "core.pause_torrent" }, params: { type: "json", value: ["{hashes}"] }, id: { type: "json", value: 3 } } },
       { name: "piholeSummary", service: "pihole", method: "GET", path: "/api/stats/summary", fields: ["queries.total"] },
     ],
     ui: { entry: "index.html" },
@@ -133,7 +135,10 @@ describe(`download clients on ${testDialect}`, () => {
               json(200, { result: false, error: null, id: 1 });
             }
           } else {
-            if ((request.headers.cookie ?? "").includes("_session_id=deluge-session")) {
+            if ((request.headers.cookie ?? "").includes("_session_id=deluge-session") && call.method === "core.pause_torrent") {
+              seen.rpcBodies.push(call);
+              json(200, { result: null, error: null, id: 3 });
+            } else if ((request.headers.cookie ?? "").includes("_session_id=deluge-session")) {
               json(200, { result: { torrents: { abc: { name: "Linux ISO" } } }, error: null, id: 2 });
             } else {
               json(200, { result: null, error: { message: "Not authenticated", code: 1 }, id: 2 });
@@ -261,6 +266,14 @@ describe(`download clients on ${testDialect}`, () => {
   it("signs in to Deluge with its password JSON-escaped, then uses the cookie", async () => {
     expect((await call("delugeTorrents", ids.deluge)).body).toEqual({ data: { result: { torrents: { abc: { name: "Linux ISO" } } } } });
     expect(seen.delugeLogins.at(-1)).toEqual([DELUGE_PASSWORD]);
+  });
+
+  it("puts the widget's ids inside Deluge's JSON-RPC call, checked, and nothing else", async () => {
+    expect((await call("delugePause", ids.deluge, { hashes: ["abc", "def"] })).status).toBe(200);
+    expect(seen.rpcBodies.at(-1)).toEqual({ method: "core.pause_torrent", params: [["abc", "def"]], id: 3 });
+    expect((await call("delugePause", ids.deluge, { hashes: ["abc\"]"] })).status).toBe(400);
+    expect((await call("delugePause", ids.deluge, { hashes: ["abc"], method: "core.remove_torrent" })).status).toBe(400);
+    expect((await call("delugePause", ids.deluge, {})).status).toBe(400);
   });
 
   it("takes Pi-hole's session id from its JSON answer and sends it as a header", async () => {

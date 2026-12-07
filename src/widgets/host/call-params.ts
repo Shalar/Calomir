@@ -1,13 +1,14 @@
 /**
  * Purpose: Turns a widget's requested parameters into the path, query string or JSON body its action declares.
  * Responsibilities: Refuse undeclared parameters and ones the widget may not set (fixed and JSON values), check
- *                   each value's type, and add fixed values.
+ *                   each value's type (ids lists too), add fixed values, and put an action's inputs where its fixed
+ *                   JSON body names them.
  * Public APIs: buildPath, buildQuery, buildBody
  * Dependencies: ../../errors/app-errors, ./widget-manifest
  * Notes: Pure functions. Values come from an untrusted widget, so every one is checked against the manifest.
  */
 import { InvalidInputError } from "../../errors/app-errors.js";
-import { PATH_PLACEHOLDER, type ParamSpec, type WidgetAction } from "./widget-manifest.js";
+import { INPUT_PLACEHOLDER, PATH_PLACEHOLDER, type ParamSpec, type WidgetAction } from "./widget-manifest.js";
 
 /** An id a path may carry: nothing that could change which endpoint the path reaches. */
 const PATH_ID = /^[A-Za-z0-9_-]+$/;
@@ -41,6 +42,12 @@ function checked(action: string, name: string, spec: ParamSpec, value: unknown):
         return value;
       }
       break;
+    case "ids":
+      if (Array.isArray(value) && value.length >= 1 && value.length <= spec.max
+        && value.every((one) => (typeof one === "string" && one.length <= spec.maxLength && PATH_ID.test(one)) || (typeof one === "number" && Number.isSafeInteger(one) && one >= 0))) {
+        return value;
+      }
+      break;
     case "fixed":
     case "json":
       return spec.value;
@@ -65,16 +72,61 @@ function values(action: string, specs: Readonly<Record<string, ParamSpec>>, inpu
   return result;
 }
 
+/** A value as text, for a query or a form: ids joined as the spec says, other non-strings as JSON. */
+function asText(spec: ParamSpec | undefined, value: unknown): string {
+  if (spec?.type === "ids" && Array.isArray(value)) {
+    return value.map(String).join(spec.join);
+  }
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 export function buildQuery(action: WidgetAction, input: Readonly<Record<string, unknown>>): URLSearchParams {
   const query = new URLSearchParams();
   for (const [name, value] of values(action.name, action.query, input)) {
-    query.set(name, typeof value === "string" ? value : JSON.stringify(value));
+    query.set(name, asText(action.query[name], value));
   }
   return query;
 }
 
+/** A copy of a fixed JSON value with each "{name}" string replaced by that input's checked value. */
+function filled(value: unknown, inputs: ReadonlyMap<string, unknown>): unknown {
+  if (typeof value === "string") {
+    const name = INPUT_PLACEHOLDER.exec(value)?.[1];
+    return name !== undefined && inputs.has(name) ? inputs.get(name) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => filled(item, inputs));
+  }
+  if (typeof value === "object" && value !== null) {
+    const copy: Record<string, unknown> = {};
+    for (const [key, inner] of Object.entries(value)) {
+      Object.defineProperty(copy, key, { value: filled(inner, inputs), enumerable: true, writable: true, configurable: true });
+    }
+    return copy;
+  }
+  return value;
+}
+
+/**
+ * The body: its declared fields (ids joined for a form), with the action's inputs (passed alongside them, all
+ * required) put where its fixed JSON names them.
+ */
 export function buildBody(action: WidgetAction, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(values(action.name, action.body ?? {}, input));
+  const own = Object.fromEntries(Object.entries(input).filter(([name]) => !(name in action.inputs)));
+  const inputs = new Map<string, unknown>();
+  for (const [name, spec] of Object.entries(action.inputs)) {
+    if (input[name] === undefined) {
+      throw new InvalidInputError(`"${name}" is needed for "${action.name}".`);
+    }
+    inputs.set(name, checked(action.name, name, spec, input[name]));
+  }
+  const body = action.body ?? {};
+  const result: Record<string, unknown> = {};
+  for (const [name, value] of values(action.name, body, own)) {
+    const spec = body[name];
+    result[name] = spec?.type === "json" ? filled(value, inputs) : action.bodyFormat === "form" ? asText(spec, value) : value;
+  }
+  return result;
 }
 
 /** The action's path with each `{name}` filled from `input`; every declared one is required and must be a plain id. */

@@ -5,7 +5,8 @@
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, SettingField, ServiceEntry,
  *              isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
- *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
+ *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType,
+ *              INPUT_PLACEHOLDER, placeholdersIn
  * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
@@ -32,7 +33,7 @@ export { SECRET_TYPES, secretSpecSchema, serviceSlugOf, urlTypeOf, type SecretSp
 
 /** A read action a test can call on its own: no item ids in its path or body, and no picture or bare status. */
 export function isRunnableAction(action: WidgetAction): boolean {
-  const bodyFixed = Object.values(action.body ?? {}).every((spec) => spec.type === "fixed" || spec.type === "json");
+  const bodyFixed = Object.values(action.body ?? {}).every((spec) => spec.type === "fixed" || spec.type === "json") && Object.keys(action.inputs).length === 0;
   return action.access === "read" && Object.keys(action.pathParams).length === 0 && bodyFixed && action.format !== "image" && action.format !== "status";
 }
 
@@ -59,6 +60,11 @@ const paramSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("enum"), values: z.array(z.string().min(1).max(60)).min(1).max(50) }).strict(),
   /** An id the widget passes: letters, digits, "-" and "_" (a torrent hash, an item id). */
   z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict(),
+  /**
+   * Several ids at once (selected torrents): at most `max`, each like an `id`. A JSON list in a JSON body; in a query
+   * or form, joined with `join` (qBittorrent's "|").
+   */
+  z.object({ type: z.literal("ids"), maxLength: z.number().int().min(1).max(128).default(64), max: z.number().int().min(1).max(500).default(100), join: z.string().min(1).max(3).regex(/^[^A-Za-z0-9]+$/, "Join ids with punctuation, such as \",\" or \"|\".").default(",") }).strict(),
   /** Always sent with this value; the widget can't change it. */
   z.object({ type: z.literal("fixed"), value: z.string().max(200) }).strict(),
   /** JSON bodies only: always sent with this JSON value (objects and lists too, such as a JSON-RPC method's params). */
@@ -67,6 +73,24 @@ const paramSchema = z.discriminatedUnion("type", [
 ]);
 
 export type ParamSpec = z.infer<typeof paramSchema>;
+
+/** What an action's `inputs` may be: the typed values a widget passes (not fixed ones). */
+const inputSchema = paramSchema.refine((spec) => spec.type !== "fixed" && spec.type !== "json", "An input is a value the widget passes: not fixed or json.");
+
+/** A string in a fixed JSON value that stands for an input: exactly "{name}". */
+export const INPUT_PLACEHOLDER = /^\{([a-zA-Z][a-zA-Z0-9]{0,39})\}$/;
+
+/** The input names a fixed JSON value uses. */
+export function placeholdersIn(value: unknown): string[] {
+  if (typeof value === "string") {
+    const match = INPUT_PLACEHOLDER.exec(value);
+    return match === null ? [] : [match[1] ?? ""];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(placeholdersIn);
+  }
+  return typeof value === "object" && value !== null ? Object.values(value).flatMap(placeholdersIn) : [];
+}
 
 /** A value a widget puts into the path: an id, letters, digits, "-" and "_" only, so it can't reach another endpoint. */
 const pathParamSchema = z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict();
@@ -94,6 +118,11 @@ const actionSchema = z.object({
   query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
   body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
+  /**
+   * Values the widget passes (with the body's) that go inside the body's fixed JSON: a string exactly "{name}" in a
+   * `json` value is replaced by the checked value, keeping its JSON type (JSON-RPC's `"params": [["{hash}"]]`).
+   */
+  inputs: z.record(z.string().regex(PARAM_NAME), inputSchema).default({}),
   /** How the body is sent: JSON (the default) or a form (application/x-www-form-urlencoded). */
   bodyFormat: z.enum(["json", "form"]).default("json"),
   /** Response fields kept (dot paths; arrays are walked). Everything else is dropped. */
@@ -234,6 +263,18 @@ const manifestObjectSchema = z.object({
     }
     if (action.access === "write" && action.cacheSeconds > 0) {
       issue(`Action "${action.name}" is a write: it can't be cached.`);
+    }
+    const used = Object.values(action.body ?? {}).flatMap((spec) => (spec.type === "json" ? placeholdersIn(spec.value) : []));
+    for (const name of used.filter((one) => !(one in action.inputs))) {
+      issue(`Action "${action.name}" uses "{${name}}" in its body, which isn't one of its inputs.`);
+    }
+    for (const name of Object.keys(action.inputs)) {
+      if (!used.includes(name)) {
+        issue(`Action "${action.name}" declares input "${name}", which its body doesn't use.`);
+      }
+      if (name in (action.body ?? {})) {
+        issue(`Action "${action.name}" has a body field and an input both named "${name}".`);
+      }
     }
     if (Object.values(action.body ?? {}).some((spec) => spec.type === "json") && action.bodyFormat !== "json") {
       issue(`Action "${action.name}" sends a form, which can't hold fixed JSON values.`);

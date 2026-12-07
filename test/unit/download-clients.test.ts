@@ -1,6 +1,7 @@
 /**
  * Purpose: Unit tests for what download clients need: keys in the query, sign-in sessions on logins, reads by POST
- *          with fixed JSON bodies, form bodies and id parameters, and where a credential goes.
+ *          with fixed JSON bodies, form bodies and id parameters, inputs inside JSON-RPC bodies, lists of ids, and
+ *          where a credential goes.
  * Dependencies: vitest, ../../src/widgets/host (widget-manifest, call-params, service-credentials),
  *               ../support/widget-packages
  */
@@ -87,6 +88,46 @@ describe("request values", () => {
       expect(() => buildBody(action("stop"), { hashes: bad }), JSON.stringify(bad)).toThrow("wrong type or value");
     }
     expect(buildQuery(action("torrents"), {}).toString()).toBe("");
+  });
+});
+
+describe("inputs inside a JSON-RPC body, and lists of ids", () => {
+  const deluge = { label: "Deluge", url: "base", testPath: "/status", secret: { type: "login", session: {
+    signIn: { method: "POST", path: "/json", json: { method: "auth.login", params: ["{password}"], id: 1 } }, keep: { from: "cookie", names: ["_session_id"] },
+  } } };
+  const pause = { name: "pause", service: "deluge", access: "write", method: "POST", path: "/json", fields: [], inputs: { hashes: { type: "ids", max: 3 } },
+    body: { method: { type: "fixed", value: "core.pause_torrent" }, params: { type: "json", value: [["x"], "{hashes}"] }, id: { type: "json", value: 1 } } };
+  const stop = { name: "stop", service: "transmission", access: "write", method: "POST", path: "/transmission/rpc", fields: [], inputs: { id: { type: "id" } },
+    body: { method: { type: "fixed", value: "torrent-stop" }, arguments: { type: "json", value: { ids: ["{id}"], keep: "{other}" } } } };
+  const several = { name: "stopMany", service: "qbit", access: "write", method: "POST", path: "/api/v2/torrents/stop", bodyFormat: "form", body: { hashes: { type: "ids", join: "|" } }, fields: [] };
+
+  it("refuses placeholders without inputs, inputs the body doesn't use, and a name used twice", () => {
+    expect(issues(manifest({ deluge }, [pause]))).toBe("");
+    expect(issues(manifest({ transmission }, [stop]))).toContain("\"{other}\" in its body, which isn't one of its inputs");
+    expect(issues(manifest({ deluge }, [{ ...pause, inputs: { hashes: { type: "ids" }, extra: { type: "id" } } }]))).toContain("declares input \"extra\"");
+    expect(issues(manifest({ deluge }, [{ ...pause, inputs: { hashes: { type: "ids" }, method: { type: "id" } } }]))).toContain("both named \"method\"");
+    expect(issues(manifest({ deluge }, [{ ...pause, inputs: { hashes: { type: "fixed", value: "x" } } }]))).toContain("not fixed or json");
+  });
+
+  it("puts each checked input where the JSON names it, keeping its type, and requires every input", () => {
+    const parsed = widgetManifestSchema.parse(manifest({ deluge, transmission, qbit }, [pause, { ...stop, body: { ...stop.body, arguments: { type: "json", value: { ids: ["{id}"] } } } }, several]));
+    const action = (name: string): WidgetAction => {
+      const found = parsed.actions.find((candidate) => candidate.name === name);
+      if (found === undefined) {
+        throw new Error(`no action ${name}`);
+      }
+      return found;
+    };
+    expect(buildBody(action("pause"), { hashes: ["ab12", "cd34"] })).toEqual({ method: "core.pause_torrent", params: [["x"], ["ab12", "cd34"]], id: 1 });
+    expect(buildBody(action("stop"), { id: 7 })).toEqual({ method: "torrent-stop", arguments: { ids: [7] } });
+    expect(() => buildBody(action("stop"), {})).toThrow("is needed");
+    for (const bad of [[], ["a", "b", "c", "d"], ["a|b"], "ab12", [{ a: 1 }]]) {
+      expect(() => buildBody(action("pause"), { hashes: bad }), JSON.stringify(bad)).toThrow("wrong type or value");
+    }
+    expect(() => buildBody(action("stop"), { id: "x", method: "core.remove_torrent" })).toThrow("isn't a parameter");
+    // A form joins the ids with the declared separator; a separator can't be a letter or digit.
+    expect(buildBody(action("stopMany"), { hashes: ["ab12", "cd34"] })).toEqual({ hashes: "ab12|cd34" });
+    expect(issues(manifest({ qbit }, [{ ...several, body: { hashes: { type: "ids", join: "a" } } }]))).toContain("punctuation");
   });
 });
 
