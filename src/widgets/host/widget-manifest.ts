@@ -291,8 +291,7 @@ const manifestObjectSchema = z.object({
     const session = secret?.type === "login" ? secret.session : undefined;
     const credentialHeaders = [
       ...(secret?.type === "key" && secret.header !== undefined ? [secret.header] : []),
-      ...(session?.keep.from === "header" ? [session.keep.name, ...(session.keep.sendAs === undefined ? [] : [session.keep.sendAs])] : []),
-      ...(session?.keep.from === "json" ? [session.keep.sendAs] : []),
+      ...[...(session === undefined ? [] : [session.keep]), ...(session?.alsoKeep ?? [])].flatMap((keep) => (keep.from === "header" ? [keep.name, ...(keep.sendAs === undefined ? [] : [keep.sendAs])] : keep.from === "json" ? [keep.sendAs] : [])),
     ];
     xmlRequestIssues(action, credentialHeaders).forEach(issue);
     if (action.method === "GET" && action.body !== undefined) {

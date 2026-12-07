@@ -19,7 +19,7 @@ import { FEED_ACCEPT, feedEntries, feedEvents, METRICS_ACCEPT, metricSamples, XM
 import type { Credential } from "./service-credentials.js";
 import { joinUrl, ServiceHttp, ServiceRejectedError } from "./service-http.js";
 import { serviceTarget } from "./service-target.js";
-import { ServiceSessions } from "./service-sessions.js";
+import { requestTarget, ServiceSessions } from "./service-sessions.js";
 import { isRunnableAction, type WidgetAction, type WidgetManifest } from "./widget-manifest.js";
 
 /** How a kind is tested: its testPath, or one of its read actions. */
@@ -93,6 +93,12 @@ export class ServiceTester {
     try {
       const path = plan.kind === "path" ? plan.path : plan.action.path;
       const target = serviceTarget(kind, url, credential, path, label);
+      // What a Digest answer covers: the request this test sends (an ICS feed's without the action's own query).
+      const testQuery = plan.kind === "path" || plan.action.format === "ics" ? new URLSearchParams() : buildQuery(plan.action, safeDefaults(plan.action.query));
+      for (const [name, value] of Object.entries(target.query)) {
+        testQuery.set(name, value);
+      }
+      const digestTarget = requestTarget(plan.kind === "path" || plan.action.format === "ics" ? "GET" : plan.action.method, joinUrl(target.baseUrl, target.path, testQuery));
       await this.sessions.run(sessionKey, kind.secret, credential, target.baseUrl, label, async (session) => {
         const headers = { ...target.headers, ...session };
         const sent = (own: URLSearchParams): URLSearchParams => {
@@ -125,7 +131,7 @@ export class ServiceTester {
           default:
             await this.http.requestJson(request);
         }
-      }, publicOnly);
+      }, publicOnly, digestTarget);
     } catch (error: unknown) {
       if (error instanceof ServiceRejectedError && (error.status === 401 || error.status === 403)) {
         throw new ServiceCallError(`${label} refused this credential (HTTP ${String(error.status)}).`);

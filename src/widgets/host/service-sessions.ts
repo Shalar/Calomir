@@ -4,8 +4,9 @@
  * Responsibilities: Run a request with the session's values (cookies or a header), signing in first when there's no
  *                   session; after a 401 or 403, sign in again once and repeat the request; on a handshake status
  *                   (Transmission's 409), take the new value from that answer and repeat once; after a failed sign-in,
- *                   wait a minute before trying again; share one sign-in among requests made at the same time.
- * Public APIs: ServiceSessions
+ *                   wait a minute before trying again; share one sign-in among requests made at the same time;
+ *                   keep several values from one sign-in (alsoKeep); answer HTTP Digest challenges (digest-auth).
+ * Public APIs: ServiceSessions, DigestTarget, requestTarget
  * Dependencies: @nestjs/common, ../../errors/app-errors, ./service-http, ./service-credentials, ./widget-manifest,
  *               ./data-filters (valueAt)
  * Notes: Sessions live in server memory only, per service entry (address and secret), and never reach a widget.
@@ -17,12 +18,27 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ServiceCallError } from "../../errors/app-errors.js";
 import { valueAt } from "./data-filters.js";
+import { digestAuthorization, parseDigestChallenge, type DigestChallenge } from "./digest-auth.js";
 import { basicAuthorization, type Credential } from "./service-credentials.js";
 import { ServiceHttp, ServiceRejectedError } from "./service-http.js";
+import type { KeepSpec } from "./service-kinds.js";
 import type { SecretSpec } from "./widget-manifest.js";
 
 type Session = NonNullable<Extract<SecretSpec, { type: "login" }>["session"]>;
 type Held = Readonly<Record<string, string>>;
+type SignInAnswer = Awaited<ReturnType<ServiceHttp["signIn"]>>;
+
+/** What a Digest answer covers: the request's method and target (its path and query, as sent). */
+export interface DigestTarget {
+  readonly method: string;
+  readonly uri: string;
+}
+
+/** The Digest target of a request to `url`. */
+export function requestTarget(method: string, url: string): DigestTarget {
+  const parsed = new URL(url);
+  return { method, uri: `${parsed.pathname}${parsed.search}` };
+}
 
 const RETRY_AFTER_MS = 60_000;
 const MAX_SESSIONS = 1000;
@@ -50,6 +66,8 @@ export class ServiceSessions {
   private readonly sessions = new Map<string, Held>();
   private readonly signingIn = new Map<string, Promise<Held>>();
   private readonly failedAt = new Map<string, number>();
+  /** Each source's last Digest challenge, and how often it's been answered. */
+  private readonly digests = new Map<string, { readonly challenge: DigestChallenge; nc: number }>();
 
   public constructor(@Inject(ServiceHttp) private readonly http: ServiceHttp) {}
 
@@ -57,7 +75,10 @@ export class ServiceSessions {
    * Runs `send` with the session's headers for the service entry `key`. Without a session in the manifest, `send`
    * runs once with none.
    */
-  public async run<T>(key: string, spec: SecretSpec, credential: Credential, baseUrl: string, service: string, send: (headers: Held) => Promise<T>, publicOnly = false): Promise<T> {
+  public async run<T>(key: string, spec: SecretSpec, credential: Credential, baseUrl: string, service: string, send: (headers: Held) => Promise<T>, publicOnly = false, request: DigestTarget = { method: "GET", uri: "/" }): Promise<T> {
+    if (spec.type === "login" && spec.digest === true && credential.type === "login") {
+      return this.withDigest(key, credential, request, send);
+    }
     const session = spec.type === "login" ? spec.session : undefined;
     if (session === undefined || credential.type !== "login") {
       return send({});
@@ -95,12 +116,44 @@ export class ServiceSessions {
   public forget(key: string): void {
     this.sessions.delete(key);
     this.failedAt.delete(key);
+    this.digests.delete(key);
+  }
+
+  /**
+   * HTTP Digest: answers the server's last challenge for this source (counting its uses), and when the server asks
+   * again (a first request, or a stale nonce), answers its new challenge once. The password itself never travels.
+   */
+  private async withDigest<T>(key: string, credential: Extract<Credential, { type: "login" }>, request: DigestTarget, send: (headers: Held) => Promise<T>): Promise<T> {
+    const answer = (state: { readonly challenge: DigestChallenge; nc: number }): Held => {
+      state.nc += 1;
+      return { Authorization: digestAuthorization(state.challenge, request.method, request.uri, credential.username, credential.password, state.nc) };
+    };
+    const known = this.digests.get(key);
+    try {
+      return await send(known === undefined ? {} : answer(known));
+    } catch (error: unknown) {
+      const challenge = error instanceof ServiceRejectedError && error.status === 401 ? parseDigestChallenge(error.responseHeaders.get("www-authenticate")) : undefined;
+      if (challenge === undefined) {
+        throw error;
+      }
+      const state = { challenge, nc: 0 };
+      this.digests.set(key, state);
+      while (this.digests.size > MAX_SESSIONS) {
+        const oldest = this.digests.keys().next().value;
+        if (oldest === undefined) {
+          break;
+        }
+        this.digests.delete(oldest);
+      }
+      return send(answer(state));
+    }
   }
 
   /** Forgets every session (a secret's value or addresses changed). */
   public clear(): void {
     this.sessions.clear();
     this.failedAt.clear();
+    this.digests.clear();
   }
 
   private async signIn(key: string, session: Session, credential: Extract<Credential, { type: "login" }>, baseUrl: string, service: string, publicOnly: boolean): Promise<Held> {
@@ -137,7 +190,22 @@ export class ServiceSessions {
     if (answer.status < 200 || answer.status >= 300) {
       throw refused;
     }
-    const keep = session.keep;
+    // Every kept value must be there: a sign-in that gives only some of them didn't work.
+    const held: Record<string, string> = {};
+    for (const keep of [session.keep, ...(session.alsoKeep ?? [])]) {
+      const value = ServiceSessions.kept(keep, answer);
+      if (value === undefined) {
+        throw refused;
+      }
+      for (const [name, text] of Object.entries(value)) {
+        held[name] = name === "Cookie" && held[name] !== undefined ? `${held[name]}; ${text}` : text;
+      }
+    }
+    return held;
+  }
+
+  /** One kept value from a sign-in's answer, as the header(s) it's sent back in; undefined if it isn't there. */
+  private static kept(keep: KeepSpec, answer: SignInAnswer): Held | undefined {
     switch (keep.from) {
       case "cookie": {
         const pairs = keep.names.map((name) => {
@@ -145,31 +213,22 @@ export class ServiceSessions {
           const value = cookie?.slice(name.length + 1).split(";")[0] ?? "";
           return /^[\x21-\x7E]{1,4096}$/.test(value) && !value.includes(",") ? `${name}=${value}` : undefined;
         });
-        if (pairs.some((pair) => pair === undefined)) {
-          throw refused;
-        }
-        return { Cookie: pairs.join("; ") };
+        return pairs.some((pair) => pair === undefined) ? undefined : { Cookie: pairs.join("; ") };
       }
       case "header": {
         const value = answer.headers.get(keep.name);
-        if (value === null || !HEADER_TEXT.test(value)) {
-          throw refused;
-        }
-        return { [keep.sendAs ?? keep.name]: value };
+        return value === null || !HEADER_TEXT.test(value) ? undefined : { [keep.sendAs ?? keep.name]: value };
       }
       case "json": {
         let parsed: unknown;
         try {
           parsed = JSON.parse(answer.text) as unknown;
         } catch {
-          throw refused;
+          return undefined;
         }
         const value = valueAt(parsed, keep.path);
         const text = typeof value === "number" ? String(value) : value;
-        if (typeof text !== "string" || !HEADER_TEXT.test(text)) {
-          throw refused;
-        }
-        return { [keep.sendAs]: text };
+        return typeof text !== "string" || !HEADER_TEXT.test(text) ? undefined : { [keep.sendAs]: text };
       }
     }
   }

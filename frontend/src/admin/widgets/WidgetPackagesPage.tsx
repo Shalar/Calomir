@@ -37,13 +37,16 @@ function fixedBody(action: ManifestAction): string {
 }
 
 /** How a login service signs in, for the review. */
-function LoginLine(props: { readonly service: string; readonly session: LoginSession | undefined }): JSX.Element {
+function LoginLine(props: { readonly service: string; readonly session: LoginSession | undefined; readonly digest?: boolean | undefined }): JSX.Element {
   const { t } = useTranslation();
   const session = props.session;
+  if (props.digest === true) {
+    return <>{t("settings.packages.serviceDigestLine", { service: props.service })}</>;
+  }
   if (session === undefined) {
     return <>{t("settings.packages.serviceLoginLine", { service: props.service })}</>;
   }
-  const keep = session.keep.from === "cookie" ? session.keep.names.join(", ") : session.keep.from === "header" ? session.keep.name : session.keep.sendAs;
+  const keep = [session.keep, ...(session.alsoKeep ?? [])].map((one) => (one.from === "cookie" ? one.names.join(", ") : one.from === "header" ? one.name : one.sendAs)).join(", ");
   return session.signIn === undefined
     ? <>{t("settings.packages.serviceHandshakeLine", { service: props.service, status: session.handshakeStatus ?? 0 })} <code>{keep}</code></>
     : <>{t("settings.packages.serviceSessionLine", { service: props.service })} <code>POST {session.signIn.path}</code> {t("settings.packages.serviceSessionKeeps")} <code>{keep}</code></>;
@@ -145,7 +148,7 @@ export function WidgetPackagesPage(): JSX.Element {
           <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
             <li key={kind}>
               {service.secret.type === "template" ? t("settings.packages.serviceTemplateLine", { service: service.label, count: service.secret.fields.length })
-                : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} />
+                : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} digest={service.secret.digest} />
                   : service.secret.query !== undefined
                     ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
                     : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}

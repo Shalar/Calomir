@@ -934,7 +934,8 @@
       "serviceTemplateLine_one": "{{service}}: reads an address the admin gives, with 1 value filled into it (kept secret).",
       "serviceTemplateLine_other": "{{service}}: reads an address the admin gives, with {{count}} values filled into it (kept secret).",
       "people": "People per group: {{fields}}",
-      "sharedStorage": "It keeps data shared by everyone who sees it (up to {{size}} KB), which those who may change data can change: {{purpose}}"
+      "sharedStorage": "It keeps data shared by everyone who sees it (up to {{size}} KB), which those who may change data can change: {{purpose}}",
+      "serviceDigestLine": "{{service}}: a username and password, answered with HTTP Digest (the password itself is never sent)."
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

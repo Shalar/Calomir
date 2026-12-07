@@ -43,10 +43,15 @@ export interface TemplateField {
   readonly list?: boolean;
 }
 
+/** A value a sign-in's answer gives, kept and sent back. */
+export type KeepSpec = { readonly from: "cookie"; readonly names: readonly string[] } | { readonly from: "header"; readonly name: string } | { readonly from: "json"; readonly path: string; readonly sendAs: string };
+
 /** How a login signs in when it isn't HTTP Basic on every request (the manifest's `session`). */
 export interface LoginSession {
   readonly signIn?: { readonly method: "POST"; readonly path: string };
-  readonly keep: { readonly from: "cookie"; readonly names: readonly string[] } | { readonly from: "header"; readonly name: string } | { readonly from: "json"; readonly path: string; readonly sendAs: string };
+  readonly keep: KeepSpec;
+  /** More values kept from the same sign-in (UniFi OS: a cookie and a CSRF header). */
+  readonly alsoKeep?: readonly KeepSpec[];
   readonly handshakeStatus?: number;
   readonly basic?: boolean;
 }
@@ -54,7 +59,7 @@ export interface LoginSession {
 /** What a service needs to sign in (the manifest's `secret`): shapes the form an admin enters it in. */
 export type SecretSpec =
   | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string }
-  | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession }
+  | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession; readonly digest?: boolean }
   | { readonly type: "template"; readonly label?: string; readonly help?: string; readonly fields: readonly TemplateField[] };
 
 export interface ServiceKind {

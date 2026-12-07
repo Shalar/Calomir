@@ -47,8 +47,10 @@ export function credentialPlacement(spec: SecretSpec, credential: Credential, se
     }
     case "login": {
       const session = spec.type === "login" ? spec.session : undefined;
-      // Basic on every request, unless a sign-in replaces it (and the manifest doesn't ask for both).
-      const basic = session === undefined || (session.basic ?? session.signIn === undefined);
+      // Basic on every request, unless a sign-in replaces it (and the manifest doesn't ask for both), or Digest does:
+      // sessions answer Digest's challenge, and the password never travels.
+      const digest = spec.type === "login" && spec.digest === true;
+      const basic = !digest && (session === undefined || (session.basic ?? session.signIn === undefined));
       return { headers: basic ? { Authorization: basicAuthorization(credential.username, credential.password) } : {}, query: {} };
     }
     case "template":

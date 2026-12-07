@@ -37,6 +37,7 @@ import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
 import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
+import { requestTarget } from "./service-sessions.js";
 import { applyPeopleView, peopleViewFor } from "./people-views.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import type { Credential } from "./service-credentials.js";
@@ -154,18 +155,19 @@ export class OutboundCallService {
       for (const [name, value] of Object.entries(target.query)) {
         sent.set(name, value);
       }
-      const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>): Promise<T> =>
-        this.sessions.run(source, kind.secret, credential, target.baseUrl, entry.name, async (session) => send({ ...target.headers, ...session }), publicOnly);
+      // A Digest answer covers one request: its method and target (the path and query as sent).
+      const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>, method: string = action.method, url: string = joinUrl(target.baseUrl, target.path, sent)): Promise<T> =>
+        this.sessions.run(source, kind.secret, credential, target.baseUrl, entry.name, async (session) => send({ ...target.headers, ...session }), publicOnly, requestTarget(method, url));
       if (action.format === "status") {
         // Only how the service answered; its body is never read, so nothing of it can reach the widget.
-        const status = await signedIn((headers) => this.http.status({ baseUrl: target.baseUrl, path: target.path, query: sent, headers, publicOnly }));
+        const status = await signedIn((headers) => this.http.status({ baseUrl: target.baseUrl, path: target.path, query: sent, headers, publicOnly }), "GET");
         this.cache.set(cacheKey, status, action.cacheSeconds);
         return status;
       }
       if (action.format === "image") {
         // Checked by its bytes and handed over as a data: URL; nothing to project.
         const accept = action.accept ?? DEFAULT_IMAGE_TYPES;
-        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: target.baseUrl, path: target.path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }));
+        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: target.baseUrl, path: target.path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }), "GET");
         const image = checkWidgetImage(bytes, accept, entry.name);
         this.cache.set(cacheKey, image, action.cacheSeconds);
         return image;
@@ -175,7 +177,7 @@ export class OutboundCallService {
       if (action.format === "ics") {
         // The host parses the feed; its range comes from the query and isn't sent on (only a credential placed in it is).
         const url = joinUrl(target.baseUrl, target.path, new URLSearchParams(target.query));
-        data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers, publicOnly })), entry.name, query);
+        data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers, publicOnly }), "GET", url), entry.name, query);
       } else if (action.format === "feed") {
         data = feedEntries(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: FEED_ACCEPT })), entry.name);
       } else if (action.format === "xml") {

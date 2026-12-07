@@ -934,7 +934,8 @@
       "serviceTemplateLine_one": "{{service}}: liest eine Adresse, die ein Admin angibt, mit 1 eingesetzten Wert (geheim gehalten).",
       "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten).",
       "people": "Personen je Gruppe: {{fields}}",
-      "sharedStorage": "Es speichert Daten für alle, die es sehen (bis zu {{size}} KB), die ändern darf, wer Daten ändern darf: {{purpose}}"
+      "sharedStorage": "Es speichert Daten für alle, die es sehen (bis zu {{size}} KB), die ändern darf, wer Daten ändern darf: {{purpose}}",
+      "serviceDigestLine": "{{service}}: Benutzername und Passwort, per HTTP Digest beantwortet (das Passwort selbst wird nie gesendet)."
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",

@@ -51,8 +51,18 @@ const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.numbe
  * - `keep`: cookies by name, a response header, or a JSON field, sent back on each request (`sendAs`, a header);
  * - `handshakeStatus`: a status (Transmission's 409) whose answer carries a new value for `keep`; the request is
  *   then repeated once with it;
+ * - `alsoKeep`: more values from the sign-in's answer (UniFi OS keeps a cookie and an X-CSRF-Token header);
  * - `basic`: also send HTTP Basic on each request (Transmission); without `signIn`, it's the default.
  */
+/** One value a sign-in's answer gives, kept and sent back on each request. */
+const keepSchema = z.discriminatedUnion("from", [
+  z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
+  z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional() }).strict(),
+  z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/), sendAs: headerName }).strict(),
+]);
+
+export type KeepSpec = z.infer<typeof keepSchema>;
+
 const sessionSchema = z.object({
   signIn: z.object({
     method: z.literal("POST"),
@@ -60,15 +70,14 @@ const sessionSchema = z.object({
     form: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/), signInValue).optional(),
     json: signInJson.optional(),
   }).strict().refine((request) => (request.form === undefined) !== (request.json === undefined), "A sign-in sends a form or a JSON body.").optional(),
-  keep: z.discriminatedUnion("from", [
-    z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
-    z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional() }).strict(),
-    z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/), sendAs: headerName }).strict(),
-  ]),
+  keep: keepSchema,
+  /** Up to two more values the sign-in's answer gives (UniFi OS: a cookie and an X-CSRF-Token header). */
+  alsoKeep: z.array(keepSchema).min(1).max(2).optional(),
   handshakeStatus: z.number().int().min(400).max(499).optional(),
   basic: z.boolean().optional(),
 }).strict().refine((session) => session.signIn !== undefined || (session.handshakeStatus !== undefined && session.keep.from === "header"),
-  "A session either signs in first, or takes a header from a handshake status.");
+  "A session either signs in first, or takes a header from a handshake status.")
+  .refine((session) => session.alsoKeep === undefined || session.signIn !== undefined, "Values besides `keep` come from a sign-in's answer.");
 
 /** One value a template takes. A `list` field holds several (locations, say): each widget entry picks one. */
 const templateFieldSchema = z.object({ label, help: secretHelp.optional(), list: z.boolean().optional() }).strict();
@@ -83,7 +92,9 @@ const templateFieldSchema = z.object({ label, help: secretHelp.optional(), list:
 export const secretSpecSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName.optional(), query: queryName.optional(), format: secretFormat.optional() }).strict()
     .refine((spec) => (spec.header === undefined) !== (spec.query === undefined), "A key goes in a header or a query parameter: name exactly one."),
-  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional() }).strict(),
+  /** `digest`: HTTP Digest instead of Basic (the password never travels); not with a session. */
+  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional(), digest: z.boolean().optional() }).strict()
+    .refine((spec) => spec.digest !== true || spec.session === undefined, "A login signs in with Digest or with a session, not both."),
   z.object({ type: z.literal("template"), label: label.optional(), help: secretHelp.optional(), fields: z.array(templateFieldSchema).max(MAX_TEMPLATE_FIELDS).default([]) }).strict()
     .refine((spec) => spec.fields.filter((field) => field.list === true).length <= 1, "At most one template field can be a list."),
 ]);
