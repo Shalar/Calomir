@@ -231,6 +231,7 @@ td code { overflow-wrap: break-word; }
   table.stack-on-tablet, table.stack-on-tablet tbody, table.stack-on-tablet tr, table.stack-on-tablet td { display: block; width: 100%; }
   table.stack-on-tablet tr { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
   table.stack-on-tablet td { border: none; padding: 2px 0; }
+  table.stack-on-tablet tbody th { display: block; border: none; padding: 2px 0; }
   table.stack-on-tablet td .row { flex-wrap: wrap; margin-top: 6px; }
   /* The column headers are hidden, so a value that needs one carries it (data-label). Empty cells take no line. */
   table.stack-on-tablet td[data-label]::before { content: attr(data-label) ": "; color: var(--color-text-secondary); font-weight: 600; }

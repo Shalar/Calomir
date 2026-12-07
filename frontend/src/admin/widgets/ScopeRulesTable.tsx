@@ -61,7 +61,7 @@ function PeopleViews(props: PeopleViewsProps): JSX.Element {
   };
   return (
     <div className="table-wrap">
-      <table className="stack-on-phone" aria-label={t("settings.widgetEditor.peopleTable", { section: props.named })}>
+      <table className="stack-on-tablet" aria-label={t("settings.widgetEditor.peopleTable", { section: props.named })}>
         <caption>{t("settings.widgetEditor.peopleLabel")}</caption>
         <thead>
           <tr>
@@ -175,7 +175,7 @@ export function ScopeRulesTable(props: Props): JSX.Element {
               }
               return (
                 <div key={filter.key} className="table-wrap">
-                  <table className="stack-on-phone" aria-label={named}>
+                  <table className="stack-on-tablet" aria-label={named}>
                     {filters.length > 1 ? <caption>{filter.label}</caption> : null}
                     <thead>
                       <tr>
