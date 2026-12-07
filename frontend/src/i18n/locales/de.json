@@ -746,7 +746,9 @@
         "widget_package_replace": "Widget-Paket ersetzt",
         "widget_scopeRules": "Datenfilter eines Widgets geändert",
         "widget_storageClear": "Gespeicherte Daten eines Widgets gelöscht",
-        "widget_update": "Widget geändert"
+        "widget_update": "Widget geändert",
+        "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
+        "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt"
       }
     },
     "groups": {
@@ -900,7 +902,8 @@
       "keepsMetrics": "Behält die Metriken: {{metrics}}",
       "serviceTemplateLine_zero": "{{service}}: liest eine Adresse, die ein Admin angibt, so wie sie ist oder mit angehängten Pfaden (eine private bleibt geheim).",
       "serviceTemplateLine_one": "{{service}}: liest eine Adresse, die ein Admin angibt, mit 1 eingesetzten Wert (geheim gehalten).",
-      "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten)."
+      "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten).",
+      "people": "Personen je Gruppe: {{fields}}"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -1040,7 +1043,29 @@
       "allChoice": "Alle",
       "noneChoice": "Keine",
       "filterOf": "{{section}} · {{filter}}",
-      "seesNothing": "sieht noch nichts"
+      "seesNothing": "sieht noch nichts",
+      "peopleLabel": "Personen",
+      "peopleTable": "{{section}}: wer die Namen von Personen sieht",
+      "peopleViews": {
+        "anonymous": "Anonym",
+        "self": "Selbst und anonym",
+        "everyone": "Alles"
+      },
+      "peopleViewFor": "{{name}}: {{view}} ({{section}})",
+      "linkedHeading": "Verknüpfte Konten",
+      "linkedHelp": "Mit „Selbst und anonym“ sehen Personen ihren eigenen Namen bei diesem Dienst nur, wenn ihr Konto hier verknüpft ist; alle anderen bleiben anonym.",
+      "accountsFailed": "Die Konten von {{section}} konnten nicht geladen werden: {{error}}. Du kannst die ID eines Kontos trotzdem eingeben.",
+      "noLinks": "Noch niemand ist verknüpft.",
+      "linkedRow": "{{name}} ist {{account}}",
+      "unlink": "Verknüpfung von {{name}} mit {{section}} entfernen",
+      "unlinkShort": "Trennen",
+      "linkPerson": "Person für {{section}}",
+      "linkPersonPlaceholder": "Person…",
+      "linkAccount": "Ihr Konto bei {{section}}",
+      "linkAccountPlaceholder": "Konto…",
+      "linkAccountId": "Ihre Konto-ID bei {{section}}",
+      "linkAccountIdPlaceholder": "Konto-ID",
+      "link": "Verknüpfen"
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

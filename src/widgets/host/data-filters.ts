@@ -19,7 +19,7 @@ import { z } from "zod";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
-const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/, "Field paths look like series.title.");
+const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like series.title.");
 
 /** The longest value a rule can name (rules are stored in 160 characters with the entry and filter names). */
 export const MAX_VALUE_LENGTH = 80;
@@ -36,7 +36,7 @@ const optionsSchema = z.union([
 
 export const dataFilterSchema = z.object({
   /** Names the filter in rules; unique per action. Actions of one service with the same filter share its rules. */
-  name: key,
+  name: key.refine((name) => name !== "people", "\"people\" is taken by people views; give the filter another name."),
   /** The filter's name in Data filters ("Categories"). */
   label,
   /** Where the items are in the answer (a list, or a map whose values are the items); the answer itself when absent. */
@@ -67,9 +67,9 @@ export function sectionKey(entryId: string, filter: string): string {
   return `${entryId}:${filter}`;
 }
 
-/** The service entry and filter a rule belongs to ("<entry>:<filter>"), or undefined for a malformed rule. */
+/** The service entry and filter (or "people") a rule belongs to ("<entry>:<filter>"), or undefined for a malformed rule. */
 export function sectionOf(scope: string): string | undefined {
-  const match = /^([^:~]+):([a-z][a-zA-Z0-9]{0,39})(?::.|~(?:all|none)$)/.exec(scope);
+  const match = /^([^:~]+):([a-z][a-zA-Z0-9]{0,39})(?::.|~[a-z]+$)/.exec(scope);
   return match === null ? undefined : sectionKey(match[1] ?? "", match[2] ?? "");
 }
 

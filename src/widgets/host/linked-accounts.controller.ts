@@ -1,9 +1,11 @@
 /**
- * Purpose: Admin routes for a user's linked service accounts.
- * Responsibilities: GET/PUT /api/admin/users/:userId/linked-accounts and DELETE .../:linkId. Audited.
- * Public APIs: LinkedAccountsController
+ * Purpose: Admin routes for linked service accounts: a user's, and a widget's (for its people views).
+ * Responsibilities: GET/PUT /api/admin/users/:userId/linked-accounts and DELETE .../:linkId (users.manage);
+ *                   GET/PUT /api/admin/widgets/:widgetId/linked-accounts and DELETE .../:linkId (widgets.manage).
+ *                   Audited.
+ * Public APIs: LinkedAccountsController, WidgetLinkedAccountsController
  * Dependencies: @nestjs/common, zod, ../../audit, ./linked-account-store, ./widget-schemas
- * Notes: Needs users.manage: users can't link accounts themselves.
+ * Notes: Users can't link accounts themselves. The external id isn't audited: it can name the person.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Put } from "@nestjs/common";
 import type { Request } from "express";
@@ -15,7 +17,7 @@ import { Permissions } from "../../permissions/permission-catalog.js";
 import { RequirePermission } from "../../permissions/route-access.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { LinkedAccountStore, type LinkedAccountView } from "./linked-account-store.js";
-import { linkedAccountSchema } from "./widget-schemas.js";
+import { linkedAccountSchema, widgetLinkSchema } from "./widget-schemas.js";
 
 const id = z.uuid();
 
@@ -46,5 +48,35 @@ export class LinkedAccountsController {
   public async remove(@Param("userId") userId: string, @Param("linkId") linkId: string, @CurrentRequest() request: Request): Promise<void> {
     await this.links.remove(parseInput(id, userId), parseInput(id, linkId));
     await this.audit.record({ actor: await this.principals.resolve(request), action: "user.linkedAccount.remove", target: userId });
+  }
+}
+
+@Controller("api/admin/widgets/:widgetId/linked-accounts")
+@RequirePermission(Permissions.widgetsManage)
+export class WidgetLinkedAccountsController {
+  public constructor(
+    @Inject(LinkedAccountStore) private readonly links: LinkedAccountStore,
+    @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
+    @Inject(AuditLog) private readonly audit: AuditLog,
+  ) {}
+
+  @Get()
+  public async list(@Param("widgetId") widgetId: string): Promise<(LinkedAccountView & { readonly userId: string })[]> {
+    return this.links.listForWidget(parseInput(id, widgetId));
+  }
+
+  @Put()
+  @HttpCode(204)
+  public async set(@Param("widgetId") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(widgetLinkSchema, body);
+    await this.links.set(input.userId, parseInput(id, widgetId), input.serviceEntryId, input.externalId);
+    await this.audit.record({ actor: await this.principals.resolve(request), action: "widget.linkedAccount.set", target: widgetId, details: { userId: input.userId, serviceEntryId: input.serviceEntryId } });
+  }
+
+  @Delete(":linkId")
+  @HttpCode(204)
+  public async remove(@Param("widgetId") widgetId: string, @Param("linkId") linkId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.links.removeFromWidget(parseInput(id, widgetId), parseInput(id, linkId));
+    await this.audit.record({ actor: await this.principals.resolve(request), action: "widget.linkedAccount.remove", target: widgetId });
   }
 }

@@ -3,7 +3,7 @@
  * Responsibilities: zod schemas for creating, updating and moving widgets, enabling packages, scope rules, linked
  *                   accounts, widget action calls and package uploads.
  * Public APIs: widgetCreateSchema, widgetUpdateSchema, widgetMoveSchema, widgetTypeSchema, scopeRulesSchema,
- *              linkedAccountSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
+ *              linkedAccountSchema, widgetLinkSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
  * Dependencies: zod, ../../secrets/secret-schemas
  * Notes: A widget's settings are validated separately against its type's manifest (settingsSchemaFor).
  */
@@ -80,6 +80,8 @@ export const scopeRulesSchema = z.object({
 }).strict();
 
 export const linkedAccountSchema = z.object({ widgetId: z.uuid(), serviceEntryId: z.uuid(), externalId: z.string().trim().min(1).max(255) }).strict();
+/** A link set from a widget's Data filters: whose account on which of its services. */
+export const widgetLinkSchema = z.object({ userId: z.uuid(), serviceEntryId: z.uuid(), externalId: z.string().trim().min(1).max(255) }).strict();
 
 /** A widget's request to run one of its actions (from the host page, on behalf of the sandboxed widget). */
 export const actionCallSchema = z.object({

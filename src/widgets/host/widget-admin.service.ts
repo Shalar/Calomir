@@ -4,12 +4,12 @@
  *                   the package's manifest, including that each service entry's secret exists and may go to its
  *                   address; replace group rules (read only unless also given write, never for Guest); list the
  *                   choices its data filters offer (one section per service entry and filter, each loading or
- *                   failing on its own) and replace its data filter rules, pruning rules for choices a service no
+ *                   failing on its own) and its people views (with the accounts to link people to) and replace its data filter rules, pruning rules for choices a service no
  *                   longer offers; test a service entry.
  * Public APIs: WidgetAdminService, AdminWidgetView, ScopeOption, ScopeSection
  * Dependencies: @nestjs/common, fractional-indexing, ../../db, ../../system/version-counter,
  *               ../../secrets/secret-store.service, ./widget-store, ./widget-packages.service, ./widget-manifest,
- *               ./outbound-call.service, ./scope-rule-store, ./data-filters, ./service-tester,
+ *               ./outbound-call.service, ./scope-rule-store, ./data-filters, ./people-views, ./service-tester,
  *               ./widget-schemas
  * Notes: Every write takes the widgets-version row lock first, so positions are computed one at a time and open
  *        dashboards hear about it. Settings never hold secret values: service entries reference secrets by id.
@@ -29,6 +29,7 @@ import { VersionCounter, VersionKeys } from "../../system/version-counter.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
 import { filterOptions, sectionKey, sectionOf, type DataFilter, type FilterOption } from "./data-filters.js";
+import { PEOPLE_SECTION, PEOPLE_VIEWS, viewScope, type PeopleSpec } from "./people-views.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { personalMaxOf, serviceEntriesOf, serviceSlugOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
 import { safeDefaults, ServiceTester, testServicePlan } from "./service-tester.js";
@@ -55,6 +56,12 @@ export interface ScopeSection {
   readonly options: readonly ScopeOption[];
   /** Set when the choices couldn't be listed; options is then empty. */
   readonly error?: string;
+  /** "people": the service's people views (options are the views, one per group); absent for a data filter. */
+  readonly kind?: "people";
+  /** People views only: the service's accounts to link people to, when the widget lists them. */
+  readonly accounts?: readonly { readonly id: string; readonly label: string }[];
+  /** People views only: why the accounts couldn't be listed (they can still be typed). */
+  readonly accountsError?: string;
 }
 
 export interface ScopeRulesSaved {
@@ -220,8 +227,35 @@ export class WidgetAdminService {
         }
         sections.push({ ...base, options: filterOptions(filter, entry.id, answer) });
       }
+      const people = manifest.actions.filter((candidate) => candidate.service === entry.kind).flatMap((action) => action.people ?? []);
+      if (people.length > 0) {
+        sections.push(await this.peopleSection(widget, principal, entry, people));
+      }
     }
     return sections;
+  }
+
+  /** A service's people views ("Anonymous", "Self and anonymous", "Everything") and the accounts to link people to. */
+  private async peopleSection(widget: WidgetRecord, principal: Principal, entry: { readonly id: string; readonly name: string }, people: readonly PeopleSpec[]): Promise<ScopeSection> {
+    const base = {
+      key: sectionKey(entry.id, PEOPLE_SECTION), entryId: entry.id, section: entry.name, filter: PEOPLE_SECTION, label: "People", kind: "people" as const,
+      options: PEOPLE_VIEWS.map((view) => ({ scope: viewScope(entry.id, view), label: view })),
+    };
+    const source = people.find((spec) => spec.accounts !== undefined)?.accounts;
+    if (source === undefined) {
+      return base;
+    }
+    try {
+      const answer = await this.outbound.call("configure", principal, widget, source.action, entry.id, {});
+      const accounts = filterOptions({ name: "account", label: "", value: "id", unset: false, options: { action: source.action, items: source.items, id: source.id, label: source.label } }, entry.id, answer)
+        .filter((option) => option.kind === undefined).map((option) => ({ id: option.scope.slice(`${entry.id}:account:`.length), label: option.label }));
+      return { ...base, accounts };
+    } catch (error: unknown) {
+      if (!(error instanceof AppError)) {
+        throw error;
+      }
+      return { ...base, accountsError: error.message };
+    }
   }
 
   /** Tries a service entry (saved or not) with its secret: only the outcome is returned. */

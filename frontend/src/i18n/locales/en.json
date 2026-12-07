@@ -746,7 +746,9 @@
         "widget_package_replace": "Replaced a widget package",
         "widget_scopeRules": "Changed a widget's data filters",
         "widget_storageClear": "Cleared a widget's stored data",
-        "widget_update": "Changed a widget"
+        "widget_update": "Changed a widget",
+        "widget_linkedAccount_set": "Linked a service account to a widget's service",
+        "widget_linkedAccount_remove": "Unlinked a service account from a widget's service"
       }
     },
     "groups": {
@@ -900,7 +902,8 @@
       "keepsMetrics": "Keeps the metrics: {{metrics}}",
       "serviceTemplateLine_zero": "{{service}}: reads an address the admin gives, as it is or with paths added (a private one stays secret).",
       "serviceTemplateLine_one": "{{service}}: reads an address the admin gives, with 1 value filled into it (kept secret).",
-      "serviceTemplateLine_other": "{{service}}: reads an address the admin gives, with {{count}} values filled into it (kept secret)."
+      "serviceTemplateLine_other": "{{service}}: reads an address the admin gives, with {{count}} values filled into it (kept secret).",
+      "people": "People per group: {{fields}}"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -1040,7 +1043,29 @@
       "allChoice": "All",
       "noneChoice": "None",
       "filterOf": "{{section}} · {{filter}}",
-      "seesNothing": "sees nothing yet"
+      "seesNothing": "sees nothing yet",
+      "peopleLabel": "People",
+      "peopleTable": "{{section}}: who sees people's names",
+      "peopleViews": {
+        "anonymous": "Anonymous",
+        "self": "Self and anonymous",
+        "everyone": "Everything"
+      },
+      "peopleViewFor": "{{name}}: {{view}} ({{section}})",
+      "linkedHeading": "Linked accounts",
+      "linkedHelp": "With “Self and anonymous”, people see their own name on this service only when their account is linked here; everyone else stays anonymous.",
+      "accountsFailed": "Couldn't list {{section}}'s accounts: {{error}}. You can still type an account's id.",
+      "noLinks": "No one is linked yet.",
+      "linkedRow": "{{name}} is {{account}}",
+      "unlink": "Unlink {{name}} from {{section}}",
+      "unlinkShort": "Unlink",
+      "linkPerson": "Person to link on {{section}}",
+      "linkPersonPlaceholder": "Person…",
+      "linkAccount": "Their account on {{section}}",
+      "linkAccountPlaceholder": "Account…",
+      "linkAccountId": "Their account id on {{section}}",
+      "linkAccountIdPlaceholder": "Account id",
+      "link": "Link"
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

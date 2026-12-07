@@ -23,6 +23,7 @@ export interface ManifestAction {
   readonly path: string;
   readonly fields: readonly string[];
   readonly filters?: readonly { readonly name: string; readonly label: string }[];
+  readonly people?: readonly { readonly id: string; readonly names: readonly string[]; readonly images: readonly string[]; readonly hidden: readonly string[] }[];
   readonly format?: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "status";
   /** Metrics actions: the metric names (or prefixes ending in "*") kept. */
   readonly metrics?: readonly string[];
@@ -170,6 +171,11 @@ export interface ScopeSection {
   readonly label: string;
   readonly options: readonly ScopeOption[];
   readonly error?: string;
+  /** "people": the service's people views; options are the views ("anonymous", "self", "everyone"). */
+  readonly kind?: "people";
+  /** People views only: the service's accounts to link people to, when the widget lists them. */
+  readonly accounts?: readonly { readonly id: string; readonly label: string }[];
+  readonly accountsError?: string;
 }
 
 export interface SecretChoice {

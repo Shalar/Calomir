@@ -215,6 +215,7 @@ td code { overflow-wrap: break-word; }
   table.stack-on-phone, table.stack-on-phone tbody, table.stack-on-phone tr, table.stack-on-phone td { display: block; width: 100%; }
   table.stack-on-phone tr { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
   table.stack-on-phone td { border: none; padding: 2px 0; }
+  table.stack-on-phone tbody th { display: block; border: none; padding: 2px 0; }
   table.stack-on-phone td .row { flex-wrap: wrap; margin-top: 6px; }
   /* The column headers are hidden, so a value that needs one carries it (data-label). Empty cells take no line. */
   table.stack-on-phone td[data-label]::before { content: attr(data-label) ": "; color: var(--color-text-secondary); font-weight: 600; }
@@ -448,8 +449,11 @@ table caption { text-align: left; font-weight: 700; padding: 8px 0 4px; }
 .dialog-tabs .tab.active { background: var(--color-accent-soft); }
 .dialog-panel > p.muted:first-of-type { margin-top: 0; }
 .widget-dialog { min-height: min(560px, 90vh); min-height: min(560px, 90dvh); }
-.data-filter { margin-top: 12px; }
+.data-filter { margin-top: 12px; min-width: 0; }
 .data-filter .row select { width: auto; min-width: 14rem; }
+.linked-accounts { margin-top: 12px; }
+.linked-accounts h4 { margin: 0 0 4px; }
+.linked-accounts .plain-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 /* At least 24px, so small buttons can be tapped whatever the font's metrics (WCAG 2.5.8). */
 button.small, label.button.small { min-height: 24px; }
 button.small { margin: 0; padding: 2px 10px; font-size: 0.9em; }

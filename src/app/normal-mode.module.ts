@@ -99,7 +99,7 @@ import { SecretsController } from "../secrets/secrets.controller.js";
 import { SecretTestTokens } from "../secrets/secret-test-tokens.js";
 import { SecretStoreService } from "../secrets/secret-store.service.js";
 import { LinkedAccountStore } from "../widgets/host/linked-account-store.js";
-import { LinkedAccountsController } from "../widgets/host/linked-accounts.controller.js";
+import { LinkedAccountsController, WidgetLinkedAccountsController } from "../widgets/host/linked-accounts.controller.js";
 import { OutboundCallService } from "../widgets/host/outbound-call.service.js";
 import { ResponseCache } from "../widgets/host/response-cache.js";
 import { ScopeRuleStore } from "../widgets/host/scope-rule-store.js";
@@ -155,7 +155,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
-        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, PersonalSourcesController,
+        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, WidgetLinkedAccountsController, PersonalSourcesController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [

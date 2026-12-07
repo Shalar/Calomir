@@ -6,7 +6,7 @@
  *              isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
  *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
- * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and optional data filters the host applies for each viewer.
@@ -18,14 +18,15 @@
 import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
 import { dataFilterSchema, filterIssues } from "./data-filters.js";
+import { peopleIssues, peopleSchema } from "./people-views.js";
 import { serviceKindSchema, urlTypeOf } from "./service-kinds.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
 export const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
-const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/, "Field paths look like series.title.");
+const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like series.title.");
 /** A kept field: like fieldPath, and "*" stands for every key of an object (result.torrents.*.name). */
-const keptField = z.string().max(200).regex(/^([A-Za-z][A-Za-z0-9]*|\*)(\.([A-Za-z][A-Za-z0-9]*|\*))*$/, "Field paths look like series.title, with * for every key of a map.");
+const keptField = z.string().max(200).regex(/^([A-Za-z][A-Za-z0-9_-]*|\*)(\.([A-Za-z][A-Za-z0-9_-]*|\*))*$/, "Field paths look like series.title, with * for every key of a map.");
 
 export { SECRET_TYPES, secretSpecSchema, serviceSlugOf, urlTypeOf, type SecretSpec, type SecretType, type ServiceKind, type StoredSecretType, type TemplateSpec, type UrlType } from "./service-kinds.js";
 
@@ -101,6 +102,8 @@ const actionSchema = z.object({
   cacheSeconds: z.number().int().min(0).max(3600).default(0),
   /** Which items each group or person sees, applied by the host on every read (see data-filters.ts). */
   filters: z.array(dataFilterSchema).max(8).optional(),
+  /** Where people appear in the answer, so each group sees names as its people view says (see people-views.ts). */
+  people: z.array(peopleSchema).min(1).max(4).optional(),
   /**
    * "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location).
    * "feed": an RSS or Atom feed the host parses into items (id, title, link, date, summary, author).
@@ -204,8 +207,8 @@ const manifestObjectSchema = z.object({
     if (new Set(placeholders).size !== placeholders.length) {
       issue(`Action "${action.name}" uses a path parameter twice.`);
     }
-    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined)) {
-      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or data filters.`);
+    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined || action.people !== undefined)) {
+      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields, data filters or people.`);
     }
     if (action.accept !== undefined && action.format !== "image") {
       issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);
@@ -247,6 +250,7 @@ const manifestObjectSchema = z.object({
     }
   }
   filterIssues(manifest.actions).forEach(issue);
+  peopleIssues(manifest.actions).forEach(issue);
 });
 
 export const widgetManifestSchema = manifestObjectSchema;

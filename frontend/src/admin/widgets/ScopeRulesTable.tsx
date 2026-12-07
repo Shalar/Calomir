@@ -2,9 +2,10 @@
  * Purpose: A widget's data filters: for each service (e.g. "Anime Sonarr"), which groups and people see which items.
  * Responsibilities: Load the choices a saved widget's filters offer, show one box per service with a table per filter
  *                   (tags, categories…): a row per group or person, a column per choice ("All", "None", then the
- *                   values); add a group or person to a service (making sure they can see the widget) and remove one.
+ *                   values); for a service with people, a table of people views (one per row) and its linked
+ *                   accounts; add a group or person to a service (making sure they can see the widget) and remove one.
  * Public APIs: ScopeRulesTable, ScopeRule, RuleTarget
- * Dependencies: react, ../../api/http, ../../app/types, ./widget-admin-types
+ * Dependencies: react, ../../api/http, ../../app/types, ./LinkedAccountsEditor, ./widget-admin-types
  * Notes: Controlled: the widget editor holds the rules and saves them with the widget. A group with no ticks in one
  *        of a service's filters sees nothing that filter applies to. The server applies these rules on every read. A
  *        filter whose choices couldn't be listed shows its error; its rules are left as they are (and the server keeps
@@ -14,6 +15,7 @@ import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, getJson } from "../../api/http.js";
 import type { GroupName, PersonName } from "../../app/types.js";
+import { LinkedAccountsEditor } from "./LinkedAccountsEditor.js";
 import type { ScopeOption, ScopeRuleTarget, ScopeSection } from "./widget-admin-types.js";
 
 export type ScopeRule = ScopeRuleTarget;
@@ -38,6 +40,51 @@ interface Props {
   readonly onTargetAdded: (target: RuleTarget) => void;
   /** Changes when the widget is saved, so the tag lists are fetched again. */
   readonly reloadKey: number;
+}
+
+interface PeopleViewsProps {
+  readonly filter: ScopeSection;
+  readonly rows: readonly { readonly key: string; readonly name: string }[];
+  readonly rules: readonly ScopeRule[];
+  readonly named: string;
+  readonly onChange: (rules: ScopeRule[]) => void;
+}
+
+/** One view per group or person: "Anonymous" (also when nothing is chosen), "Self and anonymous", "Everything". */
+function PeopleViews(props: PeopleViewsProps): JSX.Element {
+  const { t } = useTranslation();
+  const viewLabel = (option: ScopeOption): string => (option.label === "everyone" ? t("settings.widgetEditor.peopleViews.everyone")
+    : option.label === "self" ? t("settings.widgetEditor.peopleViews.self") : t("settings.widgetEditor.peopleViews.anonymous"));
+  const chosen = (key: string): string => props.rules.find((rule) => keyOf(rule) === key && rule.scope.startsWith(`${props.filter.key}~`))?.scope ?? props.filter.options[0]?.scope ?? "";
+  const choose = (key: string, scope: string): void => {
+    props.onChange([...props.rules.filter((rule) => !(keyOf(rule) === key && rule.scope.startsWith(`${props.filter.key}~`))), ruleFor(key, scope)]);
+  };
+  return (
+    <div className="table-wrap">
+      <table className="stack-on-phone" aria-label={t("settings.widgetEditor.peopleTable", { section: props.named })}>
+        <caption>{t("settings.widgetEditor.peopleLabel")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t("settings.widgetEditor.group")}</th>
+            {props.filter.options.map((option) => <th key={option.scope} scope="col">{viewLabel(option)}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {props.rows.map((target) => (
+            <tr key={target.key}>
+              <th scope="row">{target.name}</th>
+              {props.filter.options.map((option) => (
+                <td key={option.scope} data-label={viewLabel(option)}>
+                  <input type="radio" name={`${props.filter.key}-${target.key}`} aria-label={t("settings.widgetEditor.peopleViewFor", { name: target.name, view: viewLabel(option), section: props.named })}
+                    checked={chosen(target.key) === option.scope} onChange={() => { choose(target.key, option.scope); }} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /** The filters of one service entry, in the server's order. */
@@ -114,7 +161,10 @@ export function ScopeRulesTable(props: Props): JSX.Element {
             <legend>{section}</legend>
             {rows.length === 0 ? <p className="muted">{t("settings.widgetEditor.noGroupSees", { section })}</p> : filters.map((filter) => {
               // A service with one filter is named alone ("Sonarr"); with several, each table adds its filter ("Client · States").
-              const named = filters.length > 1 ? t("settings.widgetEditor.filterOf", { section, filter: filter.label }) : section;
+              const named = filters.length > 1 ? t("settings.widgetEditor.filterOf", { section, filter: filter.kind === "people" ? t("settings.widgetEditor.peopleLabel") : filter.label }) : section;
+              if (filter.kind === "people") {
+                return <PeopleViews key={filter.key} filter={filter} rows={rows} rules={props.rules} named={named} onChange={props.onChange} />;
+              }
               if (filter.error !== undefined) {
                 return (
                   <div key={filter.key}>
@@ -125,7 +175,7 @@ export function ScopeRulesTable(props: Props): JSX.Element {
               }
               return (
                 <div key={filter.key} className="table-wrap">
-                  <table aria-label={named}>
+                  <table className="stack-on-phone" aria-label={named}>
                     {filters.length > 1 ? <caption>{filter.label}</caption> : null}
                     <thead>
                       <tr>
@@ -141,7 +191,7 @@ export function ScopeRulesTable(props: Props): JSX.Element {
                           <tr key={target.key}>
                             <th scope="row">{target.name}{none ? <span className="muted"> · {t("settings.widgetEditor.seesNothing")}</span> : null}</th>
                             {filter.options.map((option) => (
-                              <td key={option.scope}><input type="checkbox" aria-label={t("settings.widgetEditor.groupSeesTag", { name: target.name, tag: label(option), section: named })} checked={has(target.key, option.scope)} onChange={() => { toggle(target.key, option.scope); }} /></td>
+                              <td key={option.scope} data-label={label(option)}><input type="checkbox" aria-label={t("settings.widgetEditor.groupSeesTag", { name: target.name, tag: label(option), section: named })} checked={has(target.key, option.scope)} onChange={() => { toggle(target.key, option.scope); }} /></td>
                             ))}
                             <td><button type="button" className="secondary small" aria-label={t("settings.widgetEditor.removeFromFilter", { name: target.name, section })} onClick={() => { remove(target.key); }}>{t("common.remove")}</button></td>
                           </tr>
@@ -171,6 +221,9 @@ export function ScopeRulesTable(props: Props): JSX.Element {
                 </select>
               </div>
             )}
+            {filters.filter((filter) => filter.kind === "people").map((filter) => (
+              <LinkedAccountsEditor key={`${filter.key}-links`} widgetId={props.widgetId} entryId={entryId} section={section} people={props.people} accounts={filter.accounts} accountsError={filter.accountsError} />
+            ))}
           </fieldset>
         );
       })}

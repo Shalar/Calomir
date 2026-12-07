@@ -160,6 +160,7 @@ export function WidgetPackagesPage(): JSX.Element {
                 <code>{action.method} {action.path}</code> {t("settings.packages.on", { service: reviewed.manifest.services[action.service]?.label ?? action.service })}
                 {action.access === "write" ? <span className="badge warn">{t("settings.packages.writes")}</span> : <span className="badge">{t("settings.packages.reads")}</span>}
                 {action.filters === undefined || action.filters.length === 0 ? null : <span className="badge">{t("settings.packages.filtered", { filters: action.filters.map((filter) => filter.label).join(", ") })}</span>}
+                {action.people === undefined ? null : <span className="badge">{t("settings.packages.people", { fields: action.people.flatMap((spec) => [spec.id, ...spec.names, ...spec.images, ...spec.hidden]).join(", ") })}</span>}
                 {action.format === "image" ? <span className="badge">{t("settings.packages.image")}</span> : null}
                 {action.format === "status" ? <span className="badge">{t("settings.packages.statusCheck")}</span> : null}
                 {action.format === "feed" ? <span className="badge">{t("settings.packages.feed")}</span> : null}

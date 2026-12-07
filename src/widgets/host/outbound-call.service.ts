@@ -14,12 +14,14 @@
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered);
  *                   (7) apply the action's data filters for this viewer, on every read (not to a
- *                       person's own source, whose answers are cached under its own id and never shared).
+ *                       person's own source, whose answers are cached under its own id and never shared);
+ *                   (8) apply the action's people view: names of others hidden as the viewer's groups say, matched
+ *                       through the viewer's linked account (people-views).
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-target,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
- *               ./widget-visibility, ./widget-manifest, ./data-filters, ./call-params, ./widget-images, ./service-sessions
+ *               ./widget-visibility, ./widget-manifest, ./data-filters, ./people-views, ./linked-account-store, ./call-params, ./widget-images, ./service-sessions
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
@@ -33,6 +35,8 @@ import { buildBody, buildPath, buildQuery } from "./call-params.js";
 import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
+import { LinkedAccountStore } from "./linked-account-store.js";
+import { applyPeopleView, peopleViewFor } from "./people-views.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import type { Credential } from "./service-credentials.js";
 import { serviceTarget } from "./service-target.js";
@@ -72,6 +76,7 @@ export class OutboundCallService {
     @Inject(ScopeRuleStore) private readonly scopes: ScopeRuleStore,
     @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
     @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
+    @Inject(LinkedAccountStore) private readonly links: LinkedAccountStore,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -87,6 +92,11 @@ export class OutboundCallService {
     // 2. The action must be declared; its parameters and service entry must fit it.
     if (action === undefined) {
       throw new ForbiddenError(`The ${manifest.title} widget doesn't declare "${actionName}".`);
+    }
+    // A list of the service's accounts is for linking them, in Settings: viewers would learn everyone's names.
+    const accountsList = manifest.actions.some((other) => (other.people ?? []).some((spec) => spec.accounts?.action === action.name));
+    if (accountsList && purpose === "view" && OutboundCallService.adminEntry(manifest, widget, entryId) !== undefined) {
+      throw new ForbiddenError(`"${action.name}" lists the service's accounts, which only admins see.`);
     }
     // An admin's service entry, or (only for its owner, viewing) one of their own sources.
     const entry: ServiceEntry & { readonly personal?: true; readonly publicOnly?: boolean } = OutboundCallService.adminEntry(manifest, widget, entryId)
@@ -173,13 +183,23 @@ export class OutboundCallService {
       }
     }
     // 7. The per-viewer filter, on every read.
-    // Data filters are the admin's, for shared services; a person's own source shows them everything it has, and an
-    // admin setting the widget up (the choices for its filters) sees the service's whole answer.
+    // Data filters and people views are the admin's, for shared services; a person's own source shows them
+    // everything it has, and an admin setting the widget up (the choices for its filters) sees the whole answer.
     const filters = action.filters ?? [];
-    if (filters.length === 0 || personal !== undefined || purpose === "configure") {
+    const people = action.people ?? [];
+    if ((filters.length === 0 && people.length === 0) || personal !== undefined || purpose === "configure") {
       return full;
     }
-    return applyDataFilters(filters, full, entry.id, await this.scopes.grantsFor(widget.id, groups));
+    const grants = await this.scopes.grantsFor(widget.id, groups);
+    const filtered = applyDataFilters(filters, full, entry.id, grants);
+    // 8. The people view: the filters read the real values first; then names are hidden as this viewer's view says.
+    if (people.length === 0) {
+      return filtered;
+    }
+    const view = peopleViewFor(entry.id, grants);
+    const viewer = principal.kind !== "user" ? undefined : principal.preview === undefined ? principal.userId : principal.preview.kind === "user" ? principal.preview.id ?? undefined : undefined;
+    const linked = view === "self" && viewer !== undefined ? await this.links.externalIdFor(viewer, widget.id, entry.id) : undefined;
+    return applyPeopleView(people, filtered, view, linked);
   }
 
   /** The widget's settings, checked against its package's current manifest. */

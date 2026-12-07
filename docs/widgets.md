@@ -60,6 +60,12 @@ The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title,
   - Calomir stores each rule by the value's **id** where the service has one (a tag's id, not its name), and asks the services for the choices each time the dialog opens (Calomir's server keeps the answer for up to a minute). A renamed tag keeps its rules; a new one is a new column that no group sees until it's ticked (or **All** is).
   - **Saving drops rules for choices a service no longer offers** (and for services removed from the widget), so deleted tags don't linger. This only happens for a filter whose choices were just listed: if a service doesn't answer, the filter shows the error, and its rules are kept exactly as they were, so a service that is briefly down loses nothing when you save changes to another one.
 
+- **People:** a widget that shows who did what (media stats: who watched, top users) has a **People** table in each of those services' boxes, with one choice per group or person:
+  - **Anonymous** (also what a group gets when nothing is chosen): everyone in the answer, the viewer included, gets a made-up name ("Garnet Griffin"), and their pictures and other identifying details are removed. Counts and totals stay, so top lists still add up. The made-up names are new in every answer, so they can't be followed over time.
+  - **Self and anonymous:** the viewer sees their own rows with their name; everyone else is anonymous. This needs their account on that service linked under **Linked accounts** in the same box (pick the person and their account; the list comes from the service when the widget offers it, otherwise type the account's id). Someone without a link sees everything anonymously.
+  - **Everything:** names and pictures as the service gives them.
+  - Someone in several groups gets the most open view any of them (or their own rule) has. Only admins link accounts, never the person, and an account belongs to one person per service: linking it to someone else moves it. A person's own sources aren't affected.
+
 ### Visitors (Guest)
 - **Visibility:** a widget with **Guest** ticked is shown to signed-out visitors, who then get a Home page. Sign in moves to the account menu.
 - **Read only:** visitors can only look. They can page through a calendar, but anything that would change data in a service (a manifest action marked `write`) is refused for them, even if an admin tries to grant it. Widgets are told `readonly: true` so they hide such controls; signed-in users in groups without write access get the same.
@@ -206,7 +212,7 @@ A widget whose manifest declares `storage` can keep a little data for each signe
     Documents with a DOCTYPE or entity declarations are refused, so no external entities or DTDs are ever read. `xml` actions may be reads or writes, with the same `body` rules as JSON.
   - With `metrics`, the response is a Prometheus text page (`/metrics` from node-exporter, cAdvisor and others). `metrics` names the metrics kept, exactly or as prefixes ending in `*` (`["node_load1", "node_filesystem_*"]`, up to 50), and the widget gets `[{ name, labels, value }]`: `labels` is an object of the sample's labels, and `value` a number, or `"NaN"`, `"+Inf"` or `"-Inf"`. At most 5000 samples are kept; timestamps and comments are dropped. `fields` can trim the samples further (`name`, `value`, `labels.*` or one label like `labels.mountpoint`). `metrics` actions must be GET reads.
   - `filters` (reads only, up to 8): which items each group sees, applied by Calomir to every viewer's answer. Each filter has:
-    - `name` (camelCase, unique on the action) and `label` (its name in *Data filters*). Actions of one service with the same filter name share its rules, so they must have the same `label`, `options` and `unset`.
+    - `name` (camelCase, unique on the action; `people` is taken by people views) and `label` (its name in *Data filters*). Actions of one service with the same filter name share its rules, so they must have the same `label`, `options` and `unset`.
     - `items`: where the items are, when they aren't the answer itself: a list (`"MediaContainer.Metadata"` for Plex), or a map whose values are the items (`"result.torrents"` for Deluge, keyed by hash). The answer keeps its shape, and a map keeps its keys, with only the shown items. All of an action's filters look at the same `items`.
     - `value`: the item's field the filter looks at: one value (text, a number, or true/false, which rules name as `"true"` and `"false"`), or a list of them (Sonarr's `series.tags`). An item with a list shows when any of its values is ticked. The full path must be in `fields`: `items.value` for a list, `items.*.value` for a map (`"result.torrents.*.label"`).
     - `options`: where the choices come from, one of:
@@ -216,6 +222,13 @@ A widget whose manifest declares `storage` can keep a little data for each signe
     - `unset` (default `false`): offer **None**, for items whose value is empty (null, `""` or an empty list).
 
     **All** is always offered. An item is shown when, for one of the viewer's groups (or their own rules), every filter allows it; everything fails closed: when the items aren't where `items` says, or an item's value can't be read, nothing is shown. Values over 80 characters can't be named in a rule, so only **All** shows them. Filters compare values exactly: no calculations, ranges or text matching.
+  - `people` (reads only, up to 4): where people appear in the answer, so each viewer sees names as their people view says (see **People** above). Each has:
+    - `items`: where the rows are, when they aren't the answer itself. Lists on the way are walked, so `"response.data.rows"` reaches the rows of every stat in Tautulli's home stats. A row can also be a single object (`"session.user"`).
+    - `id`: the person's account id in the row, matched against the viewer's linked account.
+    - `names`, `images`, `hidden`: the row's fields with the person's name (replaced by a made-up name, the same one for the same person within one answer, also used for `id`), their picture (emptied), and anything else that identifies them, such as an address or email (emptied).
+    - `accounts` (optional): `{ "action": "users", "items": "response.data", "id": "user_id", "label": "friendly_name" }`, a read action of the same service, without filters or people, that lists its accounts for admins to link. Viewers can't call it: it would show everyone's names.
+
+    Every path (`items` + the field) must be in `fields`. Calomir applies data filters first, on the real values, then the people view. A row whose `id` can't be read is treated as someone else's; anything at `items` that isn't a row or list is emptied. Fields not named here stay as they are, so check that the kept `fields` don't name people elsewhere: the package review lists each action's people fields.
 - **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
 
 ### The SDK (`@diademwom/calomir-widget-sdk`)
@@ -253,7 +266,7 @@ Calomir never posts to a widget unprompted; a theme or language change restarts 
 - **Narrow spaces:** the calendar is a wide widget (it takes Home's full width). When it's still narrow, as on a phone, the month shows a coloured dot per release and tapping a day opens that day; the week lists its days one under another.
 
 ## Linked accounts
-Administrators with `users.manage` can link a user to their account on a widget's service (`/api/admin/users/:id/linked-accounts`). Users can't link themselves, so nobody can claim someone else's account. No widget uses this yet; it's there for widgets that will need per-user service accounts.
+A user's account on a widget's service is linked by an administrator: with `widgets.manage` under the widget's **Data filters** (**Linked accounts**, `/api/admin/widgets/:id/linked-accounts`), or with `users.manage` through `/api/admin/users/:id/linked-accounts`. Users can't link themselves, so nobody can claim someone else's account, and an account is linked to one person per service entry (linking it again moves it). People views use the links for **Self and anonymous**. The account id isn't written to the audit log.
 
 ## Packages from repositories
 Packages can also be installed and updated from signed package repositories (Settings → Widgets → Installation → From repositories); they still need reviewing and approving like an upload. Each package records the repository it came from (`sourceRepo`, empty for uploads) and its zip's `sha256`. See [repositories.md](repositories.md).
