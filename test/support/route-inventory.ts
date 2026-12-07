@@ -1,19 +1,21 @@
 /**
  * Purpose: Lists every HTTP route a NestJS module tree registers, with its access declaration.
- * Responsibilities: Walk a DynamicModule's controllers and imports, read Nest route metadata, and
+ * Responsibilities: Walk a DynamicModule's controllers and imports, read Nest route metadata (path and method), and
  *                   pair each handler with readRouteAccess().
  * Public APIs: listRoutes, RouteEntry
  * Dependencies: @nestjs/common constants, ../../src/permissions/route-access
  * Notes: Used by the test that fails when any route lacks @Public/@RequirePermission/@RequireSetupToken.
  */
 import { METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
-import type { DynamicModule, Type } from "@nestjs/common";
+import { RequestMethod, type DynamicModule, type Type } from "@nestjs/common";
 import { readRouteAccess, type RouteAccess } from "../../src/permissions/route-access.js";
 
 export interface RouteEntry {
   readonly controller: string;
   readonly handler: string;
   readonly path: string;
+  /** GET, POST, PUT, DELETE, PATCH… */
+  readonly method: string;
   readonly access: RouteAccess | undefined;
 }
 
@@ -55,7 +57,8 @@ function routesOf(controller: Type): RouteEntry[] {
     entries.push({
       controller: controller.name,
       handler: name,
-      path: `/${prefix}/${String(Reflect.getMetadata(PATH_METADATA, handler) ?? "")}`.replace(/\/+/g, "/"),
+      path: `/${prefix}/${String(Reflect.getMetadata(PATH_METADATA, handler) ?? "")}`.replace(/\/+/g, "/").replace(/(.)\/$/, "$1"),
+      method: RequestMethod[Number(Reflect.getMetadata(METHOD_METADATA, handler))] ?? "GET",
       access: readRouteAccess(handler, controller),
     });
   }

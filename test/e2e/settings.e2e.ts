@@ -1,9 +1,10 @@
 /**
  * Purpose: Browser tests of how Settings is organised and how its pages edit things.
  * Responsibilities: Users are added, edited and given a password in dialogs (with the server's refusal shown inside
- *                   the dialog); deleting asks through the shared confirmation (Cancel first, Escape closes); older
- *                   one-level addresses still land on the right page; a user with one permission sees only that
- *                   section and page; Settings follows a German browser.
+ *                   the dialog); deleting asks through the shared confirmation (Cancel first, Escape closes); unknown
+ *                   addresses land on a page that exists; See as previews someone's view and returns where it
+ *                   started; a user with one permission sees only that section and page; Settings follows a German
+ *                   browser.
  * Dependencies: @playwright/test, ./server-process
  */
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
