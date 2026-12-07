@@ -1,26 +1,20 @@
 # Calomir
 
-A self-hosted dashboard where an identity provider can be the single source of truth, permissions form a graph, and the menu updates live across open sessions.
+A self-hosted home page for your apps and services. Put them in one menu, add widgets such as an upcoming-releases calendar or what's playing now, and choose what each person or group sees. Make it yours with themes (light and dark, a theme builder, more from repositories) and icons from Material Design, Simple Icons, the self-hosted app collections, Font Awesome, emoji or your own uploads. Sign in with local accounts or your own single sign-on.
 
-**Status:** alpha (1.1.0-alpha.9), the last alpha before 1.1 goes to beta. There won't be a 1.0.0: what the 1.0 betas found, together with the new features, went into 1.1, whose first stable release will be 1.1.0. Expect rough edges, and please report problems in [Issues](https://github.com/Shalar/Calomir/issues). What changed in each release, and what comes next, is in the [roadmap](docs/roadmap.md).
+**Status:** alpha. Expect rough edges, and please report problems in [Issues](https://github.com/Shalar/Calomir/issues).
 
-What's included:
+## Getting started
+
+[docs/installation.md](docs/installation.md) has the Docker Compose file, the image tags and the setup steps. To just try it: `docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo`, then sign in as admin / password.
+
+## What's included
+
 - **Setup and sign-in:** a setup wizard; local accounts with password policies and two-factor sign-in; single sign-on with OpenID Connect (tested with Keycloak and Authentik), where the provider can be the only way in; single-user mode; a host command for recovery links.
 - **Permissions:** groups that inherit from each other, with an access check that explains who gets what.
 - **The menu:** apps open inside Calomir or in a new tab, shown per group and updated live in every open session.
-- **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, read-only visitors, and a calendar widget for Sonarr, Radarr, Lidarr, calendar feeds (ICS) and Home Assistant, installed from the Rawn repository.
+- **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, and read-only visitors. Widgets are installed from third-party sources or the included Rawn repository (disabled until an admin enables it).
 - **Look and language:** themes with light and dark modes, branding, and English and German.
-
-## Quick start
-
-```sh
-docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.9
-docker logs calomir    # shows the one-time setup token
-```
-
-Open http://localhost:8080, enter the token, and follow the setup wizard. [docs/installation.md](docs/installation.md) covers image tags, running as another user, a hardened Compose file, the setup steps and configuration.
-
-Just want a look? `docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo` starts a demo with sample data, every theme and a calendar; sign in as admin / password ([docs/demo.md](docs/demo.md#the-demo-image)).
 
 ## Documentation
 
