@@ -1144,7 +1144,7 @@
       "testSent": "An deine eigene Adresse gesendet."
     },
     "icons": {
-      "intro": "Eigene Symbole für Apps, die in den Symbolsätzen keines haben. Verwende eines überall, wo ein Symbol gefragt ist, als custom:<Name>, zum Beispiel in einem Menüeintrag.",
+      "intro": "Eigene Symbole für Apps, die in den Symbolsätzen keines haben. Verwende eines überall, wo ein Symbol gefragt ist, als custom-<Name>, zum Beispiel in einem Menüeintrag.",
       "upload": "Symbol hochladen",
       "file": "Datei",
       "fileHelp": "SVG, PNG, WebP, JPEG, GIF oder ICO, bis 1 MB und 1024×1024 Pixel.",
@@ -1158,7 +1158,7 @@
       "replaced": "{{name}} ersetzt.",
       "none": "Noch keine Symbole hochgeladen.",
       "copy": "Kopieren",
-      "copyFor": "custom:{{name}} kopieren",
+      "copyFor": "custom-{{name}} kopieren",
       "copied": "Kopiert.",
       "unused": "Noch nicht verwendet",
       "usedBy": "Verwendet von: {{names}}",
@@ -1374,7 +1374,7 @@
     },
     "icons_manage": {
       "title": "Symbole verwalten",
-      "description": "Die eigenen Symbole der Instanz (custom:<Name>) hochladen, ersetzen, umbenennen und löschen, die Menüeinträge verwenden können. Um ein vorhandenes Symbol in einem Menüeintrag zu verwenden, genügt „Menü verwalten“."
+      "description": "Die eigenen Symbole der Instanz (custom-<Name>) hochladen, ersetzen, umbenennen und löschen, die Menüeinträge verwenden können. Um ein vorhandenes Symbol in einem Menüeintrag zu verwenden, genügt „Menü verwalten“."
     }
   },
   "errors": {

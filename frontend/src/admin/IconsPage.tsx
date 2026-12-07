@@ -1,7 +1,7 @@
 /**
- * Purpose: Settings → Appearance → Icons: the instance's own icons, used as `custom:<name>`.
+ * Purpose: Settings → Appearance → Icons: the instance's own icons, used as `custom-<name>`.
  * Responsibilities: Upload an icon (SVG, PNG, WebP, JPEG, GIF or ICO, up to 1 MB; the name is suggested from the file
- *                   name); show each with a preview, its `custom:<name>` string (with a copy button) and where it's
+ *                   name); show each with a preview, its `custom-<name>` string (with a copy button) and where it's
  *                   used; replace its file, rename it (optionally updating the entries that use it), delete it after a
  *                   confirmation that names those entries.
  * Public APIs: IconsPage
@@ -100,9 +100,9 @@ export function IconsPage(): JSX.Element {
               <img src={`/api/icons/custom/${icon.name}?v=${String(version)}`} alt="" width={48} height={48} />
               <strong>{icon.name}</strong>
               <span className="row">
-                <code>{`custom:${icon.name}`}</code>
+                <code>{`custom-${icon.name}`}</code>
                 <button type="button" className="secondary small" aria-label={t("settings.icons.copyFor", { name: icon.name })}
-                  onClick={() => { void navigator.clipboard.writeText(`custom:${icon.name}`).then(() => { setNotice(t("settings.icons.copied")); }, () => undefined); }}>{t("settings.icons.copy")}</button>
+                  onClick={() => { void navigator.clipboard.writeText(`custom-${icon.name}`).then(() => { setNotice(t("settings.icons.copied")); }, () => undefined); }}>{t("settings.icons.copy")}</button>
               </span>
               <span className="muted">{icon.usedBy.length === 0 && !icon.logo ? t("settings.icons.unused")
                 : t("settings.icons.usedBy", { names: [...icon.usedBy.map((entry) => entry.label), ...(icon.logo ? [t("settings.icons.logo")] : [])].join(", ") })}</span>

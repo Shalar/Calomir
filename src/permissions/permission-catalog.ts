@@ -95,7 +95,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   {
     name: Permissions.iconsManage,
     title: "Manage icons",
-    description: "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu.",
+    description: "Upload, replace, rename and delete the instance's own icons (custom-<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu.",
   },
   {
     name: Permissions.auditRead,

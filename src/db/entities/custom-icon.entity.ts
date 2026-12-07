@@ -1,5 +1,5 @@
 /**
- * Purpose: MikroORM entity for the instance's own uploaded icons, used as `custom:<name>`.
+ * Purpose: MikroORM entity for the instance's own uploaded icons, used as `custom-<name>`.
  * Responsibilities: Define calomir_icon: a unique name, the checked file (its media type from its bytes), its size and
  *                   SHA-256, and who uploaded it when.
  * Public APIs: CustomIcon, CustomIconSchema

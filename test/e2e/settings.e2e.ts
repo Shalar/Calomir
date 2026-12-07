@@ -217,13 +217,13 @@ test("an admin uploads an icon, picks it for a menu item, and the menu shows it"
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("homegrown-app");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(page.getByText("Uploaded homegrown-app.")).toBeVisible();
-  await expect(page.getByRole("listitem", { name: "homegrown-app" }).getByText("custom:homegrown-app")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "homegrown-app" }).getByText("custom-homegrown-app")).toBeVisible();
 
   await page.goto(`${server.baseUrl}/settings/menu/editor`);
   await page.getByRole("button", { name: "Edit Homegrown" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("group", { name: "Your icons" }).getByRole("button", { name: "homegrown-app" }).click();
-  await expect(dialog.getByLabel("Icon", { exact: true })).toHaveValue("custom:homegrown-app");
+  await expect(dialog.getByLabel("Icon", { exact: true })).toHaveValue("custom-homegrown-app");
   await dialog.getByRole("button", { name: "Save" }).click();
   const glyph = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Homegrown" }).locator("img");
   await expect(glyph).toHaveAttribute("src", /\/api\/icons\/custom\/homegrown-app/);

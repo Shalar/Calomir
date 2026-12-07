@@ -3,7 +3,7 @@
  * Responsibilities: Run each upgrade once per database (claimed in calomir_system_state, so only one instance
  *                   runs it), in order, at start-up after migrations.
  * Public APIs: DataUpgrades
- * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog,
+ * Dependencies: @mikro-orm/core, ../db/entities, ./system-state-store, ../permissions/permission-catalog, ../themes/appearance-settings,
  *               ../secrets/secret-schemas, ../widgets/host/widget-manifest (legacyManifestSchema: upgrades also read packages that no longer load)
  * Notes: Schema changes belong in migrations; these only fix up data. Each upgrade must be safe on an empty
  *        (new) database.
@@ -11,7 +11,8 @@
 import { randomUUID } from "node:crypto";
 import type { EntityManager } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
-import { Group, GroupPermission, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
+import { Group, GroupPermission, MenuItem, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
+import { BRANDING_KEY } from "../themes/appearance-settings.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import { baseAddressOf, MAX_ADDRESSES, originOf } from "../secrets/secret-schemas.js";
 import { legacyManifestSchema, serviceEntriesOf, type WidgetSettings } from "../widgets/host/widget-manifest.js";
@@ -99,6 +100,23 @@ const UPGRADES: readonly DataUpgrade[] = [
             secret.allowedOrigins = [...secret.allowedOrigins, address];
           }
         }
+      }
+      await em.flush();
+    },
+  },
+  {
+    // Custom icons became custom-<name> (icon-resolver 0.4), like every other icon prefix; custom:<name> no longer
+    // resolves. Menu entries and the branding logo that use the old form are rewritten.
+    key: "upgrade.2026-12.customIconDash",
+    async run(em): Promise<void> {
+      const renamed = (icon: string): string => icon.replace(/^\s*custom:/i, "custom-");
+      for (const entry of await em.find(MenuItem, { icon: { $like: "custom:%" } })) {
+        entry.icon = renamed(entry.icon ?? "");
+      }
+      const branding = await em.findOne(SystemState, { key: BRANDING_KEY });
+      const value = branding?.value;
+      if (branding !== null && typeof value === "object" && value !== null && "logo" in value && typeof value.logo === "string" && /^\s*custom:/i.test(value.logo)) {
+        branding.value = { ...value, logo: renamed(value.logo) };
       }
       await em.flush();
     },

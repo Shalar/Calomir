@@ -1,12 +1,16 @@
 /**
- * Purpose: Integration tests for the instance's own icons (custom:<name>), on every database.
+ * Purpose: Integration tests for the instance's own icons (custom-<name>), on every database.
  * Responsibilities: Upload, list with usage, serve with sandboxing headers and an ETag, replace, rename (updating the
  *                   entries that use it), delete; only icons.manage may change them, menu.manage may list names;
  *                   unsafe or mismatched files and bad names are refused in plain words.
- * Dependencies: vitest, ../support/test-instance, ../support/test-databases
+ * Dependencies: vitest, @diademwom/db, ../support/test-instance, ../support/test-databases, ../../src/db/database-opener,
+ *               ../../src/system/data-upgrades
  */
+import { DatabaseConnector } from "@diademwom/db";
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DatabaseOpener } from "../../src/db/database-opener.js";
+import { DataUpgrades } from "../../src/system/data-upgrades.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
 
@@ -69,7 +73,7 @@ describe(`custom icons on ${testDialect}`, () => {
     expect((await editor.get("/api/admin/menu/custom-icons")).body).toEqual(["my-app"]);
     expect((await editor.get("/api/admin/icons")).status).toBe(403);
     expect((await editor.post("/api/admin/icons").send({ name: "x", data: SVG })).status).toBe(403);
-    expect((await editor.post("/api/admin/menu/entries").send({ kind: "item", label: "App", url: "https://app.example", icon: "custom:my-app" })).status).toBe(201);
+    expect((await editor.post("/api/admin/menu/entries").send({ kind: "item", label: "App", url: "https://app.example", icon: "custom-my-app" })).status).toBe(201);
   });
 
   it("lists where an icon is used, replaces its file, and renames it with its entries", async () => {
@@ -81,7 +85,7 @@ describe(`custom icons on ${testDialect}`, () => {
     const renamed = await admin.post("/api/admin/icons/my-app/rename").send({ name: "our-app", updateEntries: true });
     expect(renamed.body).toEqual({ updated: 1 });
     const tree = (await admin.get("/api/admin/menu")).body as { entries: { label: string; icon: string | null }[] };
-    expect(tree.entries.find((entry) => entry.label === "App")?.icon).toBe("custom:our-app");
+    expect(tree.entries.find((entry) => entry.label === "App")?.icon).toBe("custom-our-app");
   });
 
   it("deletes an icon, saying which entries used it, and audits every change", async () => {
@@ -90,5 +94,28 @@ describe(`custom icons on ${testDialect}`, () => {
     expect((await instance.agent().get("/api/icons/custom/our-app")).status).toBe(404);
     const actions = ((await admin.get("/api/admin/audit")).body as { action: string }[]).map((event) => event.action);
     expect(actions).toEqual(expect.arrayContaining(["icons.upload", "icons.replace", "icons.rename", "icons.delete"]));
+  });
+
+  it("rewrites menu entries and the logo saved as custom:<name> to custom-<name>, once", async () => {
+    const entry = ((await admin.post("/api/admin/menu/entries").send({ kind: "item", label: "Old icon", url: "https://old.example.test/", icon: "custom-old-app", allowGroups: [] })).body as { id: string }).id;
+    const opener = new DatabaseOpener(new DatabaseConnector(), "migrations");
+    const orm = await opener.connect(database.url);
+    try {
+      const em = orm.em.fork();
+      const q = (name: string): string => (testDialect === "mariadb" ? `\`${name}\`` : `"${name}"`);
+      // As saved before icon-resolver 0.4: the colon form, on an entry and as the logo.
+      await em.getConnection().execute(`update ${q("calomir_menu_item")} set ${q("icon")} = 'custom:old-app' where ${q("id")} = '${entry}'`);
+      await em.getConnection().execute(`delete from ${q("calomir_system_state")} where ${q("key")} in ('appearance.branding', 'upgrade.2026-12.customIconDash')`);
+      await em.getConnection().execute(`insert into ${q("calomir_system_state")} (${q("key")}, ${q("value")}, ${q("updated_at")}) values ('appearance.branding', '{"instanceName":"Home","logo":"custom:old-app"}', '2026-12-06 00:00:00')`);
+      await new DataUpgrades().run(em);
+      await new DataUpgrades().run(em);
+      const icon = await em.getConnection().execute<{ icon: string }[]>(`select ${q("icon")} as icon from ${q("calomir_menu_item")} where ${q("id")} = '${entry}'`);
+      expect(icon[0]?.icon).toBe("custom-old-app");
+      const branding = await em.getConnection().execute<{ value: unknown }[]>(`select ${q("value")} as value from ${q("calomir_system_state")} where ${q("key")} = 'appearance.branding'`);
+      const value: unknown = branding[0]?.value;
+      expect(typeof value === "string" ? JSON.parse(value) : value).toEqual({ instanceName: "Home", logo: "custom-old-app" });
+    } finally {
+      await orm.close(true);
+    }
   });
 });

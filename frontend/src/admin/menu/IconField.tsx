@@ -14,7 +14,7 @@ import { Field } from "../../ui/Field.js";
 /** Reasons the resolver can give for showing a placeholder (translated under settings.menu.iconReasons). */
 const REASONS = ["unrecognized", "provider-disabled", "unknown-icon", "unsafe", "too-long", "missing-context", "license-required"] as const;
 
-/** `customIcons`: the instance's own icons, offered as one-click choices (`custom:<name>`). */
+/** `customIcons`: the instance's own icons, offered as one-click choices (`custom-<name>`). */
 export function IconField(props: { readonly value: string; readonly url: string; readonly onChange: (value: string) => void; readonly customIcons?: readonly string[] }): JSX.Element {
   const { t } = useTranslation();
   const trimmed = props.value.trim();
@@ -39,9 +39,9 @@ export function IconField(props: { readonly value: string; readonly url: string;
         <div className="custom-icon-picker" role="group" aria-label={t("settings.menu.yourIcons")}>
           <span className="muted">{t("settings.menu.yourIcons")}</span>
           {(props.customIcons ?? []).map((name) => (
-            <button key={name} type="button" className={`secondary small${trimmed === `custom:${name}` ? " active" : ""}`} aria-pressed={trimmed === `custom:${name}`}
-              onClick={() => { props.onChange(`custom:${name}`); }}>
-              <Icon value={`custom:${name}`} size={18} /> {name}
+            <button key={name} type="button" className={`secondary small${trimmed === `custom-${name}` ? " active" : ""}`} aria-pressed={trimmed === `custom-${name}`}
+              onClick={() => { props.onChange(`custom-${name}`); }}>
+              <Icon value={`custom-${name}`} size={18} /> {name}
             </button>
           ))}
         </div>

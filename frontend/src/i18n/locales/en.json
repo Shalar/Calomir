@@ -1144,7 +1144,7 @@
       "testSent": "Sent to your own address."
     },
     "icons": {
-      "intro": "Your own icons, for apps that have none in the icon sets. Use one anywhere an icon is asked for as custom:<name>, for example in a menu item.",
+      "intro": "Your own icons, for apps that have none in the icon sets. Use one anywhere an icon is asked for as custom-<name>, for example in a menu item.",
       "upload": "Upload an icon",
       "file": "File",
       "fileHelp": "SVG, PNG, WebP, JPEG, GIF or ICO, up to 1 MB and 1024×1024 pixels.",
@@ -1158,7 +1158,7 @@
       "replaced": "Replaced {{name}}.",
       "none": "No icons uploaded yet.",
       "copy": "Copy",
-      "copyFor": "Copy custom:{{name}}",
+      "copyFor": "Copy custom-{{name}}",
       "copied": "Copied.",
       "unused": "Not used yet",
       "usedBy": "Used by: {{names}}",
@@ -1374,7 +1374,7 @@
     },
     "icons_manage": {
       "title": "Manage icons",
-      "description": "Upload, replace, rename and delete the instance's own icons (custom:<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu."
+      "description": "Upload, replace, rename and delete the instance's own icons (custom-<name>), which menu entries can use. Using an existing icon in a menu entry only needs Manage the menu."
     }
   },
   "errors": {

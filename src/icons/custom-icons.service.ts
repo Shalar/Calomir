@@ -1,5 +1,5 @@
 /**
- * Purpose: The instance's own icons (`custom:<name>`): stored, checked, renamed and removed.
+ * Purpose: The instance's own icons (`custom-<name>`): stored, checked, renamed and removed.
  * Responsibilities: List icons with where they're used (menu entries, the logo); add one (a free, valid name and a
  *                   checked file); replace its file; rename it, optionally updating the entries that use it; delete it;
  *                   read one for the icon route.
@@ -25,7 +25,7 @@ export interface CustomIconView {
   readonly uploadedBy: string | null;
   readonly uploadedAt: string;
   readonly updatedAt: string;
-  /** Menu entries using `custom:<name>`. */
+  /** Menu entries using `custom-<name>`. */
   readonly usedBy: readonly { readonly id: string; readonly label: string }[];
   /** Whether the instance logo is this icon. */
   readonly logo: boolean;
@@ -37,7 +37,7 @@ export interface StoredCustomIcon {
   readonly sha256: string;
 }
 
-const iconValue = (name: string): string => `custom:${name}`;
+const iconValue = (name: string): string => `custom-${name}`;
 
 @Injectable()
 export class CustomIconsService {
@@ -50,7 +50,7 @@ export class CustomIconsService {
 
   public async list(): Promise<CustomIconView[]> {
     const em = this.database.fork();
-    const [icons, entries] = await Promise.all([em.find(CustomIcon, {}, { orderBy: { name: "asc" } }), em.find(MenuItem, { icon: { $like: "custom:%" } })]);
+    const [icons, entries] = await Promise.all([em.find(CustomIcon, {}, { orderBy: { name: "asc" } }), em.find(MenuItem, { icon: { $like: "custom-%" } })]);
     const logo = (await this.appearance.branding()).logo;
     return icons.map((icon) => ({
       name: icon.name, mediaType: icon.mediaType, size: icon.size, uploadedBy: icon.uploadedBy ?? null,
