@@ -34,6 +34,7 @@
   },
   "home": {
     "welcome": "Willkommen, {{name}}",
+    "welcomeAnyone": "Willkommen",
     "hint": "Öffne eine App aus dem Menü. Geöffnete Apps bleiben offen, bis du sie schließt."
   },
   "widgets": {

@@ -23,7 +23,8 @@ import { UnauthenticatedError } from "../errors/app-errors.js";
 import { clientInfoOf } from "../http/client-info.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
-import type { Principal } from "../permissions/principal.js";
+import { permissionsCarriedBy } from "../permissions/permission-delegation.js";
+import { GUEST_PRINCIPAL, type Preview, type Principal } from "../permissions/principal.js";
 import { AllowDuringPreview, AllowWhileActionsPending, Public } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { IdentityModeStore, type IdentityMode } from "./identity-mode.js";
@@ -206,7 +207,10 @@ export class AuthController {
   }
 
   private async describe(principal: Principal): Promise<MeResponse> {
-    const effective = await this.permissions.effectiveFor(principal);
+    // While previewing, the interface offers what the previewed view would get (no Settings for an ordinary member,
+    // say). The server still enforces the admin's own access, and refuses every change during a preview.
+    const preview = principal.kind === "user" ? principal.preview : undefined;
+    const effective: { has(permission: string): boolean; list(): string[] } = preview === undefined ? await this.permissions.effectiveFor(principal) : await this.previewPermissions(preview);
     const notices: Notice[] = [];
     if (principal.kind === "user" && principal.sessionMethod === "single-user" && this.singleUser.warningRequired) {
       notices.push("singleUserAutoLogin");
@@ -226,9 +230,21 @@ export class AuthController {
       defaultLanguage: (await this.preferences.defaults()).language,
       // Guests (if Guest holds the permission) get the instance default.
       menuStatus: effective.has(Permissions.menuStatus)
-        && ((principal.kind === "user" ? (await this.preferences.stored(principal.userId)).menuStatus : undefined) ?? (await this.preferences.defaults()).menuStatus),
+        && ((principal.kind === "user" && preview?.kind !== "group" && preview?.kind !== "guest" ? (await this.preferences.stored(preview?.id ?? principal.userId)).menuStatus : undefined) ?? (await this.preferences.defaults()).menuStatus),
       preview: await this.previewOf(principal),
     };
+  }
+
+  /** The permissions of a previewed user, group (a member's: it and what it inherits) or signed-out visitor. */
+  private async previewPermissions(preview: Preview): Promise<{ has(permission: string): boolean; list(): string[] }> {
+    if (preview.kind === "group" && preview.id !== null) {
+      const carried = await permissionsCarriedBy(this.database.fork(), preview.id);
+      return { has: (permission) => carried.has(permission), list: () => [...carried].sort() };
+    }
+    if (preview.kind === "user" && preview.id !== null) {
+      return this.permissions.effectiveFor({ kind: "user", userId: preview.id, username: "", displayName: "", sessionId: "", sessionMethod: "local" });
+    }
+    return this.permissions.effectiveFor(GUEST_PRINCIPAL);
   }
 
   /** The previewed view, with a name for the banner. */

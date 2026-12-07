@@ -63,6 +63,8 @@ describe(`seeing the dashboard as someone else on ${testDialect}`, () => {
     expect((await admin.post("/api/preview").send({ kind: "group", id: id("family") })).status).toBe(204);
     expect(await labels(admin)).toEqual(["Family"]);
     expect((await admin.get("/api/me")).body).toMatchObject({ principal: { username: "admin" }, preview: { kind: "group", id: id("family"), name: "Family" } });
+    // The interface offers what a member would get, not the admin's own access (which the server still enforces).
+    expect((await admin.get("/api/me")).body).toMatchObject({ permissions: [], menuStatus: false });
   });
 
   it("refuses every change while previewing, except stopping", async () => {
@@ -71,7 +73,7 @@ describe(`seeing the dashboard as someone else on ${testDialect}`, () => {
     expect((refused.body as { error: { message: string } }).error.message).toContain("Stop previewing");
     expect((await admin.delete("/api/preview").send({})).status).toBe(204);
     expect(await labels(admin)).toEqual(["Admin"]);
-    expect((await admin.get("/api/me")).body).toMatchObject({ preview: null });
+    expect((await admin.get("/api/me")).body).toMatchObject({ preview: null, permissions: ["system.admin"] });
   });
 
   it("previews one user (their groups and own rules) and a signed-out visitor", async () => {

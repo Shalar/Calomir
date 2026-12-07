@@ -177,9 +177,13 @@ test("an admin sees the dashboard as another user, read only, and stops previewi
   const banner = page.getByRole("status").filter({ hasText: "You're seeing the dashboard as" });
   await expect(banner).toContainText(AUDITOR.username);
   await expect(banner).toContainText("read-only preview");
+  // Their greeting, not the admin's.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Welcome, ${AUDITOR.username}`);
   // Still the admin's own account.
   await expect(page.getByRole("button", { name: ADMIN.username, exact: true })).toBeVisible();
   await banner.getByRole("button", { name: "Stop previewing" }).click();
+  // Back where the preview started, ready to look at the next person.
+  await expect(page).toHaveURL(`${server.baseUrl}/settings/people/users`);
   await expect(page.getByText("You're seeing the dashboard as")).toHaveCount(0);
 });
 

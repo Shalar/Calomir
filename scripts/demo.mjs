@@ -492,14 +492,16 @@ Things to try:
   - Settings → Menu: drag entries, move items in and out of Tools, edit groups, then watch another window update.
   - Open Notes and Status, click their buttons, switch between them: frames keep their state until closed.
   - "Blocked site" refuses framing and shows a new-tab button instead.
-  - Settings → Groups: remove Dana from Staff and her menu empties live.
+  - Settings → Users & Groups → Groups: remove Dana from Staff and her menu empties live.
+  - See as: on Users, "See the dashboard as kim"; on Groups, "See as a member" or "See as a visitor" (Guest). Stop previewing
+    brings you back.
   - Account menu → Security: change your password (with a strength meter) and set up TOTP with the QR code.
-  - Settings → Identity and Settings → Groups → a group → Password policy: edit policies.
-  - Settings → Groups: the permission list explains each permission; see also docs/permissions.md.
+  - Settings → System → Sign-in, and Users & Groups → Groups → a group → Password policy: edit policies.
+  - Settings → Users & Groups → Groups: the permission list explains each permission; see also docs/permissions.md.
   - Settings → Menu → Edit an item: try icon names like mdi-rocket, si-plex, hl-sonarr, fa-film, 🎬.
   - Home → "Coming up" calendar (fake Sonarr, Anime Sonarr and Radarr): Dana and Kim (Staff) see family and
-    untagged releases; Olly (Ops) also sees grown-up and anime ones. Settings → Widgets → Edit changes who sees what;
-    Settings → Secrets holds the API keys (write-only).
+    untagged releases; Olly (Ops) also sees grown-up and anime ones. Settings → Widgets → Configuration changes who sees what;
+    Settings → Widgets → Secrets holds the API keys (write-only), and adds new ones after a test.
 
 ${IMAGE ? "Everything resets when the container restarts." : "Data lives in ./demo-data (wiped on each start; add -- --keep to reuse it). Press Ctrl+C to stop."}`);
   }
