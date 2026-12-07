@@ -1,12 +1,12 @@
 /**
  * Purpose: Unit tests for what download clients need: keys in the query, sign-in sessions on logins, reads by POST
- *          with fixed JSON bodies, form bodies and id parameters, inputs inside JSON-RPC bodies, lists of ids, and
- *          where a credential goes.
+ *          with fixed JSON bodies, form bodies and id parameters, inputs inside JSON-RPC bodies, lists of ids, free
+ *          text, and where a credential goes.
  * Dependencies: vitest, ../../src/widgets/host (widget-manifest, call-params, service-credentials),
  *               ../support/widget-packages
  */
 import { describe, expect, it } from "vitest";
-import { buildBody, buildQuery } from "../../src/widgets/host/call-params.js";
+import { buildBody, buildQuery, buildXml } from "../../src/widgets/host/call-params.js";
 import { basicAuthorization, credentialPlacement } from "../../src/widgets/host/service-credentials.js";
 import { widgetManifestSchema, type SecretSpec, type WidgetAction } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
@@ -128,6 +128,33 @@ describe("inputs inside a JSON-RPC body, and lists of ids", () => {
     // A form joins the ids with the declared separator; a separator can't be a letter or digit.
     expect(buildBody(action("stopMany"), { hashes: ["ab12", "cd34"] })).toEqual({ hashes: "ab12|cd34" });
     expect(issues(manifest({ qbit }, [{ ...several, body: { hashes: { type: "ids", join: "a" } } }]))).toContain("punctuation");
+  });
+});
+
+describe("free text", () => {
+  const search = { name: "search", service: "sab", method: "GET", path: "/api", fields: [], query: { q: { type: "text", maxLength: 20 } } };
+  const submit = { name: "submit", service: "sab", access: "write", method: "POST", path: "/api", fields: [], body: { title: { type: "text" } } };
+  const xml = { name: "find", service: "sab", access: "write", method: "POST", path: "/api", fields: [], inputs: { term: { type: "text" } }, xml: { template: "<q>{term}</q>" } };
+  const parsed = widgetManifestSchema.parse(manifest({ sab }, [search, submit, xml]));
+  const action = (name: string): WidgetAction => {
+    const found = parsed.actions.find((candidate) => candidate.name === name);
+    if (found === undefined) {
+      throw new Error(`no action ${name}`);
+    }
+    return found;
+  };
+
+  it("is sent encoded wherever it goes", () => {
+    expect(buildQuery(action("search"), { q: "Tom & Jerry=1?x#" }).toString()).toBe("q=Tom+%26+Jerry%3D1%3Fx%23");
+    expect(buildBody(action("submit"), { title: "Say \"hi\"" })).toEqual({ title: "Say \"hi\"" });
+    expect(buildXml(action("find"), { term: "<b>&</b>" })?.text).toBe("<q>&lt;b&gt;&amp;&lt;/b&gt;</q>");
+  });
+
+  it("refuses control characters, line breaks, empty and too-long text, and anything that isn't a string", () => {
+    for (const bad of ["a\nb", "a\u0000", "a\u2028", "", "x".repeat(21), 5, ["a"]]) {
+      expect(() => buildQuery(action("search"), { q: bad }), JSON.stringify(bad)).toThrow("wrong type or value");
+    }
+    expect(issues(manifest({ sab }, [{ ...search, path: "/api/{q}", pathParams: { q: { type: "text" } } }]))).not.toBe("");
   });
 });
 

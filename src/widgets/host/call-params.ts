@@ -14,6 +14,12 @@ import { buildXmlBody } from "./xml-request.js";
 /** An id a path may carry: nothing that could change which endpoint the path reaches. */
 const PATH_ID = /^[A-Za-z0-9_-]+$/;
 
+/** Control characters (C0, DEL, C1) and Unicode line and paragraph separators: never in free text. */
+function isControl(character: string): boolean {
+  const code = character.codePointAt(0) ?? 0;
+  return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+}
+
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 function checked(action: string, name: string, spec: ParamSpec, value: unknown): unknown {
@@ -40,6 +46,11 @@ function checked(action: string, name: string, spec: ParamSpec, value: unknown):
       break;
     case "id":
       if ((typeof value === "string" && value.length <= spec.maxLength && PATH_ID.test(value)) || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)) {
+        return value;
+      }
+      break;
+    case "text":
+      if (typeof value === "string" && value.length >= 1 && value.length <= spec.maxLength && !Array.from(value).some(isControl)) {
         return value;
       }
       break;

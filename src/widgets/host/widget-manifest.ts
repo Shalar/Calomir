@@ -66,6 +66,11 @@ const paramSchema = z.discriminatedUnion("type", [
    * or form, joined with `join` (qBittorrent's "|").
    */
   z.object({ type: z.literal("ids"), maxLength: z.number().int().min(1).max(128).default(64), max: z.number().int().min(1).max(500).default(100), join: z.string().min(1).max(3).regex(/^[^A-Za-z0-9]+$/, "Join ids with punctuation, such as \",\" or \"|\".").default(",") }).strict(),
+  /**
+   * Free text the widget passes (a search term): up to `maxLength` characters, no control characters or line
+   * breaks. Always sent encoded for where it goes; never in a path.
+   */
+  z.object({ type: z.literal("text"), maxLength: z.number().int().min(1).max(500).default(200) }).strict(),
   /** Always sent with this value; the widget can't change it. */
   z.object({ type: z.literal("fixed"), value: z.string().max(200) }).strict(),
   /** JSON bodies only: always sent with this JSON value (objects and lists too, such as a JSON-RPC method's params). */
