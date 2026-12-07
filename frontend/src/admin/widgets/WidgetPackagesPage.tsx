@@ -152,6 +152,7 @@ export function WidgetPackagesPage(): JSX.Element {
             </li>
           ))}</ul>
           {reviewed.manifest.storage === undefined ? null : <p className="muted">{t("settings.packages.storage", { purpose: reviewed.manifest.storage.purpose, size: Math.round(reviewed.manifest.storage.perUser / 1024) })}</p>}
+          {reviewed.manifest.sharedStorage === undefined ? null : <p className="muted">{t("settings.packages.sharedStorage", { purpose: reviewed.manifest.sharedStorage.purpose, size: Math.round(reviewed.manifest.sharedStorage.size / 1024) })}</p>}
           <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
           <h3>{t("settings.packages.calls")}</h3>
           <ul className="action-list">

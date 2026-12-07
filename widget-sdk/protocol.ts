@@ -42,14 +42,30 @@ export interface WidgetInit {
   readonly theme: WidgetTheme;
   /** Whether this viewer has per-user storage here (the manifest declares it; signed-in viewers only). Since 1.1.0. */
   readonly storage?: boolean;
+  /**
+   * The widget's shared storage (since 1.2.0), if its manifest declares `sharedStorage`: "read" for viewers who may
+   * only look, "write" for those who may change data.
+   */
+  readonly sharedStorage?: "read" | "write";
 }
 
 /** A per-user storage operation (since 1.1.0). Keys: 1 to 64 letters, digits, ".", "_" and "-". */
-export type StorageOperation =
+export type StorageOperation = (
   | { readonly op: "get"; readonly key: string }
   | { readonly op: "set"; readonly key: string; readonly value: unknown }
   | { readonly op: "remove"; readonly key: string }
-  | { readonly op: "keys" };
+  | { readonly op: "keys" }
+) & {
+  /** "shared": the widget's shared storage (since 1.2.0) instead of the viewer's own. */
+  readonly scope?: "shared";
+};
+
+/** What the shared storage's keys() answers: its keys, and its use of the manifest's size, in bytes. */
+export interface SharedStorageKeys {
+  readonly keys: readonly string[];
+  readonly used: number;
+  readonly size: number;
+}
 
 /** What keys() answers: the viewer's keys and their use of the widget's limits, in bytes (total null: unlimited). */
 export interface StorageKeys {

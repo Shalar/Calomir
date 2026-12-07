@@ -69,8 +69,9 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         // In a menu app's frame when the link belongs to one, else a new tab; the server checks it either way.
         openLink.current(widget.id, message.url);
       } else if (message.type === "storage") {
-        // The viewer's own storage; the server takes the user from the session and checks the limits.
-        const base = `/api/widgets/${encodeURIComponent(widget.id)}/storage`;
+        // The viewer's own storage, or the widget's shared storage; the server takes the user from the session and
+        // checks who may write and the limits.
+        const base = `/api/widgets/${encodeURIComponent(widget.id)}/${message.scope === "shared" ? "shared-storage" : "storage"}`;
         const at = message.op === "keys" ? base : `${base}/${encodeURIComponent(message.key)}`;
         answer(target, message.requestId, message.op === "keys" || message.op === "get" ? getJson<unknown>(at)
           : message.op === "set" ? putJson(at, { value: message.value }).then(() => null)

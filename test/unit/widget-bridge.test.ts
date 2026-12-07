@@ -57,4 +57,11 @@ describe("widget bridge", () => {
       expect(message(bad), JSON.stringify(bad.op)).toBeUndefined();
     }
   });
+
+  it("passes the shared scope on, and treats anything else as the viewer's own storage", () => {
+    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", ...operation });
+    expect(message({ op: "keys", scope: "shared" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "keys", scope: "shared" });
+    expect(message({ op: "set", key: "list", value: [1], scope: "shared" })).toMatchObject({ op: "set", key: "list", scope: "shared" });
+    expect(message({ op: "get", key: "list", scope: "everyone" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "get", key: "list" });
+  });
 });

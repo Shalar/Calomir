@@ -777,7 +777,8 @@
         "widget_storageClear": "Gespeicherte Daten eines Widgets gelöscht",
         "widget_update": "Widget geändert",
         "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
-        "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt"
+        "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt",
+        "widget_sharedStorageClear": "Den gemeinsamen Speicher eines Widgets geleert"
       }
     },
     "groups": {
@@ -932,7 +933,8 @@
       "serviceTemplateLine_zero": "{{service}}: liest eine Adresse, die ein Admin angibt, so wie sie ist oder mit angehängten Pfaden (eine private bleibt geheim).",
       "serviceTemplateLine_one": "{{service}}: liest eine Adresse, die ein Admin angibt, mit 1 eingesetzten Wert (geheim gehalten).",
       "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten).",
-      "people": "Personen je Gruppe: {{fields}}"
+      "people": "Personen je Gruppe: {{fields}}",
+      "sharedStorage": "Es speichert Daten für alle, die es sehen (bis zu {{size}} KB), die ändern darf, wer Daten ändern darf: {{purpose}}"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -1095,7 +1097,13 @@
       "linkAccountId": "Ihre Konto-ID bei {{section}}",
       "linkAccountIdPlaceholder": "Konto-ID",
       "link": "Verknüpfen",
-      "userSignInNote": "Jede Person meldet sich selbst bei {{service}} an, über das Widget auf der Startseite, und ihre Aufrufe laufen in ihrem Namen. Es gibt kein gemeinsames Geheimnis; Testen prüft nur, ob die Adresse antwortet."
+      "userSignInNote": "Jede Person meldet sich selbst bei {{service}} an, über das Widget auf der Startseite, und ihre Aufrufe laufen in ihrem Namen. Es gibt kein gemeinsames Geheimnis; Testen prüft nur, ob die Adresse antwortet.",
+      "sharedStorage": "Gemeinsamer Speicher",
+      "sharedStoragePurpose": "Wird für alle gespeichert, die dieses Widget sehen, bis zu {{size}} KB: {{purpose}} Alle, die es sehen, lesen ihn; ändern dürfen nur die, die Daten ändern dürfen.",
+      "sharedStorageUsed": "{{used}} KB von {{size}} KB belegt.",
+      "sharedStorageClear": "Gemeinsamen Speicher leeren",
+      "sharedStorageClearTitle": "Gemeinsamen Speicher dieses Widgets leeren?",
+      "sharedStorageClearText": "Alles, was es für alle gespeichert hat, wird gelöscht. Das lässt sich nicht rückgängig machen."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

@@ -193,6 +193,11 @@ const manifestObjectSchema = z.object({
   actions: z.array(actionSchema).max(30),
   /** Per-user storage: its recommended size in bytes (the admin's default cap) and what it's for (shown in review). */
   storage: z.object({ perUser: z.number().int().min(1024).max(1024 * 1024), purpose: z.string().trim().min(1).max(200) }).strict().optional(),
+  /**
+   * Storage shared by everyone who sees the widget (a household's to-do list): its size in bytes and what it's for
+   * (shown in review). Everyone who sees the widget reads it; only those who may change data write it.
+   */
+  sharedStorage: z.object({ size: z.number().int().min(1024).max(1024 * 1024), purpose: z.string().trim().min(1).max(200) }).strict().optional(),
   /** https:// prefixes of links the widget may open besides its services' own addresses (host.openLink). */
   links: z.array(linkPrefix).max(20).default([]),
   ui: z.object({ entry: z.string().regex(/^[A-Za-z0-9_-]+\.html$/), minHeight: z.number().int().min(40).max(2000).default(160), wide: z.boolean().default(false) }).strict(),

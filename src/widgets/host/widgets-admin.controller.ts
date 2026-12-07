@@ -2,7 +2,7 @@
  * Purpose: Admin routes for the widgets on Home.
  * Responsibilities: List, create, update, move and delete widgets; list a widget's scopes and replace its scope rules;
  *                   test a service entry; list secrets, groups and people (names only) to choose from; show a
- *                   widget's storage use and clear it (everyone's or one user's). Audited.
+ *                   widget's storage use and clear it (everyone's or one user's), and its shared storage's. Audited.
  * Public APIs: WidgetsAdminController
  * Dependencies: @nestjs/common, zod, ../../audit, ../../events/change-feed, ../../secrets/secret-store.service,
  *               ./widget-admin.service, ./widget-schemas
@@ -27,6 +27,7 @@ import { parseInput } from "../../validation/parse-input.js";
 import { serviceTestSchema, WidgetAdminService, type AdminWidgetView, type ScopeSection } from "./widget-admin.service.js";
 import { scopeRulesSchema, widgetCreateSchema, widgetMoveSchema, widgetUpdateSchema } from "./widget-schemas.js";
 import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
+import { SharedStorageService, type SharedStorageUsage } from "./shared-storage.service.js";
 
 const id = z.uuid();
 
@@ -41,6 +42,7 @@ export class WidgetsAdminController {
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
     @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
+    @Inject(SharedStorageService) private readonly shared: SharedStorageService,
   ) {}
 
   @Get()
@@ -127,6 +129,24 @@ export class WidgetsAdminController {
     const userId = user === undefined ? undefined : parseInput(id, user);
     const removed = await this.storage.clear(parseInput(id, widgetId), userId);
     await this.changed(request, "widget.storageClear", widgetId, { ...(userId === undefined ? { everyone: true } : { user: userId }), removed });
+    return { removed };
+  }
+
+  /** How much of its shared storage the widget uses. */
+  @Get(":id/shared-storage")
+  public async sharedUsage(@Param("id") widgetId: string): Promise<SharedStorageUsage> {
+    const widget = parseInput(id, widgetId);
+    return this.shared.usage(widget, await this.widgets.sharedStorageSize(widget));
+  }
+
+  /** Deletes everything in the widget's shared storage. */
+  @Delete(":id/shared-storage")
+  @HttpCode(200)
+  public async sharedClear(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<{ readonly removed: number }> {
+    const widget = parseInput(id, widgetId);
+    await this.widgets.sharedStorageSize(widget);
+    const removed = await this.shared.clear(widget);
+    await this.changed(request, "widget.sharedStorageClear", widgetId, { removed });
     return { removed };
   }
 

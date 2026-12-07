@@ -3,13 +3,14 @@
 /**
  * Purpose: The widget SDK: what a widget's UI uses to talk to Calomir from inside its sandboxed iframe.
  * Responsibilities: Announce the widget is ready and wait for its start-up data, apply the viewer's theme, run the
- *                   widget's declared actions through the host, and report the content height.
+ *                   widget's declared actions through the host, report the content height, and keep the viewer's own
+ *                   and the widget's shared storage.
  * Public APIs: connect, WidgetHost, CallFailed, plus the protocol types
  * Dependencies: ./protocol
  * Notes: Widgets never see API keys or service addresses and can't reach the network (CSP connect-src 'none'):
  *        everything goes through call(), which Calomir checks against the manifest and filters for the viewer.
  */
-import { PROTOCOL, type CallError, type HostMessage, type StorageKeys, type StorageOperation, type WidgetInit, type WidgetMessage } from "./protocol.js";
+import { PROTOCOL, type CallError, type HostMessage, type SharedStorageKeys, type StorageKeys, type StorageOperation, type WidgetInit, type WidgetMessage } from "./protocol.js";
 
 export * from "./protocol.js";
 
@@ -43,6 +44,24 @@ export interface WidgetHost {
   openLink(url: string): void;
   /** The viewer's own storage, if the widget declares it (since 1.1.0). See WidgetStorage. */
   readonly storage: WidgetStorage;
+  /** Storage shared by everyone who sees the widget, if it declares it (since 1.2.0). See SharedStorage. */
+  readonly sharedStorage: SharedStorage;
+}
+
+/**
+ * Storage shared by everyone who sees the widget (a household's list), within the manifest's size. Everyone reads it;
+ * only viewers who may change data write (`writable`). A write over the size fails with CallFailed code
+ * "storage_full"; removing and shrinking always work. Changes others make show on the next read.
+ */
+export interface SharedStorage {
+  /** False for widgets whose manifest has no `sharedStorage`; the methods then fail. */
+  readonly available: boolean;
+  /** Whether this viewer may write (set and remove). */
+  readonly writable: boolean;
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  remove(key: string): Promise<void>;
+  keys(): Promise<SharedStorageKeys>;
 }
 
 /**
@@ -130,9 +149,21 @@ export function connect(): Promise<WidgetHost> {
       remove: async (key: string): Promise<void> => { await request({ op: "remove", key }); },
       keys: async (): Promise<StorageKeys> => (await request({ op: "keys" })) as StorageKeys,
     };
+    const sharedStorage: SharedStorage = {
+      available: init.sharedStorage !== undefined,
+      writable: init.sharedStorage === "write",
+      get: async <T>(key: string): Promise<T | undefined> => {
+        const answer = (await request({ op: "get", key, scope: "shared" })) as { found: boolean; value?: unknown };
+        return answer.found ? (answer.value as T) : undefined;
+      },
+      set: async (key: string, value: unknown): Promise<void> => { await request({ op: "set", key, value, scope: "shared" }); },
+      remove: async (key: string): Promise<void> => { await request({ op: "remove", key, scope: "shared" }); },
+      keys: async (): Promise<SharedStorageKeys> => (await request({ op: "keys", scope: "shared" })) as SharedStorageKeys,
+    };
     return {
       init,
       storage,
+      sharedStorage,
       call: <T>(action: string, service: string, options: CallOptions = {}): Promise<T> => new Promise<T>((resolve, reject) => {
         counter += 1;
         const requestId = `r${String(counter)}`;

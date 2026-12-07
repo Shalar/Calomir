@@ -101,6 +101,8 @@ export interface Manifest {
   readonly actions: readonly ManifestAction[];
   /** Per-user storage: the recommended size in bytes and what it's for. */
   readonly storage?: { readonly perUser: number; readonly purpose: string };
+  /** Storage shared by everyone who sees the widget: its size in bytes and what it's for. */
+  readonly sharedStorage?: { readonly size: number; readonly purpose: string };
   /** https:// prefixes of links it may open besides its services' addresses. */
   readonly links?: readonly string[];
 }

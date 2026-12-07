@@ -87,6 +87,7 @@ import { PersonalSourcesService } from "../widgets/host/personal-sources.service
 import { UserSignInsService } from "../widgets/host/user-sign-ins.service.js";
 import { PLEX_TV_URL, SignInFlows } from "../widgets/host/sign-in-flows.js";
 import { SignInsService } from "../widgets/host/sign-ins.service.js";
+import { SharedStorageService } from "../widgets/host/shared-storage.service.js";
 import { PersonalSourcesController } from "../widgets/host/personal-sources.controller.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
@@ -179,7 +180,7 @@ export class NormalModeModule {
         ServiceSessions,
         MenuStatusService,
         WidgetStorageService,
-        PersonalSourcesService, UserSignInsService, SignInFlows, SignInsService,
+        PersonalSourcesService, UserSignInsService, SignInFlows, SignInsService, SharedStorageService,
         ...(options.plexTvUrl === undefined ? [] : [{ provide: PLEX_TV_URL, useValue: options.plexTvUrl }]),
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {

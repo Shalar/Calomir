@@ -61,6 +61,8 @@ export interface WidgetStart {
   readonly readonly: boolean;
   /** Whether this viewer can keep per-user storage here (the manifest declares it; signed-in viewers only). */
   readonly storage: boolean;
+  /** The widget's shared storage, if it has some: everyone who sees it reads, those who may change data write. */
+  readonly sharedStorage?: "read" | "write";
 }
 
 @Injectable()
@@ -119,6 +121,7 @@ export class WidgetsService {
     return {
       widget: { id: widget.id, title: widget.title }, settings: plain, services, readonly: !canWrite(widget, groups, principal.kind === "guest"),
       storage: principal.kind === "user" && manifest.storage !== undefined && widget.storagePerUser !== null,
+      ...(manifest.sharedStorage === undefined ? {} : { sharedStorage: canWrite(widget, groups, principal.kind === "guest") && principal.kind === "user" ? "write" as const : "read" as const }),
     };
   }
 
@@ -193,6 +196,24 @@ export class WidgetsService {
       throw new ForbiddenError(principal.kind === "user" ? "Stop previewing to change your own sources and sign-ins." : "Sign in to add sources of your own.");
     }
     return { widget, manifest, userId: principal.userId };
+  }
+
+  /**
+   * The widget's shared storage for this viewer: its size, and (to write) who they are. Anyone who sees the widget
+   * reads it; only a signed-in viewer who may change data writes it.
+   */
+  public async sharedStorage(principal: Principal, id: string, write: boolean): Promise<{ readonly size: number; readonly userId?: string }> {
+    const { widget, manifest } = await this.require(principal, id);
+    if (manifest.sharedStorage === undefined) {
+      throw new ForbiddenError(`The ${manifest.title} widget has no shared storage.`);
+    }
+    if (!write) {
+      return { size: manifest.sharedStorage.size };
+    }
+    if (principal.kind !== "user" || principal.preview !== undefined || !canWrite(widget, await this.permissions.audienceOf(principal), false)) {
+      throw new ForbiddenError("You can look at this widget, but not change what it keeps for everyone.");
+    }
+    return { size: manifest.sharedStorage.size, userId: principal.userId };
   }
 
   /** The signed-in viewer's id, if they may keep storage in this widget (they see it, and it has storage). */

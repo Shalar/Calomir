@@ -777,7 +777,8 @@
         "widget_storageClear": "Cleared a widget's stored data",
         "widget_update": "Changed a widget",
         "widget_linkedAccount_set": "Linked a service account to a widget's service",
-        "widget_linkedAccount_remove": "Unlinked a service account from a widget's service"
+        "widget_linkedAccount_remove": "Unlinked a service account from a widget's service",
+        "widget_sharedStorageClear": "Cleared a widget's shared storage"
       }
     },
     "groups": {
@@ -932,7 +933,8 @@
       "serviceTemplateLine_zero": "{{service}}: reads an address the admin gives, as it is or with paths added (a private one stays secret).",
       "serviceTemplateLine_one": "{{service}}: reads an address the admin gives, with 1 value filled into it (kept secret).",
       "serviceTemplateLine_other": "{{service}}: reads an address the admin gives, with {{count}} values filled into it (kept secret).",
-      "people": "People per group: {{fields}}"
+      "people": "People per group: {{fields}}",
+      "sharedStorage": "It keeps data shared by everyone who sees it (up to {{size}} KB), which those who may change data can change: {{purpose}}"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -1095,7 +1097,13 @@
       "linkAccountId": "Their account id on {{section}}",
       "linkAccountIdPlaceholder": "Account id",
       "link": "Link",
-      "userSignInNote": "Each person signs in to {{service}} themselves, from the widget on Home, and their calls go out as them. There's no shared secret; Test only checks that the address answers."
+      "userSignInNote": "Each person signs in to {{service}} themselves, from the widget on Home, and their calls go out as them. There's no shared secret; Test only checks that the address answers.",
+      "sharedStorage": "Shared storage",
+      "sharedStoragePurpose": "Kept for everyone who sees this widget, up to {{size}} KB: {{purpose}} Everyone who sees it reads it; only those who may change data change it.",
+      "sharedStorageUsed": "{{used}} KB of {{size}} KB used.",
+      "sharedStorageClear": "Clear shared storage",
+      "sharedStorageClearTitle": "Clear this widget's shared storage?",
+      "sharedStorageClearText": "Everything it keeps for everyone is deleted. This can't be undone."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

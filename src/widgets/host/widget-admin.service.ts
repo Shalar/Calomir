@@ -173,6 +173,15 @@ export class WidgetAdminService {
    * value. A filter whose choices can't be listed gets its section with the error (already safe to show) instead of
    * failing the others.
    */
+  /** The size of a widget's shared storage, from its package's manifest (none: it has no shared storage). */
+  public async sharedStorageSize(id: string): Promise<number> {
+    const manifest = await this.packages.approvedManifest((await this.store.get(id)).type);
+    if (manifest.sharedStorage === undefined) {
+      throw new InvalidInputError("This widget has no shared storage.");
+    }
+    return manifest.sharedStorage.size;
+  }
+
   public async scopes(id: string, principal: Principal): Promise<ScopeSection[]> {
     return this.scopeSections(await this.store.get(id), principal);
   }

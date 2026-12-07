@@ -5,7 +5,8 @@
  *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), POST /api/widgets/:id/link
  *                   (check one, to open it in a menu app's frame), the viewer's own storage under
  *                   /api/widgets/:id/storage (list, read, write, remove; signed-in viewers of widgets that declare
- *                   it), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), their own sign-ins to the
+ *                   it), the widget's shared storage under /api/widgets/:id/shared-storage (everyone who sees it
+ *                   reads; those who may change data write), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), their own sign-ins to the
  *                   widget's services under /api/widgets/:id/sign-ins (list, sign in, sign out, and flows at the
  *                   service: start and follow), and the live
  *                   topic that keeps open boards' widget lists current.
@@ -28,6 +29,7 @@ import { WidgetStorageService, type StorageUsage } from "./widget-storage.servic
 import { actionCallSchema, ownSourceSchema, signInSchema } from "./widget-schemas.js";
 import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 import { SignInsService, type FlowView, type SignInsView } from "./sign-ins.service.js";
+import { SharedStorageService, type SharedStorageUsage } from "./shared-storage.service.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
@@ -51,6 +53,7 @@ export class WidgetsController {
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
     @Inject(SignInsService) private readonly signInService: SignInsService,
+    @Inject(SharedStorageService) private readonly shared: SharedStorageService,
   ) {}
 
   @Get()
@@ -158,6 +161,39 @@ export class WidgetsController {
   public async storageRemove(@Param("id") widgetId: string, @Param("key") key: string, @CurrentRequest() request: Request): Promise<void> {
     const widget = parseInput(id, widgetId);
     await this.storage.remove(widget, await this.widgets.storageUser(await this.principals.resolve(request), widget), key);
+  }
+
+  /** The widget's shared storage: its keys and use (anyone who sees the widget). */
+  @Get(":id/shared-storage")
+  public async sharedKeys(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<SharedStorageUsage & { readonly keys: readonly string[] }> {
+    const widget = parseInput(id, widgetId);
+    const access = await this.widgets.sharedStorage(await this.principals.resolve(request), widget, false);
+    return this.shared.keys(widget, access.size);
+  }
+
+  @Get(":id/shared-storage/:key")
+  public async sharedGet(@Param("id") widgetId: string, @Param("key") key: string, @CurrentRequest() request: Request): Promise<{ readonly found: boolean; readonly value?: unknown }> {
+    const widget = parseInput(id, widgetId);
+    await this.widgets.sharedStorage(await this.principals.resolve(request), widget, false);
+    const value = await this.shared.get(widget, key);
+    return value === undefined ? { found: false } : { found: true, value };
+  }
+
+  @Put(":id/shared-storage/:key")
+  @HttpCode(204)
+  public async sharedSet(@Param("id") widgetId: string, @Param("key") key: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const widget = parseInput(id, widgetId);
+    const input = parseInput(z.object({ value: z.json() }).strict(), body);
+    const access = await this.widgets.sharedStorage(await this.principals.resolve(request), widget, true);
+    await this.shared.set(widget, access.size, access.userId ?? "", key, input.value);
+  }
+
+  @Delete(":id/shared-storage/:key")
+  @HttpCode(204)
+  public async sharedRemove(@Param("id") widgetId: string, @Param("key") key: string, @CurrentRequest() request: Request): Promise<void> {
+    const widget = parseInput(id, widgetId);
+    await this.widgets.sharedStorage(await this.principals.resolve(request), widget, true);
+    await this.shared.remove(widget, key);
   }
 
   @Post(":id/actions/:action")

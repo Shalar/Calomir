@@ -29,6 +29,7 @@ import { draftFor, groupsThatSee, missingFields, perUserOf, tabOf, type Draft, t
 
 export type { EditorTab } from "./widget-editor-draft.js";
 import { StorageSettings } from "./StorageSettings.js";
+import { SharedStorageSettings } from "./SharedStorageSettings.js";
 import { OwnSourceSettings } from "./OwnSourceSettings.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
 import { secretKindOf, type AdminWidget, type PackageView, type SecretChoice, type ServiceEntry } from "./widget-admin-types.js";
@@ -84,7 +85,8 @@ export function WidgetEditor(props: Props): JSX.Element {
       (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
     );
   };
-  const writes = pkg?.manifest.actions.some((action) => action.access === "write") ?? false;
+  // Changing data: write actions, or writing the widget's shared storage.
+  const writes = (pkg?.manifest.actions.some((action) => action.access === "write") ?? false) || pkg?.manifest.sharedStorage !== undefined;
   const filters = pkg?.manifest.actions.some((action) => (action.filters?.length ?? 0) > 0 || action.people !== undefined) ?? false;
   /** Groups that may change data: ones that see it, not Guest, and only if the widget can change anything at all. */
   const writeGroups = (): string[] => (writes ? draft.writeGroups.filter((id) => draft.allowGroups.includes(id) && props.groups.find((group) => group.id === id)?.key !== "guest") : []);
@@ -240,6 +242,9 @@ export function WidgetEditor(props: Props): JSX.Element {
         {draft.storage === undefined || pkg?.manifest.storage === undefined ? null : (
           <StorageSettings purpose={pkg.manifest.storage.purpose} limits={draft.storage} widgetId={props.widget?.id} errors={errors.fields}
             onChange={(storage) => { setDraft({ ...draft, storage }); }} />
+        )}
+        {pkg?.manifest.sharedStorage === undefined ? null : (
+          <SharedStorageSettings purpose={pkg.manifest.sharedStorage.purpose} size={pkg.manifest.sharedStorage.size} widgetId={props.widget?.id} />
         )}
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>

@@ -69,16 +69,18 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
       if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID) {
         return undefined;
       }
+      // The widget's shared storage, or (anything else) the viewer's own.
+      const scope = data["scope"] === "shared" ? { scope: "shared" as const } : {};
       if (op === "keys") {
-        return { protocol: PROTOCOL, type: "storage", requestId, op };
+        return { protocol: PROTOCOL, type: "storage", requestId, op, ...scope };
       }
       if (typeof key !== "string" || !STORAGE_KEY.test(key)) {
         return undefined;
       }
       if (op === "get" || op === "remove") {
-        return { protocol: PROTOCOL, type: "storage", requestId, op, key };
+        return { protocol: PROTOCOL, type: "storage", requestId, op, key, ...scope };
       }
-      return op === "set" && jsonSized(value) ? { protocol: PROTOCOL, type: "storage", requestId, op, key, value } : undefined;
+      return op === "set" && jsonSized(value) ? { protocol: PROTOCOL, type: "storage", requestId, op, key, value, ...scope } : undefined;
     }
     case "openLink": {
       const url = data["url"];

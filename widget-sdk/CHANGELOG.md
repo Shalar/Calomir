@@ -2,6 +2,7 @@
 
 ## 1.2.0
 
+- `host.sharedStorage`: storage shared by everyone who sees the widget (`available`, `writable`, `get`, `set`, `remove`, `keys`), for manifests that declare `sharedStorage` (Calomir 1.1.0-alpha.11). `init.sharedStorage` says "read" or "write".
 - `init.services` entries can say `signIn: "needed" | "done"`: a service each person signs in to themselves (Calomir 1.1.0-alpha.11, manifests' `userSignIn`). Until they sign in with Calomir's Sign in button on the widget, calls to it fail with `CallFailed` code `sign_in_needed`; show a hint instead of an error.
 - `host.call()`'s `body` also carries an action's `inputs` (placed inside a fixed JSON or XML body by Calomir), and `ids` values are lists. No code changes: these are manifest features of Calomir 1.1.0-alpha.11.
 
