@@ -3,7 +3,8 @@
  * Responsibilities: layoutProblems(page or frame, touch) reports, as readable lines: anything that scrolls sideways (the page,
  *                   a table's or panel's own scroll area); text squeezed to a letter or two a line; text clipped
  *                   without an ellipsis; controls cut off by the screen's edge or covered by something else; one-line
- *                   fields and dropdowns stretched tall; and, on touch screens, buttons too small to tap.
+ *                   fields and dropdowns stretched tall; cards stacked one above the other that aren't 16px apart; and,
+ *                   on touch screens, buttons too small to tap.
  * Public APIs: layoutProblems, ALLOWED_SCROLLERS
  * Dependencies: @playwright/test (Page)
  * Notes: The rules are general on purpose: they catch the next squeezed column, not only the last one. A part that is
@@ -18,12 +19,15 @@ export const ALLOWED_SCROLLERS: Readonly<Record<string, string>> = {
   ".graph-wrap": "the groups graph is a drawing that can be wider than the screen",
 };
 
+/** The space between cards stacked one above the other, everywhere. */
+const CARD_GAP = 16;
+
 /** WCAG 2.5.8's minimum target size, for buttons on touch screens. */
 const MIN_TARGET = 24;
 
 /** The problems in `target`: a page, or one of its frames (a widget's). */
 export async function layoutProblems(target: Page | Frame, touch: boolean): Promise<string[]> {
-  return target.evaluate(([allowed, minTarget, isTouch]) => {
+  return target.evaluate(([allowed, minTarget, isTouch, cardGap]) => {
     const problems: string[] = [];
     const describe = (element: Element): string => {
       const label = (element.getAttribute("aria-label") ?? element.textContent).trim().replace(/\s+/g, " ").slice(0, 40);
@@ -82,6 +86,22 @@ export async function layoutProblems(target: Page | Frame, touch: boolean): Prom
       }
     }
 
+    // Cards stacked one above the other in the same container are 16px apart (CARD_GAP), on every page.
+    const outerCards = [...document.querySelectorAll(".card")].filter((card) => !card.classList.contains("dialog") && card.parentElement?.closest(".card") === null && visible(card));
+    for (const card of outerCards) {
+      const previous = card.previousElementSibling;
+      if (previous === null || !outerCards.includes(previous)) {
+        continue;
+      }
+      const above = previous.getBoundingClientRect();
+      const below = card.getBoundingClientRect();
+      const gap = Math.round(below.top - above.bottom);
+      // Side by side (a grid row) isn't stacking.
+      if (below.top >= above.bottom - 1 && Math.abs(gap - cardGap) > 1) {
+        problems.push(`cards ${String(gap)}px apart instead of ${String(cardGap)}px: ${describe(previous)} and ${describe(card)}`);
+      }
+    }
+
     // 4. Controls on screen and not covered, and 5. big enough to tap on touch screens.
     const controls = [...document.querySelectorAll("button, a[href], input:not([type='hidden']), select, textarea, [role='tab']")].filter(visible);
     for (const control of controls) {
@@ -112,5 +132,5 @@ export async function layoutProblems(target: Page | Frame, touch: boolean): Prom
       }
     }
     return [...new Set(problems)];
-  }, [Object.keys(ALLOWED_SCROLLERS), MIN_TARGET, touch] as const);
+  }, [Object.keys(ALLOWED_SCROLLERS), MIN_TARGET, touch, CARD_GAP] as const);
 }

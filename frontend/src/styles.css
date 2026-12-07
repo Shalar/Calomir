@@ -90,7 +90,10 @@ a.button { display: block; text-align: center; padding: 8px 16px; border-radius:
 .notices .warning { justify-content: space-between; }
 .page { padding: 16px; max-width: 1100px; margin: 0 auto; }
 .page h1 { font-size: 1.4rem; }
-.card.wide { width: 100%; margin: 16px 0; }
+.card.wide { width: 100%; }
+/* Cards stacked on a page (or in a detail panel) are 16px apart, whatever kind they are; grids and rows of cards
+   space them with a 16px gap instead. test/e2e/layout-checks.ts keeps stacked cards 16px apart. */
+.page > .card:not(.dialog), .detail > .card:not(.dialog) { margin-block: 16px; }
 .card h2 { font-size: 1.1rem; margin-top: 0; }
 .card h3 { font-size: 0.95rem; margin-bottom: 4px; color: var(--color-text-secondary); }
 label.inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin: 4px 12px 4px 0; }
@@ -347,7 +350,7 @@ dl.review dd { margin: 0; word-break: break-word; }
 
 /* Theme choices (AppearancePage) and swatches */
 input[type="radio"], input[type="checkbox"], input[type="range"] { accent-color: var(--color-accent); }
-.choice-group { width: min(720px, 100%); margin: 16px 0; }
+.choice-group { width: min(720px, 100%); }
 .choice-heading { margin: 0 0 12px; font-size: 1.05rem; }
 .choice-row { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
 .choice-row input, .theme-choice input { width: auto; margin: 0; flex: none; }
