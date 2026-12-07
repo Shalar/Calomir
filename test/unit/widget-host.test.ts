@@ -114,6 +114,14 @@ describe("field projection", () => {
     expect(projectFields(data, ["id", "title", "series.title", "series.tags", "series.images"])).toEqual([{ id: 1, title: "T", series: { title: "S", tags: [1, 2] } }]);
     expect(projectFields({ a: { b: 1 } }, ["a"])).toEqual({});
   });
+
+  it("takes snake_case and hyphenated names, and a manifest's paths can't reach Object.prototype", () => {
+    expect(projectFields({ user_id: 1, "download-dir": "/x", other: 2 }, ["user_id", "download-dir"])).toEqual({ user_id: 1, "download-dir": "/x" });
+    expect(projectFields({ constructor: { prototype: { polluted: 1 } } }, ["constructor.prototype.polluted", "__proto__.polluted"])).toEqual({ constructor: { prototype: { polluted: 1 } } });
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+    expect((Object as unknown as Record<string, unknown>)["prototype"]).toBe(Object.prototype);
+    expect(Object.keys(Object.prototype)).toEqual([]);
+  });
 });
 
 describe("tag data filter", () => {

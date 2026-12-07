@@ -13,13 +13,14 @@ interface PathTree {
   [segment: string]: PathTree;
 }
 
+/** The kept paths as a tree. Nodes have no prototype, so a path like "constructor.prototype" is only a name. */
 function treeOf(paths: readonly string[]): PathTree {
-  const root: PathTree = {};
+  const root = Object.create(null) as PathTree;
   for (const path of paths) {
     let node = root;
     for (const segment of path.split(".")) {
-      node[segment] ??= {};
-      node = node[segment];
+      const next = Object.hasOwn(node, segment) ? node[segment] : undefined;
+      node = next ?? (node[segment] = Object.create(null) as PathTree);
     }
   }
   return root;
