@@ -5,12 +5,14 @@
  *                   different key (or a missing one, which Calomir would otherwise replace with a new one) stops
  *                   startup with a plain message, and a key file created just now for a missing one is removed again,
  *                   so nothing changes until the right key is restored.
- * Public APIs: VaultCheck, MasterKeyMismatchError
+ * Public APIs: VaultCheck (verify at startup; matches for the setup wizard's database check), MasterKeyMismatchError
  * Dependencies: node:fs, ../db/database-handle, ../system/system-state-store, ./secret-vault
  * Notes: Without this, a lost key went unnoticed until something encrypted was used: two-factor sign-in, single
  *        sign-on, widgets and email would all fail, and a new key would have been written over the gap.
  */
 import { rmSync } from "node:fs";
+import type { EntityManager } from "@mikro-orm/core";
+import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { z } from "zod";
 import type { DatabaseHandle } from "../db/database-handle.js";
 import { SystemStateStore } from "../system/system-state-store.js";
@@ -29,12 +31,22 @@ export class MasterKeyMismatchError extends Error {
 export class VaultCheck {
   private readonly state = new SystemStateStore();
 
+  /** Whether `vault`'s key is the one the database expects: true or false, or undefined when it expects none yet. */
+  public async matches(em: EntityManager<AbstractSqlDriver>, vault: SecretVault): Promise<boolean | undefined> {
+    const stored = await this.state.read(em, KEY, z.string());
+    return stored === undefined ? undefined : stored === VaultCheck.valueOf(vault);
+  }
+
+  private static valueOf(vault: SecretVault): string {
+    return vault.keyedHash("vault-check", "calomir").toString("hex");
+  }
+
   /**
    * Records the key's check value in a database that has none, or checks it. `createdKeyFile` is the key file if it
    * was missing and was just created; it's removed again when the database expects another key.
    */
   public async verify(database: DatabaseHandle, vault: SecretVault, keyFile: string, createdKeyFile: boolean): Promise<void> {
-    const expected = vault.keyedHash("vault-check", "calomir").toString("hex");
+    const expected = VaultCheck.valueOf(vault);
     const em = database.fork();
     const stored = await this.state.read(em, KEY, z.string());
     if (stored === undefined) {

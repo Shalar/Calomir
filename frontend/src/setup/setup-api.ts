@@ -31,6 +31,8 @@ export interface DatabaseCheck {
   readonly existingInstallation: boolean;
   /** An installation from a Calomir before 1.1.0-alpha.9, which this version can't continue. */
   readonly olderInstallation: boolean;
+  /** An installation set up with another master.key than this data directory's. */
+  readonly otherKey: boolean;
   readonly usesEnvironmentUrl: boolean;
 }
 

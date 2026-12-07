@@ -111,7 +111,7 @@ export class Boot {
     const token = this.options.setupToken ?? SetupToken.generate();
     this.setupFlow = new SetupFlow({
       token,
-      databaseSetup: new DatabaseSetup(this.connector, opener, configStore, settings.databaseUrl),
+      databaseSetup: new DatabaseSetup(this.connector, opener, configStore, settings.databaseUrl, vault),
       firstAdmin,
       defaultDatabaseUrl: `sqlite:${paths.defaultSqliteFile}`,
       usesEnvironmentUrl: configStore.hasEnvironmentOverride,

@@ -27,7 +27,7 @@ export function databaseStepReady(state: WizardState, status: SetupStatus): bool
     return true;
   }
   const check = state.verified;
-  return check?.url === currentDatabaseUrl(state, status) && check.check.report.ok && !check.check.existingInstallation && !check.check.olderInstallation
+  return check?.url === currentDatabaseUrl(state, status) && check.check.report.ok && !check.check.existingInstallation && !check.check.olderInstallation && !check.check.otherKey
     && (check.check.foreignTables.length === 0 || state.acknowledgedForeignTables);
 }
 
@@ -146,7 +146,11 @@ export function DatabaseStep(props: Props): JSX.Element {
               <li key={item.name}><span className={`status-${item.status}`}>{item.status === "passed" ? "✓" : item.status === "failed" ? "✗" : "–"}</span> {item.message}</li>
             ))}
           </ul>
-          {verified.olderInstallation ? (
+          {verified.otherKey ? (
+            <div className="warning" role="alert">
+              <p>This database holds a Calomir installation that was set up with a different master.key, and its secrets need that key. Put that installation's master.key in this data directory and start Calomir again, or choose a new, empty database.</p>
+            </div>
+          ) : verified.olderInstallation ? (
             <div className="warning" role="alert">
               <p>This database holds a Calomir installation from before 1.1.0-alpha.9, which this version can't continue. Choose a new, empty database (for SQLite, a new data directory) and set Calomir up again.</p>
             </div>

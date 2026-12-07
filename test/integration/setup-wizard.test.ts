@@ -5,11 +5,13 @@
  *                   nothing; wrong codes are refused; an existing install is reported and reused.
  * Dependencies: otplib, @diademwom/db, ../../src/db/database-opener, ../support/test-instance, ../support/test-databases
  */
-import { existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseConnector } from "@diademwom/db";
 import { generate } from "otplib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DataPaths } from "../../src/config/data-paths.js";
 import { DatabaseOpener } from "../../src/db/database-opener.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TEST_SETUP_TOKEN, TestInstance } from "../support/test-instance.js";
@@ -31,8 +33,14 @@ describe(`setup wizard on ${testDialect}`, () => {
     await database.dispose();
   });
 
-  const setupClient = async (): Promise<ReturnType<TestInstance["agent"]>> => {
-    instance = await TestInstance.start();
+  /** A new instance in setup mode; `keyFrom` gives it another data directory's master.key (moving an install). */
+  const setupClient = async (keyFrom?: string): Promise<ReturnType<TestInstance["agent"]>> => {
+    let dataDir: string | undefined;
+    if (keyFrom !== undefined) {
+      dataDir = mkdtempSync(join(tmpdir(), "calomir-moved-"));
+      copyFileSync(new DataPaths(keyFrom).masterKeyFile, new DataPaths(dataDir).masterKeyFile);
+    }
+    instance = await TestInstance.start(dataDir === undefined ? {} : { dataDir });
     return instance.agent().set("x-setup-token", TEST_SETUP_TOKEN);
   };
 
@@ -89,12 +97,12 @@ describe(`setup wizard on ${testDialect}`, () => {
     expect(check.body).toMatchObject({ existingInstallation: false, foreignTables: [] });
   });
 
-  it("reports an existing install and reuses it as is", async () => {
+  it("reports an existing install and reuses it as is, with its master.key", async () => {
     const first = await TestInstance.start();
     await first.completeSetup(database.url);
-    await first.stop();
+    await first.stop(true);
 
-    const client = await setupClient();
+    const client = await setupClient(first.dataDir);
     const check = await client.post("/api/setup/database/check").send({ url: database.url });
     expect(check.body).toMatchObject({ existingInstallation: true });
     const finished = await client.post("/api/setup/finish").send({ database: { url: database.url }, policy: NIST, admin: { username: "someone", password: "a different long passphrase" } });
@@ -102,6 +110,20 @@ describe(`setup wizard on ${testDialect}`, () => {
     expect(finished.body).toMatchObject({ alreadySetUp: true, recoveryCodes: [] });
     const signIn = await instance?.agent().post("/api/auth/login").send({ username: "admin", password: "correct horse battery" });
     expect(signIn?.status).toBe(200);
+  });
+
+  it("won't reuse an install set up with another master.key, and saves nothing", async () => {
+    const first = await TestInstance.start();
+    await first.completeSetup(database.url);
+    await first.stop();
+
+    const client = await setupClient();
+    const check = await client.post("/api/setup/database/check").send({ url: database.url });
+    expect(check.body).toMatchObject({ existingInstallation: false, otherKey: true });
+    const finished = await client.post("/api/setup/finish").send({ database: { url: database.url }, policy: NIST, admin: { username: "someone", password: "a different long passphrase" } });
+    expect(finished.status).toBe(409);
+    expect(JSON.stringify(finished.body)).toContain("different master.key");
+    expect(savedDatabaseUrl()).toBeUndefined();
   });
 
   it("won't reuse an install from before 1.1.0-alpha.9", async () => {
