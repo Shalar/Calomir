@@ -7,7 +7,7 @@
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
  *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType,
  *              INPUT_PLACEHOLDER, placeholdersIn
- * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views, ./xml-request
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and optional data filters the host applies for each viewer.
@@ -20,6 +20,7 @@ import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
 import { dataFilterSchema, filterIssues } from "./data-filters.js";
 import { peopleIssues, peopleSchema } from "./people-views.js";
+import { fixedHeadersSchema, xmlBodySchema, xmlRequestIssues } from "./xml-request.js";
 import { serviceKindSchema, urlTypeOf } from "./service-kinds.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
@@ -108,7 +109,8 @@ const actionSchema = z.object({
   name: key,
   service: key,
   access: z.enum(["read", "write"]).default("read"),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+  /** PROPFIND and REPORT are WebDAV and CalDAV queries: reads that send an XML body. */
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "PROPFIND", "REPORT"]),
   /**
    * Added to the service address; "" calls the address itself (a service whose address names the resource). Fixed,
    * except for `{name}` segments filled from `pathParams`.
@@ -125,6 +127,10 @@ const actionSchema = z.object({
   inputs: z.record(z.string().regex(PARAM_NAME), inputSchema).default({}),
   /** How the body is sent: JSON (the default) or a form (application/x-www-form-urlencoded). */
   bodyFormat: z.enum(["json", "form"]).default("json"),
+  /** Instead of `body`: a fixed XML document (XML-RPC, SOAP, WebDAV), with "{name}" where each input goes, escaped. */
+  xml: xmlBodySchema.optional(),
+  /** Fixed request headers (SOAPAction, Depth); never credentials or the request's own (see xml-request.ts). */
+  headers: fixedHeadersSchema.optional(),
   /** Response fields kept (dot paths; arrays are walked). Everything else is dropped. */
   fields: z.array(keptField).max(80),
   /** How long the full response is shared from the server's cache (reads only). */
@@ -255,9 +261,23 @@ const manifestObjectSchema = z.object({
     if (!(action.service in manifest.services)) {
       issue(`Action "${action.name}" uses service kind "${action.service}", which isn't declared in services.`);
     }
-    if (action.access === "read" && action.method !== "GET" && action.method !== "POST") {
-      issue(`Action "${action.name}" is a read, so it must be a GET, or a POST with a fixed body (JSON-RPC).`);
+    if (action.access === "read" && !["GET", "POST", "PROPFIND", "REPORT"].includes(action.method)) {
+      issue(`Action "${action.name}" is a read, so it must be a GET, or a POST, PROPFIND or REPORT with a fixed body (JSON-RPC, XML).`);
     }
+    if ((action.method === "PROPFIND" || action.method === "REPORT") && (action.access !== "read" || action.xml === undefined)) {
+      issue(`Action "${action.name}" is a ${action.method}, so it must be a read with an XML body.`);
+    }
+    if (action.method === "GET" && action.xml !== undefined) {
+      issue(`Action "${action.name}" is a GET, so it can't have an XML body.`);
+    }
+    const secret = manifest.services[action.service]?.secret;
+    const session = secret?.type === "login" ? secret.session : undefined;
+    const credentialHeaders = [
+      ...(secret?.type === "key" && secret.header !== undefined ? [secret.header] : []),
+      ...(session?.keep.from === "header" ? [session.keep.name, ...(session.keep.sendAs === undefined ? [] : [session.keep.sendAs])] : []),
+      ...(session?.keep.from === "json" ? [session.keep.sendAs] : []),
+    ];
+    xmlRequestIssues(action, credentialHeaders).forEach(issue);
     if (action.method === "GET" && action.body !== undefined) {
       issue(`Action "${action.name}" is a GET, so it can't have a body.`);
     }
@@ -269,7 +289,7 @@ const manifestObjectSchema = z.object({
       issue(`Action "${action.name}" uses "{${name}}" in its body, which isn't one of its inputs.`);
     }
     for (const name of Object.keys(action.inputs)) {
-      if (!used.includes(name)) {
+      if (!used.includes(name) && action.xml === undefined) {
         issue(`Action "${action.name}" declares input "${name}", which its body doesn't use.`);
       }
       if (name in (action.body ?? {})) {

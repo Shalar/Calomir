@@ -14,7 +14,7 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { ServiceCallError } from "../../errors/app-errors.js";
-import { buildBody, buildQuery } from "./call-params.js";
+import { buildBody, buildQuery, buildXml } from "./call-params.js";
 import { FEED_ACCEPT, feedEntries, feedEvents, METRICS_ACCEPT, metricSamples, XML_ACCEPT, xmlAnswer } from "./feed-request.js";
 import type { Credential } from "./service-credentials.js";
 import { joinUrl, ServiceHttp, ServiceRejectedError } from "./service-http.js";
@@ -96,7 +96,7 @@ export class ServiceTester {
         }
         const action = plan.action;
         const body = action.body === undefined ? undefined : buildBody(action, {});
-        const request = { service: label, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent(buildQuery(action, safeDefaults(action.query))), headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
+        const request = { service: label, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent(buildQuery(action, safeDefaults(action.query))), headers, bodyFormat: action.bodyFormat, publicOnly, rawBody: buildXml(action, {}), fixedHeaders: action.headers, ...(body === undefined ? {} : { body }) };
         switch (action.format) {
           case "xml":
             xmlAnswer(await this.http.requestDocument({ ...request, accept: XML_ACCEPT }), action.lists ?? [], label);

@@ -2,13 +2,14 @@
  * Purpose: Turns a widget's requested parameters into the path, query string or JSON body its action declares.
  * Responsibilities: Refuse undeclared parameters and ones the widget may not set (fixed and JSON values), check
  *                   each value's type (ids lists too), add fixed values, and put an action's inputs where its fixed
- *                   JSON body names them.
- * Public APIs: buildPath, buildQuery, buildBody
- * Dependencies: ../../errors/app-errors, ./widget-manifest
+ *                   JSON body names them, or into its XML body (escaped).
+ * Public APIs: buildPath, buildQuery, buildBody, buildXml
+ * Dependencies: ../../errors/app-errors, ./widget-manifest, ./xml-request
  * Notes: Pure functions. Values come from an untrusted widget, so every one is checked against the manifest.
  */
 import { InvalidInputError } from "../../errors/app-errors.js";
 import { INPUT_PLACEHOLDER, PATH_PLACEHOLDER, type ParamSpec, type WidgetAction } from "./widget-manifest.js";
+import { buildXmlBody } from "./xml-request.js";
 
 /** An id a path may carry: nothing that could change which endpoint the path reaches. */
 const PATH_ID = /^[A-Za-z0-9_-]+$/;
@@ -111,8 +112,8 @@ function filled(value: unknown, inputs: ReadonlyMap<string, unknown>): unknown {
  * The body: its declared fields (ids joined for a form), with the action's inputs (passed alongside them, all
  * required) put where its fixed JSON names them.
  */
-export function buildBody(action: WidgetAction, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const own = Object.fromEntries(Object.entries(input).filter(([name]) => !(name in action.inputs)));
+/** The action's inputs from what the widget passed, each required and checked. */
+function inputsOf(action: WidgetAction, input: Readonly<Record<string, unknown>>): Map<string, unknown> {
   const inputs = new Map<string, unknown>();
   for (const [name, spec] of Object.entries(action.inputs)) {
     if (input[name] === undefined) {
@@ -120,6 +121,29 @@ export function buildBody(action: WidgetAction, input: Readonly<Record<string, u
     }
     inputs.set(name, checked(action.name, name, spec, input[name]));
   }
+  return inputs;
+}
+
+/** The action's XML body, if it has one: its template with the inputs filled in, escaped. Nothing else is taken. */
+export function buildXml(action: WidgetAction, input: Readonly<Record<string, unknown>>): { readonly text: string; readonly contentType: string } | undefined {
+  if (action.xml === undefined) {
+    return undefined;
+  }
+  for (const name of Object.keys(input)) {
+    if (!(name in action.inputs)) {
+      throw new InvalidInputError(`"${name}" isn't a parameter of "${action.name}".`);
+    }
+  }
+  const join = (name: string): string => {
+    const spec = action.inputs[name];
+    return spec?.type === "ids" ? spec.join : ",";
+  };
+  return { text: buildXmlBody(action.xml, inputsOf(action, input), join), contentType: action.xml.contentType };
+}
+
+export function buildBody(action: WidgetAction, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const own = Object.fromEntries(Object.entries(input).filter(([name]) => !(name in action.inputs)));
+  const inputs = inputsOf(action, input);
   const body = action.body ?? {};
   const result: Record<string, unknown> = {};
   for (const [name, value] of values(action.name, body, own)) {

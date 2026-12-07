@@ -42,6 +42,7 @@ try {
   - `theme`: `{ mode, vars }`.
 - **`host.call(action, serviceId, { path, query, body })`:** runs one of your manifest's actions. Calomir checks it against the manifest, adds the secret itself, and filters the answer for the viewer. It throws `CallFailed` (`code`, `message`) when the call is refused or fails.
   - `path` fills the action's `{name}` path segments with ids (letters, digits, `-` and `_`); since 1.1.0, for Calomir 1.1.0-alpha.5 and later.
+  - `body` carries the body's fields and the action's `inputs`, which Calomir places inside a fixed JSON or XML body (JSON-RPC and XML-RPC calls). An `ids` value is a list: `host.call("pause", serviceId, { body: { hashes: ["ab12", "cd34"] } })`.
   - An action with `format: "image"` resolves to a `data:` URL: `img.src = await host.call<string>("art", serviceId, { path: { itemId } })`.
   - An action with `format: "status"` resolves to `{ up, status, ms, error? }` without Calomir reading the response: an "is it up" check.
   - With Calomir 1.1.0-alpha.6 or later: `format: "feed"` resolves to RSS or Atom items `{ id, title, link, date, summary, author }`, `format: "xml"` to the XML answer as JSON, and `format: "metrics"` to Prometheus samples `{ name, labels, value }`. See Calomir's docs/widgets.md for the rules.

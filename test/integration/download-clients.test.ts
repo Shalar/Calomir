@@ -22,7 +22,8 @@ const QBIT_PASSWORD = "p&a=ss%";
 const DELUGE_PASSWORD = "pa\"ss\\";
 const ids = { sab: "a1111111-1111-4111-8111-111111111111", qbit: "a2222222-2222-4222-8222-222222222222", qbitAlias: "a3333333-3333-4333-8333-333333333333",
   qbitWrong: "a4444444-4444-4444-8444-444444444444", transmission: "a5555555-5555-4555-8555-555555555555", deluge: "a6666666-6666-4666-8666-666666666666",
-  pihole: "a7777777-7777-4777-8777-777777777777" };
+  pihole: "a7777777-7777-4777-8777-777777777777", rtorrent: "a8888888-8888-4888-8888-888888888888" };
+const XMLRPC_LIST = "<?xml version=\"1.0\"?><methodCall><methodName>d.multicall2</methodName><params><param><value><string></string></value></param><param><value><string>main</string></value></param><param><value><string>d.name=</string></value></param></params></methodCall>";
 
 function downloadsManifest(): Record<string, unknown> {
   const login = (session: unknown): unknown => ({ type: "login", session });
@@ -33,9 +34,10 @@ function downloadsManifest(): Record<string, unknown> {
       qbit: { label: "qBittorrent", url: "base", secret: login({ signIn: { method: "POST", path: "/api/v2/auth/login", form: { username: "{username}", password: "{password}" } }, keep: { from: "cookie", names: ["SID"] } }) },
       transmission: { label: "Transmission", url: "base", secret: login({ keep: { from: "header", name: "X-Transmission-Session-Id" }, handshakeStatus: 409, basic: true }) },
       deluge: { label: "Deluge", url: "base", secret: login({ signIn: { method: "POST", path: "/json", json: { method: "auth.login", params: ["{password}"], id: 1 } }, keep: { from: "cookie", names: ["_session_id"] } }) },
+      rtorrent: { label: "rTorrent", url: "base", secret: { type: "login" } },
       pihole: { label: "Pi-hole", url: "base", secret: login({ signIn: { method: "POST", path: "/api/auth", json: { password: "{password}" } }, keep: { from: "json", path: "session.sid", sendAs: "X-FTL-SID" } }) },
     },
-    settings: [{ type: "services", key: "services", label: "Clients", kinds: ["sab", "qbit", "transmission", "deluge", "pihole"], min: 1, max: 10 }],
+    settings: [{ type: "services", key: "services", label: "Clients", kinds: ["sab", "qbit", "transmission", "deluge", "pihole", "rtorrent"], min: 1, max: 10 }],
     actions: [
       { name: "sabQueue", service: "sab", method: "GET", path: "/api", query: { mode: { type: "fixed", value: "queue" }, output: { type: "fixed", value: "json" } }, fields: ["queue.slots.filename"] },
       { name: "qbitTorrents", service: "qbit", method: "GET", path: "/api/v2/torrents/info", fields: ["hash", "name"] },
@@ -46,6 +48,9 @@ function downloadsManifest(): Record<string, unknown> {
         body: { method: { type: "fixed", value: "web.update_ui" }, params: { type: "json", value: [["name"], {}] }, id: { type: "json", value: 2 } } },
       { name: "delugePause", service: "deluge", access: "write", method: "POST", path: "/json", fields: ["result"], inputs: { hashes: { type: "ids", max: 10 } },
         body: { method: { type: "fixed", value: "core.pause_torrent" }, params: { type: "json", value: ["{hashes}"] }, id: { type: "json", value: 3 } } },
+      { name: "rtorrentList", service: "rtorrent", method: "POST", path: "/RPC2", format: "xml", fields: ["methodResponse.params.param.value.array.data.value.string"], xml: { template: XMLRPC_LIST } },
+      { name: "rtorrentPause", service: "rtorrent", access: "write", method: "POST", path: "/RPC2", format: "xml", fields: [], inputs: { hash: { type: "id" } }, headers: { "X-Client": "calomir-test" },
+        xml: { template: "<?xml version=\"1.0\"?><methodCall><methodName>d.pause</methodName><params><param><value><string>{hash}</string></value></param></params></methodCall>" } },
       { name: "piholeSummary", service: "pihole", method: "GET", path: "/api/stats/summary", fields: ["queries.total"] },
     ],
     ui: { entry: "index.html" },
@@ -70,13 +75,13 @@ describe(`download clients on ${testDialect}`, () => {
   let widget = "";
   const secrets: Record<string, string> = {};
   const counts = { qbitLogins: 0, qbitWrongLogins: 0, handshakes: 0 };
-  const seen: { qbitForms: string[]; qbitStops: string[]; rpcBodies: unknown[]; sabQueries: string[]; delugeLogins: unknown[] } = { qbitForms: [], qbitStops: [], rpcBodies: [], sabQueries: [], delugeLogins: [] };
+  const seen: { qbitForms: string[]; qbitStops: string[]; rpcBodies: unknown[]; sabQueries: string[]; delugeLogins: unknown[]; xmlCalls: string[] } = { qbitForms: [], qbitStops: [], rpcBodies: [], sabQueries: [], delugeLogins: [], xmlCalls: [] };
   const qbitSessions = new Set<string>();
   let transmissionToken = "token-1";
   const basic = `Basic ${Buffer.from("me:p:ss").toString("base64")}`;
 
   /** Each service's address, as the secrets list them (a service's address must be one of its secret's). */
-  const addresses = (): string[] => [origin, `${origin}/sab`, `${origin}/qbit`, `${alias}/qbit`, `${origin}/deluge`, `${origin}/pihole`];
+  const addresses = (): string[] => [origin, `${origin}/sab`, `${origin}/qbit`, `${alias}/qbit`, `${origin}/deluge`, `${origin}/pihole`, `${origin}/rtorrent`];
 
   beforeAll(async () => {
     clients = createServer((request, response) => {
@@ -86,6 +91,15 @@ describe(`download clients on ${testDialect}`, () => {
         const json = (status: number, value: unknown, headers: Record<string, string | string[]> = {}): void => {
           response.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(value));
         };
+        if (url.pathname === "/rtorrent/RPC2") {
+          if (request.headers.authorization !== `Basic ${Buffer.from("me:rt-pw").toString("base64")}`) {
+            response.writeHead(401).end();
+            return;
+          }
+          seen.xmlCalls.push(`${request.headers["content-type"] ?? ""}|${String(request.headers["x-client"] ?? "")}|${body}`);
+          response.writeHead(200, { "content-type": "text/xml" }).end("<?xml version=\"1.0\"?><methodResponse><params><param><value><array><data><value><string>Linux ISO</string></value></data></array></value></param></params></methodResponse>");
+          return;
+        }
         if (url.pathname === "/sab/api") {
           seen.sabQueries.push(url.search);
           if (url.searchParams.get("apikey") === "sab-key") {
@@ -182,6 +196,7 @@ describe(`download clients on ${testDialect}`, () => {
     expect((await admin.put(`/api/admin/secrets/${secrets["qbitWrong"] ?? ""}`).send({ type: "login", name: "qbitWrong", description: "", allowedOrigins: addresses(), credential: { type: "login", username: "me", password: "wrong" } })).status).toBe(204);
     await add("transmission", "transmission", origin, { type: "login", username: "me", password: "p:ss" });
     await add("deluge", "deluge", `${origin}/deluge`, { type: "login", username: "unused", password: DELUGE_PASSWORD });
+    await add("rtorrent", "rtorrent", `${origin}/rtorrent`, { type: "login", username: "me", password: "rt-pw" });
     await add("pihole", "pihole", `${origin}/pihole`, { type: "login", username: "unused", password: "pihole-pw" });
     // The tests above signed in; the counts below are about the widget's own calls.
     Object.assign(counts, { qbitLogins: 0, qbitWrongLogins: 0, handshakes: 0 });
@@ -192,6 +207,7 @@ describe(`download clients on ${testDialect}`, () => {
         entry(ids.sab, "sab", `${origin}/sab`, "sab"), entry(ids.qbit, "qbit", `${origin}/qbit`, "qbit"), entry(ids.qbitAlias, "qbit", `${alias}/qbit`, "qbit"),
         entry(ids.qbitWrong, "qbit", `${origin}/qbit`, "qbitWrong"), entry(ids.transmission, "transmission", origin, "transmission"),
         entry(ids.deluge, "deluge", `${origin}/deluge`, "deluge"), entry(ids.pihole, "pihole", `${origin}/pihole`, "pihole"),
+        entry(ids.rtorrent, "rtorrent", `${origin}/rtorrent`, "rtorrent"),
       ] },
     });
     expect(created.status).toBe(201);
@@ -274,6 +290,16 @@ describe(`download clients on ${testDialect}`, () => {
     expect((await call("delugePause", ids.deluge, { hashes: ["abc\"]"] })).status).toBe(400);
     expect((await call("delugePause", ids.deluge, { hashes: ["abc"], method: "core.remove_torrent" })).status).toBe(400);
     expect((await call("delugePause", ids.deluge, {})).status).toBe(400);
+  });
+
+  it("calls rTorrent over XML-RPC, with the widget's id escaped into the manifest's XML and the fixed header", async () => {
+    expect((await call("rtorrentList", ids.rtorrent)).body).toEqual({ data: { methodResponse: { params: { param: { value: { array: { data: { value: { string: "Linux ISO" } } } } } } } } });
+    expect(seen.xmlCalls.at(-1)).toBe(`text/xml||${XMLRPC_LIST}`);
+    expect((await call("rtorrentPause", ids.rtorrent, { hash: "ABC123" })).status).toBe(200);
+    expect(seen.xmlCalls.at(-1)).toContain("text/xml|calomir-test|");
+    expect(seen.xmlCalls.at(-1)).toContain("<methodName>d.pause</methodName><params><param><value><string>ABC123</string>");
+    expect((await call("rtorrentPause", ids.rtorrent, { hash: "</string>" })).status).toBe(400);
+    expect((await call("rtorrentPause", ids.rtorrent, { hash: "a", methodName: "d.erase" })).status).toBe(400);
   });
 
   it("takes Pi-hole's session id from its JSON answer and sends it as a header", async () => {

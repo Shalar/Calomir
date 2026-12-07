@@ -31,7 +31,7 @@ import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import { Permissions } from "../../permissions/permission-catalog.js";
 import type { Principal } from "../../permissions/principal.js";
 import { SecretStoreService } from "../../secrets/secret-store.service.js";
-import { buildBody, buildPath, buildQuery } from "./call-params.js";
+import { buildBody, buildPath, buildQuery, buildXml } from "./call-params.js";
 import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
@@ -110,6 +110,8 @@ export class OutboundCallService {
     const query = buildQuery(action, input.query ?? {});
     // Writes, and reads that POST a body (JSON-RPC), send the declared body.
     const body = action.body === undefined ? undefined : buildBody(action, input.body ?? {});
+    // An XML body (XML-RPC, SOAP, WebDAV) is built from the manifest's template; the widget only gives its inputs.
+    const xml = buildXml(action, action.xml === undefined ? {} : input.body ?? {});
     // 3. Who is asking, from the session, and whether they may see this widget.
     const groups = await this.permissions.audienceOf(principal);
     if (purpose === "view" && !isWidgetVisible(widget, groups)) {
@@ -121,7 +123,7 @@ export class OutboundCallService {
     this.limit(principal, widget.id);
     // A personal source's key is its own id: its answers are never shared with anyone else.
     const source = personal === undefined ? `${entry.url}#${entry.secretId}${entry.choice === undefined ? "" : `#${entry.choice}`}` : `${entry.url}#personal:${entry.id}`;
-    const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
+    const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}${xml === undefined ? "" : `#${xml.text}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
       // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;
@@ -159,7 +161,7 @@ export class OutboundCallService {
         return image;
       }
       let data: unknown;
-      const request = { service: entry.name, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
+      const request = { service: entry.name, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent, bodyFormat: action.bodyFormat, publicOnly, rawBody: xml, fixedHeaders: action.headers, ...(body === undefined ? {} : { body }) };
       if (action.format === "ics") {
         // The host parses the feed; its range comes from the query and isn't sent on (only a credential placed in it is).
         const url = joinUrl(target.baseUrl, target.path, new URLSearchParams(target.query));

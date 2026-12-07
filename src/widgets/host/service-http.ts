@@ -35,7 +35,7 @@ const MAX_SIGN_IN_BYTES = 64 * 1024;
 export interface ServiceRequest {
   /** Names the service in error messages, e.g. "Anime Sonarr". */
   readonly service: string;
-  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "PROPFIND" | "REPORT";
   readonly baseUrl: string;
   readonly path: string;
   /** The full query, a key placed in it included. */
@@ -45,6 +45,10 @@ export interface ServiceRequest {
   readonly body?: Readonly<Record<string, unknown>>;
   /** How the body is sent; JSON unless "form". */
   readonly bodyFormat?: "json" | "form";
+  /** Sent as it is instead of `body`: an XML document built from the manifest's template. */
+  readonly rawBody?: { readonly text: string; readonly contentType: string } | undefined;
+  /** The action's fixed headers (SOAPAction, Depth); the credential's headers win over them. */
+  readonly fixedHeaders?: Readonly<Record<string, string>> | undefined;
   /** Reach public addresses only (a person's own source, on an address its admin didn't allow). */
   readonly publicOnly?: boolean;
 }
@@ -126,7 +130,7 @@ export class ServiceHttp {
     const body = ServiceHttp.bodyOf(request);
     const response = await ServiceHttp.open(request.service, ServiceHttp.urlOf(request), {
       method: request.method,
-      headers: { ...request.headers, Accept: request.accept, ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
+      headers: { ...request.fixedHeaders, ...request.headers, Accept: request.accept, ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
       ...(body === undefined ? {} : { body: body.text }),
     }, request.publicOnly);
     return ServiceHttp.readText(request.service, response, MAX_RESPONSE_BYTES);
@@ -138,7 +142,7 @@ export class ServiceHttp {
     const body = ServiceHttp.bodyOf(request);
     const response = await ServiceHttp.open(service, ServiceHttp.urlOf(request), {
       method: request.method,
-      headers: { ...request.headers, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
+      headers: { ...request.fixedHeaders, ...request.headers, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": body.contentType }) },
       ...(body === undefined ? {} : { body: body.text }),
     }, request.publicOnly);
     const text = await ServiceHttp.readText(service, response, MAX_RESPONSE_BYTES);
@@ -181,6 +185,9 @@ export class ServiceHttp {
   }
 
   private static bodyOf(request: ServiceRequest): { readonly text: string; readonly contentType: string } | undefined {
+    if (request.rawBody !== undefined) {
+      return request.rawBody;
+    }
     if (request.body === undefined) {
       return undefined;
     }
