@@ -4,7 +4,7 @@ Where Calomir is, what has been done since the last release, and what comes next
 
 ## Now: 1.1 alpha
 
-**1.1.0-alpha.8** is the current release, on the cutting-edge channel. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
+**1.1.0-alpha.9** is the current release, on the cutting-edge channel, and the last alpha: 1.1 goes to beta next. There won't be a 1.0.0: the 1.0 betas (the last was 1.0.0-beta.2) turned up enough fixes, and enough new features followed, that all of it went into 1.1 instead. 1.1 goes from alpha to beta to release candidates, and **1.1.0** will be the first stable release. Please report anything that gets in your way in [Issues](https://github.com/Shalar/Calomir/issues).
 
 ## Release channels
 
@@ -18,17 +18,19 @@ Releases are tagged so the update checker can sort them by channel:
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
-## Since 1.1.0-alpha.8 (next release)
+## In 1.1.0-alpha.9: tested secrets, a fresh start, and the last alpha
 
 - **A fresh start for the database:** every earlier migration and data upgrade is folded into one starting schema. **Set Calomir up again on a new, empty database** (or data directory): a database from an earlier version is refused with a message saying so, rather than half-upgraded. Old widget manifest forms (`secretPlacement`, `secretHeader`, `"address"` secrets) and old Settings addresses are no longer read.
 - **Secrets are tested before they're saved:** one **New secret** dialog, from Settings → Widgets → Secrets (**Add a secret**) or from a service in a widget's settings, asks what the secret is for in plain words ("Sonarr — API key"), takes a name, the credential and the service's address, and saves only after **Test** passes; the server refuses anything untested. People's own sources are tried before they're added too.
 - **One secret per service, shared by widgets:** a secret is for a service and a type (Sonarr + API key), so every installed widget that takes that pair can use it, and a service offers only secrets of its pair. Widgets name services with a lowercase `service` ([docs/widgets.md](widgets.md#secrets)).
 - **Addresses as secrets, with values:** the private-address type became **Address**: a full address with `{1}`, `{2}`… filled from values the widget names (a token in a path, an API key and a location). One value can be a list, such as locations, and each widget entry picks one. A public site is an address with no values: **widgets can no longer declare a service without a secret** (no published widget did), and every service needs something to test with (`testPath` or a read action).
-
 - **Calendar feeds:** events written without a time zone ("9:00 wherever you are") now show at that time in each viewer's own zone, whatever the server's, so `TZ` is never needed. A feed's own time zone definitions now apply to that feed only: before, one feed (such as someone's own source) could change how another read its times.
 - **Security:** OpenID Connect sign-in state is encrypted like every other stored secret, and the vault refuses shortened encryption tags. The README's security notes say what's hashed, what's encrypted and where the key lives; the example `docker-compose.yml` drops every privilege, and running as another user is documented.
-
 - **Documentation:** the README is a short front page with an index; installation, signing in, the menu, running Calomir and security have guides of their own. The setup wizard says plainly when a database comes from a Calomir before 1.1.0-alpha.9, instead of offering to reuse it.
+- **See as** shows the previewed person's view throughout: no Settings or status badges they don't have, their greeting, and Stop previewing goes back to where you started. Automated tests now prove every permission opens exactly the routes and Settings pages it's for.
+- **The master key and the database must match:** Calomir won't start with a missing or different `master.key`; it says to restore the original instead of starting with secrets it can't read.
+- **Easier to use:** the audit log reads in plain words; the Users table keeps rarer actions in a More menu (and your own row can't disable or delete you); update notices follow the channel of the version you run; new widgets start shown to Administrators; Settings on phones takes less room; many smaller wording and layout fixes.
+- **Calendar 1.8.1** (from Rawn) needs this release: calendar feeds are an address secret, and feed events are rings so they never look like missing releases.
 
 ## In 1.1.0-alpha.8: every screen size, and backdrops on phones
 
