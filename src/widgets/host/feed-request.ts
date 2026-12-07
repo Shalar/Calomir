@@ -1,14 +1,13 @@
 /**
  * Purpose: Helpers for widget services that read documents rather than JSON: iCalendar, RSS and Atom feeds, XML
  *          answers and Prometheus metrics pages.
- * Responsibilities: Check a secret that *is* a feed address (http or https, at the service entry's origin, which the
- *                   secret allows); parse a fetched document into what the action's format gives, with a plain error
+ * Responsibilities: Parse a fetched document into what the action's format gives, with a plain error
  *                   naming the service otherwise.
- * Public APIs: secretFeedUrl, feedEvents, feedEntries, xmlAnswer, metricSamples, FEED_ACCEPT, XML_ACCEPT, METRICS_ACCEPT
+ * Public APIs: feedEvents, feedEntries, xmlAnswer, metricSamples, FEED_ACCEPT, XML_ACCEPT, METRICS_ACCEPT
  * Dependencies: ../../errors/app-errors, ./ics-events, ./feed-items, ./xml-document, ./prometheus-metrics
  * Notes: The address never reaches the browser or the log: error messages name the service only.
  */
-import { ForbiddenError, ServiceCallError } from "../../errors/app-errors.js";
+import { ServiceCallError } from "../../errors/app-errors.js";
 import { feedItems, type FeedItem } from "./feed-items.js";
 import { icsEvents, type IcsEvent } from "./ics-events.js";
 import { prometheusSamples, type MetricSample } from "./prometheus-metrics.js";
@@ -19,20 +18,6 @@ export const XML_ACCEPT = "application/xml, text/xml;q=0.9, */*;q=0.5";
 export const METRICS_ACCEPT = "text/plain;version=0.0.4, text/plain;q=0.9, */*;q=0.5";
 
 const DAY_MS = 86_400_000;
-
-/** The feed address held in a secret, if it's a web address at the entry's origin; refuses anything else. */
-export function secretFeedUrl(secret: string, entryUrl: string, service: string): string {
-  let feed: URL;
-  try {
-    feed = new URL(secret.trim());
-  } catch {
-    throw new ForbiddenError(`${service}'s secret isn't a web address. For a private feed, the secret's value is the feed's full address.`);
-  }
-  if ((feed.protocol !== "http:" && feed.protocol !== "https:") || feed.origin !== new URL(entryUrl).origin) {
-    throw new ForbiddenError(`${service}'s secret points somewhere other than the service's address.`);
-  }
-  return feed.toString();
-}
 
 /** Events in [start, end) from the query (ISO date-times), else the next 31 days. */
 export function feedEvents(text: string, service: string, query: URLSearchParams): IcsEvent[] {

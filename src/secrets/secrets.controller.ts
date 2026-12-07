@@ -1,10 +1,11 @@
 /**
  * Purpose: Admin routes for the secret store.
  * Responsibilities: GET /api/admin/secrets (names, types, descriptions, allowed addresses, which widgets use each;
- *                   never values), POST (add a key, login or private address), PUT /:id (edit; the value only when
- *                   given; the type can't change), DELETE /:id. Audited without values or private addresses.
+ *                   never values), POST (add a key, login or template, after its test passed), PUT /:id (edit; the
+ *                   value only when given; the type can't change), DELETE /:id. Audited without values or templates'
+ *                   addresses.
  * Public APIs: SecretsController
- * Dependencies: @nestjs/common, zod, ../audit, ../auth/principal-resolver, ./secret-store.service
+ * Dependencies: @nestjs/common, zod, ../audit, ../auth/principal-resolver, ./secret-store.service, ./secret-test-tokens
  * Notes: Needs secrets.manage. Changing a secret's value or addresses empties the widget response cache and the
  *        services' sign-in sessions, so nothing fetched or signed in with the old one is used again.
  */
@@ -19,7 +20,9 @@ import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { ResponseCache } from "../widgets/host/response-cache.js";
 import { ServiceSessions } from "../widgets/host/service-sessions.js";
-import { originOf, secretCreateSchema, SecretStoreService, secretUpdateSchema, type SecretView } from "./secret-store.service.js";
+import { InvalidInputError } from "../errors/app-errors.js";
+import { baseAddressOf, secretCreateSchema, SecretStoreService, secretUpdateSchema, type SecretView } from "./secret-store.service.js";
+import { SecretTestTokens } from "./secret-test-tokens.js";
 
 const id = z.uuid();
 
@@ -28,6 +31,7 @@ const id = z.uuid();
 export class SecretsController {
   public constructor(
     @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
+    @Inject(SecretTestTokens) private readonly tests: SecretTestTokens,
     @Inject(ResponseCache) private readonly cache: ResponseCache,
     @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
@@ -42,10 +46,23 @@ export class SecretsController {
   @Post()
   public async create(@Body() body: unknown, @CurrentRequest() request: Request): Promise<{ id: string }> {
     const input = parseInput(secretCreateSchema, body);
+    // Only a secret that passed its test, for this service, value and address, is saved (POST /api/admin/secrets/test).
+    // A template is its own address; a key or login was tried at an address, which must be one it may be sent to.
+    const template = input.credential.type === "template";
+    let address: string | undefined;
+    try {
+      address = template ? "" : baseAddressOf(input.test.address);
+    } catch {
+      address = undefined;
+    }
+    const listed = address !== undefined && (template || (input.allowedOrigins ?? []).includes(address));
+    if (address === undefined || !listed || !this.tests.verify(input.test.token, { service: input.service, address, credential: input.credential })) {
+      throw new InvalidInputError("Test the secret first: save it after its test passes (a test is good for 15 minutes, for the value and address tested).", [], [{ path: "test", code: "invalid" }]);
+    }
     const created = await this.secrets.create(input);
-    // A private address is itself secret: only its origin is recorded.
-    const allowedOrigins = input.type === "address" ? [originOf(input.address)] : input.allowedOrigins;
-    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.create", target: created, details: { name: input.name, type: input.type, allowedOrigins } });
+    // A template's address is itself secret: only the origin it's bound to is recorded.
+    const allowedOrigins = (await this.secrets.choices()).find((secret) => secret.id === created)?.allowedOrigins ?? [];
+    await this.audit.record({ actor: await this.principals.resolve(request), action: "secret.create", target: created, details: { name: input.name, type: input.credential.type, service: input.service, allowedOrigins } });
     return { id: created };
   }
 

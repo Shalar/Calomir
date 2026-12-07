@@ -4,7 +4,7 @@
  *                   service answering 401 or 500 with the key in its body, redirecting, timing out), then search every
  *                   response body and header, every server log line and the audit log for the canary. Also: a redirect
  *                   is never followed, so the key never reaches the redirect target.
- * Dependencies: supertest, ../support/test-instance, ../support/test-databases, ../support/fake-arr,
+ * Dependencies: supertest, ../support/test-instance, ../support/test-databases, ../support/fake-arr,, ../support/secrets
  *               ../support/widget-packages
  */
 import type supertest from "supertest";
@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { FakeArr } from "../support/fake-arr.js";
 import { CapturingLogger, TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -46,9 +47,9 @@ describe(`widget secrets never leak on ${testDialect}`, () => {
     await instance.completeSetup(database.url, ADMIN);
     admin = instance.agent();
     expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
-    secret = ((await call(admin.post("/api/admin/secrets").send({ name: "Sonarr key", value: CANARY, allowedOrigins: [sonarr.url] }))).body as { id: string }).id;
     await call(admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) }));
     await call(admin.put("/api/admin/widget-packages/calendar").send({ enabled: true }));
+    secret = await testedSecret(admin, { name: "Sonarr key", service: "sonarr", credential: { type: "key", value: CANARY }, allowedOrigins: [sonarr.url] });
     const groups = (await admin.get("/api/admin/groups")).body as { id: string; key: string }[];
     const created = await call(admin.post("/api/admin/widgets").send({
       type: "calendar", title: "Calendar", allowGroups: [groups.find((group) => group.key === "administrators")?.id],
@@ -104,7 +105,9 @@ describe(`widget secrets never leak on ${testDialect}`, () => {
   });
 
   it("sends a secret only from one of its listed addresses, path and all", async () => {
-    const based = ((await call(admin.post("/api/admin/secrets").send({ name: "Sonarr under a path", value: CANARY, allowedOrigins: [`${sonarr.url}/sonarr/`] }))).body as { id: string });
+    // Tested where the fake answers, then narrowed to the path (edits don't need a test).
+    const based = { id: await testedSecret(admin, { name: "Sonarr under a path", service: "sonarr", credential: { type: "key", value: CANARY }, allowedOrigins: [sonarr.url, `${sonarr.url}/sonarr/`] }) };
+    await call(admin.put(`/api/admin/secrets/${based.id}`).send({ type: "key", name: "Sonarr under a path", description: "", allowedOrigins: [`${sonarr.url}/sonarr/`] }));
     const listed = (await call(admin.get("/api/admin/secrets"))).body as { id: string; allowedOrigins: string[] }[];
     expect(listed.find((candidate) => candidate.id === based.id)?.allowedOrigins).toEqual([`${sonarr.url}/sonarr`]);
     const test = (url: string): supertest.Test => admin.post("/api/admin/widgets/service-test").send({ type: "calendar", kind: "sonarr", url, secretId: based.id });
@@ -116,10 +119,10 @@ describe(`widget secrets never leak on ${testDialect}`, () => {
   });
 
   it("replaces a value without ever showing it, and the new one is used", async () => {
-    await call(admin.put(`/api/admin/secrets/${secret}`).send({ name: "Sonarr key", description: "", allowedOrigins: [sonarr.url], value: NEW_CANARY }));
+    await call(admin.put(`/api/admin/secrets/${secret}`).send({ type: "key", name: "Sonarr key", description: "", allowedOrigins: [sonarr.url], credential: { type: "key", value: NEW_CANARY } }));
     expect((await call(admin.post(`/api/widgets/${widget}/actions/sonarrTags`).send({ service: ENTRY }))).status).toBe(502);
     expect(sonarr.requests.at(-1)?.apiKey).toBe(NEW_CANARY);
-    await call(admin.put(`/api/admin/secrets/${secret}`).send({ name: "Sonarr key", description: "", allowedOrigins: [sonarr.url], value: CANARY }));
+    await call(admin.put(`/api/admin/secrets/${secret}`).send({ type: "key", name: "Sonarr key", description: "", allowedOrigins: [sonarr.url], credential: { type: "key", value: CANARY } }));
     expect((await call(admin.post(`/api/widgets/${widget}/actions/sonarrTags`).send({ service: ENTRY }))).status).toBe(200);
   });
 

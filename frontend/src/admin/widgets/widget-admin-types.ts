@@ -1,7 +1,9 @@
 /**
  * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
- * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth).
- * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType, SecretSpec, ServiceKind, LoginSession
+ * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth),
+ *                   and the small pair helpers that match the server's (a secret's service and type).
+ * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
+ *              SecretSpec, ServiceKind, LoginSession, TemplateField, SecretKind, serviceSlugOf, urlTypeOf, fitsKind, secretKindOf
  * Dependencies: none
  */
 export type SettingField =
@@ -31,7 +33,14 @@ export interface ManifestAction {
   readonly accept?: readonly string[];
 }
 
-export type SecretType = "key" | "login" | "address";
+export type SecretType = "key" | "login" | "template";
+
+/** One value a template takes; a list field holds several (entries pick one). */
+export interface TemplateField {
+  readonly label: string;
+  readonly help?: string;
+  readonly list?: boolean;
+}
 
 /** How a login signs in when it isn't HTTP Basic on every request (the manifest's `session`). */
 export interface LoginSession {
@@ -45,15 +54,36 @@ export interface LoginSession {
 export type SecretSpec =
   | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string }
   | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession }
-  | { readonly type: "address"; readonly label?: string; readonly help?: string }
-  | { readonly type: "none"; readonly label?: never; readonly help?: never };
+  | { readonly type: "template"; readonly label?: string; readonly help?: string; readonly fields: readonly TemplateField[] };
 
 export interface ServiceKind {
   readonly label: string;
+  /** The service it is, shared between widgets (defaults to the kind's name, lowercased). */
+  readonly service?: string;
   readonly secret: SecretSpec;
-  /** "base": the widget adds its paths to the address; "full": it reads the address as it is. None when the secret is the address. */
+  /** "base": the widget adds its paths to the address; "full": it reads the address as it is (a template's default). */
   readonly url?: "base" | "full";
   readonly testPath?: string;
+}
+
+/** The service a kind is, for matching secrets: its `service`, or its name lowercased (as the server says). */
+export function serviceSlugOf(name: string, kind: ServiceKind): string {
+  return kind.service ?? name.toLowerCase();
+}
+
+/** Whether the widget builds on the address ("base") or reads it as it is ("full"). */
+export function urlTypeOf(kind: ServiceKind): "base" | "full" {
+  return kind.url ?? (kind.secret.type === "template" ? "full" : "base");
+}
+
+/** A pair (service and secret type) installed widgets take, as "Add a secret" offers it. */
+export interface SecretKind {
+  readonly service: string;
+  readonly type: SecretType;
+  readonly label: string;
+  readonly secret: SecretSpec;
+  readonly url: "base" | "full";
+  readonly widgets: readonly string[];
 }
 
 export interface Manifest {
@@ -88,8 +118,10 @@ export interface ServiceEntry {
   readonly name: string;
   readonly kind: string;
   readonly url: string;
-  /** "" (in the editor) or absent (stored) for a service whose kind takes no secret. */
+  /** "" in the editor until one is chosen. */
   readonly secretId: string;
+  /** For a template with a list field: the value this entry uses. */
+  readonly choice?: string | undefined;
 }
 
 export interface AdminWidget {
@@ -136,5 +168,19 @@ export interface SecretChoice {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
+  /** The service it's for; null for secrets saved before services had names (they fit any of their type). */
+  readonly service: string | null;
   readonly allowedOrigins: readonly string[];
+  /** A template's list values, which entries choose from; null otherwise. */
+  readonly choices: readonly string[] | null;
+}
+
+/** Whether a saved secret fits a service kind: the same type, and the same service (or none recorded). */
+export function fitsKind(secret: SecretChoice, name: string, kind: ServiceKind): boolean {
+  return secret.type === kind.secret.type && (secret.service === null || secret.service === serviceSlugOf(name, kind));
+}
+
+/** The pair a service kind takes, for the New secret dialog. */
+export function secretKindOf(name: string, kind: ServiceKind, widget: string): SecretKind {
+  return { service: serviceSlugOf(name, kind), type: kind.secret.type, label: kind.label, secret: kind.secret, url: urlTypeOf(kind), widgets: [widget] };
 }

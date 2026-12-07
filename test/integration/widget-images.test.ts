@@ -4,7 +4,7 @@
  *                   widget a data: URL; ids that could reach another endpoint never leave Calomir; a non-image answer,
  *                   an SVG the action doesn't take, a redirect and an oversized image are refused; images are cached.
  *                   A status check reports how a service answered (or that nothing did) without reading its body.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,6 +12,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -29,7 +30,7 @@ function png(width: number, height: number): Buffer {
 function artManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "art", version: "1.0.0", title: "Art", description: "Test widget with image actions.",
-    services: { media: { label: "Media", url: "base", secret: { type: "key", header: "X-Api-Key" } } },
+    services: { media: { label: "Media", url: "base", testPath: "/health/ok", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Media", kinds: ["media"], min: 1, max: 2 }],
     actions: [
       { name: "poster", service: "media", method: "GET", path: "/items/{itemId}/poster", pathParams: { itemId: { type: "id" } }, query: { maxWidth: { type: "fixed", value: "300" } }, fields: [], format: "image", cacheSeconds: 60 },
@@ -92,7 +93,7 @@ describe(`widget images on ${testDialect}`, () => {
     expect((await admin.put("/api/admin/widget-packages/art").send({ enabled: true })).status).toBe(204);
     // Nothing listens on port 9 (discard) on the test machine's loopback.
     const nowhere = "http://127.0.0.1:9";
-    const secret = (await admin.post("/api/admin/secrets").send({ type: "key", name: "Media key", value: "media-key-1", allowedOrigins: [origin, nowhere] })).body as { id: string };
+    const secret = { id: await testedSecret(admin, { name: "Media key", service: "media", credential: { type: "key", value: "media-key-1" }, allowedOrigins: [origin, nowhere] }) };
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
     const created = await admin.post("/api/admin/widgets").send({ type: "art", title: "Art", allowGroups: [administrators], settings: { services: [{ id: ENTRY, name: "Media", kind: "media", url: origin, secretId: secret.id }, { id: NOWHERE, name: "Nowhere", kind: "media", url: nowhere, secretId: secret.id }] } });
     expect(created.status).toBe(201);

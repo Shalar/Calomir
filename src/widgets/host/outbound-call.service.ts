@@ -7,9 +7,9 @@
  *                       (an admin's, or the viewer's own source: personal-sources);
  *                   (3) read the user and their groups from the session (viewers must be allowed to see the widget,
  *                       and a write action needs one of the widget's write groups);
- *                   (4) take the credential, only for an address on its allowed origins and of the type the
- *                       service kind declares, and place it in headers or the query (service-credentials), signing
- *                       in first when the service needs a session (service-sessions);
+ *                   (4) take the credential, only for an address on its allowed origins and of the pair (service
+ *                       and type) the service kind declares, and work out where the request goes and what it carries
+ *                       (service-target), signing in first when the service needs a session (service-sessions);
  *                   (5) call the service;
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered);
@@ -17,7 +17,7 @@
  *                       person's own source, whose answers are cached under its own id and never shared).
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
- * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-credentials,
+ * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-target,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
  *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params, ./widget-images, ./service-sessions
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
@@ -34,16 +34,17 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyScopeFilter } from "./scope-filter.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
-import { credentialPlacement, type Credential } from "./service-credentials.js";
+import type { Credential } from "./service-credentials.js";
+import { serviceTarget } from "./service-target.js";
 import { ServiceSessions } from "./service-sessions.js";
 import { PersonalSourcesService } from "./personal-sources.service.js";
 import { checkWidgetImage, DEFAULT_IMAGE_TYPES, MAX_IMAGE_BYTES } from "./widget-images.js";
-import { ServiceHttp } from "./service-http.js";
-import { serviceEntriesOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
+import { joinUrl, ServiceHttp } from "./service-http.js";
+import { serviceEntriesOf, serviceSlugOf, settingsSchemaFor, type ServiceEntry, type WidgetManifest, type WidgetSettings } from "./widget-manifest.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetRecord } from "./widget-store.js";
 import { canWrite, isWidgetVisible } from "./widget-visibility.js";
-import { FEED_ACCEPT, feedEntries, feedEvents, METRICS_ACCEPT, metricSamples, secretFeedUrl, XML_ACCEPT, xmlAnswer } from "./feed-request.js";
+import { FEED_ACCEPT, feedEntries, feedEvents, METRICS_ACCEPT, metricSamples, XML_ACCEPT, xmlAnswer } from "./feed-request.js";
 
 /** "view": someone looking at the widget (filtered for them). "configure": an admin setting it up. */
 export type CallPurpose = "view" | "configure";
@@ -109,7 +110,7 @@ export class OutboundCallService {
     }
     this.limit(principal, widget.id);
     // A personal source's key is its own id: its answers are never shared with anyone else.
-    const source = personal === undefined ? `${entry.url}#${entry.secretId ?? "none"}` : `${entry.url}#personal:${entry.id}`;
+    const source = personal === undefined ? `${entry.url}#${entry.secretId}${entry.choice === undefined ? "" : `#${entry.choice}`}` : `${entry.url}#personal:${entry.id}`;
     const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
@@ -120,45 +121,41 @@ export class OutboundCallService {
         throw new ForbiddenError("That service isn't one of this widget's.");
       }
       const credential: Credential = personal !== undefined ? (await this.personal.credentialOf(entry.id, personal)).credential
-        : kind.secret.type === "none" || entry.secretId === undefined ? { type: "none" }
-          : await this.secrets.credentialFor(entry.secretId, entry.url, kind.secret.type);
+        : await this.secrets.credentialFor(entry.secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), ...(entry.choice === undefined ? {} : { choice: entry.choice }) });
       // A person's own source reaches public addresses only, unless the admin allowed its internal origin.
       const publicOnly = entry.publicOnly === true;
-      const placement = credentialPlacement(kind.secret, credential, entry.name);
-      // A key in the query joins it only now, after the cache key: it's never part of what's cached or compared.
+      // Where the request goes and what it carries: the entry's address with a key or login, the secret's own
+      // address, or a filled template.
+      const target = serviceTarget(kind, entry.url, credential, path, entry.name);
+      // A credential in the query joins it only now, after the cache key: it's never part of what's cached or compared.
       const sent = new URLSearchParams(query);
-      for (const [name, value] of Object.entries(placement.query)) {
+      for (const [name, value] of Object.entries(target.query)) {
         sent.set(name, value);
       }
       const signedIn = <T>(send: (headers: Readonly<Record<string, string>>) => Promise<T>): Promise<T> =>
-        this.sessions.run(source, kind.secret, credential, entry.url, entry.name, async (session) => send({ ...placement.headers, ...session }), publicOnly);
+        this.sessions.run(source, kind.secret, credential, target.baseUrl, entry.name, async (session) => send({ ...target.headers, ...session }), publicOnly);
       if (action.format === "status") {
         // Only how the service answered; its body is never read, so nothing of it can reach the widget.
-        const status = await signedIn((headers) => this.http.status({ baseUrl: entry.url, path, query: sent, headers, publicOnly }));
+        const status = await signedIn((headers) => this.http.status({ baseUrl: target.baseUrl, path: target.path, query: sent, headers, publicOnly }));
         this.cache.set(cacheKey, status, action.cacheSeconds);
         return status;
       }
       if (action.format === "image") {
         // Checked by its bytes and handed over as a data: URL; nothing to project.
         const accept = action.accept ?? DEFAULT_IMAGE_TYPES;
-        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: entry.url, path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }));
+        const bytes = await signedIn((headers) => this.http.requestBytes({ service: entry.name, baseUrl: target.baseUrl, path: target.path, query: sent, headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }));
         const image = checkWidgetImage(bytes, accept, entry.name);
         this.cache.set(cacheKey, image, action.cacheSeconds);
         return image;
       }
       let data: unknown;
-      const request = { service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
+      const request = { service: entry.name, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
       if (action.format === "ics") {
-        // The host parses the feed; its range comes from the query and isn't sent on (only a key placed in it is).
-        const keyQuery = new URLSearchParams(placement.query);
-        const url = credential.type === "address" ? secretFeedUrl(credential.address, entry.url, entry.name) : `${entry.url}${path}${keyQuery.size > 0 ? `?${keyQuery.toString()}` : ""}`;
+        // The host parses the feed; its range comes from the query and isn't sent on (only a credential placed in it is).
+        const url = joinUrl(target.baseUrl, target.path, new URLSearchParams(target.query));
         data = feedEvents(await signedIn((headers) => this.http.requestText({ service: entry.name, url, accept: "text/calendar", headers, publicOnly })), entry.name, query);
       } else if (action.format === "feed") {
-        // A private feed's address is the secret; any other feed is fetched like a JSON read, its query sent on.
-        const text = credential.type === "address"
-          ? await signedIn((headers) => this.http.requestText({ service: entry.name, url: secretFeedUrl(credential.address, entry.url, entry.name), accept: FEED_ACCEPT, headers, publicOnly }))
-          : await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: FEED_ACCEPT }));
-        data = feedEntries(text, entry.name);
+        data = feedEntries(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: FEED_ACCEPT })), entry.name);
       } else if (action.format === "xml") {
         // The lists data filters read (this action's own, or another's that takes its tags from this one) are always
         // lists too, so filtering never meets a lone element.
@@ -168,9 +165,7 @@ export class OutboundCallService {
       } else if (action.format === "metrics") {
         data = metricSamples(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: METRICS_ACCEPT })), action.metrics ?? [], entry.name);
       } else {
-        data = await signedIn((headers) => this.http.requestJson({
-          service: entry.name, method: action.method, baseUrl: entry.url, path, query: sent, headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }),
-        }));
+        data = await signedIn((headers) => this.http.requestJson({ ...request, headers }));
       }
       full = projectFields(data, action.fields);
       if (action.access === "read") {

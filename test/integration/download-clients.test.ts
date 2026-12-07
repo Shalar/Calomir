@@ -6,7 +6,7 @@
  *                   sent as a header). Checks: one sign-in serves many calls and simultaneous first calls; a 403 signs
  *                   in again once; a refused sign-in waits instead of retrying; passwords are encoded, never spliced;
  *                   changing a secret drops its sessions; keys and passwords never reach a widget.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -14,6 +14,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret, type SecretDraft } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -166,17 +167,19 @@ describe(`download clients on ${testDialect}`, () => {
     expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(downloadsManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/downloads").send({ enabled: true })).status).toBe(204);
-    const add = async (name: string, body: Record<string, unknown>): Promise<void> => {
-      const created = await admin.post("/api/admin/secrets").send({ name, allowedOrigins: addresses(), ...body });
-      expect(created.status, name).toBe(201);
-      secrets[name] = (created.body as { id: string }).id;
+    const add = async (name: string, service: string, testAt: string, credential: SecretDraft["credential"]): Promise<void> => {
+      secrets[name] = await testedSecret(admin, { name, service, credential, allowedOrigins: addresses(), testAt });
     };
-    await add("sab", { type: "key", value: "sab-key" });
-    await add("qbit", { type: "login", username: "me", password: QBIT_PASSWORD });
-    await add("qbitWrong", { type: "login", username: "me", password: "wrong" });
-    await add("transmission", { type: "login", username: "me", password: "p:ss" });
-    await add("deluge", { type: "login", username: "unused", password: DELUGE_PASSWORD });
-    await add("pihole", { type: "login", username: "unused", password: "pihole-pw" });
+    await add("sab", "sab", `${origin}/sab`, { type: "key", value: "sab-key" });
+    await add("qbit", "qbit", `${origin}/qbit`, { type: "login", username: "me", password: QBIT_PASSWORD });
+    // A wrong password can't pass a test, so it's saved right and then changed (edits need no test).
+    await add("qbitWrong", "qbit", `${origin}/qbit`, { type: "login", username: "me", password: QBIT_PASSWORD });
+    expect((await admin.put(`/api/admin/secrets/${secrets["qbitWrong"] ?? ""}`).send({ type: "login", name: "qbitWrong", description: "", allowedOrigins: addresses(), credential: { type: "login", username: "me", password: "wrong" } })).status).toBe(204);
+    await add("transmission", "transmission", origin, { type: "login", username: "me", password: "p:ss" });
+    await add("deluge", "deluge", `${origin}/deluge`, { type: "login", username: "unused", password: DELUGE_PASSWORD });
+    await add("pihole", "pihole", `${origin}/pihole`, { type: "login", username: "unused", password: "pihole-pw" });
+    // The tests above signed in; the counts below are about the widget's own calls.
+    Object.assign(counts, { qbitLogins: 0, qbitWrongLogins: 0, handshakes: 0 });
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
     const entry = (id: string, kind: string, url: string, secret: string): Record<string, string> => ({ id, name: kind, kind, url, secretId: secrets[secret] ?? "" });
     const created = await admin.post("/api/admin/widgets").send({
@@ -266,7 +269,7 @@ describe(`download clients on ${testDialect}`, () => {
 
   it("drops a secret's sessions when the secret changes", async () => {
     const before = counts.qbitLogins;
-    expect((await admin.put(`/api/admin/secrets/${secrets["qbit"] ?? ""}`).send({ type: "login", name: "qbit", description: "", allowedOrigins: addresses(), username: "me", password: QBIT_PASSWORD })).status).toBe(204);
+    expect((await admin.put(`/api/admin/secrets/${secrets["qbit"] ?? ""}`).send({ type: "login", name: "qbit", description: "", allowedOrigins: addresses(), credential: { type: "login", username: "me", password: QBIT_PASSWORD } })).status).toBe(204);
     expect((await call("qbitTorrents", ids.qbit)).status).toBe(200);
     expect(counts.qbitLogins).toBe(before + 1);
   });

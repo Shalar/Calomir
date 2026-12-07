@@ -3,7 +3,7 @@
  * Responsibilities: The feed's private address lives in a secret and is fetched only at an origin the secret allows;
  *                   the host parses it (recurrences included) into the declared fields for the asked range; the address
  *                   never reaches the browser; a secret pointing elsewhere is refused; Test checks the feed parses.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,6 +11,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -55,9 +56,9 @@ describe(`the calendar's ICS feeds on ${testDialect}`, () => {
     await new Promise<void>((resolve) => { feeds.close(() => { resolve(); }); });
   });
 
-  /** A private address: its own origin is the only one it may be fetched from. */
+  /** A private address (a template with no fields): its own origin is the only one it may be fetched from. */
   const secret = async (name: string, address: string): Promise<string> =>
-    ((await admin.post("/api/admin/secrets").send({ type: "address", name, address })).body as { id: string }).id;
+    testedSecret(admin, { name, service: "ics", credential: { type: "template", address } });
 
   it("tests the feed, then reads it as projected events for the range", async () => {
     const feedSecret = await secret("Family feed", `${origin}/private/s3cret-token.ics`);
@@ -82,7 +83,9 @@ describe(`the calendar's ICS feeds on ${testDialect}`, () => {
   });
 
   it("refuses a secret whose address is at another origin than the service", async () => {
-    const elsewhere = await secret("Elsewhere", "https://calendar.example.com/private/x.ics");
+    // Saved working, then moved elsewhere (an edit needs no test, and binds the secret to its new origin).
+    const elsewhere = await secret("Elsewhere", `${origin}/private/s3cret-token.ics`);
+    expect((await admin.put(`/api/admin/secrets/${elsewhere}`).send({ type: "template", name: "Elsewhere", description: "", credential: { type: "template", address: "https://calendar.example.com/private/x.ics" } })).status).toBe(204);
     const test = await admin.post("/api/admin/widgets/service-test").send({ type: "calendar", kind: "ics", url: origin, secretId: elsewhere });
     expect(test.status).toBe(403);
     expect(JSON.stringify(test.body)).not.toContain("calendar.example.com/private");

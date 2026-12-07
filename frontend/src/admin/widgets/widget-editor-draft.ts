@@ -4,14 +4,12 @@
  *                   own-source limits); list the groups that see a widget (inheritance); say which tab shows a field;
  *                   find required fields left empty, as the server would report them.
  * Public APIs: Draft, draftFor, perUserOf, groupsThatSee, EditorTab, tabOf, missingFields
- * Dependencies: ../../api/field-issues, ../../app/types, ./OwnSourceSettings, ./ServiceEntryEditor, ./StorageSettings,
- *               ./widget-admin-types
+ * Dependencies: ../../api/field-issues, ../../app/types, ./OwnSourceSettings, ./StorageSettings, ./widget-admin-types
  * Notes: Pure helpers for WidgetEditor; the server stays the authority on every check.
  */
 import type { FieldIssue } from "../../api/field-issues.js";
 import type { GroupName } from "../../app/types.js";
 import type { OwnSourceLimits } from "./OwnSourceSettings.js";
-import { newSecretIssues, type NewSecret } from "./ServiceEntryEditor.js";
 import type { StorageLimits } from "./StorageSettings.js";
 import type { AdminWidget, Manifest, PackageView, ServiceEntry, SettingField } from "./widget-admin-types.js";
 
@@ -96,22 +94,19 @@ export function tabOf(path: string): EditorTab {
 }
 
 /** Required fields left empty, as the server would report them (so both show the same way). */
-export function missingFields(draft: Draft, servicesKey: string | undefined, manifest: Manifest | undefined, creating: Readonly<Record<string, NewSecret>>): FieldIssue[] {
+export function missingFields(draft: Draft, servicesKey: string | undefined, manifest: Manifest | undefined): FieldIssue[] {
   const issues: FieldIssue[] = draft.title.trim() === "" ? [{ path: "title", code: "required" }] : [];
   draft.services.forEach((entry, index) => {
     const base = `settings.${servicesKey ?? ""}.${String(index)}`;
     const spec = manifest?.services[entry.kind]?.secret;
-    const typed = creating[entry.id];
     if (entry.name.trim() === "") {
       issues.push({ path: `${base}.name`, code: "required" });
     }
-    // A private address's entry takes its address from the secret.
-    if (spec?.type !== "address" && entry.url.trim() === "") {
+    // A template's entry takes its address from the secret.
+    if (spec?.type !== "template" && entry.url.trim() === "") {
       issues.push({ path: `${base}.url`, code: "required" });
     }
-    if (typed !== undefined) {
-      issues.push(...newSecretIssues(spec, typed, base));
-    } else if (entry.secretId === "" && spec?.type !== "none") {
+    if (entry.secretId === "") {
       issues.push({ path: `${base}.secretId`, code: "required" });
     }
   });

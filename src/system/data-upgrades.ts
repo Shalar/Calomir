@@ -11,11 +11,11 @@
 import { randomUUID } from "node:crypto";
 import type { EntityManager } from "@mikro-orm/core";
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
-import { Group, GroupPermission, MenuItem, Secret, SystemState, Widget, WidgetPackage } from "../db/entities/index.js";
+import { Group, GroupPermission, MenuItem, Secret, SystemState, Widget, WidgetPackage, WidgetPersonalSource } from "../db/entities/index.js";
 import { BRANDING_KEY } from "../themes/appearance-settings.js";
 import { Permissions } from "../permissions/permission-catalog.js";
 import { baseAddressOf, MAX_ADDRESSES, originOf } from "../secrets/secret-schemas.js";
-import { legacyManifestSchema, serviceEntriesOf, type WidgetSettings } from "../widgets/host/widget-manifest.js";
+import { legacyManifestSchema, serviceEntriesOf, serviceSlugOf, type WidgetSettings } from "../widgets/host/widget-manifest.js";
 import { SystemStateStore } from "./system-state-store.js";
 
 type Em = EntityManager<AbstractSqlDriver>;
@@ -63,7 +63,8 @@ const UPGRADES: readonly DataUpgrade[] = [
           continue;
         }
         for (const entry of serviceEntriesOf(manifest, widget.settings as WidgetSettings)) {
-          if (manifest.services[entry.kind]?.secret.type === "address" && typeof entry.secretId === "string") {
+          // (A private address is read as a template now.)
+          if (manifest.services[entry.kind]?.secret.type === "template" && typeof entry.secretId === "string") {
             addresses.add(entry.secretId);
           }
         }
@@ -87,7 +88,7 @@ const UPGRADES: readonly DataUpgrade[] = [
         const manifest = manifests.get(widget.type);
         for (const entry of manifest === undefined ? [] : serviceEntriesOf(manifest, widget.settings as WidgetSettings)) {
           const secret = typeof entry.secretId === "string" ? secrets.get(entry.secretId) : undefined;
-          if (secret === undefined || secret.type === "address" || manifest?.services[entry.kind]?.secret.type === "address") {
+          if (secret === undefined || secret.type === "address" || manifest?.services[entry.kind]?.secret.type === "template") {
             continue;
           }
           let address: string;
@@ -119,6 +120,36 @@ const UPGRADES: readonly DataUpgrade[] = [
         branding.value = { ...value, logo: renamed(value.logo) };
       }
       await em.flush();
+    },
+  },
+  {
+    // Secrets became pairs of a service and a type, and private addresses became templates (with no fields: their
+    // stored value, the address, is read as such). Each secret takes the service of the entries that use it, when
+    // they agree; one used nowhere, or for several services, keeps none and fits any service of its type.
+    key: "upgrade.2026-12.secretPairs",
+    async run(em): Promise<void> {
+      await em.nativeUpdate(Secret, { type: "address" }, { type: "template" });
+      await em.nativeUpdate(WidgetPersonalSource, { secretType: "address" }, { secretType: "template" });
+      const manifests = new Map((await em.find(WidgetPackage, {})).flatMap((row) => {
+        const parsed = legacyManifestSchema.safeParse(row.manifest);
+        return parsed.success ? [[row.id, parsed.data] as const] : [];
+      }));
+      const services = new Map<string, Set<string>>();
+      for (const widget of await em.find(Widget, {})) {
+        const manifest = manifests.get(widget.type);
+        for (const entry of manifest === undefined ? [] : serviceEntriesOf(manifest, widget.settings as WidgetSettings)) {
+          const kind = manifest?.services[entry.kind];
+          if (kind !== undefined && typeof entry.secretId === "string") {
+            services.set(entry.secretId, new Set([...(services.get(entry.secretId) ?? []), serviceSlugOf(entry.kind, kind)]));
+          }
+        }
+      }
+      for (const [id, used] of services) {
+        const [only] = [...used];
+        if (used.size === 1 && only !== undefined) {
+          await em.nativeUpdate(Secret, { id }, { service: only });
+        }
+      }
     },
   },
 ];

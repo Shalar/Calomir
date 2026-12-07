@@ -13,7 +13,7 @@ import type { SecretSpec } from "./widget-admin-types.js";
 export interface Exposure {
   /** The secret goes over unencrypted http:// to a host beyond the local network. */
   readonly unencrypted: boolean;
-  /** The secret is part of the address (a private address, or a key in the query). */
+  /** The secret is part of the address (a template, or a key in the query). */
   readonly inAddress: boolean;
 }
 
@@ -46,7 +46,7 @@ export function isPrivateHost(hostname: string): boolean {
 
 /** How a service entry's secret may be exposed, for its address and the kind's secret. */
 export function exposureOf(spec: SecretSpec | undefined, address: string): Exposure {
-  if (spec === undefined || spec.type === "none") {
+  if (spec === undefined) {
     return { unencrypted: false, inAddress: false };
   }
   let url: URL | undefined;
@@ -57,7 +57,7 @@ export function exposureOf(spec: SecretSpec | undefined, address: string): Expos
   }
   return {
     unencrypted: url?.protocol === "http:" && !isPrivateHost(url.hostname),
-    inAddress: spec.type === "address" || (spec.type === "key" && spec.query !== undefined),
+    inAddress: spec.type === "template" || (spec.type === "key" && spec.query !== undefined),
   };
 }
 

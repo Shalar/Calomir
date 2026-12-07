@@ -4,10 +4,11 @@
  *                   accounts, widget action calls and package uploads.
  * Public APIs: widgetCreateSchema, widgetUpdateSchema, widgetMoveSchema, widgetTypeSchema, scopeRulesSchema,
  *              linkedAccountSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
- * Dependencies: zod
+ * Dependencies: zod, ../../secrets/secret-schemas
  * Notes: A widget's settings are validated separately against its type's manifest (settingsSchemaFor).
  */
 import { z } from "zod";
+import { credentialInputSchema } from "../../secrets/secret-schemas.js";
 
 const groups = z.array(z.uuid()).max(200);
 const users = z.array(z.uuid()).max(200);
@@ -88,14 +89,13 @@ export const actionCallSchema = z.object({
   body: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 
-/** A source of a viewer's own: name, kind and address, and the credential its kind takes. */
+/** A source of a viewer's own: name, kind, address and the credential its kind takes (one value per template field). */
 export const ownSourceSchema = z.object({
   name: z.string().trim().min(1).max(64),
   kind: z.string().min(1).max(40),
-  url: z.string().trim().max(2000),
-  value: z.string().max(4096).optional(),
-  username: z.string().max(200).optional(),
-  password: z.string().max(4096).optional(),
+  /** The service's address, for a key or login (a template is its own address). */
+  url: z.string().trim().max(2000).default(""),
+  credential: credentialInputSchema,
 }).strict();
 
 /** The upload route, which gets a larger JSON body limit (nest-app-factory). */

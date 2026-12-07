@@ -3,13 +3,14 @@
  * Responsibilities: The albums action asks /api/v1/calendar with the key header and includeArtist; only the declared
  *                   fields reach the browser; tag rules filter albums per group by the artist's tags; Lidarr's tags
  *                   are listed for the data filters.
- * Dependencies: vitest, ../support/fake-arr, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, ../support/fake-arr, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FakeArr } from "../support/fake-arr.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -41,9 +42,9 @@ describe(`the calendar's Lidarr source on ${testDialect}`, () => {
     expect((await admin.put(`/api/admin/groups/${family}/members/${user.id}`).send({})).status).toBe(204);
     fan = instance.agent();
     expect((await fan.post("/api/auth/login").send(FAN)).status).toBe(200);
-    const secret = (await admin.post("/api/admin/secrets").send({ name: "Lidarr key", value: "lidarr-key-0004", allowedOrigins: [lidarr.url] })).body as { id: string };
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    const secret = { id: await testedSecret(admin, { name: "Lidarr key", service: "lidarr", credential: { type: "key", value: "lidarr-key-0004" }, allowedOrigins: [lidarr.url] }) };
     const created = await admin.post("/api/admin/widgets").send({
       type: "calendar", title: "Music", allowGroups: [family], settings: { services: [{ id: ENTRY, name: "Lidarr", kind: "lidarr", url: lidarr.url, secretId: secret.id }] },
     });

@@ -31,13 +31,13 @@ describe("exposureOf", () => {
     expect(exposureOf(key, "https://sonarr.example.com").unencrypted).toBe(false);
     expect(exposureOf(key, "http://sonarr:8989").unencrypted).toBe(false);
     expect(exposureOf(key, "http://192.168.1.20:8989").unencrypted).toBe(false);
-    expect(exposureOf({ type: "none" }, "http://weather.example.com").unencrypted).toBe(false);
+    expect(exposureOf(undefined, "http://weather.example.com").unencrypted).toBe(false);
     expect(exposureOf(key, "not an address").unencrypted).toBe(false);
   });
 
   it("notes a secret in the address whatever the host", () => {
     expect(exposureOf(queryKey, "http://sabnzbd:8080").inAddress).toBe(true);
-    expect(exposureOf({ type: "address" }, "https://calendar.example.com").inAddress).toBe(true);
+    expect(exposureOf({ type: "template", fields: [] }, "https://calendar.example.com").inAddress).toBe(true);
     expect(exposureOf(key, "http://sonarr.example.com").inAddress).toBe(false);
   });
 });

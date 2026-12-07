@@ -5,7 +5,7 @@
  *                   the response size, and parse JSON, or return the raw bytes (images), or only how the service
  *                   answered (status checks); make sign-in requests and return what sessions keep from them.
  * Public APIs: ServiceHttp, ServiceRequest, TextRequest, ServiceStatus, SignInRequest, SignInAnswer,
- *              ServiceRejectedError, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES
+ *              ServiceRejectedError, SERVICE_TIMEOUT_MS, MAX_RESPONSE_BYTES, joinUrl
  * Dependencies: node fetch, ./public-fetch (people's own sources), ../../errors/app-errors
  * Notes: Error messages name the service and the HTTP status or failure kind, never the URL (it may carry a
  *        path the admin considers private, or a key in its query) or the key. A refusal carries its status and
@@ -14,6 +14,19 @@
  */
 import { ServiceCallError } from "../../errors/app-errors.js";
 import { isPrivateConnectionError, publicFetch } from "./public-fetch.js";
+
+/**
+ * `base` + `path` + `query`, keeping a query the base address already has (a private feed's token, a filled template)
+ * exactly as written: it's joined as text, never parsed and re-encoded.
+ */
+export function joinUrl(base: string, path: string, query: URLSearchParams): string {
+  const at = base.indexOf("?");
+  const address = at < 0 ? base : base.slice(0, at);
+  const own = at < 0 ? "" : base.slice(at + 1);
+  const joined = path === "" ? address : `${address.replace(/\/+$/, "")}${path}`;
+  const parts = [own, query.toString()].filter((part) => part !== "");
+  return parts.length === 0 ? joined : `${joined}?${parts.join("&")}`;
+}
 
 export const SERVICE_TIMEOUT_MS = 10_000;
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
@@ -164,7 +177,7 @@ export class ServiceHttp {
   }
 
   private static urlOf(request: { readonly baseUrl: string; readonly path: string; readonly query: URLSearchParams }): string {
-    return `${request.baseUrl.replace(/\/+$/, "")}${request.path}${request.query.size > 0 ? `?${request.query.toString()}` : ""}`;
+    return joinUrl(request.baseUrl, request.path, request.query);
   }
 
   private static bodyOf(request: ServiceRequest): { readonly text: string; readonly contentType: string } | undefined {

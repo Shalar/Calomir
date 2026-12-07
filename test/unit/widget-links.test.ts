@@ -1,6 +1,6 @@
 /**
- * Purpose: Unit tests for services without a secret and the links a widget may open: the manifest rules, the per-kind
- *          entry schema (a secret required, or refused), and allowedLink.
+ * Purpose: Unit tests for service entries and the links a widget may open: the per-kind entry schema (a secret
+ *          always, and a template list's choice), the manifest rules, and allowedLink.
  * Dependencies: vitest, ../../src/widgets/host (widget-manifest, widget-links), ../support/widget-packages
  */
 import { describe, expect, it } from "vitest";
@@ -11,7 +11,7 @@ import { calendarManifest } from "../support/widget-packages.js";
 function manifest(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     ...calendarManifest(),
-    services: { weather: { label: "Open-Meteo", url: "base", secret: { type: "none" } }, sonarr: { label: "Sonarr", url: "base", secret: { type: "key", header: "X-Api-Key" } } },
+    services: { weather: { label: "Open-Meteo", url: "base", testPath: "/v1/forecast", secret: { type: "template", fields: [{ label: "Location", list: true }] } }, sonarr: { label: "Sonarr", url: "base", testPath: "/status", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Services", kinds: ["weather", "sonarr"], min: 0, max: 5 }],
     actions: [],
     ...extra,
@@ -24,12 +24,13 @@ const entry = (kind: string, secretId?: string): Record<string, unknown> => ({
 });
 const SECRET = "33333333-3333-4333-8333-333333333333";
 
-describe("services without a secret", () => {
+describe("service entries", () => {
   const schema = settingsSchemaFor(widgetManifestSchema.parse(manifest()));
 
-  it("take no secret, while other kinds still need one", () => {
-    expect(schema.safeParse({ services: [entry("weather"), entry("sonarr", SECRET)] }).success).toBe(true);
+  it("always take a secret, and a template with a list also the value chosen from it", () => {
+    expect(schema.safeParse({ services: [{ ...entry("weather", SECRET), choice: "Berlin" }, entry("sonarr", SECRET)] }).success).toBe(true);
     expect(schema.safeParse({ services: [entry("weather", SECRET)] }).success).toBe(false);
+    expect(schema.safeParse({ services: [{ ...entry("sonarr", SECRET), choice: "Berlin" }] }).success).toBe(false);
     const missing = schema.safeParse({ services: [entry("sonarr")] });
     expect(missing.success).toBe(false);
     expect(missing.error?.issues[0]?.path).toEqual(["services", 0, "secretId"]);
@@ -45,7 +46,7 @@ describe("links a widget may open", () => {
   });
 
   const parsed = widgetManifestSchema.parse(manifest({ links: ["https://www.imdb.com/title/"] }));
-  const entries = [entry("weather"), entry("sonarr", SECRET)] as unknown as ServiceEntry[];
+  const entries = [entry("weather", SECRET), entry("sonarr", SECRET)] as unknown as ServiceEntry[];
 
   it("allows the services' own origins and the declared prefixes", () => {
     expect(allowedLink(parsed, entries, "http://sonarr.lan:8989/series/the-show")).toBe("http://sonarr.lan:8989/series/the-show");

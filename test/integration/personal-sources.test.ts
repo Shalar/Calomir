@@ -5,7 +5,7 @@
  *                   credential and no data filters; addresses must be public unless the admin allows them, checked when
  *                   saving and again when connecting; admins see sources under stable pseudonyms (never owners' names,
  *                   paths or credentials) and can stop one, which its owner sees; sources go with their user.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,6 +13,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -77,7 +78,7 @@ describe(`own sources in widgets on ${testDialect}`, () => {
     }
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/feeds").send({ enabled: true })).status).toBe(204);
-    const key = ((await admin.post("/api/admin/secrets").send({ type: "key", name: "Shared key", value: "shared-key", allowedOrigins: [origin] })).body as { id: string }).id;
+    const key = await testedSecret(admin, { name: "Shared key", service: "shared", credential: { type: "key", value: "shared-key" }, allowedOrigins: [origin] });
     const withGuest = await admin.post("/api/admin/widgets").send({ type: "feeds", title: "Feeds", settings: { services: [{ id: SHARED, name: "Shared", kind: "shared", url: origin, secretId: key }] },
       allowGroups: [team], sourceGroups: [((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "guest")?.id ?? ""] });
     expect(withGuest.status).toBe(400);
@@ -110,16 +111,16 @@ describe(`own sources in widgets on ${testDialect}`, () => {
     const board = async (agent: supertest.Agent): Promise<boolean | undefined> => ((await agent.get("/api/widgets")).body as { id: string; ownSources: boolean }[]).find((entry) => entry.id === widget)?.ownSources;
     expect(await board(alice)).toBe(true);
     expect(await board(bob)).toBe(false);
-    expect((await add(bob, { name: "Bob's", kind: "mine", url: origin, value: "bob-key" })).status).toBe(403);
-    expect((await add(alice, { name: "Wrong kind", kind: "shared", url: origin, value: "k" })).status).toBe(400);
+    expect((await add(bob, { name: "Bob's", kind: "mine", url: origin, credential: { type: "key", value: "bob-key" } })).status).toBe(403);
+    expect((await add(alice, { name: "Wrong kind", kind: "shared", url: origin, credential: { type: "key", value: "k" } })).status).toBe(400);
     expect((await add(alice, { name: "No key", kind: "mine", url: origin })).status).toBe(400);
     for (const name of ["My secret feed", "Second"]) {
-      const created = await add(alice, { name, kind: "mine", url: `${origin}/`, value: "alice-key" });
+      const created = await add(alice, { name, kind: "mine", url: `${origin}/`, credential: { type: "key", value: "alice-key" } });
       expect(created.status, JSON.stringify(created.body)).toBe(201);
       sources.push((created.body as { id: string }).id);
     }
-    expect((await add(alice, { name: "Third", kind: "mine", url: origin, value: "alice-key" })).status).toBe(409);
-    expect((await instance.agent().post(`/api/widgets/${widget}/sources`).send({ name: "x", kind: "mine", url: origin, value: "k" })).status).toBe(404);
+    expect((await add(alice, { name: "Third", kind: "mine", url: origin, credential: { type: "key", value: "alice-key" } })).status).toBe(409);
+    expect((await instance.agent().post(`/api/widgets/${widget}/sources`).send({ name: "x", kind: "mine", url: origin, credential: { type: "key", value: "k" } })).status).toBe(404);
   });
 
   it("gives a source only to its owner, with their credential and without data filters", async () => {
@@ -135,8 +136,8 @@ describe(`own sources in widgets on ${testDialect}`, () => {
   });
 
   it("refuses internal addresses the admin didn't allow, when saving and when connecting", async () => {
-    expect((await add(alice, { name: "Local", kind: "mine", url: "http://localhost:9/", value: "k" })).status).toBe(400);
-    expect((await add(alice, { name: "Private", kind: "mine", url: "http://192.168.1.10/", value: "k" })).status).toBe(400);
+    expect((await add(alice, { name: "Local", kind: "mine", url: "http://localhost:9/", credential: { type: "key", value: "k" } })).status).toBe(400);
+    expect((await add(alice, { name: "Private", kind: "mine", url: "http://192.168.1.10/", credential: { type: "key", value: "k" } })).status).toBe(400);
     expect((await admin.put(`/api/admin/widgets/${widget}`).send({ version, personalOrigins: [] })).status).toBe(204);
     version += 1;
     const refused = await alice.post(`/api/widgets/${widget}/actions/myItems`).send({ service: sources[1] });

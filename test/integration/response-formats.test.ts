@@ -1,7 +1,7 @@
 /**
  * Purpose: Integration tests for the document formats (#30), on every database, through the real call path: a public
  *          RSS feed, a private feed whose secret is its address, an XML API filtered by group, and a metrics page.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,6 +9,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -34,15 +35,15 @@ function manifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "documents", version: "1.0.0", title: "Documents", description: "Test widget for feeds, XML and metrics.", ui: { entry: "index.html" },
     services: {
-      news: { label: "News", url: "base", secret: { type: "none" } },
-      privateFeed: { label: "Private feed", secret: { type: "address" } },
+      news: { label: "News", url: "base", secret: { type: "template" } },
+      privateFeed: { label: "Private feed", secret: { type: "template" } },
       media: { label: "Media", url: "base", secret: { type: "key", header: "X-Token" } },
-      node: { label: "Node exporter", url: "base", secret: { type: "none" } },
+      node: { label: "Node exporter", url: "base", secret: { type: "template" } },
     },
     settings: [{ type: "services", key: "services", label: "Sources", kinds: ["news", "privateFeed", "media", "node"], min: 1, max: 10 }],
     actions: [
       { name: "news", service: "news", method: "GET", path: "/rss", format: "feed", fields: ["title", "link", "date", "summary"] },
-      { name: "privateNews", service: "privateFeed", method: "GET", path: "/", format: "feed", fields: ["title"] },
+      { name: "privateNews", service: "privateFeed", method: "GET", path: "", format: "feed", fields: ["title"] },
       { name: "sessions", service: "media", method: "GET", path: "/status/sessions", format: "xml", fields: ["MediaContainer.Video.title", "MediaContainer.Video.librarySectionID"],
         scope: { kind: "tags", listPath: "MediaContainer.Video", itemTagsPath: "librarySectionID", tagSource: { action: "sections", listPath: "MediaContainer.Directory", idField: "key", labelField: "title" }, untagged: false } },
       { name: "sections", service: "media", method: "GET", path: "/library/sections", format: "xml", fields: ["MediaContainer.Directory.key", "MediaContainer.Directory.title"] },
@@ -87,13 +88,16 @@ describe(`feeds, XML and metrics on ${testDialect}`, () => {
     expect((await admin.put(`/api/admin/groups/${family}/members/${user.id}`).send({})).status).toBe(204);
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/documents").send({ enabled: true })).status).toBe(204);
-    const feedSecret = ((await admin.post("/api/admin/secrets").send({ type: "address", name: "Members feed", address: `${origin}${PRIVATE_PATH}` })).body as { id: string }).id;
-    const mediaKey = ((await admin.post("/api/admin/secrets").send({ type: "key", name: "Media token", value: "t0ken", allowedOrigins: [origin] })).body as { id: string }).id;
+    // A public site is a template with no fields too: its address is all it holds.
+    const newsSite = await testedSecret(admin, { name: "News site", service: "news", credential: { type: "template", address: origin } });
+    const nodeSite = await testedSecret(admin, { name: "Node exporter", service: "node", credential: { type: "template", address: origin } });
+    const feedSecret = await testedSecret(admin, { name: "Members feed", service: "privatefeed", credential: { type: "template", address: `${origin}${PRIVATE_PATH}` } });
+    const mediaKey = await testedSecret(admin, { name: "Media token", service: "media", credential: { type: "key", value: "t0ken" }, allowedOrigins: [origin] });
     const created = await admin.post("/api/admin/widgets").send({ type: "documents", title: "Documents", allowGroups: [family], settings: { services: [
-      { id: NEWS, name: "News", kind: "news", url: origin },
+      { id: NEWS, name: "News", kind: "news", url: origin, secretId: newsSite },
       { id: PRIVATE, name: "Members", kind: "privateFeed", url: origin, secretId: feedSecret },
       { id: MEDIA, name: "Media", kind: "media", url: origin, secretId: mediaKey },
-      { id: NODE, name: "Node", kind: "node", url: origin },
+      { id: NODE, name: "Node", kind: "node", url: origin, secretId: nodeSite },
     ] } });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     widget = (created.body as { id: string }).id;

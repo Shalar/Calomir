@@ -3,7 +3,7 @@
  *          the shared cache, read-only guests and the action allowlist.
  * Responsibilities: Drive the real routes with fake Sonarr/Radarr servers: a calendar with a main Sonarr (family and
  *                   adult tags), an anime Sonarr and a Radarr; check who sees which releases.
- * Dependencies: supertest, ../support/test-instance, ../support/test-databases, ../support/fake-arr,
+ * Dependencies: supertest, ../support/test-instance, ../support/test-databases, ../support/fake-arr,, ../support/secrets
  *               ../support/widget-packages
  */
 import type supertest from "supertest";
@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { FakeArr } from "../support/fake-arr.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64, writerManifest } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -69,11 +70,14 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await kid.post("/api/auth/login").send(KID)).status).toBe(200);
     otaku = instance.agent();
     expect((await otaku.post("/api/auth/login").send(OTAKU)).status).toBe(200);
-    for (const [key, fake, value] of [["mainSecret", main, "main-key-0001"], ["animeSecret", anime, "anime-key-0002"], ["radarrSecret", radarr, "radarr-key-0003"]] as const) {
-      const created = await admin.post("/api/admin/secrets").send({ name: key, value, allowedOrigins: [fake.url] });
-      expect(created.status, JSON.stringify(created.body)).toBe(201);
-      ids[key] = (created.body as { id: string }).id;
+    // Secrets are tested with a widget that takes them, so the calendar is installed for that, then removed: the
+    // tests below install it as new.
+    expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) })).status).toBe(201);
+    expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    for (const [key, fake, value, service] of [["mainSecret", main, "main-key-0001", "sonarr"], ["animeSecret", anime, "anime-key-0002", "sonarr"], ["radarrSecret", radarr, "radarr-key-0003", "radarr"]] as const) {
+      ids[key] = await testedSecret(admin, { name: key, service, credential: { type: "key", value }, allowedOrigins: [fake.url] });
     }
+    expect((await admin.delete("/api/admin/widget-packages/calendar").send({})).status).toBe(204);
   });
 
   afterAll(async () => {
@@ -87,7 +91,7 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await kid.get("/api/admin/secrets")).status).toBe(403);
     expect((await instance.agent().get("/api/admin/widgets")).status).toBe(401);
     const secrets = (await admin.get("/api/admin/secrets")).body as Record<string, unknown>[];
-    expect(secrets.map((secret) => Object.keys(secret).sort())[0]).toEqual(["allowedOrigins", "description", "id", "name", "type", "usedBy"]);
+    expect(secrets.map((secret) => Object.keys(secret).sort())[0]).toEqual(["allowedOrigins", "choices", "description", "id", "name", "service", "type", "usedBy"]);
   });
 
   it("refuses broken packages and records the hash of a good one", async () => {
@@ -261,7 +265,7 @@ describe(`widgets on ${testDialect}`, () => {
     const calendar = ids["calendar"] ?? "";
     /** Replacing a key empties the shared response cache, so the next listing asks the services again. */
     const forgetCachedTags = async (): Promise<void> => {
-      expect((await admin.put(`/api/admin/secrets/${ids["mainSecret"] ?? ""}`).send({ name: "mainSecret", description: "", allowedOrigins: [main.url], value: "main-key-0001" })).status).toBe(204);
+      expect((await admin.put(`/api/admin/secrets/${ids["mainSecret"] ?? ""}`).send({ type: "key", name: "mainSecret", description: "", allowedOrigins: [main.url], credential: { type: "key", value: "main-key-0001" } })).status).toBe(204);
     };
     const savedRules = async (): Promise<{ groupId: string; scope: string }[]> =>
       ((await admin.get("/api/admin/widgets")).body as { id: string; scopeRules: { groupId: string; scope: string }[] }[]).find((widget) => widget.id === calendar)?.scopeRules ?? [];

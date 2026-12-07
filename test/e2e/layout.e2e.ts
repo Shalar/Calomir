@@ -6,7 +6,7 @@
  *                   drawer, open each page's Add, New, Edit and Review dialogs, and require no layout
  *                   problems (see layout-checks.ts): nothing scrolls sideways, no text squeezed or clipped, no control
  *                   cut off or covered, and on touch screens no button too small to tap.
- * Dependencies: @playwright/test, node:fs, ./server-process, ./layout-checks, ../support/fake-arr,
+ * Dependencies: @playwright/test, node:fs, ./server-process, ./layout-checks, ../support/fake-arr, ../support/secrets,
  *               ../support/widget-packages
  * Notes: A new Settings page must be added to PAGES (the test fails if Settings links to one it doesn't visit).
  *        Problems from all pages are reported together, so one run shows everything to fix.
@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
+import { testedSecretVia } from "../support/secrets.js";
 import { calendarPackageBase64 } from "../support/widget-packages.js";
 import { layoutProblems } from "./layout-checks.js";
 import { ServerProcess } from "./server-process.js";
@@ -64,9 +65,9 @@ async function seed(admin: APIRequestContext): Promise<void> {
   expect((await admin.put(`/api/admin/groups/${family}/members/${kid}`, { data: {} })).status()).toBe(204);
   const folder = await created(admin.post("/api/admin/menu/entries", { data: { kind: "folder", label: "Media" } }));
   await created(admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Sonarr", url: sonarr.url, parentId: folder, allowGroups: [administrators] } }));
-  const secret = await created(admin.post("/api/admin/secrets", { data: { name: "Sonarr key", value: "layout-key", allowedOrigins: [sonarr.url] } }));
   expect((await admin.post("/api/admin/widget-packages", { data: { data: calendarPackageBase64() } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/calendar", { data: { enabled: true } })).status()).toBe(204);
+  const secret = await testedSecretVia(admin, { name: "Sonarr key", service: "sonarr", credential: { type: "key", value: "layout-key" }, allowedOrigins: [sonarr.url] });
   await created(admin.post("/api/admin/widgets", { data: { type: "calendar", title: "Coming up", allowGroups: [administrators, family], settings: { services: [{ id: SERVICE, name: "Sonarr", kind: "sonarr", url: sonarr.url, secretId: secret }] } } }));
   const harbor = JSON.parse(readFileSync("examples/themes/harbor.theme.json", "utf8")) as unknown;
   expect((await admin.post("/api/admin/themes", { data: { name: "harbor", document: harbor } })).status()).toBe(201);

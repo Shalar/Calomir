@@ -376,7 +376,13 @@ async function seed(token) {
   await item("Docs (new tab)", "/docs", ["staff", "administrators"], { openMode: "tab", icon: "fa-book" });
   await item("Admin console", "/admin", ["administrators"], { icon: "generative" });
   // A calendar widget on Home, reading the fake Sonarrs and Radarr through secrets Calomir holds.
-  const secret = async (name, arr) => (await admin.call("POST", "/api/admin/secrets", { name, value: arr.key, allowedOrigins: [`http://127.0.0.1:${arr.port}`] })).id;
+  // Like in Settings, a secret is tested first and saved with the test's token (the fakes answer system/status).
+  const secret = async (name, arr, service) => {
+    const address = `http://127.0.0.1:${arr.port}`;
+    const credential = { type: "key", value: arr.key };
+    const { token } = await admin.call("POST", "/api/admin/secrets/test", { service, address, credential });
+    return (await admin.call("POST", "/api/admin/secrets", { name, service, credential, allowedOrigins: [address], test: { token, address } })).id;
+  };
   // Calomir ships no widgets or themes: like a real instance, the demo installs them from Rawn.
   const rawn = await installFromRawn(admin);
   if (!rawn.widgets.includes("calendar")) {
@@ -387,9 +393,9 @@ async function seed(token) {
   }
   seeded.rawn = rawn;
   const entries = {
-    sonarr: { id: randomUUID(), name: "Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.sonarr.port}`, secretId: await secret("Sonarr key", ARR.sonarr) },
-    anime: { id: randomUUID(), name: "Anime Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.anime.port}`, secretId: await secret("Anime Sonarr key", ARR.anime) },
-    radarr: { id: randomUUID(), name: "Radarr", kind: "radarr", url: `http://127.0.0.1:${ARR.radarr.port}`, secretId: await secret("Radarr key", ARR.radarr) },
+    sonarr: { id: randomUUID(), name: "Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.sonarr.port}`, secretId: await secret("Sonarr key", ARR.sonarr, "sonarr") },
+    anime: { id: randomUUID(), name: "Anime Sonarr", kind: "sonarr", url: `http://127.0.0.1:${ARR.anime.port}`, secretId: await secret("Anime Sonarr key", ARR.anime, "sonarr") },
+    radarr: { id: randomUUID(), name: "Radarr", kind: "radarr", url: `http://127.0.0.1:${ARR.radarr.port}`, secretId: await secret("Radarr key", ARR.radarr, "radarr") },
   };
   const { id: calendar } = await admin.call("POST", "/api/admin/widgets", {
     type: "calendar", title: "Coming up", allowGroups: [group.staff, group.administrators],

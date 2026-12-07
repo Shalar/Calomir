@@ -1,13 +1,14 @@
 /**
  * Purpose: People's own sources in widgets (personal services, such as their own calendar feeds).
- * Responsibilities: For their owner: list, add (kind and count checked, the credential encrypted, the address public
- *                   unless the widget's admin allows it) and remove them; for the call path: the owner's active
+ * Responsibilities: For their owner: list, prepare and add (kind and count checked, the credential encrypted, the
+ *                   address public unless the widget's admin allows it; the caller tests it in between) and remove them; for the call path: the owner's active
  *                   sources as service entries and their credentials; for admins: list sources (pseudonyms, never names
  *                   or credentials) and remove one, leaving a notice for its owner.
  * Public APIs: PersonalSourcesService, OwnSource, AdminSourceView, NewOwnSource, PersonalEntry
  * Dependencies: @nestjs/common, @diademwom/icon-resolver/server (HostPolicy), ../../db, ../../errors/app-errors,
- *               ../../secrets/secret-vault, ./pseudonyms, ./service-credentials, ./widget-manifest
- * Notes: Credentials are encrypted with the vault (context "personal:<id>"). Owners and their ids come from the
+ *               ../../secrets/secret-vault, ../../secrets/credential-codec, ./pseudonyms, ./service-credentials, ./widget-manifest
+ * Notes: Credentials are encrypted with the vault (context "personal:<id>") as credential-codec stores them; a
+ *        template's list fields take one value here. Owners and their ids come from the
  *        session only. The address check at saving is for a clear message; the call path checks again on every
  *        connection (public-fetch), so a name that later resolves to a private address still can't be reached.
  */
@@ -17,7 +18,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { User, Widget, WidgetPersonalSource } from "../../db/entities/index.js";
 import { ConflictError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
-import { hasControl } from "../../secrets/secret-schemas.js";
+import { assertNoList, decodeCredential, encodeCredential } from "../../secrets/credential-codec.js";
+import type { CredentialInput } from "../../secrets/secret-schemas.js";
 import { SecretVault } from "../../secrets/secret-vault.js";
 import { numberRepeats, pseudonymFromHash } from "./pseudonyms.js";
 import type { Credential } from "./service-credentials.js";
@@ -52,11 +54,9 @@ export interface AdminSourceView {
 export interface NewOwnSource {
   readonly name: string;
   readonly kind: string;
-  /** The service's address (for a private-address kind, the private address itself). */
+  /** The service's address for a key or login (a template is its own address). */
   readonly url: string;
-  readonly value?: string | undefined;
-  readonly username?: string | undefined;
-  readonly password?: string | undefined;
+  readonly credential: CredentialInput;
 }
 
 /** A person's own source as the call path uses it. */
@@ -86,24 +86,35 @@ export class PersonalSourcesService {
     }));
   }
 
-  /** Adds an own source of an allowed kind, within the widget's maximum. */
-  public async add(widget: { readonly id: string; readonly personalOrigins: readonly string[] }, userId: string, spec: SecretSpec, max: number, input: NewOwnSource): Promise<string> {
-    const url = PersonalSourcesService.address(spec, input);
-    if (!widget.personalOrigins.includes(new URL(url).origin)) {
-      const refused = await this.policy.check(new URL(url));
-      if (refused !== null) {
-        throw new InvalidInputError("Only public addresses can be added here. An admin can allow an internal address for this widget.", [], [{ path: "url", code: "invalid" }]);
-      }
+  /**
+   * Where a new own source goes (its entry address: the service's for a key or login, a template's origin), the
+   * credential to try it with, and whether it must stay on public addresses. Checks the kind's type and the address.
+   */
+  public async prepare(widget: { readonly personalOrigins: readonly string[] }, spec: SecretSpec, input: NewOwnSource): Promise<{ readonly url: string; readonly credential: Credential; readonly publicOnly: boolean }> {
+    if (input.credential.type !== spec.type) {
+      throw new InvalidInputError("That isn't the kind of credential this service takes.", [], [{ path: "credential", code: "invalid" }]);
     }
-    const plain = PersonalSourcesService.credentialText(spec, input);
+    assertNoList(input.credential);
+    const encoded = encodeCredential(input.credential);
+    const url = encoded.origin ?? PersonalSourcesService.address(input.url);
+    const publicOnly = !widget.personalOrigins.includes(new URL(url).origin);
+    if (publicOnly && (await this.policy.check(new URL(url))) !== null) {
+      throw new InvalidInputError("Only public addresses can be added here. An admin can allow an internal address for this widget.", [], [{ path: input.credential.type === "template" ? "credential.address" : "url", code: "invalid" }]);
+    }
+    return { url, credential: decodeCredential(input.credential.type, encoded.plain, null, undefined, input.name), publicOnly };
+  }
+
+  /** Adds an own source of an allowed kind, within the widget's maximum (after prepare, and its test). */
+  public async add(widget: { readonly id: string }, userId: string, max: number, input: NewOwnSource, url: string): Promise<string> {
+    const plain = encodeCredential(input.credential).plain;
     const id = randomUUID();
     await this.database.fork().transactional(async (em) => {
       if ((await em.count(WidgetPersonalSource, { widget: widget.id, user: userId, removedAt: null })) >= max) {
         throw new ConflictError(`You can add at most ${String(max)} sources of your own here.`);
       }
       await em.insert(WidgetPersonalSource, {
-        id, widget: widget.id, user: userId, name: input.name.trim(), kind: input.kind, url: spec.type === "address" ? new URL(url).origin : url,
-        secretType: spec.type === "none" ? null : spec.type, secretCipher: plain === null ? null : this.vault.encrypt(plain, PersonalSourcesService.context(id)),
+        id, widget: widget.id, user: userId, name: input.name.trim(), kind: input.kind, url,
+        secretType: input.credential.type, secretCipher: this.vault.encrypt(plain, PersonalSourcesService.context(id)),
         createdAt: new Date(), lastUsedAt: null, removedAt: null,
       });
     });
@@ -126,7 +137,7 @@ export class PersonalSourcesService {
   public async entries(widget: { readonly id: string; readonly personalOrigins: readonly string[] }, userId: string): Promise<PersonalEntry[]> {
     const rows = await this.database.fork().find(WidgetPersonalSource, { widget: widget.id, user: userId, removedAt: null }, { orderBy: { createdAt: "asc" } });
     return rows.map((row) => ({
-      id: row.id, name: row.name, kind: row.kind, url: row.url, personal: true,
+      id: row.id, name: row.name, kind: row.kind, url: row.url, secretId: row.id, personal: true,
       publicOnly: !widget.personalOrigins.includes(PersonalSourcesService.originOf(row.url)),
     }));
   }
@@ -142,19 +153,10 @@ export class PersonalSourcesService {
       await em.nativeUpdate(WidgetPersonalSource, { id }, { lastUsedAt: new Date() });
     }
     if (row.secretType === null || row.secretCipher == null) {
-      return { credential: { type: "none" } };
+      throw new NotFoundError("That source has no credential: remove it and add it again.");
     }
-    const plain = this.vault.decrypt(row.secretCipher, PersonalSourcesService.context(id));
-    switch (row.secretType) {
-      case "login": {
-        const parsed = JSON.parse(plain) as { username?: unknown; password?: unknown };
-        return { credential: { type: "login", username: typeof parsed.username === "string" ? parsed.username : "", password: typeof parsed.password === "string" ? parsed.password : "" } };
-      }
-      case "address":
-        return { credential: { type: "address", address: plain } };
-      default:
-        return { credential: { type: "key", value: plain } };
-    }
+    const type = row.secretType === "login" ? "login" : row.secretType === "template" || row.secretType === "address" ? "template" : "key";
+    return { credential: decodeCredential(type, this.vault.decrypt(row.secretCipher, PersonalSourcesService.context(id)), null, undefined, row.name) };
   }
 
   /** For admins: working sources, by widget and/or user, under pseudonyms. */
@@ -201,44 +203,18 @@ export class PersonalSourcesService {
     return result;
   }
 
-  /** The address to store: the service's, or (a private-address kind) the private address, which must be http(s). */
-  private static address(spec: SecretSpec, input: NewOwnSource): string {
-    const raw = spec.type === "address" ? (input.value ?? input.url) : input.url;
+  /** A key or login source's service address: http(s), without a user name or password, no trailing slash. */
+  private static address(raw: string): string {
     let url: URL;
     try {
       url = new URL(raw.trim());
     } catch {
-      throw new InvalidInputError("Enter an http:// or https:// address.", [], [{ path: spec.type === "address" ? "value" : "url", code: "invalid_url" }]);
+      throw new InvalidInputError("Enter an http:// or https:// address.", [], [{ path: "url", code: "invalid_url" }]);
     }
-    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "") {
-      throw new InvalidInputError("Enter an http:// or https:// address without a user name or password.", [], [{ path: spec.type === "address" ? "value" : "url", code: "invalid_url" }]);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+      throw new InvalidInputError("Enter an http:// or https:// address without a user name, password, ? or #.", [], [{ path: "url", code: "invalid_url" }]);
     }
-    return spec.type === "address" ? url.href : url.href.replace(/\/+$/, "");
-  }
-
-  /** What the vault encrypts for the kind's secret type, or null for a kind that takes none. */
-  private static credentialText(spec: SecretSpec, input: NewOwnSource): string | null {
-    const clean = (text: string | undefined, path: string): string => {
-      if (text === undefined || text === "" || hasControl(text) || text.length > 4096) {
-        throw new InvalidInputError("Enter it without line breaks or control characters.", [], [{ path, code: text === undefined || text === "" ? "required" : "invalid" }]);
-      }
-      return text;
-    };
-    switch (spec.type) {
-      case "none":
-        return null;
-      case "key":
-        return clean(input.value, "value");
-      case "login": {
-        const username = clean(input.username, "username");
-        if (username.includes(":")) {
-          throw new InvalidInputError("Usernames can't contain \":\".", [], [{ path: "username", code: "invalid" }]);
-        }
-        return JSON.stringify({ username, password: clean(input.password, "password") });
-      }
-      case "address":
-        return clean(input.value ?? input.url, "value").trim();
-    }
+    return url.href.replace(/\/+$/, "");
   }
 
   private static originOf(url: string): string {

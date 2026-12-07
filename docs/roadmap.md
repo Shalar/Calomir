@@ -18,6 +18,12 @@ Releases are tagged so the update checker can sort them by channel:
 
 Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the newest beta (still 1.0.0-beta.2 until 1.1 reaches beta), and `:latest` for the newest stable release once there is one. Alphas get only their version tag.
 
+## Since 1.1.0-alpha.8 (next release)
+
+- **Secrets are tested before they're saved:** one **New secret** dialog, from Settings → Widgets → Secrets (**Add a secret**) or from a service in a widget's settings, asks what the secret is for in plain words ("Sonarr — API key"), takes a name, the credential and the service's address, and saves only after **Test** passes; the server refuses anything untested. People's own sources are tried before they're added too.
+- **One secret per service, shared by widgets:** a secret is for a service and a type (Sonarr + API key), so every installed widget that takes that pair can use it, and a service offers only secrets of its pair. Widgets name services with a lowercase `service` ([docs/widgets.md](widgets.md#secrets)).
+- **Addresses as secrets, with values:** the private-address type became **Address**: a full address with `{1}`, `{2}`… filled from values the widget names (a token in a path, an API key and a location). One value can be a list, such as locations, and each widget entry picks one. A public site is an address with no values: **widgets can no longer declare a service without a secret** (no published widget did), and every service needs something to test with (`testPath` or a read action). Existing secrets keep working.
+
 ## In 1.1.0-alpha.8: every screen size, and backdrops on phones
 
 - **Backdrops on phones:** a theme can set a **focal point** (`backdrop.focus`), the part of its backdrop kept in view when a phone crops it, and an optional **backdrop for phones** (`backdrop.narrow-image`) used on screens up to 640 pixels wide. Both are in the theme builder ([docs/themes.md](themes.md)).

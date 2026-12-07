@@ -4,7 +4,7 @@
  *                   menu.status and reports up (answered) or down, only for apps the viewer has that have a ping
  *                   address; the badges' preference is saved; a widget's link on an app's ping address is rewritten onto its public
  *                   address and names the app's frame.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,6 +12,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -31,7 +32,15 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
   let pings = 0;
 
   beforeAll(async () => {
-    app = createServer((_request, response) => { pings += 1; response.writeHead(401).end("sign in"); });
+    app = createServer((request, response) => {
+      // /health answers the widget's secret test; everything else is the app's sign-in page, counted as a ping.
+      if (request.url === "/health") {
+        response.writeHead(200, { "content-type": "application/json" }).end("{}");
+        return;
+      }
+      pings += 1;
+      response.writeHead(401).end("sign in");
+    });
     await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
     origin = `http://127.0.0.1:${String((app.address() as AddressInfo).port)}`;
     database = await createFreshDatabase();
@@ -56,12 +65,13 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
 
     const manifest = {
       sdk: 1, id: "linky", version: "1.0.0", title: "Linky", description: "Links into apps.", ui: { entry: "index.html" }, actions: [],
-      services: { app: { label: "App", url: "base", secret: { type: "none" } } },
+      services: { app: { label: "App", url: "base", testPath: "/health", secret: { type: "template" } } },
       settings: [{ type: "services", key: "services", label: "App", kinds: ["app"], min: 1, max: 1 }],
     };
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/linky").send({ enabled: true })).status).toBe(204);
-    const created = await admin.post("/api/admin/widgets").send({ type: "linky", title: "Linky", allowGroups: [team], settings: { services: [{ id: ENTRY, name: "App", kind: "app", url: origin }] } });
+    const site = await testedSecret(admin, { name: "App", service: "app", credential: { type: "template", address: origin } });
+    const created = await admin.post("/api/admin/widgets").send({ type: "linky", title: "Linky", allowGroups: [team], settings: { services: [{ id: ENTRY, name: "App", kind: "app", url: origin, secretId: site }] } });
     widget = (created.body as { id: string }).id;
     viewer = instance.agent();
     expect((await viewer.post("/api/auth/login").send(VIEWER)).status).toBe(200);

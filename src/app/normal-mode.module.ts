@@ -96,6 +96,7 @@ import { ThemeImagesController, ThemeImageStore } from "../themes/theme-images.j
 import { PreferenceService } from "../preferences/preference.service.js";
 import { ThemeCatalog } from "../themes/theme-catalog.js";
 import { SecretsController } from "../secrets/secrets.controller.js";
+import { SecretTestTokens } from "../secrets/secret-test-tokens.js";
 import { SecretStoreService } from "../secrets/secret-store.service.js";
 import { LinkedAccountStore } from "../widgets/host/linked-account-store.js";
 import { LinkedAccountsController } from "../widgets/host/linked-accounts.controller.js";
@@ -110,6 +111,8 @@ import { WidgetPackagesService } from "../widgets/host/widget-packages.service.j
 import { WidgetStore } from "../widgets/host/widget-store.js";
 import { WidgetUiController } from "../widgets/host/widget-ui.controller.js";
 import { WidgetsAdminController } from "../widgets/host/widgets-admin.controller.js";
+import { SecretTestController } from "../widgets/host/secret-test.controller.js";
+import { ServiceTester } from "../widgets/host/service-tester.js";
 import { WidgetsController, WidgetsTopic } from "../widgets/host/widgets.controller.js";
 import { WidgetsService } from "../widgets/host/widgets.service.js";
 
@@ -152,7 +155,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
-        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, LinkedAccountsController, PersonalSourcesController,
+        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, PersonalSourcesController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [
@@ -184,7 +187,7 @@ export class NormalModeModule {
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
         AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore, RepositoryService, RepositoryRefreshJob,
-        LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, WidgetAdminService, WidgetPackagesService, WidgetStore,
+        LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, SecretTestTokens, ServiceTester, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,

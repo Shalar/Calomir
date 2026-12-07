@@ -90,7 +90,7 @@ export const PERMISSION_CATALOG: readonly PermissionInfo[] = [
   {
     name: Permissions.secretsManage,
     title: "Manage secrets",
-    description: "Add the secrets widgets use (API keys, logins and private addresses), in a widget's settings; replace and delete them, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back.",
+    description: "Add the secrets widgets use (API keys, logins and addresses), each tested before it's saved, in Settings → Widgets → Secrets or in a widget's settings; replace and delete them, and choose the addresses each secret may be sent to. Values are write-only: nobody can read them back.",
   },
   {
     name: Permissions.iconsManage,

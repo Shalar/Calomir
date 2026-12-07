@@ -33,6 +33,8 @@ describe("filters on a list inside the answer", () => {
 describe("the manifest's checks for list paths", () => {
   const manifest = (fields: string[], sourceFields: string[]): unknown => ({
     ...calendarManifest(),
+    // Only Sonarr: the calendar's other services would have no action left to test them with.
+    services: { sonarr: (calendarManifest()["services"] as Record<string, unknown>)["sonarr"] },
     settings: [],
     actions: [
       { name: "sessions", service: "sonarr", method: "GET", path: "/status/sessions", fields, scope: plex },

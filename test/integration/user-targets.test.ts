@@ -4,13 +4,14 @@
  *                   group; a widget allowed for one user and a data filter for one user combine with group rules;
  *                   people are listed for the pickers with names only; deleting a user deletes their rules; unknown
  *                   users are refused.
- * Dependencies: vitest, ../support/fake-arr, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, ../support/fake-arr, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FakeArr } from "../support/fake-arr.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -83,9 +84,9 @@ describe(`rules for individual users on ${testDialect}`, () => {
   });
 
   it("gives one user a widget and their own data filter on top of their group's", async () => {
-    const secret = (await admin.post("/api/admin/secrets").send({ name: "Sonarr key", value: "sonarr-key-0005", allowedOrigins: [sonarr.url] })).body as { id: string };
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    const secret = { id: await testedSecret(admin, { name: "Sonarr key", service: "sonarr", credential: { type: "key", value: "sonarr-key-0005" }, allowedOrigins: [sonarr.url] }) };
     const created = await admin.post("/api/admin/widgets").send({
       type: "calendar", title: "Shows", allowGroups: [], allowUsers: [ids["ann"], ids["bob"]],
       settings: { services: [{ id: ENTRY, name: "Sonarr", kind: "sonarr", url: sonarr.url, secretId: secret.id }] },

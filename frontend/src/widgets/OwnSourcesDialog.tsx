@@ -1,8 +1,9 @@
 /**
  * Purpose: "Your sources" for a widget on Home: the viewer's own sources (their own calendar feeds, say).
  * Responsibilities: List them, each with the pseudonym admins see it under, and an admin's removal with Dismiss;
- *                   remove one; add one (name, kind, address, and the credential its kind takes) where the viewer may,
- *                   warning when a secret would be exposed on the way.
+ *                   remove one; add one (name, kind, address, and the credential its kind takes; a template is its own
+ *                   address with a value per field) where the viewer may, warning when a secret would be exposed on the
+ *                   way. The server tries it before saving it, like every new secret.
  * Public APIs: OwnSourcesDialog
  * Dependencies: react, react-i18next, ../api/http, ../ui (Dialog, Field, PasswordInput, form-errors),
  *               ../admin/widgets/exposure, ../admin/widgets/widget-admin-types
@@ -42,9 +43,11 @@ interface Draft {
   readonly value: string;
   readonly username: string;
   readonly password: string;
+  /** A template's values, one per field. */
+  readonly fields: readonly string[];
 }
 
-const EMPTY: Draft = { name: "", kind: "", url: "", value: "", username: "", password: "" };
+const EMPTY: Draft = { name: "", kind: "", url: "", value: "", username: "", password: "", fields: [] };
 
 export function OwnSourcesDialog(props: { readonly widgetId: string; readonly title: string; readonly onClose: (changed: boolean) => void }): JSX.Element {
   const { t } = useTranslation();
@@ -64,19 +67,21 @@ export function OwnSourcesDialog(props: { readonly widgetId: string; readonly ti
   const formSpec: FormSpec = {
     name: { required: t("widgets.sources.nameRequired") },
     url: { required: t("widgets.sources.addressRequired"), invalid_url: t("widgets.sources.addressFormat"), invalid: t("widgets.sources.notPublic") },
-    value: { required: t("widgets.sources.valueRequired"), invalid_url: t("widgets.sources.addressFormat"), invalid: t("widgets.sources.characters") },
-    username: { required: t("widgets.sources.usernameRequired"), invalid: t("widgets.sources.characters") },
-    password: { required: t("widgets.sources.passwordRequired"), invalid: t("widgets.sources.characters") },
+    "credential.value": { required: t("widgets.sources.valueRequired"), invalid: t("widgets.sources.characters") },
+    "credential.username": { required: t("widgets.sources.usernameRequired"), invalid: t("widgets.sources.characters") },
+    "credential.password": { required: t("widgets.sources.passwordRequired"), invalid: t("widgets.sources.characters") },
+    "credential.address": { required: t("widgets.sources.addressRequired"), invalid_url: t("widgets.sources.templateFormat"), invalid: t("widgets.sources.notPublic") },
+    "credential.values.*": { required: t("widgets.sources.valueRequired"), invalid: t("widgets.sources.characters") },
     kind: {},
   };
   const add = async (): Promise<void> => {
     setErrors(NO_ERRORS);
     try {
-      await postJson(base, {
-        name: draft.name.trim(), kind: draft.kind, url: spec?.type === "address" ? draft.value.trim() : draft.url.trim(),
-        ...(spec?.type === "key" || spec?.type === "address" ? { value: draft.value } : {}),
-        ...(spec?.type === "login" ? { username: draft.username, password: draft.password } : {}),
-      });
+      const credential = spec?.type === "login" ? { type: "login", username: draft.username, password: draft.password }
+        : spec?.type === "template" ? { type: "template", address: draft.url.trim(), values: spec.fields.map((_field, index) => draft.fields[index] ?? "") }
+          : { type: "key", value: draft.value };
+      // A key or login goes to the address typed; a template is its own address.
+      await postJson(base, { name: draft.name.trim(), kind: draft.kind, url: spec?.type === "template" ? "" : draft.url.trim(), credential });
       setDraft({ ...EMPTY, kind: draft.kind });
       setChanged(true);
       load();
@@ -87,8 +92,8 @@ export function OwnSourcesDialog(props: { readonly widgetId: string; readonly ti
   const remove = (id: string): void => {
     deleteJson(`${base}/${id}`).then(() => { setChanged(true); load(); }, (caught: unknown) => { setErrors(formErrorsFrom(caught, {})); });
   };
-  const label = spec === undefined || spec.type === "none" ? "" : spec.label ?? t(`widgets.sources.secretTypes.${spec.type}`);
-  const exposure = exposureOf(spec, spec?.type === "address" ? draft.value : draft.url);
+  const label = spec === undefined ? "" : spec.label ?? t(`widgets.sources.secretTypes.${spec.type}`);
+  const exposure = exposureOf(spec, draft.url);
   const canAddMore = view !== undefined && view.canAdd && active < view.max && view.kinds.length > 0;
 
   return (
@@ -124,22 +129,35 @@ export function OwnSourcesDialog(props: { readonly widgetId: string; readonly ti
               {(control) => <select {...control} value={draft.kind} onChange={(event) => { setDraft({ ...draft, kind: event.target.value }); }}>{view.kinds.map((candidate) => <option key={candidate.kind} value={candidate.kind}>{candidate.label}</option>)}</select>}
             </Field>
           ) : null}
-          {spec?.type === "address" ? null : (
+          {spec?.type === "template" ? (
+            <>
+              <Field id="own-source-url" label={label} required help={spec.help ?? (spec.fields.length === 0 ? undefined : t("widgets.sources.templateHelp", { tags: spec.fields.map((field, index) => `{${String(index + 1)}} ${field.label}`).join(", ") }))} error={errors.fields["credential.address"]}>
+                {(control) => (spec.fields.length === 0
+                  ? <PasswordInput control={control} autoComplete="off" value={draft.url} onChange={(url) => { setDraft({ ...draft, url }); }} />
+                  : <input {...control} type="text" inputMode="url" spellCheck={false} placeholder="https://" value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); }} />)}
+              </Field>
+              {spec.fields.map((field, index) => (
+                <Field key={field.label} id={`own-source-field-${String(index)}`} label={`{${String(index + 1)}} ${field.label}`} required help={field.help} error={errors.fields[`credential.values.${String(index)}`]}>
+                  {(control) => <PasswordInput control={control} autoComplete="off" value={draft.fields[index] ?? ""} onChange={(next) => { const fields = [...draft.fields]; fields[index] = next; setDraft({ ...draft, fields }); }} />}
+                </Field>
+              ))}
+            </>
+          ) : (
             <Field id="own-source-url" label={t("widgets.sources.address")} required error={errors.fields["url"]}>
               {(control) => <input {...control} type="text" inputMode="url" placeholder="https://" value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); }} />}
             </Field>
           )}
-          {spec?.type === "key" || spec?.type === "address" ? (
-            <Field id="own-source-value" label={label} required help={spec.help} error={errors.fields["value"]}>
+          {spec?.type === "key" ? (
+            <Field id="own-source-value" label={label} required help={spec.help} error={errors.fields["credential.value"]}>
               {(control) => <PasswordInput control={control} autoComplete="off" value={draft.value} onChange={(value) => { setDraft({ ...draft, value }); }} />}
             </Field>
           ) : null}
           {spec?.type === "login" ? (
             <>
-              <Field id="own-source-username" label={t("widgets.sources.username")} required help={spec.help} error={errors.fields["username"]}>
+              <Field id="own-source-username" label={t("widgets.sources.username")} required help={spec.help} error={errors.fields["credential.username"]}>
                 {(control) => <input {...control} type="text" autoComplete="off" value={draft.username} onChange={(event) => { setDraft({ ...draft, username: event.target.value }); }} />}
               </Field>
-              <Field id="own-source-password" label={t("widgets.sources.password")} required error={errors.fields["password"]}>
+              <Field id="own-source-password" label={t("widgets.sources.password")} required error={errors.fields["credential.password"]}>
                 {(control) => <PasswordInput control={control} autoComplete="new-password" value={draft.password} onChange={(password) => { setDraft({ ...draft, password }); }} />}
               </Field>
             </>

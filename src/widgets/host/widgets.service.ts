@@ -5,7 +5,7 @@
  *                   secrets, read-only for guests); run an action for the viewer through OutboundCallService.
  * Public APIs: WidgetsService, WidgetSummary, WidgetStart
  * Dependencies: @nestjs/common, ../../permissions, ./widget-store, ./widget-packages.service, ./outbound-call.service,
- *               ./widget-manifest, ./widget-visibility
+ *               ./widget-manifest, ./widget-visibility, ./service-tester (own sources are tried before saving)
  * Notes: The start-up payload is what an untrusted widget gets: no secret ids, no service addresses, nothing the
  *        viewer couldn't see on screen. Widgets whose package isn't approved are left out rather than failing.
  */
@@ -14,6 +14,7 @@ import { ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/a
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { allowedLink } from "./widget-links.js";
+import { ServiceTester } from "./service-tester.js";
 import { PersonalSourcesService, type NewOwnSource, type OwnSource } from "./personal-sources.service.js";
 import { isItemVisible } from "../../menu/menu-filter.js";
 import { menuLinkFor, type MenuLinkTarget } from "../../menu/menu-links.js";
@@ -66,6 +67,7 @@ export class WidgetsService {
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
     @Inject(MenuStore) private readonly menu: MenuStore,
     @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
+    @Inject(ServiceTester) private readonly tester: ServiceTester,
   ) {}
 
   public async visible(principal: Principal): Promise<WidgetSummary[]> {
@@ -157,7 +159,10 @@ export class WidgetsService {
     if (kind === undefined) {
       throw new InvalidInputError("You can't add that kind of source here.", [], [{ path: "kind", code: "invalid" }]);
     }
-    return this.personal.add(widget, userId, kind.secret, Math.min(rules.max, widget.personalMax ?? rules.max), input);
+    // Like every new secret, a source is tried before it's saved (and on public addresses only, unless allowed).
+    const prepared = await this.personal.prepare(widget, kind.secret, input);
+    await this.tester.test(manifest, input.kind, prepared.url, prepared.credential, `own-source-test#${userId}#${prepared.url}`, prepared.publicOnly);
+    return this.personal.add(widget, userId, Math.min(rules.max, widget.personalMax ?? rules.max), input, prepared.url);
   }
 
   /** Removes one of the viewer's own sources, or dismisses an admin's removal of one. */

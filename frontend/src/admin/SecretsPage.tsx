@@ -1,16 +1,16 @@
 /**
- * Purpose: Settings → Widgets → Secrets: the keys, logins and private addresses Calomir holds for widgets (Shared),
+ * Purpose: Settings → Widgets → Secrets: the keys, logins and addresses Calomir holds for widgets (Shared),
  *          and people's own sources in widgets, under pseudonyms (Personal).
- * Responsibilities: List secrets (name, type, description, allowed addresses, which widgets use them); edit one in a
- *                   dialog shaped by its type (its value changes only if a new one is typed); delete one that nothing
- *                   uses, after a confirmation.
+ * Responsibilities: List secrets (name, the service it's for, type, a template's list, description, allowed
+ *                   addresses, which widgets use them); add one (NewSecretDialog: chosen from the pairs installed
+ *                   widgets take, tested before it's saved); edit one in a dialog shaped by its type (its value changes
+ *                   only if a new one is typed); delete one that nothing uses, after a confirmation.
  * Public APIs: SecretsPage
- * Dependencies: react, react-i18next, ../api/http, ./use-resource, ../ui (Dialog, ConfirmDialog, PasswordInput, Field,
+ * Dependencies: react, react-i18next, ../api/http, ./use-resource, ./widgets/NewSecretDialog, ../ui (Dialog, ConfirmDialog, PasswordInput, Field,
  *               form-errors)
- * Notes: Secrets are added in a widget's settings, next to the service they're for, which knows what kind of secret it
- *        needs; this page only looks after them. Values are write-only: the server never sends them back, so the form
+ * Notes: Secrets are added here or in a widget's settings (the same dialog). Values are write-only: the server never sends them back, so the form
  *        can't show them. A widget can send a secret only to the addresses listed here, whoever configures the
- *        widget; a private address only to its own. A secret's type can't change. Needs secrets.manage. A secret
+ *        widget; a template only to its own address's site. A secret's type can't change. Needs secrets.manage. A secret
  *        allowed to go over plain http:// beyond the local network is marked (widgets/exposure).
  *        Missing fields and the server's refusals show next to the field they concern.
  */
@@ -24,17 +24,21 @@ import { Field } from "../ui/Field.js";
 import { errorWithin, formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../ui/form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
 import { isPrivateHost } from "./widgets/exposure.js";
+import { NewSecretDialog } from "./widgets/NewSecretDialog.js";
+import type { SecretKind, SecretSpec, SecretType } from "./widgets/widget-admin-types.js";
+
+type TemplateSpecView = Extract<SecretSpec, { type: "template" }>;
 import { PersonalSources } from "./PersonalSources.js";
 import { useResource } from "./use-resource.js";
-
-type SecretType = "key" | "login" | "address";
 
 interface SecretView {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
+  readonly service: string | null;
   readonly description: string;
   readonly allowedOrigins: readonly string[];
+  readonly choices: readonly string[] | null;
   readonly usedBy: readonly string[];
 }
 
@@ -47,7 +51,9 @@ interface Draft {
   readonly value: string;
   readonly username: string;
   readonly password: string;
+  /** A template's new address, and its new values (one per field; a list field one per line). */
   readonly address: string;
+  readonly fields: readonly string[];
   readonly origins: string;
 }
 
@@ -62,12 +68,19 @@ function unencryptedBeyond(origin: string): boolean {
 }
 
 function draftOf(secret: SecretView): Draft {
-  return { id: secret.id, type: secret.type, name: secret.name, description: secret.description, value: "", username: "", password: "", address: "", origins: secret.allowedOrigins.join("\n") };
+  return { id: secret.id, type: secret.type, name: secret.name, description: secret.description, value: "", username: "", password: "", address: "", fields: [], origins: secret.allowedOrigins.join("\n") };
 }
 
 export function SecretsPage(): JSX.Element {
   const { t } = useTranslation();
   const secrets = useResource(useCallback(() => getJson<SecretView[]>("/api/admin/secrets"), []));
+  // The pairs installed widgets take: what "Add a secret" offers, and a template's fields when editing one.
+  const kinds = useResource(useCallback(() => getJson<SecretKind[]>("/api/admin/secrets/kinds"), []));
+  const [adding, setAdding] = useState(false);
+  const templateOf = (secret: { readonly service: string | null }): TemplateSpecView | undefined => {
+    const found = kinds.data?.find((kind) => kind.type === "template" && kind.service === secret.service)?.secret;
+    return found?.type === "template" ? found : undefined;
+  };
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [tab, setTab] = useState<"shared" | "personal">("shared");
   const [deleting, setDeleting] = useState<SecretView | undefined>(undefined);
@@ -89,7 +102,12 @@ export function SecretsPage(): JSX.Element {
     value: { required: t("settings.secrets.valueRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
     username: { required: t("settings.widgetEditor.usernameRequired"), invalid: t("settings.widgetEditor.usernameCharacters") },
     password: { required: t("settings.secrets.bothRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
-    address: { invalid: t("settings.widgetEditor.privateAddressFormat") },
+    "credential.value": { required: t("settings.secrets.valueRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
+    "credential.username": { required: t("settings.widgetEditor.usernameRequired"), invalid: t("settings.widgetEditor.usernameCharacters") },
+    "credential.password": { required: t("settings.secrets.bothRequired"), invalid: t("settings.widgetEditor.secretCharacters") },
+    "credential.address": { invalid_url: t("settings.newSecret.templateFormat"), invalid: t("settings.newSecret.templateFormat") },
+    "credential.values.*": { required: t("settings.newSecret.fieldRequired"), invalid: t("settings.newSecret.fieldInvalid") },
+    "credential.values.*.*": { required: t("settings.newSecret.fieldRequired"), invalid: t("settings.newSecret.fieldInvalid") },
     allowedOrigins: { required: t("settings.secrets.originsRequired") },
     "allowedOrigins.*": { invalid: t("settings.secrets.originFormat"), too_long: t("settings.secrets.originFormat") },
   };
@@ -98,17 +116,25 @@ export function SecretsPage(): JSX.Element {
     const loginHalf = current.type === "login" && (current.username === "") !== (current.password === "");
     const missing: FieldIssue[] = [
       ...(current.name.trim() === "" ? [{ path: "name", code: "required" } as const] : []),
-      ...(current.type !== "address" && allowedOrigins.length === 0 ? [{ path: "allowedOrigins", code: "required" } as const] : []),
+      ...(current.type !== "template" && allowedOrigins.length === 0 ? [{ path: "allowedOrigins", code: "required" } as const] : []),
       ...(loginHalf ? [{ path: current.username === "" ? "username" : "password", code: "required" } as const] : []),
     ];
     if (missing.length > 0) {
       setErrors(formErrors(missing, spec));
       return;
     }
-    const values = current.type === "key" ? (current.value === "" ? {} : { value: current.value })
-      : current.type === "login" ? (current.username === "" ? {} : { username: current.username, password: current.password })
-        : (current.address.trim() === "" ? {} : { address: current.address.trim() });
-    const body = { type: current.type, name: current.name.trim(), description: current.description.trim(), ...(current.type === "address" ? {} : { allowedOrigins }), ...values };
+    const template = current.type === "template" ? templateOf(secrets.data?.find((secret) => secret.id === current.id) ?? { service: null }) : undefined;
+    // A new credential only when something was typed: a template's address and values change together.
+    const credential = current.type === "key" ? (current.value === "" ? undefined : { type: "key", value: current.value })
+      : current.type === "login" ? (current.username === "" ? undefined : { type: "login", username: current.username, password: current.password })
+        : current.address.trim() === "" ? undefined : {
+          type: "template", address: current.address.trim(),
+          values: (template?.fields ?? []).map((field, index) => {
+            const text = current.fields[index] ?? "";
+            return field.list === true ? text.split("\n").map((line) => line.trim()).filter((line) => line !== "") : text;
+          }),
+        };
+    const body = { type: current.type, name: current.name.trim(), description: current.description.trim(), ...(current.type === "template" ? {} : { allowedOrigins }), ...(credential === undefined ? {} : { credential }) };
     try {
       await putJson(`/api/admin/secrets/${current.id}`, body);
       close();
@@ -132,16 +158,18 @@ export function SecretsPage(): JSX.Element {
       </div>
       <div id="secrets-panel-shared" role="tabpanel" aria-labelledby="secrets-tab-shared" hidden={tab !== "shared"}>
       <p className="muted">{t("settings.secrets.intro")}</p>
+      <div className="row"><button type="button" onClick={() => { setAdding(true); }}>{t("settings.newSecret.add")}</button></div>
       {secrets.error === undefined ? null : <p className="error" role="alert">{secrets.error}</p>}
       {secrets.data?.length === 0 ? <p className="muted">{t("settings.secrets.none")}</p> : (
         <div className="table-wrap">
           <table className="stack-on-phone">
-            <thead><tr><th scope="col">{t("settings.secrets.name")}</th><th scope="col">{t("settings.secrets.type")}</th><th scope="col">{t("settings.secrets.origins")}</th><th scope="col">{t("settings.secrets.usedBy")}</th><th scope="col"><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
+            <thead><tr><th scope="col">{t("settings.secrets.name")}</th><th scope="col">{t("settings.secrets.service")}</th><th scope="col">{t("settings.secrets.type")}</th><th scope="col">{t("settings.secrets.origins")}</th><th scope="col">{t("settings.secrets.usedBy")}</th><th scope="col"><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
             <tbody>
               {(secrets.data ?? []).map((secret) => (
                 <tr key={secret.id}>
                   <td>{secret.name}{secret.description === "" ? null : <span className="detail-line muted">{secret.description}</span>}</td>
-                  <td>{t(`settings.widgetEditor.secretTypes.${secret.type}`)}</td>
+                  <td data-label={t("settings.secrets.service")}>{secret.service ?? <span className="muted">{t("settings.secrets.anyService")}</span>}</td>
+                  <td data-label={t("settings.secrets.type")}>{t(`settings.widgetEditor.secretTypes.${secret.type}`)}{secret.choices === null ? null : <span className="detail-line muted">{secret.choices.join(", ")}</span>}</td>
                   <td>
                     {secret.allowedOrigins.map((origin) => <code key={origin} className="origin">{origin}</code>)}
                     {secret.allowedOrigins.some(unencryptedBeyond) ? <span className="detail-line warning-text"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.secrets.unencrypted")}</span> : null}
@@ -186,16 +214,30 @@ export function SecretsPage(): JSX.Element {
               </Field>
             </>
           ) : null}
-          {draft.type === "address" ? (
-            <Field id="secret-address" label={t("settings.secrets.newAddress")} help={t("settings.secrets.addressHelp")} error={errors.fields["address"]}>
-              {(control) => <PasswordInput control={control} autoComplete="off" value={draft.address} onChange={(address) => { setDraft({ ...draft, address }); }} />}
-            </Field>
+          {draft.type === "template" ? (
+            <>
+              <Field id="secret-address" label={t("settings.secrets.newTemplate")} error={errors.fields["credential.address"]}>
+                {(control) => <PasswordInput control={control} autoComplete="off" value={draft.address} onChange={(address) => { setDraft({ ...draft, address }); }} />}
+              </Field>
+              {draft.address.trim() === "" ? null : (templateOf(secrets.data?.find((secret) => secret.id === draft.id) ?? { service: null })?.fields ?? []).map((field, index) => (
+                <Field key={field.label} id={`secret-field-${String(index)}`} label={`{${String(index + 1)}} ${field.label}`} required help={field.list === true ? t("settings.newSecret.listHelp") : field.help}
+                  error={errors.fields[`credential.values.${String(index)}`]}>
+                  {(control) => (field.list === true
+                    ? <textarea {...control} rows={3} value={draft.fields[index] ?? ""} onChange={(event) => { const fields = [...draft.fields]; fields[index] = event.target.value; setDraft({ ...draft, fields }); }} />
+                    : <PasswordInput control={control} autoComplete="off" value={draft.fields[index] ?? ""} onChange={(next) => { const fields = [...draft.fields]; fields[index] = next; setDraft({ ...draft, fields }); }} />)}
+                </Field>
+              ))}
+            </>
           ) : (
             <Field id="secret-origins" label={t("settings.secrets.origins")} required help={t("settings.secrets.originsHelp")} error={errorWithin(errors, "allowedOrigins")}>
               {(control) => <textarea {...control} rows={3} spellCheck={false} placeholder="http://sonarr.lan:8989" value={draft.origins} onChange={(event) => { setDraft({ ...draft, origins: event.target.value }); }} />}
             </Field>
           )}
         </Dialog>
+      )}
+      {!adding ? null : (
+        <NewSecretDialog kinds={kinds.data ?? []} onCancel={() => { setAdding(false); }}
+          onSaved={() => { setAdding(false); void secrets.reload(); }} />
       )}
       {deleting === undefined ? null : (
         <ConfirmDialog title={t("settings.secrets.deleteTitle", { name: deleting.name })} message={t("settings.secrets.deleteText")} confirmLabel={t("common.delete")}

@@ -44,7 +44,7 @@
     "sources": {
       "open": "Deine Quellen",
       "title": "Deine Quellen in {{widget}}",
-      "intro": "Quellen, die nur du in diesem Widget siehst, etwa deine eigenen Kalender-Feeds. Ihre Schlüssel werden verschlüsselt und nie wieder angezeigt. Adressen müssen öffentlich sein, außer ein Admin hat eine interne erlaubt.",
+      "intro": "Quellen, die nur du in diesem Widget siehst, etwa deine eigenen Kalender-Feeds. Ihre Schlüssel werden verschlüsselt und nie wieder angezeigt. Adressen müssen öffentlich sein, außer ein Admin hat eine interne erlaubt. Jede wird vor dem Hinzufügen ausprobiert.",
       "none": "Du hast noch keine hinzugefügt.",
       "adminsSee": "Admins sehen sie als {{pseudonym}}",
       "removedByAdmin": "Von einem Administrator entfernt",
@@ -71,8 +71,10 @@
       "secretTypes": {
         "key": "API-Schlüssel",
         "login": "Benutzername und Passwort",
-        "address": "Private Adresse"
-      }
+        "template": "Adresse"
+      },
+      "templateHelp": "Die vollständige Adresse, mit diesen Platzhaltern dort, wo die Werte hingehören: {{tags}}.",
+      "templateFormat": "Gib eine vollständige http://- oder https://-Adresse ein, mit dem Server vor jedem Platzhalter und dem Platzhalter jedes Felds darin."
     }
   },
   "notices": {
@@ -368,11 +370,11 @@
       "scopesFormat": "Nimm openid in die Scopes auf."
     },
     "secrets": {
-      "intro": "Die API-Schlüssel, Zugangsdaten und privaten Adressen, die Widgets verwenden. Sie werden in den Einstellungen eines Widgets hinzugefügt, direkt beim Dienst, für den sie sind. Werte werden verschlüsselt und können nur geschrieben werden: Niemand kann sie hier oder über die API auslesen. Jedes Geheimnis wird nur an die dafür eingetragenen Adressen gesendet, egal wer ein Widget einrichtet.",
+      "intro": "Die API-Schlüssel, Anmeldungen und Adressen, die Widgets verwenden. Jedes gehört zu einem Dienst (etwa Sonarr) und funktioniert in jedem Widget, das diese Art von Geheimnis für den Dienst braucht. Ein neues wird erst gespeichert, wenn sein Test bestanden ist. Werte werden verschlüsselt und können nur geschrieben werden: Niemand kann sie hier oder über die API wieder auslesen. Jedes Geheimnis wird nur an die dafür eingetragenen Adressen gesendet, egal wer ein Widget einrichtet.",
       "editTitle": "{{name}} bearbeiten",
       "editSecret": "{{name}} bearbeiten",
       "deleteSecret": "{{name}} löschen",
-      "none": "Noch keine Geheimnisse. Sie werden in den Einstellungen eines Widgets hinzugefügt, direkt beim Dienst, für den sie sind.",
+      "none": "Noch keine Geheimnisse. Füge hier eines hinzu oder in den Einstellungen eines Widgets beim Dienst, für den es ist.",
       "name": "Name",
       "namePlaceholder": "zum Beispiel Anime-Sonarr-Schlüssel",
       "description": "Beschreibung",
@@ -392,14 +394,17 @@
       "typeIs": "Art: {{type}}. Die Art eines Geheimnisses lässt sich nicht ändern.",
       "newUsername": "Neuer Benutzername",
       "newPassword": "Neues Passwort",
-      "newAddress": "Neue private Adresse",
       "loginHelp": "Lass beide leer, um die aktuellen zu behalten.",
-      "addressHelp": "Leer lassen, um die aktuelle zu behalten. Sie wird nur von ihrer eigenen Website abgerufen.",
       "bothRequired": "Gib Benutzernamen und Passwort ein, oder keins von beiden.",
       "unencrypted": "Wird unverschlüsselt über dein lokales Netz hinaus gesendet",
       "kinds": "Arten von Geheimnissen",
       "tabShared": "Gemeinsam",
-      "tabPersonal": "Persönlich"
+      "tabPersonal": "Persönlich",
+      "service": "Für",
+      "anyService": "Jeden Dienst",
+      "newTemplate": "Neue Adresse (leer lassen, um die bisherige zu behalten)",
+      "newValues": "Neue Werte, ein Feld pro Zeile in Reihenfolge (leer lassen, um die bisherigen zu behalten)",
+      "listValues": "Werte der Liste"
     },
     "branding": {
       "intro": "Name und Logo erscheinen für alle in der Kopfzeile, auf der Anmeldeseite und im Browser-Tab. Die Standardwerte gelten für Besucher und für Benutzer ohne eigene Wahl.",
@@ -781,7 +786,6 @@
       "removedDone": "{{name}} entfernt.",
       "removeTitle": "{{name}} entfernen?",
       "removeText": "Code und Dateien werden gelöscht. Du kannst es später erneut hochladen.",
-      "serviceFeedLine": "{{service}}: Das Geheimnis ist die Adresse des Feeds selbst und wird nur an einem Ursprung abgerufen, den das Geheimnis erlaubt",
       "serviceLoginLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic)",
       "requiresCalomir": "Braucht Calomir {{version}} oder neuer.",
       "image": "Bild",
@@ -794,14 +798,16 @@
       "readsByPost": "Liest per POST: prüfe, was gesendet wird",
       "sends": "Sendet:",
       "sendsForm": "Sendet als Formular:",
-      "serviceOpenLine": "{{service}}: kein Geheimnis (ein öffentlicher Dienst)",
       "linksServicesOnly": "Es kann Links nur zu den Adressen seiner Dienste öffnen.",
       "linksAlso": "Es kann Links zu den Adressen seiner Dienste öffnen, und zu:",
       "storage": "Es speichert Daten für jede angemeldete Person ({{size}} KB je empfohlen): {{purpose}}",
       "feed": "RSS-/Atom-Feed",
       "xml": "XML",
       "metrics": "Metriken",
-      "keepsMetrics": "Behält die Metriken: {{metrics}}"
+      "keepsMetrics": "Behält die Metriken: {{metrics}}",
+      "serviceTemplateLine_zero": "{{service}}: liest eine Adresse, die ein Admin angibt, so wie sie ist oder mit angehängten Pfaden (eine private bleibt geheim).",
+      "serviceTemplateLine_one": "{{service}}: liest eine Adresse, die ein Admin angibt, mit 1 eingesetzten Wert (geheim gehalten).",
+      "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten)."
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -893,29 +899,19 @@
       "secretTypes": {
         "key": "API-Schlüssel",
         "login": "Benutzername und Passwort",
-        "address": "Private Adresse"
+        "template": "Adresse"
       },
       "chooseSaved": "Gespeicherten wählen…",
       "enterNew": "Neu eingeben…",
       "username": "Benutzername",
       "password": "Passwort",
-      "privateAddressHelp": "Der vollständige private Link, etwa die Abo-Adresse eines Kalenders. Er wird verschlüsselt gespeichert und nie wieder angezeigt.",
-      "newAddressNote": "Wird beim Speichern des Widgets als Geheimnis gespeichert und nur von seiner eigenen Website abgerufen.",
-      "newSecretNote": "Wird beim Speichern des Widgets als Geheimnis gespeichert und nur an {{origin}} gesendet.",
-      "newSecretNoAddress": "Gib zuerst die Adresse des Dienstes ein: Das Geheimnis wird nur dorthin gesendet.",
       "noSecretsOfType": "Nichts Gespeichertes passt zu diesem Dienst ({{label}}). Zum Hinzufügen braucht es „Geheimnisse verwalten“.",
-      "testAfterSave": "Speichere zuerst das Widget: Ein neues Geheimnis lässt sich nach dem Speichern testen.",
       "secretValueRequired": "Gib den Schlüssel ein.",
       "secretCharacters": "Lass Zeilenumbrüche und Steuerzeichen weg.",
       "usernameRequired": "Gib den Benutzernamen ein.",
       "usernameCharacters": "Benutzernamen dürfen kein „:“ und keine Steuerzeichen enthalten.",
       "passwordRequired": "Gib das Passwort ein.",
-      "privateAddressRequired": "Gib die private Adresse ein.",
-      "privateAddressFormat": "Gib eine vollständige Adresse ein, die mit http:// oder https:// beginnt.",
-      "newSecretDescription": "{{label}} für {{service}}, hinzugefügt mit dem Widget {{widget}}",
-      "newSecretField": "{{label}} (neu)",
       "sharedLogin": "Alle, die dieses Widget sehen, nutzen dieses Konto. Nur Gruppen, die Daten ändern dürfen, können mehr als nur ansehen.",
-      "noSecretNeeded": "Dieser Dienst braucht kein Geheimnis.",
       "unencryptedWarning": "Diese Verbindung ist nicht verschlüsselt und geht über dein lokales Netz hinaus: Das Geheimnis kann unterwegs mitgelesen werden. Nutze https://, wenn der Dienst es anbietet.",
       "inAddressNote": "Dieses Geheimnis steht in der Adresse, die Proxys und Zugriffsprotokolle aufzeichnen können. Verbinde dich wenn möglich direkt statt über einen Reverse-Proxy.",
       "storage": "Speicher für jede Person",
@@ -946,7 +942,9 @@
       "chooseSecretFirst": "Wähle zuerst: {{label}}",
       "chooseAddress": "Adresse wählen…",
       "addressIsBase": "Die Basisadresse des Dienstes aus der Liste des Geheimnisses. Das Widget hängt seine eigenen Pfade an.",
-      "addressIsFull": "Die vollständige Adresse, die das Widget liest, aus der Liste des Geheimnisses (bei einem Home-Assistant-Kalender mit Entität, z. B. …/api/calendars/calendar.family). Das Widget hängt nichts an."
+      "addressIsFull": "Die vollständige Adresse, die das Widget liest, aus der Liste des Geheimnisses (bei einem Home-Assistant-Kalender mit Entität, z. B. …/api/calendars/calendar.family). Das Widget hängt nichts an.",
+      "choice": "Wert",
+      "choiceRequired": "Wähle einen der Werte des Geheimnisses."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -1256,6 +1254,28 @@
       "removeOne": "{{name}} entfernen",
       "removeTitle": "{{name}} entfernen?",
       "removeText": "Sie funktioniert nicht mehr und ihr Schlüssel wird gelöscht. {{person}} sieht, dass ein Administrator sie entfernt hat."
+    },
+    "newSecret": {
+      "title": "Neues Geheimnis",
+      "intro": "Ein Schlüssel, eine Anmeldung oder eine Adresse, mit der ein Widget einen Dienst erreicht. Teste es vor dem Speichern: Es wird erst gespeichert, wenn der Test bestanden ist, und jede Änderung braucht einen neuen Test.",
+      "kind": "Wofür es ist",
+      "chooseKind": "Wähle einen Dienst …",
+      "kindLine": "{{service}} – {{type}}",
+      "kindRequired": "Wähle, wofür das Geheimnis ist.",
+      "usedBy": "Verwendet von {{widgets}}.",
+      "noKinds": "Noch kein installiertes Widget braucht ein Geheimnis. Installiere und aktiviere zuerst eines (Widgets → Installation).",
+      "serviceAddress": "Adresse von {{service}}",
+      "templateAddress": "Adresse",
+      "addressHelp": "Die vollständige Adresse, etwa der private Abo-Link eines Kalenders. Sie wird verschlüsselt gespeichert und nur von ihrer eigenen Seite abgerufen.",
+      "templateHelp": "Die vollständige Adresse, mit diesen Platzhaltern dort, wo die Werte hingehören: {{tags}}. Der Teil vor dem ersten Platzhalter ist der Server, den sie erreichen darf.",
+      "templateFormat": "Gib eine vollständige http://- oder https://-Adresse ein, mit dem Server vor jedem Platzhalter und dem Platzhalter jedes Felds darin.",
+      "fieldRequired": "Gib einen Wert ein.",
+      "fieldInvalid": "Lass Zeilenumbrüche und Steuerzeichen weg und gib jeden Wert einer Liste nur einmal an.",
+      "listHelp": "Ein Wert pro Zeile; jeder Widget-Eintrag wählt einen davon.",
+      "passed": "Der Test war erfolgreich. Du kannst es jetzt speichern.",
+      "testFirst": "Teste es zuerst: Es wird erst nach einem bestandenen Test gespeichert.",
+      "testAgain": "Teste es erneut: Seit dem Test hat sich etwas geändert, oder der Test ist älter als 15 Minuten.",
+      "add": "Geheimnis hinzufügen"
     }
   },
   "password": {
@@ -1366,7 +1386,7 @@
     },
     "secrets_manage": {
       "title": "Geheimnisse verwalten",
-      "description": "Die Geheimnisse der Widgets (API-Schlüssel, Zugangsdaten und private Adressen) in den Einstellungen eines Widgets hinzufügen; sie ersetzen und löschen und festlegen, an welche Adressen jedes gesendet werden darf. Werte können nur geschrieben werden: Niemand kann sie auslesen."
+      "description": "Die Geheimnisse der Widgets (API-Schlüssel, Zugangsdaten und Adressen) hinzufügen, jedes vor dem Speichern getestet, unter Einstellungen → Widgets → Geheimnisse oder in den Einstellungen eines Widgets; sie ersetzen und löschen und festlegen, an welche Adressen jedes gesendet werden darf. Werte können nur geschrieben werden: Niemand kann sie wieder auslesen."
     },
     "audit_read": {
       "title": "Prüfprotokoll lesen",

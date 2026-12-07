@@ -4,7 +4,7 @@
  * Responsibilities: Check X-Api-Key authentication and the shape of system/status, tag and calendar; add a tagged
  *                   series and movie (needs internet for their metadata; skipped with a reason when offline); then
  *                   read the calendar through Calomir as two users whose groups see different tags.
- * Dependencies: vitest, ../support/test-instance, ../support/test-databases (SQLite), ../support/widget-packages
+ * Dependencies: vitest, ../support/test-instance, ../support/test-databases (SQLite), ../support/widget-packages, ../support/secrets
  * Notes: Uses Firefly (TVDB 78874, aired 2002) and The Matrix (TMDB 603, 1999), added unmonitored with no searches,
  *        and asks for those dates. Container addresses and keys are the test values in docker-compose.arr.yml.
  */
@@ -12,6 +12,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { calendarManifest, packageBase64 } from "../support/widget-packages.js";
 
 const SONARR = { url: "http://127.0.0.1:18989", key: "calomirsonarrtestkey0000000000000" };
@@ -123,10 +124,10 @@ describe("Sonarr and Radarr contract", () => {
       const created = (await admin.post("/api/admin/users").send(user)).body as { id: string };
       await admin.put(`/api/admin/groups/${groups[group] ?? ""}/members/${created.id}`).send({});
     }
-    const secret = async (name: string, service: { url: string; key: string }): Promise<string> =>
-      ((await admin.post("/api/admin/secrets").send({ name, value: service.key, allowedOrigins: [service.url] })).body as { id: string }).id;
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(calendarManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
+    const secret = async (name: string, service: { url: string; key: string }): Promise<string> =>
+      testedSecret(admin, { name, service: name.toLowerCase(), credential: { type: "key", value: service.key }, allowedOrigins: [service.url] });
     const widget = ((await admin.post("/api/admin/widgets").send({
       type: "calendar", title: "Calendar", allowGroups: [groups["family"], groups["others"]],
       settings: { includeUnmonitored: true, services: [

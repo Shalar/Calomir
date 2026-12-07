@@ -4,11 +4,12 @@
  *                   test, groups, tag rules); two users see different releases; the widget's frame has no cookies, no
  *                   network and no access to the page; a widget that never starts shows a fallback while the calendar
  *                   still works; a guest allowed a widget gets a Home page with Sign in in the header.
- * Dependencies: @playwright/test, ./server-process, ../support/fake-arr, ../support/widget-packages
+ * Dependencies: @playwright/test, ./server-process, ../support/fake-arr, ../support/widget-packages, ../support/secrets
  * Notes: Uploads the calendar package from the test fixtures (a copy of Rawn's) and uses an in-process fake Sonarr with releases around today.
  */
 import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Frame, type Locator, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
+import { testedSecretVia } from "../support/secrets.js";
 import { calendarPackageBase64, packageBase64, writerManifest } from "../support/widget-packages.js";
 import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
@@ -71,10 +72,20 @@ test.beforeAll(async () => {
     const created = (await (await admin.post("/api/admin/users", { data: user })).json()) as { id: string };
     expect((await admin.put(`/api/admin/groups/${ids[group] ?? ""}/members/${created.id}`, { data: {} })).status()).toBe(204);
   }
-  const secret = await admin.post("/api/admin/secrets", { data: { name: "Sonarr key", value: "e2e-sonarr-key", allowedOrigins: [sonarr.url] } });
-  expect(secret.status()).toBe(201);
+  // A secret is tested with a widget that takes it: the calendar is installed for that, then removed, so the first
+  // test approves it as new.
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: calendarPackageBase64() } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/calendar", { data: { enabled: true } })).status()).toBe(204);
+  await testedSecretVia(admin, { name: "Sonarr key", service: "sonarr", credential: { type: "key", value: "e2e-sonarr-key" }, allowedOrigins: [sonarr.url] });
+  expect((await admin.delete("/api/admin/widget-packages/calendar", { data: {} })).status()).toBe(204);
   expect((await admin.post("/api/admin/widget-packages", { data: { data: calendarPackageBase64() } })).status()).toBe(201);
 });
+
+/** A saved secret's id, by name. */
+async function secretNamed(name: string): Promise<string> {
+  const secrets = (await (await admin.get("/api/admin/secrets")).json()) as { id: string; name: string }[];
+  return secrets.find((secret) => secret.name === name)?.id ?? "";
+}
 
 test.afterAll(async () => {
   await admin.dispose();
@@ -280,7 +291,7 @@ test("on a phone the month shows dots, and tapping a day opens it", async ({ bro
   await expect(frame.getByRole("heading", { level: 2 })).toContainText(String(today.getDate()));
 });
 
-test("a service's new API key is typed in the widget editor and saved with the widget", async ({ browser }) => {
+test("a service's new API key is made in the New secret dialog, tested before it's saved, and chosen for the service", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
@@ -292,30 +303,45 @@ test("a service's new API key is typed in the widget editor and saved with the w
   // Until a secret is chosen there's no address to pick from.
   await expect(editor.getByLabel("Address", { exact: true })).toBeDisabled();
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-  // A new secret's address is typed, and becomes the address it may be sent to.
-  await editor.getByLabel("Address", { exact: true }).fill(`${sonarr.url}/`);
-  await expect(editor.getByText(`It will only ever be sent to ${sonarr.url}.`)).toBeVisible();
-  // A new key can't be tested until it's saved.
-  await expect(editor.getByRole("button", { name: "Test" })).toBeDisabled();
-  await editor.getByRole("button", { name: "Save" }).click();
-  await expect(editor.getByText("Enter the key.")).toBeVisible();
-  await editor.getByLabel("API key (new)").fill("e2e-sonarr-key");
+
+  // The New secret dialog opens over the editor, for this service's pair, named after the entry.
+  const dialog = page.getByRole("dialog", { name: "New secret" });
+  await expect(dialog.getByText("Sonarr — API key")).toBeVisible();
+  await expect(dialog.getByLabel("Name")).toHaveValue("Second Sonarr API key");
+  await dialog.getByLabel("Sonarr's address").fill(`${sonarr.url}/`);
+  await dialog.getByLabel("API key").fill("not-the-key");
+  const save = dialog.getByRole("button", { name: "Save" });
+  // Saved only once a test passes: a wrong key is refused.
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("button", { name: "Test" }).click();
+  await expect(dialog.getByText("refused this credential", { exact: false })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel("API key").fill("e2e-sonarr-key");
+  await dialog.getByRole("button", { name: "Test" }).click();
+  await expect(dialog.getByText("The test passed.")).toBeVisible();
+  await expect(save).toBeEnabled();
+  // Any change needs a new test.
+  await dialog.getByLabel("API key").fill("e2e-sonarr-key ");
+  await expect(save).toBeDisabled();
+  await dialog.getByLabel("API key").fill("e2e-sonarr-key");
+  await dialog.getByRole("button", { name: "Test" }).click();
+  await save.click();
+  await expect(dialog).toBeHidden();
+
+  // Back in the editor it's chosen, with the address it was tested at.
+  await expect(editor.getByLabel("API key")).toHaveValue(/.+/);
+  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
+  await editor.getByRole("button", { name: "Test" }).click();
+  await expect(editor.getByText("It works.")).toBeVisible();
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(editor).toBeHidden();
 
-  // It's a saved secret now: named for the service, allowed only to its address, and it works.
+  // It's a saved secret: for Sonarr, allowed only to that address, used by the widget.
   await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
   const row = page.getByRole("row").filter({ hasText: "Second Sonarr API key" });
-  await expect(row).toContainText("API key");
+  await expect(row).toContainText("sonarr");
   await expect(row).toContainText(new URL(sonarr.url).origin);
   await expect(row).toContainText("Typed key");
-  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
-  await page.getByRole("button", { name: "Edit Typed key" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit Typed key" });
-  await expect(edit.getByLabel("API key")).toHaveValue(/.+/);
-  await edit.getByRole("button", { name: "Test" }).click();
-  await expect(edit.getByText("It works.")).toBeVisible();
-  await edit.getByRole("button", { name: "Cancel" }).click();
 
   const widgets = (await (await admin.get("/api/admin/widgets")).json()) as { id: string; title: string }[];
   expect((await admin.delete(`/api/admin/widgets/${widgets.find((widget) => widget.title === "Typed key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
@@ -323,11 +349,31 @@ test("a service's new API key is typed in the widget editor and saved with the w
   expect((await admin.delete(`/api/admin/secrets/${secrets.find((secret) => secret.name === "Second Sonarr API key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
 });
 
+test("a secret is added on the Secrets page, for a service an installed widget takes", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
+  await page.getByRole("button", { name: "Add a secret" }).click();
+  const dialog = page.getByRole("dialog", { name: "New secret" });
+  await dialog.getByLabel("What it's for").selectOption({ label: "Sonarr — API key" });
+  await expect(dialog.getByText(/^Taken by .*Calendar/)).toBeVisible();
+  await dialog.getByLabel("Name").fill("Page-made key");
+  await dialog.getByLabel("API key").fill("e2e-sonarr-key");
+  await dialog.getByLabel("Sonarr's address").fill(sonarr.url);
+  await dialog.getByRole("button", { name: "Test" }).click();
+  await expect(dialog.getByText("The test passed.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("row").filter({ hasText: "Page-made key" })).toContainText("sonarr");
+  const secrets = (await (await admin.get("/api/admin/secrets")).json()) as { id: string; name: string }[];
+  expect((await admin.delete(`/api/admin/secrets/${secrets.find((secret) => secret.name === "Page-made key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
+});
+
 test("a widget opens an allowed link in a new tab, or in the menu app it belongs to, and only an allowed one", async ({ browser }) => {
   const origin = new URL(sonarr.url).origin;
   const linker = {
     sdk: 1, id: "linker", version: "1.0.0", title: "Linker", description: "Opens links.", ui: { entry: "index.html" }, actions: [],
-    services: { page: { label: "Page", url: "base", secret: { type: "none" } } },
+    // The same service as the calendar's Sonarr (its pair: sonarr + key), so the saved Sonarr key fits.
+    services: { page: { label: "Page", service: "sonarr", url: "base", testPath: "/api/v3/system/status", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Page", kinds: ["page"], min: 1, max: 1 }],
   };
   // No SDK bundling here: the page speaks the protocol directly, as the SDK would.
@@ -340,7 +386,7 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(linker, { "ui/index.html": html, "ui/app.js": script }) } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/linker", { data: { enabled: true } })).status()).toBe(204);
   const created = await admin.post("/api/admin/widgets", { data: { type: "linker", title: "Linker", allowGroups: [ids["family"]],
-    settings: { services: [{ id: "d1111111-1111-4111-8111-111111111111", name: "Page", kind: "page", url: origin }] } } });
+    settings: { services: [{ id: "d1111111-1111-4111-8111-111111111111", name: "Page", kind: "page", url: sonarr.url, secretId: await secretNamed("Sonarr key") }] } } });
   expect(created.status()).toBe(201);
   const widgetId = ((await created.json()) as { id: string }).id;
 
@@ -392,11 +438,16 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
   await editor.getByRole("button", { name: "Add a service" }).click();
   const warning = editor.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
   await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-  await editor.getByLabel("Address", { exact: true }).fill("http://sonarr.example.com:8989");
-  await expect(warning).toBeVisible();
-  await editor.getByLabel("Address", { exact: true }).fill("https://sonarr.example.com");
-  await expect(warning).toBeHidden();
-  await editor.getByLabel("Address", { exact: true }).fill("http://sonarr:8989");
+  const dialog = page.getByRole("dialog", { name: "New secret" });
+  const dialogWarning = dialog.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
+  await dialog.getByLabel("Sonarr's address").fill("http://sonarr.example.com:8989");
+  await expect(dialogWarning).toBeVisible();
+  await dialog.getByLabel("Sonarr's address").fill("https://sonarr.example.com");
+  await expect(dialogWarning).toBeHidden();
+  await dialog.getByLabel("Sonarr's address").fill("http://sonarr:8989");
+  await expect(dialogWarning).toBeHidden();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   await expect(warning).toBeHidden();
   // A calendar feed's secret is its address.
   await editor.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });
@@ -481,7 +532,7 @@ test("people add sources of their own where allowed, and admins see and stop the
   const origin = new URL(sonarr.url).origin;
   const feeds = {
     sdk: 1, id: "feeds", version: "1.0.0", title: "Feeds", description: "Lists its sources.", ui: { entry: "index.html" }, actions: [],
-    services: { mine: { label: "My feed", url: "base", secret: { type: "key", label: "Feed key", header: "X-Api-Key" } } },
+    services: { mine: { label: "My feed", url: "base", testPath: "/api/v3/system/status", secret: { type: "key", label: "Feed key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["mine"], min: 0, max: 2, perUser: { kinds: ["mine"], max: 2 } }],
   };
   // Lists the services it was given, marking the viewer's own.

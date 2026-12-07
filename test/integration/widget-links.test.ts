@@ -1,10 +1,10 @@
 /**
- * Purpose: Integration tests for services without a secret and for opening links from a widget, on every database.
- * Responsibilities: A "none" service is saved without a secret (and refuses one), tested and called with no
- *                   credentials at all; the open route redirects (with no referrer) only to the widget's services'
+ * Purpose: Integration tests for public services and for opening links from a widget, on every database.
+ * Responsibilities: A public service's secret is just its address (a template with no fields): it's required,
+ *                   and the service is tested and called with no credentials at all; the open route redirects (with no referrer) only to the widget's services'
  *                   origins and its declared https prefixes, refuses anything else, and hides the widget from those
  *                   who can't see it.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,6 +12,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -20,7 +21,7 @@ const ENTRY = "b1111111-1111-4111-8111-111111111111";
 function weatherManifest(): Record<string, unknown> {
   return {
     sdk: 1, id: "weather", version: "1.0.0", title: "Weather", description: "Test widget for a public service.",
-    services: { meteo: { label: "Open-Meteo", url: "base", secret: { type: "none" }, testPath: "/v1/forecast" } },
+    services: { meteo: { label: "Open-Meteo", url: "base", secret: { type: "template" }, testPath: "/v1/forecast" } },
     settings: [{ type: "services", key: "services", label: "Weather", kinds: ["meteo"], min: 1, max: 1 }],
     actions: [{ name: "forecast", service: "meteo", method: "GET", path: "/v1/forecast", fields: ["temperature"] }],
     links: ["https://www.imdb.com/title/"],
@@ -28,13 +29,14 @@ function weatherManifest(): Record<string, unknown> {
   };
 }
 
-describe(`services without a secret, and widget links, on ${testDialect}`, () => {
+describe(`public services, and widget links, on ${testDialect}`, () => {
   let database: FreshDatabase;
   let instance: TestInstance;
   let service: Server;
   let origin = "";
   let admin: supertest.Agent;
   let widget = "";
+  let site = "";
   const seen: { authorization: string | undefined; cookie: string | undefined }[] = [];
 
   beforeAll(async () => {
@@ -52,11 +54,12 @@ describe(`services without a secret, and widget links, on ${testDialect}`, () =>
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(weatherManifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/weather").send({ enabled: true })).status).toBe(204);
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
-    const withSecret = await admin.post("/api/admin/widgets").send({ type: "weather", title: "Weather", allowGroups: [administrators],
-      settings: { services: [{ id: ENTRY, name: "Home", kind: "meteo", url: origin, secretId: "c1111111-1111-4111-8111-111111111111" }] } });
-    expect(withSecret.status).toBe(400);
-    const created = await admin.post("/api/admin/widgets").send({ type: "weather", title: "Weather", allowGroups: [administrators],
+    const withoutSecret = await admin.post("/api/admin/widgets").send({ type: "weather", title: "Weather", allowGroups: [administrators],
       settings: { services: [{ id: ENTRY, name: "Home", kind: "meteo", url: origin }] } });
+    expect(withoutSecret.status).toBe(400);
+    site = await testedSecret(admin, { name: "Open-Meteo", service: "meteo", credential: { type: "template", address: origin } });
+    const created = await admin.post("/api/admin/widgets").send({ type: "weather", title: "Weather", allowGroups: [administrators],
+      settings: { services: [{ id: ENTRY, name: "Home", kind: "meteo", url: origin, secretId: site }] } });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     widget = (created.body as { id: string }).id;
   });
@@ -67,8 +70,8 @@ describe(`services without a secret, and widget links, on ${testDialect}`, () =>
     await new Promise<void>((resolve) => { service.close(() => { resolve(); }); });
   });
 
-  it("tests and calls a service without a secret, sending no credentials", async () => {
-    expect((await admin.post("/api/admin/widgets/service-test").send({ type: "weather", kind: "meteo", url: origin })).status).toBe(200);
+  it("tests and calls a public service, sending no credentials", async () => {
+    expect((await admin.post("/api/admin/widgets/service-test").send({ type: "weather", kind: "meteo", url: origin, secretId: site })).status).toBe(200);
     const called = await admin.post(`/api/widgets/${widget}/actions/forecast`).send({ service: ENTRY });
     expect(called.body).toEqual({ data: { temperature: 21.5 } });
     expect(seen.every((request) => request.authorization === undefined && request.cookie === undefined)).toBe(true);

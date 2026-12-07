@@ -144,8 +144,7 @@ export function WidgetPackagesPage(): JSX.Element {
           <h3>{t("settings.packages.services")}</h3>
           <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
             <li key={kind}>
-              {service.secret.type === "none" ? t("settings.packages.serviceOpenLine", { service: service.label })
-                : service.secret.type === "address" ? t("settings.packages.serviceFeedLine", { service: service.label })
+              {service.secret.type === "template" ? t("settings.packages.serviceTemplateLine", { service: service.label, count: service.secret.fields.length })
                 : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} />
                   : service.secret.query !== undefined
                     ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>

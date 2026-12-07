@@ -24,7 +24,9 @@ function png(width: number, height: number): Uint8Array {
 const svg = (body: string): Uint8Array => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`);
 
 function withActions(actions: unknown[]): Record<string, unknown> {
-  return { ...calendarManifest(), settings: [], actions };
+  // Only Sonarr (given a testPath): the calendar's other services would have no action left to test them with.
+  const sonarr = (calendarManifest()["services"] as Record<string, Record<string, unknown>>)["sonarr"];
+  return { ...calendarManifest(), services: { sonarr: { ...sonarr, testPath: "/system/status" } }, settings: [], actions };
 }
 
 function issues(manifest: unknown): string {

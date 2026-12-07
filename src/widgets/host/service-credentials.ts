@@ -2,8 +2,8 @@
  * Purpose: Turns a stored credential into what a request to its service carries, as the manifest's `secret` says.
  * Responsibilities: Define Credential (what a secret holds, by type) and say where it goes: a key in its header or
  *                   query parameter (inside its format, if any), or a login as HTTP Basic authentication (unless its
- *                   session signs in another way). An address adds nothing: the address itself is fetched (see
- *                   feed-request). Sign-in sessions add their own values (service-sessions).
+ *                   session signs in another way). A template adds nothing here: it's the address itself
+ *                   (service-target). Sign-in sessions add their own values (service-sessions).
  * Public APIs: Credential, CredentialPlacement, credentialPlacement, basicAuthorization
  * Dependencies: ../../errors/app-errors, ./widget-manifest
  * Notes: Pure functions. Values were checked for line breaks and control characters when saved, so a value can't add
@@ -11,13 +11,13 @@
  *        query is added after the cache key is made, so it's never part of what's cached or compared.
  */
 import { ForbiddenError } from "../../errors/app-errors.js";
-import type { SecretSpec } from "./widget-manifest.js";
+import type { SecretSpec } from "./service-kinds.js";
 
 export type Credential =
   | { readonly type: "key"; readonly value: string }
   | { readonly type: "login"; readonly username: string; readonly password: string }
-  | { readonly type: "address"; readonly address: string }
-  | { readonly type: "none" };
+  /** A templated address and one value per field (a list field's value already chosen). */
+  | { readonly type: "template"; readonly address: string; readonly values: readonly string[] };
 
 /** What a request carries for its credential. */
 export interface CredentialPlacement {
@@ -51,8 +51,8 @@ export function credentialPlacement(spec: SecretSpec, credential: Credential, se
       const basic = session === undefined || (session.basic ?? session.signIn === undefined);
       return { headers: basic ? { Authorization: basicAuthorization(credential.username, credential.password) } : {}, query: {} };
     }
-    case "address":
-    case "none":
+    case "template":
+      // Where these go depends on the address and path too: service-target.ts places them.
       return { headers: {}, query: {} };
   }
 }

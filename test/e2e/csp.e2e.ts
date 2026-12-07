@@ -3,13 +3,14 @@
  * Responsibilities: Visit the setup wizard, sign-in, Home with the calendar widget, a framed menu item, every
  *                   Settings tab and every Account tab, and fail on any CSP violation reported by the browser
  *                   (console messages and securitypolicyviolation events, in the page and its frames).
- * Dependencies: @playwright/test, node:http, ./server-process, ../support/fake-arr, ../support/widget-packages
+ * Dependencies: @playwright/test, node:http, ./server-process, ../support/fake-arr, ../support/widget-packages, ../support/secrets
  * Notes: The policy itself is unit-tested (test/unit/request-safety.test.ts); this checks it against the real build.
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { FakeArr } from "../support/fake-arr.js";
+import { testedSecretVia } from "../support/secrets.js";
 import { calendarPackageBase64 } from "../support/widget-packages.js";
 import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
@@ -75,9 +76,9 @@ test("no screen is blocked by the Content-Security-Policy", async ({ browser }) 
   const administrators = groups.find((group) => group.key === "administrators")?.id ?? "";
   const appsBase = `http://127.0.0.1:${String((apps.address() as AddressInfo).port)}`;
   expect((await admin.post("/api/admin/menu/entries", { data: { kind: "item", label: "Wiki", url: `${appsBase}/wiki`, allowGroups: [administrators] } })).status()).toBe(201);
-  const secret = (await (await admin.post("/api/admin/secrets", { data: { name: "Sonarr key", value: "csp-sonarr-key", allowedOrigins: [sonarr.url] } })).json()) as { id: string };
   expect((await admin.post("/api/admin/widget-packages", { data: { data: calendarPackageBase64() } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/calendar", { data: { enabled: true } })).status()).toBe(204);
+  const secret = { id: await testedSecretVia(admin, { name: "Sonarr key", service: "sonarr", credential: { type: "key", value: "csp-sonarr-key" }, allowedOrigins: [sonarr.url] }) };
   expect((await admin.post("/api/admin/widgets", { data: {
     type: "calendar", title: "Calendar", allowGroups: [administrators],
     settings: { services: [{ id: "11111111-1111-4111-8111-111111111111", name: "Sonarr", kind: "sonarr", url: sonarr.url, secretId: secret.id }] },

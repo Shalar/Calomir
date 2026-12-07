@@ -106,13 +106,13 @@ node_cpu_seconds_total{cpu="0",mode="idle"} NaN
 describe("the manifest's document formats", () => {
   const issues = (actions: Record<string, unknown>[], services?: Record<string, unknown>): string => {
     const parsed = widgetManifestSchema.safeParse({ ...calendarManifest(), settings: [], actions,
-      services: services ?? { web: { label: "Web", url: "base", secret: { type: "none" } }, feed: { label: "Private feed", secret: { type: "address" } } } });
+      services: services ?? { web: { label: "Web", url: "base", testPath: "/", secret: { type: "template" } }, feed: { label: "Private feed", secret: { type: "template" } } } });
     return parsed.success ? "" : parsed.error.issues.map((issue) => issue.message).join(" | ");
   };
   const read = (format: string, extra: Record<string, unknown> = {}, service = "web"): Record<string, unknown> => ({ name: "a", service, method: "GET", path: "/x", fields: [], format, ...extra });
 
   it("accepts feeds (private ones too), XML with lists, and metrics that name what they keep", () => {
-    expect(issues([read("feed", { fields: ["title", "link"] }), { ...read("feed", {}, "feed"), name: "b", path: "/" }, { ...read("xml", { lists: ["Root.Item"], fields: ["Root.Item.name"] }), name: "c" },
+    expect(issues([read("feed", { fields: ["title", "link"] }), { ...read("feed", {}, "feed"), name: "b", path: "" }, { ...read("xml", { lists: ["Root.Item"], fields: ["Root.Item.name"] }), name: "c" },
       { ...read("metrics", { metrics: ["node_load1", "node_filesystem_*"] }), name: "d" }])).toBe("");
   });
 
@@ -123,6 +123,6 @@ describe("the manifest's document formats", () => {
     expect(issues([read("metrics")])).toContain("must name the ones it keeps");
     expect(issues([read("json", { metrics: ["x"] })])).toContain("doesn't read them");
     expect(issues([read("metrics", { metrics: ["bad-name"] })])).toContain("Metric names look like");
-    expect(issues([{ ...read("xml", {}, "feed"), path: "/" }])).toContain("only allowed for iCalendar, RSS and Atom feeds");
+    expect(issues([{ ...read("xml", {}, "feed"), path: "/x" }])).toContain("reads its full address as it is");
   });
 });

@@ -1,12 +1,13 @@
 /**
  * Purpose: What an admin may send to add or change a secret, by type.
- * Responsibilities: The zod schemas for creating and updating a key, a login or a private address, with the checks
- *                   that keep a value from breaking out of the header it's sent in.
- * Public APIs: secretCreateSchema, secretUpdateSchema, SecretCreate, SecretUpdate, originOf, baseAddressOf,
- *              allowsAddress, hasControl, MAX_ADDRESSES
+ * Responsibilities: The zod schemas for a credential of each type (key, login, template), and for creating
+ *                   and updating a secret, with the checks that keep a value from breaking out of the header it's
+ *                   sent in.
+ * Public APIs: secretCreateSchema, secretUpdateSchema, SecretCreate, SecretUpdate, credentialInputSchema, CredentialInput,
+ *              originOf, baseAddressOf, allowsAddress, hasControl, MAX_ADDRESSES, MAX_LIST_VALUES
  * Dependencies: zod
  * Notes: A secret's type can't change: an update names the type it expects, and the store refuses a mismatch.
- *        A private address's allowed origin is its own, so it takes no allowedOrigins.
+ *        A template's address is allowed only its own origin, so it takes no allowedOrigins.
  */
 import { z } from "zod";
 
@@ -67,22 +68,42 @@ const password = z.string().min(1, "Enter the password.").max(4096).refine((text
 const address = z.string().trim().max(2000)
   .refine((text) => { try { const url = new URL(text); return url.protocol === "http:" || url.protocol === "https:"; } catch { return false; } }, "Enter an http:// or https:// address.");
 
-/** Requests without a type add a key, as before types existed. */
-const withKeyDefault = (input: unknown): unknown => (typeof input === "object" && input !== null && !Array.isArray(input) && !("type" in input) ? { ...input, type: "key" } : input);
+const slug = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, "Choose what the secret is for.");
+const templateValue = z.string().min(1, "Enter the value.").max(500).refine((text) => !hasControl(text), CONTROL_FREE);
+/** How many values a template's list field may hold (locations, say). */
+export const MAX_LIST_VALUES = 50;
+const templateList = z.array(templateValue).min(1, "Add at least one value.").max(MAX_LIST_VALUES)
+  .refine((list) => new Set(list).size === list.length, "Each value in the list only once.");
 
-export const secretCreateSchema = z.preprocess(withKeyDefault, z.discriminatedUnion("type", [
-  z.object({ type: z.literal("key"), name, description: description.default(""), value, allowedOrigins: origins }).strict(),
-  z.object({ type: z.literal("login"), name, description: description.default(""), username, password, allowedOrigins: origins }).strict(),
-  z.object({ type: z.literal("address"), name, description: description.default(""), address }).strict(),
-]));
+/**
+ * A credential as an admin (or a person, for their own source) enters it, by type. A template is a complete address
+ * with {1}, {2}… tags, and one value per field (a list field, a list); with no fields, the address is whole as it is.
+ */
+export const credentialInputSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("key"), value }).strict(),
+  z.object({ type: z.literal("login"), username, password }).strict(),
+  z.object({ type: z.literal("template"), address, values: z.array(z.union([templateValue, templateList])).max(6).default([]) }).strict()
+    .refine((input) => input.values.filter((item) => Array.isArray(item)).length <= 1, { message: "At most one field can be a list.", path: ["values"] }),
+]);
 
-/** The value fields are optional: left out, the stored value stays. A login's username and password change together. */
-export const secretUpdateSchema = z.preprocess(withKeyDefault, z.discriminatedUnion("type", [
-  z.object({ type: z.literal("key"), name, description, allowedOrigins: origins, value: value.optional() }).strict(),
-  z.object({ type: z.literal("login"), name, description, allowedOrigins: origins, username: username.optional(), password: password.optional() }).strict()
-    .refine((input) => (input.username === undefined) === (input.password === undefined), { message: "Enter both the username and the password, or neither.", path: ["password"] }),
-  z.object({ type: z.literal("address"), name, description, address: address.optional() }).strict(),
-]));
+export type CredentialInput = z.infer<typeof credentialInputSchema>;
+
+/** The passed test a new secret must bring (POST /api/admin/secrets/test): its token, and the address it was tried at. */
+const test = z.object({ token: z.string().max(200), address: z.string().trim().max(2000) }).strict();
+
+/**
+ * A new secret: what it's for (`service`, the slug its widgets declare; the type is the credential's), its credential,
+ * and for a key or login the addresses it may be sent to (one is where it was tested). A template goes only to its
+ * own address's origin.
+ */
+export const secretCreateSchema = z.object({
+  name, description: description.default(""), service: slug, credential: credentialInputSchema, allowedOrigins: origins.optional(), test,
+}).strict();
+
+/** Everything but the type may change. The credential is optional: left out, the stored value stays. */
+export const secretUpdateSchema = z.object({
+  type: z.enum(["key", "login", "template"]), name, description, allowedOrigins: origins.optional(), credential: credentialInputSchema.optional(),
+}).strict().refine((input) => input.credential === undefined || input.credential.type === input.type, { message: "A secret's type can't change.", path: ["credential"] });
 
 export type SecretCreate = z.infer<typeof secretCreateSchema>;
 export type SecretUpdate = z.infer<typeof secretUpdateSchema>;

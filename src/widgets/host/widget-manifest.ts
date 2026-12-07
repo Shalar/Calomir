@@ -3,21 +3,23 @@
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
- *              ServiceKind, UrlType, urlTypeOf, legacyManifestSchema, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES, secretSpecSchema, settingsSchemaFor,
- *              serviceEntriesOf, personalOf, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
- * Dependencies: zod
+ *              legacyManifestSchema, isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
+ *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
+ *              serviceEntriesOf, personalOf, hasListField, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and an optional declarative scope filter the host applies for each viewer.
  *        `requires` names the oldest Calomir a package works with; installing refuses it on an older one.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
  *        settings' service entries and added to requests by the host as each service kind's `secret` says; older
- *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret`. Each service
- *        says which address it takes (`url`: "base" or "full"; none when its secret is the address). Packages
+ *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret` (service-kinds.ts). Each
+ *        service says which address it takes (`url`: "base" or "full"; a template defaults to "full"). Packages
  *        stored before that no longer load; legacyManifestSchema reads them for data upgrades only.
  */
 import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
+import { serviceKindSchema, urlTypeOf } from "./service-kinds.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
@@ -26,109 +28,12 @@ const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*
 /** A kept field: like fieldPath, and "*" stands for every key of an object (result.torrents.*.name). */
 const keptField = z.string().max(200).regex(/^([A-Za-z][A-Za-z0-9]*|\*)(\.([A-Za-z][A-Za-z0-9]*|\*))*$/, "Field paths look like series.title, with * for every key of a map.");
 
-/** A header name Calomir may put a credential in. */
-const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
-/** Printable text around "{secret}", e.g. 'MediaBrowser Token="{secret}"'. */
-const secretFormat = z.string().max(200).regex(/^[\x20-\x7E]*$/, "Use printable characters only.")
-  .refine((value) => value.split("{secret}").length === 2, "Put {secret} in the format exactly once.");
-const secretHelp = z.string().trim().min(1).max(200);
-/** A query parameter a key may travel in (SABnzbd's "apikey"): the key is then part of the address. */
-const queryName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/);
-const servicePath = z.string().max(500).regex(/^\/[A-Za-z0-9/_.:-]*$/, "Give a fixed path such as /api/v2/auth/login.");
+export { SECRET_TYPES, secretSpecSchema, serviceSlugOf, urlTypeOf, type SecretSpec, type SecretType, type ServiceKind, type StoredSecretType, type TemplateSpec, type UrlType } from "./service-kinds.js";
 
-/** A value in a sign-in request: fixed text in which "{username}" and "{password}" are filled in. */
-const signInValue = z.string().max(500).regex(/^[\x20-\x7E]*$/, "Use printable characters only.");
-/** A JSON sign-in body, whose strings may hold "{username}" and "{password}" (filled in JSON-escaped). */
-const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(signInJson).max(20), z.record(z.string().max(64), signInJson)]));
-
-/**
- * How a login signs in when the service doesn't take HTTP Basic on every request:
- * - `signIn`: a request made first (form or JSON body), whose answer gives what to `keep`;
- * - `keep`: cookies by name, a response header, or a JSON field, sent back on each request (`sendAs`, a header);
- * - `handshakeStatus`: a status (Transmission's 409) whose answer carries a new value for `keep`; the request is
- *   then repeated once with it;
- * - `basic`: also send HTTP Basic on each request (Transmission); without `signIn`, it's the default.
- */
-const sessionSchema = z.object({
-  signIn: z.object({
-    method: z.literal("POST"),
-    path: servicePath,
-    form: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/), signInValue).optional(),
-    json: signInJson.optional(),
-  }).strict().refine((request) => (request.form === undefined) !== (request.json === undefined), "A sign-in sends a form or a JSON body.").optional(),
-  keep: z.discriminatedUnion("from", [
-    z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
-    z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional() }).strict(),
-    z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)*$/), sendAs: headerName }).strict(),
-  ]),
-  handshakeStatus: z.number().int().min(400).max(499).optional(),
-  basic: z.boolean().optional(),
-}).strict().refine((session) => session.signIn !== undefined || (session.handshakeStatus !== undefined && session.keep.from === "header"),
-  "A session either signs in first, or takes a header from a handshake status.");
-
-/**
- * What a service needs to sign in, and how Calomir sends it. Admins enter it in a form shaped by this:
- * - "key": one value (an API key or token) sent in `header`, optionally inside `format`;
- * - "login": a username and password, sent as HTTP Basic authentication;
- * - "address": the secret is a private address (a feed link) that Calomir fetches itself.
- */
-export const secretSpecSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName.optional(), query: queryName.optional(), format: secretFormat.optional() }).strict()
-    .refine((spec) => (spec.header === undefined) !== (spec.query === undefined), "A key goes in a header or a query parameter: name exactly one."),
-  z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional() }).strict(),
-  z.object({ type: z.literal("address"), label: label.optional(), help: secretHelp.optional() }).strict(),
-  /** No secret: a public service (weather, a status page, a feed); its address is still fixed by the admin. */
-  z.object({ type: z.literal("none") }).strict(),
-]);
-
-export type SecretSpec = z.infer<typeof secretSpecSchema>;
-export type SecretType = SecretSpec["type"];
-/** The types a stored secret can have (a "none" service has no secret). */
-export type StoredSecretType = Exclude<SecretType, "none">;
-export const SECRET_TYPES: readonly StoredSecretType[] = ["key", "login", "address"];
-
-/**
- * Manifests written before typed secrets said secretPlacement/secretHeader/secretScheme; they're read as the matching
- * `secret`. Anything that doesn't map cleanly is left in place for the strict schema to refuse.
- */
-function upgradeLegacySecret(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return value;
-  }
-  const { secretPlacement, secretHeader, secretScheme, ...rest } = value as Record<string, unknown>;
-  if (secretPlacement === undefined && secretHeader === undefined && secretScheme === undefined) {
-    return value;
-  }
-  if ("secret" in rest) {
-    return value;
-  }
-  if (secretPlacement === "url") {
-    return secretHeader === undefined && secretScheme === undefined ? { ...rest, secret: { type: "address" } } : value;
-  }
-  if ((secretPlacement !== undefined && secretPlacement !== "header") || (secretScheme !== undefined && secretScheme !== "Bearer")) {
-    return value;
-  }
-  return { ...rest, secret: { type: "key", header: secretHeader, ...(secretScheme === "Bearer" ? { format: "Bearer {secret}" } : {}) } };
-}
-
-const serviceKindSchema = z.preprocess(upgradeLegacySecret, z.object({
-  label,
-  secret: secretSpecSchema,
-  /**
-   * The address the widget takes: "base" (a service's base address it adds its actions' paths to) or "full" (an
-   * address it reads as it is; its actions' paths are empty). A service whose secret is an address declares neither:
-   * the secret is its address. Required for every other service.
-   */
-  url: z.enum(["base", "full"]).optional(),
-  /** A GET path for the admin's "Test" button (only the status is shown). */
-  testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
-}).strict());
-
-/** What a service's address is: built on ("base"), read as it is ("full"), or the secret itself ("secret"). */
-export type UrlType = "base" | "full" | "secret";
-
-export function urlTypeOf(kind: ServiceKind): UrlType {
-  return kind.secret.type === "address" ? "secret" : kind.url ?? "base";
+/** A read action a test can call on its own: no item ids in its path or body, and no picture or bare status. */
+export function isRunnableAction(action: WidgetAction): boolean {
+  const bodyFixed = Object.values(action.body ?? {}).every((spec) => spec.type === "fixed" || spec.type === "json");
+  return action.access === "read" && Object.keys(action.pathParams).length === 0 && bodyFixed && action.format !== "image" && action.format !== "status";
 }
 
 /** Gives a stored older manifest's services the `url` their actions imply: "full" when they all have an empty path. */
@@ -145,7 +50,7 @@ function upgradeLegacyUrls(value: unknown): unknown {
     }
     const record = kind as Record<string, unknown>;
     const secret = record["secret"];
-    const takesAddress = (typeof secret === "object" && secret !== null && "type" in secret && secret.type === "address")
+    const takesAddress = (typeof secret === "object" && secret !== null && "type" in secret && (secret.type === "address" || secret.type === "template"))
       || (secret === undefined && record["secretPlacement"] === "url" && record["secretHeader"] === undefined && record["secretScheme"] === undefined);
     if (takesAddress) {
       return [name, kind];
@@ -155,8 +60,6 @@ function upgradeLegacyUrls(value: unknown): unknown {
   }));
   return { ...value, services };
 }
-
-export type ServiceKind = z.infer<typeof serviceKindSchema>;
 
 const settingFieldSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("number"), key, label, min: z.number().int(), max: z.number().int(), default: z.number().int() }).strict(),
@@ -311,25 +214,23 @@ const manifestObjectSchema = z.object({
     }
   }
   for (const [name, kind] of Object.entries(manifest.services)) {
-    if (kind.secret.type === "address" && kind.testPath !== undefined) {
-      issue(`Service "${name}" takes its address from the secret, so it can't have a testPath.`);
-    }
-    if (kind.secret.type === "address" && kind.url !== undefined) {
-      issue(`Service "${name}" takes its address from the secret, so it doesn't declare a url type.`);
-    }
-    if (kind.secret.type !== "address" && kind.url === undefined) {
+    const full = urlTypeOf(kind) === "full";
+    if (kind.secret.type !== "template" && kind.url === undefined) {
       issue(`Service "${name}" must say which address it takes: "url": "base" or "full".`);
     }
-    if (kind.url === "full" && kind.testPath !== undefined) {
+    // Every new secret is tested before it's saved (service-tester.ts), so every service must have a test.
+    if (kind.testPath === undefined && !manifest.actions.some((action) => action.service === name && isRunnableAction(action))) {
+      issue(`Service "${name}" has nothing to test its secret with: give it a testPath, or a read action with no id in its path or body.`);
+    }
+    if (full && kind.testPath !== undefined) {
       issue(`Service "${name}" reads its full address as it is, so it can't have a testPath.`);
     }
-    for (const action of kind.url === "full" ? manifest.actions.filter((candidate) => candidate.service === name && candidate.path !== "") : []) {
-      issue(`Action "${action.name}" adds a path, but service "${name}" reads its full address as it is ("url": "full").`);
+    for (const action of full ? manifest.actions.filter((candidate) => candidate.service === name && candidate.path !== "") : []) {
+      issue(`Action "${action.name}" adds a path, but service "${name}" reads its full address as it is.`);
     }
   }
   for (const action of manifest.actions) {
-    const secretType = manifest.services[action.service]?.secret.type;
-    if ((action.format === "ics" || action.format === "feed" || action.format === "metrics" || secretType === "address") && (action.access !== "read" || action.method !== "GET")) {
+    if ((action.format === "ics" || action.format === "feed" || action.format === "metrics") && (action.access !== "read" || action.method !== "GET")) {
       issue(`Action "${action.name}" reads a feed or page, so it must be a GET read.`);
     }
     if (action.lists !== undefined && action.format !== "xml") {
@@ -353,17 +254,11 @@ const manifestObjectSchema = z.object({
     if (new Set(placeholders).size !== placeholders.length) {
       issue(`Action "${action.name}" uses a path parameter twice.`);
     }
-    if (placeholders.length > 0 && secretType === "address") {
-      issue(`Action "${action.name}" fetches the secret's own address, so its path can't have parameters.`);
-    }
-    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined || secretType === "address")) {
-      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or scope filter, of a service that isn't a private address.`);
+    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined)) {
+      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or scope filter.`);
     }
     if (action.accept !== undefined && action.format !== "image") {
       issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);
-    }
-    if (secretType === "address" && action.format !== "ics" && action.format !== "feed") {
-      issue(`Action "${action.name}" fetches the secret's own address, which is only allowed for iCalendar, RSS and Atom feeds (format "ics" or "feed").`);
     }
   }
   if (manifest.settings.filter((field) => field.type === "services").length > 1) {
@@ -417,13 +312,35 @@ const manifestObjectSchema = z.object({
   }
 });
 
-export const widgetManifestSchema = manifestObjectSchema;
+/**
+ * An older manifest's "address" service fetched its secret as it is, whatever path its actions gave (the calendar's
+ * ics feed says "/"). It's read as a template with no fields now, which reads its address as it is: its actions'
+ * paths are read as empty, as they always behaved.
+ */
+function upgradeAddressActions(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("services" in value) || !("actions" in value) || !Array.isArray(value.actions) || typeof value.services !== "object" || value.services === null) {
+    return value;
+  }
+  const addresses = new Set(Object.entries(value.services as Record<string, unknown>).filter(([, kind]) => {
+    const record = typeof kind === "object" && kind !== null ? (kind as Record<string, unknown>) : {};
+    const secret = record["secret"];
+    return (typeof secret === "object" && secret !== null && "type" in secret && secret.type === "address" && record["url"] === undefined)
+      || (secret === undefined && record["secretPlacement"] === "url");
+  }).map(([name]) => name));
+  if (addresses.size === 0) {
+    return value;
+  }
+  const actions = (value.actions as unknown[]).map((action) => (typeof action === "object" && action !== null && "service" in action && typeof action.service === "string" && addresses.has(action.service) ? { ...action, path: "" } : action));
+  return { ...value, actions };
+}
+
+export const widgetManifestSchema = z.preprocess(upgradeAddressActions, manifestObjectSchema);
 
 /**
  * For one-time data upgrades only: also reads packages stored before services declared `url`, giving each the type
  * its actions imply. Such packages no longer load; this lets an upgrade still see what they were.
  */
-export const legacyManifestSchema = z.preprocess(upgradeLegacyUrls, manifestObjectSchema);
+export const legacyManifestSchema = z.preprocess((value) => upgradeAddressActions(upgradeLegacyUrls(value)), manifestObjectSchema);
 
 export type WidgetManifest = z.infer<typeof widgetManifestSchema>;
 
@@ -433,8 +350,9 @@ export interface ServiceEntry {
   readonly name: string;
   readonly kind: string;
   readonly url: string;
-  /** Absent for a service whose kind takes no secret. */
-  readonly secretId?: string;
+  readonly secretId: string;
+  /** For a template whose field is a list: the value this entry uses (one of the secret's list). */
+  readonly choice?: string;
 }
 
 export type WidgetSettings = Readonly<Record<string, number | boolean | string | readonly ServiceEntry[]>>;
@@ -462,19 +380,26 @@ export function settingsSchemaFor(manifest: WidgetManifest): z.ZodType<WidgetSet
         shape[field.key] = z.enum(field.options as [string, ...string[]]).default(field.default);
         break;
       case "services":
-        // One shape per kind: a kind that takes a secret requires one, a "none" kind refuses one.
+        // One shape per kind: a template with a list field also takes the entry's choice from that list.
         shape[field.key] = z.array(z.discriminatedUnion("kind", field.kinds.map((kind) => z.object({
           id: z.uuid(),
           name: z.string().trim().min(1).max(64),
           kind: z.literal(kind),
           url: serviceUrl,
-          ...(manifest.services[kind]?.secret.type === "none" ? {} : { secretId: z.uuid() }),
+          secretId: z.uuid(),
+          ...(hasListField(manifest, kind) ? { choice: z.string().min(1).max(500) } : {}),
         }).strict()) as unknown as [z.ZodObject, ...z.ZodObject[]])).min(field.min).max(field.max)
           .refine((entries) => new Set(entries.map((entry) => entry["id"])).size === entries.length, "Each service entry needs its own id.");
         break;
     }
   }
   return z.object(shape).strict() as unknown as z.ZodType<WidgetSettings>;
+}
+
+/** Whether a kind's secret is a template with a list field (each entry then picks one of the list). */
+export function hasListField(manifest: WidgetManifest, kind: string): boolean {
+  const secret = manifest.services[kind]?.secret;
+  return secret?.type === "template" && secret.fields.some((field) => field.list === true);
 }
 
 /** The services setting's own-source rules, if the manifest lets people add their own. */

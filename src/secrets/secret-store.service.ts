@@ -1,17 +1,17 @@
 /**
- * Purpose: The named secrets (API keys, logins and private addresses) Calomir holds for widgets.
+ * Purpose: The named secrets (API keys, logins and templated addresses) Calomir holds for widgets.
  * Responsibilities: List secrets without values; create, update (values optional, write-only) and delete them (not
  *                   while a widget uses one); and give the outbound call path a credential only for a request going
- *                   from one of the secret's listed addresses, and only of the type the service needs.
- * Public APIs: SecretStoreService, SecretView, SecretChoice, originOf, secretCreateSchema, secretUpdateSchema
+ *                   from one of the secret's listed addresses, and only of the pair (service and type) it needs.
+ * Public APIs: SecretStoreService, SecretView, SecretChoice, SecretNeed, originOf, secretCreateSchema, secretUpdateSchema
  *              (assertUsable and choices serve widget configuration; credentialFor serves only the call path)
- * Dependencies: @nestjs/common, ../db, ./secret-vault, ./secret-schemas, ../widgets/host/service-credentials
- * Notes: Values are encrypted with the vault (context "secret:<id>") and never returned, logged or audited. A login
- *        is stored as JSON ({ username, password }). Allowed origins bind each secret to where it may go: whoever
+ * Dependencies: @nestjs/common, ../db, ./secret-vault, ./secret-schemas, ./credential-codec, ../widgets/host/service-credentials
+ * Notes: Values are encrypted with the vault (context "secret:<id>") and never returned, logged or audited
+ *        (credential-codec says how each type is stored). A template's list is plain, for choosing from. Allowed origins bind each secret to where it may go: whoever
  *        configures a widget can point it at a secret but can't send that secret anywhere else. Listed addresses
  *        are where a widget starts: a service's base address it adds its declared paths to, or the full address it
- *        reads as it is. A service's address must be exactly one of them. A private address may only go to its own
- *        origin. Only secrets.manage changes values and origins.
+ *        reads as it is. A service's address must be exactly one of them. A template may only go to its own
+ *        address's origin. Only secrets.manage changes values and origins.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -19,7 +19,8 @@ import { DatabaseHandle } from "../db/database-handle.js";
 import { Secret, Widget } from "../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../errors/app-errors.js";
 import type { Credential } from "../widgets/host/service-credentials.js";
-import type { StoredSecretType as SecretType } from "../widgets/host/widget-manifest.js";
+import type { StoredSecretType as SecretType } from "../widgets/host/service-kinds.js";
+import { decodeCredential, encodeCredential } from "./credential-codec.js";
 import { allowsAddress, baseAddressOf, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
 import { SecretVault } from "./secret-vault.js";
 
@@ -29,8 +30,12 @@ export interface SecretView {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
+  /** The service it's for ("sonarr"); null for secrets saved before services had names. */
+  readonly service: string | null;
   readonly description: string;
   readonly allowedOrigins: readonly string[];
+  /** A template's list field values, which entries choose from; null otherwise. */
+  readonly choices: readonly string[] | null;
   /** Titles of widgets whose service entries reference it. */
   readonly usedBy: readonly string[];
 }
@@ -40,14 +45,24 @@ export interface SecretChoice {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
+  readonly service: string | null;
   readonly allowedOrigins: readonly string[];
+  readonly choices: readonly string[] | null;
 }
 
-const TYPE_NAMES: Readonly<Record<SecretType, string>> = { key: "an API key or token", login: "a username and password", address: "a private address" };
+/** What a service entry needs from its secret: its pair, and (a template with a list) the value it chose. */
+export interface SecretNeed {
+  readonly type: SecretType;
+  readonly service: string;
+  readonly choice?: string | undefined;
+}
 
+const TYPE_NAMES: Readonly<Record<SecretType, string>> = { key: "an API key or token", login: "a username and password", template: "an address" };
+
+/** The stored type ("address", from before templates, is a template with no fields). */
 function typeOf(secret: Secret): SecretType {
   const stored = String(secret.type);
-  return stored === "login" ? "login" : stored === "address" ? "address" : "key";
+  return stored === "login" ? "login" : stored === "template" || stored === "address" ? "template" : "key";
 }
 
 @Injectable()
@@ -60,17 +75,19 @@ export class SecretStoreService {
   public async list(): Promise<SecretView[]> {
     const secrets = await this.database.fork().find(Secret, {}, { orderBy: { name: "asc" } });
     const usage = await this.usage();
-    return secrets.map((secret) => ({ id: secret.id, name: secret.name, type: typeOf(secret), description: secret.description, allowedOrigins: secret.allowedOrigins, usedBy: usage.get(secret.id) ?? [] }));
+    return secrets.map((secret) => ({ ...SecretStoreService.choiceOf(secret), description: secret.description, usedBy: usage.get(secret.id) ?? [] }));
   }
 
+  /** Saves a new secret (its test was checked by the caller). A template goes only to its own origin; a key or login to the addresses it lists. */
   public async create(input: SecretCreate): Promise<string> {
     const em = this.database.fork();
     await this.assertNameFree(input.name, undefined);
     const id = randomUUID();
-    const allowedOrigins = input.type === "address" ? [originOf(input.address)] : [...new Set(input.allowedOrigins)];
+    const encoded = encodeCredential(input.credential);
+    const allowedOrigins = encoded.origin !== null ? [encoded.origin] : [...new Set(input.allowedOrigins ?? SecretStoreService.noAddresses())];
     await em.insert(Secret, {
-      id, name: input.name, description: input.description, type: input.type, valueCipher: this.vault.encrypt(SecretStoreService.plain(input), SecretStoreService.context(id)),
-      allowedOrigins, createdAt: new Date(), updatedAt: new Date(),
+      id, name: input.name, description: input.description, type: input.credential.type, service: input.service, choices: encoded.choices,
+      valueCipher: this.vault.encrypt(encoded.plain, SecretStoreService.context(id)), allowedOrigins, createdAt: new Date(), updatedAt: new Date(),
     });
     return id;
   }
@@ -85,25 +102,22 @@ export class SecretStoreService {
       throw new InvalidInputError(`This secret is ${TYPE_NAMES[typeOf(secret)]}; its type can't change.`, [], [{ path: "type", code: "invalid" }]);
     }
     await this.assertNameFree(input.name, id);
-    let plain: string | undefined;
-    let nextOrigins: string[];
-    if (input.type === "address") {
-      plain = input.address;
-      nextOrigins = input.address === undefined ? secret.allowedOrigins : [originOf(input.address)];
-    } else {
-      plain = input.type === "key" ? input.value : input.username === undefined || input.password === undefined ? undefined : JSON.stringify({ username: input.username, password: input.password });
-      nextOrigins = [...new Set(input.allowedOrigins)];
-    }
+    const encoded = input.credential === undefined ? undefined : encodeCredential(input.credential);
+    // A template keeps its own origin (its new address's, if it has one); a key or login takes the addresses sent.
+    const nextOrigins = input.type === "template" ? (encoded?.origin === undefined || encoded.origin === null ? secret.allowedOrigins : [encoded.origin])
+      : [...new Set(input.allowedOrigins ?? SecretStoreService.noAddresses())];
     const originsChanged = nextOrigins.join(" ") !== secret.allowedOrigins.join(" ");
     secret.name = input.name;
     secret.description = input.description;
     secret.allowedOrigins = nextOrigins;
-    if (plain !== undefined) {
-      secret.valueCipher = this.vault.encrypt(plain, SecretStoreService.context(id));
+    if (encoded !== undefined) {
+      secret.valueCipher = this.vault.encrypt(encoded.plain, SecretStoreService.context(id));
+      secret.choices = encoded.choices;
+      secret.type = input.type;
     }
     secret.updatedAt = new Date();
     await em.flush();
-    return { valueChanged: plain !== undefined, originsChanged, allowedOrigins: nextOrigins };
+    return { valueChanged: encoded !== undefined, originsChanged, allowedOrigins: nextOrigins };
   }
 
   public async delete(id: string): Promise<void> {
@@ -116,61 +130,57 @@ export class SecretStoreService {
     }
   }
 
-  /** For the outbound call path only: the credential, if `targetUrl` is on its allowed origins and it's of `type`. */
-  public async credentialFor(id: string, targetUrl: string, type: SecretType): Promise<Credential> {
+  /** For the outbound call path only: the credential, if `targetUrl` is on its allowed origins and it's the pair needed. */
+  public async credentialFor(id: string, targetUrl: string, need: SecretNeed): Promise<Credential> {
     const secret = await this.database.fork().findOne(Secret, { id }, { populate: ["valueCipher"] });
     if (secret === null) {
       throw new NotFoundError("The widget's secret no longer exists.");
     }
-    SecretStoreService.assertFits(secret, targetUrl, type, "Add that address to the secret's allowed addresses (Settings → Widgets → Secrets).");
-    const plain = this.vault.decrypt(secret.valueCipher, SecretStoreService.context(id));
-    switch (typeOf(secret)) {
-      case "key":
-        return { type: "key", value: plain };
-      case "address":
-        return { type: "address", address: plain };
-      case "login": {
-        const parsed = JSON.parse(plain) as { username?: unknown; password?: unknown };
-        return { type: "login", username: typeof parsed.username === "string" ? parsed.username : "", password: typeof parsed.password === "string" ? parsed.password : "" };
-      }
-    }
+    SecretStoreService.assertFits(secret, targetUrl, need, "Add that address to the secret's allowed addresses (Settings → Widgets → Secrets).");
+    return decodeCredential(typeOf(secret), this.vault.decrypt(secret.valueCipher, SecretStoreService.context(id)), secret.choices ?? null, need.choice, secret.name);
   }
 
-  /** Checks, without decrypting, that a secret exists, is of `type` and may be sent to `targetUrl` (for saving widget settings). */
-  public async assertUsable(id: string, targetUrl: string, type: SecretType): Promise<void> {
+  /** Checks, without decrypting, that a secret exists, is the pair needed and may be sent to `targetUrl` (for saving widget settings). */
+  public async assertUsable(id: string, targetUrl: string, need: SecretNeed): Promise<void> {
     const secret = await this.database.fork().findOne(Secret, { id });
     if (secret === null) {
       throw new NotFoundError("A chosen secret doesn't exist.");
     }
-    SecretStoreService.assertFits(secret, targetUrl, type, "Someone with Manage secrets can add that address to it.");
+    SecretStoreService.assertFits(secret, targetUrl, need, "Someone with Manage secrets can add that address to it.");
+    const choices = secret.choices ?? null;
+    if (choices !== null && (need.choice === undefined || !choices.includes(need.choice))) {
+      throw new InvalidInputError(`Choose one of the values listed in the secret "${secret.name}".`, [], [{ path: "choice", code: "invalid" }]);
+    }
   }
 
-  /** Names, types and allowed origins only, for choosing a secret when configuring a widget. */
+  /** Names, pairs, allowed origins and lists only, for choosing a secret when configuring a widget. */
   public async choices(): Promise<SecretChoice[]> {
     const secrets = await this.database.fork().find(Secret, {}, { orderBy: { name: "asc" } });
-    return secrets.map((secret) => ({ id: secret.id, name: secret.name, type: typeOf(secret), allowedOrigins: secret.allowedOrigins }));
+    return secrets.map((secret) => SecretStoreService.choiceOf(secret));
   }
 
-  private static assertFits(secret: Secret, targetUrl: string, type: SecretType, remedy: string): void {
-    if (typeOf(secret) !== type) {
-      throw new ForbiddenError(`The secret "${secret.name}" is ${TYPE_NAMES[typeOf(secret)]}, but this service needs ${TYPE_NAMES[type]}.`);
+  private static choiceOf(secret: Secret): SecretChoice {
+    return { id: secret.id, name: secret.name, type: typeOf(secret), service: secret.service ?? null, allowedOrigins: secret.allowedOrigins, choices: secret.choices ?? null };
+  }
+
+  private static noAddresses(): never {
+    throw new InvalidInputError("Add at least one address this secret may be sent to.", [], [{ path: "allowedOrigins", code: "too_small", limit: 1 }]);
+  }
+
+  private static assertFits(secret: Secret, targetUrl: string, need: SecretNeed, remedy: string): void {
+    const type = typeOf(secret);
+    const service = secret.service ?? null;
+    if (type !== need.type) {
+      throw new ForbiddenError(`The secret "${secret.name}" is ${TYPE_NAMES[type]}, but this service needs ${TYPE_NAMES[need.type]}.`);
     }
-    // A private address is fetched from its own site; any other secret goes only to one of its listed addresses.
-    const fits = type === "address" ? secret.allowedOrigins.includes(originOf(targetUrl)) : allowsAddress(secret.allowedOrigins, targetUrl);
+    // Secrets saved before services had names fit any service of their type.
+    if (service !== null && service !== need.service) {
+      throw new ForbiddenError(`The secret "${secret.name}" is for ${service}, not ${need.service}.`);
+    }
+    // A template is fetched from its own site; a key or login goes only to one of its listed addresses.
+    const fits = type === "template" ? secret.allowedOrigins.includes(originOf(targetUrl)) : allowsAddress(secret.allowedOrigins, targetUrl);
     if (!fits) {
-      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${type === "address" ? originOf(targetUrl) : baseAddressOf(targetUrl)}. ${remedy}`);
-    }
-  }
-
-  /** What the vault encrypts for a new secret. */
-  private static plain(input: SecretCreate): string {
-    switch (input.type) {
-      case "key":
-        return input.value;
-      case "login":
-        return JSON.stringify({ username: input.username, password: input.password });
-      case "address":
-        return input.address;
+      throw new ForbiddenError(`The secret "${secret.name}" may not be sent to ${type === "template" ? originOf(targetUrl) : baseAddressOf(targetUrl)}. ${remedy}`);
     }
   }
 

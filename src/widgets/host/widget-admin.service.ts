@@ -9,7 +9,7 @@
  * Public APIs: WidgetAdminService, AdminWidgetView, ScopeOption, ScopeSection
  * Dependencies: @nestjs/common, fractional-indexing, ../../db, ../../system/version-counter,
  *               ../../secrets/secret-store.service, ./widget-store, ./widget-packages.service, ./widget-manifest,
- *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-http, ./service-credentials, ./service-sessions,
+ *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-tester,
  *               ./widget-schemas
  * Notes: Every write takes the widgets-version row lock first, so positions are computed one at a time and open
  *        dashboards hear about it. Settings never hold secret values: service entries reference secrets by id.
@@ -30,11 +30,8 @@ import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
 import { itemsOf, tagScope, untaggedScope, valueAt } from "./scope-filter.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
-import { credentialPlacement, type Credential } from "./service-credentials.js";
-import { ServiceSessions } from "./service-sessions.js";
-import { ServiceHttp } from "./service-http.js";
-import { personalMaxOf, serviceEntriesOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
-import { feedEvents, secretFeedUrl } from "./feed-request.js";
+import { personalMaxOf, serviceEntriesOf, serviceSlugOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
+import { ServiceTester, testServicePlan } from "./service-tester.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
@@ -69,7 +66,7 @@ function entryOf(scope: string): string {
   return at < 0 ? scope : scope.slice(0, at);
 }
 
-export const serviceTestSchema = z.object({ type: z.string().min(1).max(64), kind: z.string().min(1).max(40), url: z.string().max(2000), secretId: z.uuid().optional() }).strict();
+export const serviceTestSchema = z.object({ type: z.string().min(1).max(64), kind: z.string().min(1).max(40), url: z.string().max(2000), secretId: z.uuid().optional(), choice: z.string().min(1).max(500).optional() }).strict();
 
 @Injectable()
 export class WidgetAdminService {
@@ -82,8 +79,7 @@ export class WidgetAdminService {
     @Inject(ScopeRuleStore) private readonly scopeRules: ScopeRuleStore,
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
     @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
-    @Inject(ServiceHttp) private readonly http: ServiceHttp,
-    @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
+    @Inject(ServiceTester) private readonly tester: ServiceTester,
   ) {}
 
   public async list(): Promise<AdminWidgetView[]> {
@@ -244,20 +240,13 @@ export class WidgetAdminService {
       throw new InvalidInputError("This widget has no such kind of service.");
     }
     const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
-    if (kind.secret.type !== "address" && kind.testPath === undefined) {
+    if (testServicePlan(manifest, input.kind) === undefined) {
       throw new InvalidInputError("This kind of service has no test.");
     }
-    const credential: Credential = kind.secret.type === "none" ? { type: "none" }
-      : input.secretId === undefined ? WidgetAdminService.noSecret()
-        : await this.secrets.credentialFor(input.secretId, entry.url, kind.secret.type);
-    if (credential.type === "address") {
-      // A feed: fetch it and check it parses.
-      feedEvents(await this.http.requestText({ service: kind.label, url: secretFeedUrl(credential.address, entry.url, kind.label), accept: "text/calendar" }), kind.label, new URLSearchParams());
-      return { ok: true };
-    }
-    const placement = credentialPlacement(kind.secret, credential, kind.label);
-    await this.sessions.run(`${entry.url}#${input.secretId ?? "none"}`, kind.secret, credential, entry.url, kind.label, async (session) =>
-      this.http.requestJson({ service: kind.label, method: "GET", baseUrl: entry.url, path: kind.testPath ?? "/", query: new URLSearchParams(placement.query), headers: { ...placement.headers, ...session } }));
+    const secretId = input.secretId ?? WidgetAdminService.noSecret();
+    const credential = await this.secrets.credentialFor(secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(input.kind, kind), choice: input.choice });
+    // The same test a new secret must pass (service-tester.ts).
+    await this.tester.test(manifest, input.kind, entry.url, credential, `${entry.url}#${secretId}${input.choice === undefined ? "" : `#${input.choice}`}`);
     return { ok: true };
   }
 
@@ -285,13 +274,22 @@ export class WidgetAdminService {
 
   private static readonly entrySchema = z.object({ url: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, "")) });
 
+  /** A service entry's address (http or https, no trailing slash), or a field error on "address". */
+  public static entryAddress(url: string): string {
+    const parsed = WidgetAdminService.entrySchema.safeParse({ url });
+    if (!parsed.success) {
+      throw new InvalidInputError("Enter an http:// or https:// address.", [], [{ path: "address", code: "invalid_url" }]);
+    }
+    return parsed.data.url;
+  }
+
   private async validSettings(type: string, raw: unknown): Promise<WidgetSettings> {
     const manifest = this.packages.manifest(type);
     const settings = parseInput(settingsSchemaFor(manifest), raw, ["settings"]);
     for (const entry of serviceEntriesOf(manifest, settings)) {
       const kind = manifest.services[entry.kind];
-      if (kind !== undefined && kind.secret.type !== "none" && entry.secretId !== undefined) {
-        await this.secrets.assertUsable(entry.secretId, entry.url, kind.secret.type);
+      if (kind !== undefined) {
+        await this.secrets.assertUsable(entry.secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), choice: entry.choice });
       }
     }
     return settings;

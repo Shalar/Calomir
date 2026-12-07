@@ -2,7 +2,7 @@
  * Purpose: Integration tests for data filters on answers that aren't plain lists (#29), on every database: Plex's
  *          libraries (listed under MediaContainer.Directory) filter its sessions (MediaContainer.Metadata) by each
  *          session's single librarySectionID.
- * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
+ * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +10,7 @@ import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
+import { testedSecret } from "../support/secrets.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
@@ -57,7 +58,7 @@ describe(`data filters on lists inside answers on ${testDialect}`, () => {
     expect((await admin.put(`/api/admin/groups/${family}/members/${user.id}`).send({})).status).toBe(204);
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest()) })).status).toBe(201);
     expect((await admin.put("/api/admin/widget-packages/playing").send({ enabled: true })).status).toBe(204);
-    const secret = ((await admin.post("/api/admin/secrets").send({ type: "key", name: "Plex token", value: "token", allowedOrigins: [origin] })).body as { id: string }).id;
+    const secret = await testedSecret(admin, { name: "Plex token", service: "plex", credential: { type: "key", value: "token" }, allowedOrigins: [origin] });
     widget = ((await admin.post("/api/admin/widgets").send({ type: "playing", title: "Playing", allowGroups: [family], settings: { services: [{ id: PLEX, name: "Plex", kind: "plex", url: origin, secretId: secret }] } })).body as { id: string }).id;
     kid = instance.agent();
     expect((await kid.post("/api/auth/login").send(KID)).status).toBe(200);
