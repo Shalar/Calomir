@@ -130,10 +130,10 @@
     "sessionSingleUser": "Automatisch angemeldet (Einzelbenutzermodus)",
     "detailsNote": "Ein Administrator kann deinen Namen und deine E-Mail ändern. Single-Sign-on-Konten übernehmen sie vom Anbieter.",
     "language": "Sprache",
-    "languageHint": "Automatisch verwendet die erste Sprache in der Liste deines Geräts, die Calomir anbietet, sonst die Standardsprache dieses Calomir. Nur du siehst diese Auswahl.",
+    "languageHint": "Automatisch verwendet die erste Sprache in der Liste deines Geräts, die Calomir anbietet, sonst die Standardsprache dieser Calomir-Instanz. Nur du siehst diese Auswahl.",
     "saved": "Gespeichert.",
     "automaticFromDevice": "Automatisch: {{language}} (Sprache deines Geräts)",
-    "automaticFromDefault": "Automatisch: {{language}} (Standard dieses Calomir; die Sprachen deines Geräts sind nicht verfügbar)",
+    "automaticFromDefault": "Automatisch: {{language}} (Standard dieser Calomir-Instanz; die Sprachen deines Geräts sind nicht verfügbar)",
     "emailConfirmed": "bestätigt",
     "emailUnconfirmed": "nicht bestätigt",
     "sendConfirmation": "Bestätigungslink senden",
@@ -1085,7 +1085,7 @@
       },
       "updatesCheck": {
         "title": "Nach Aktualisierungen suchen",
-        "description": "Fragt bei GitHub, ob im unter „Aktualisierungen“ gewählten Kanal ein neueres Calomir erschienen ist. Sendet nichts über dieses Calomir.",
+        "description": "Fragt bei GitHub, ob im unter „Aktualisierungen“ gewählten Kanal ein neueres Calomir erschienen ist. Sendet nichts über diese Calomir-Instanz.",
         "found": "Eine Aktualisierung ist verfügbar",
         "none": "Keine Aktualisierung verfügbar"
       },
@@ -1096,7 +1096,7 @@
       }
     },
     "updates": {
-      "intro": "Calomir fragt täglich bei GitHub nach einer neueren Version im gewählten Kanal. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über dieses Calomir. Calomir aktualisiert sich nie selbst.",
+      "intro": "Calomir fragt täglich bei GitHub nach einer neueren Version im gewählten Kanal. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über diese Calomir-Instanz. Calomir aktualisiert sich nie selbst.",
       "current": "Laufende Version",
       "channel": "Versionskanal",
       "lastChecked": "Zuletzt geprüft",

@@ -15,7 +15,7 @@ Each start wipes `./demo-data` unless you pass `--keep`. Port 18480 is also used
 
 The demo also starts a few tiny sample apps on port 18490 for the menu to open.
 
-Widgets and themes come from [Rawn](https://github.com/diademwom/Rawn), as on a real instance: the demo enables it and installs everything it offers that this Calomir can take (widgets approved), so you see what's actually published. It prints what it installed and anything it couldn't (a theme a newer check refuses, say). Without internet it falls back to the test copy of the Calendar and the Harbor example theme. A rebuild (`npm run build`) while the demo runs is picked up on the next page load.
+Widgets and themes come from [Rawn](https://github.com/diademwom/Rawn), as on a real instance: the demo enables it and installs everything it offers that this Calomir instance can take (widgets approved), so you see what's actually published. It prints what it installed and anything it couldn't (a theme a newer check refuses, say). Without internet it falls back to the test copy of the Calendar and the Harbor example theme. A rebuild (`npm run build`) while the demo runs is picked up on the next page load.
 
 To see a page on a desktop, a tablet and a phone at once, run `npm run demo:shots -- /settings/appearance/themes` (any paths, `--as dana` or `--as kim` for another user, `--signed-out` for visitors) while the demo runs. It saves full-page screenshots in `./demo-shots` and lists any layout problems, with the same checks as `test/e2e/layout.e2e.ts`, widgets included.
 

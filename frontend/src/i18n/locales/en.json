@@ -130,10 +130,10 @@
     "sessionSingleUser": "Signed in automatically (single-user mode)",
     "detailsNote": "An administrator can change your name and email. Single sign-on accounts take them from the provider.",
     "language": "Language",
-    "languageHint": "Automatic uses the first language in your device's list that Calomir has, and otherwise this Calomir's default language. Only you see this choice.",
+    "languageHint": "Automatic uses the first language in your device's list that Calomir has, and otherwise this Calomir instance's default language. Only you see this choice.",
     "saved": "Saved.",
     "automaticFromDevice": "Automatic: {{language}} (your device's language)",
-    "automaticFromDefault": "Automatic: {{language}} (this Calomir's default; your device's languages aren't available)",
+    "automaticFromDefault": "Automatic: {{language}} (this Calomir instance's default; your device's languages aren't available)",
     "emailConfirmed": "confirmed",
     "emailUnconfirmed": "not confirmed",
     "sendConfirmation": "Send a confirmation link",
@@ -1085,7 +1085,7 @@
       },
       "updatesCheck": {
         "title": "Check for updates",
-        "description": "Asks GitHub whether a newer Calomir is out on the release channel chosen under Updates. Sends nothing about this Calomir.",
+        "description": "Asks GitHub whether a newer Calomir is out on the release channel chosen under Updates. Sends nothing about this Calomir instance.",
         "found": "An update is available",
         "none": "No update available"
       },
@@ -1096,7 +1096,7 @@
       }
     },
     "updates": {
-      "intro": "Calomir checks GitHub daily for a newer release on the channel you choose. Only a request for the list of releases is sent, with nothing about this Calomir. Calomir never updates itself.",
+      "intro": "Calomir checks GitHub daily for a newer release on the channel you choose. Only a request for the list of releases is sent, with nothing about this Calomir instance. Calomir never updates itself.",
       "current": "Running version",
       "channel": "Release channel",
       "lastChecked": "Last checked",
