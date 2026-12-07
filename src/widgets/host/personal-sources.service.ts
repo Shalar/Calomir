@@ -152,10 +152,10 @@ export class PersonalSourcesService {
     if (row.lastUsedAt == null || Date.now() - row.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
       await em.nativeUpdate(WidgetPersonalSource, { id }, { lastUsedAt: new Date() });
     }
-    if (row.secretType === null || row.secretCipher == null) {
-      throw new NotFoundError("That source has no credential: remove it and add it again.");
+    if (row.secretCipher == null) {
+      throw new NotFoundError("That source no longer exists.");
     }
-    const type = row.secretType === "login" ? "login" : row.secretType === "template" || row.secretType === "address" ? "template" : "key";
+    const type = row.secretType === "login" || row.secretType === "template" ? row.secretType : "key";
     return { credential: decodeCredential(type, this.vault.decrypt(row.secretCipher, PersonalSourcesService.context(id)), null, undefined, row.name) };
   }
 

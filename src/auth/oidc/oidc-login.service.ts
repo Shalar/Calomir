@@ -6,7 +6,8 @@
  *                   token, encrypted, for signing out later). Silent attempts (prompt=none) that the provider declines
  *                   are recognised so the next method can be tried. Builds the provider's sign-out URL.
  * Public APIs: OidcLoginService, OidcCallbackResult
- * Dependencies: ../../db, ./oidc-provider.service, ./idp-account-sync, ./oidc-client, ../session-service
+ * Dependencies: ../../db, ./oidc-provider.service, ./idp-account-sync, ./oidc-client, ../session-service,
+ *               ../../secrets/secret-vault (the stored PKCE verifier and nonce are encrypted)
  * Notes: returnTo must be a same-site path; anything else becomes "/". The state row is keyed by
  *        sha256(browser binding + state), so only the browser that started the attempt can finish it.
  */
@@ -14,6 +15,7 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { OidcLoginState } from "../../db/entities/index.js";
+import { SecretVault } from "../../secrets/secret-vault.js";
 import { ForbiddenError, UnauthenticatedError } from "../../errors/app-errors.js";
 import { IdentityModeStore } from "../identity-mode.js";
 import { SessionService, type SessionClientInfo } from "../session-service.js";
@@ -58,6 +60,7 @@ export class OidcLoginService {
     @Inject(IdpAccountSync) private readonly accounts: IdpAccountSync,
     @Inject(OidcEmailLinkService) private readonly emailLinks: OidcEmailLinkService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(SecretVault) private readonly vault: SecretVault,
   ) {}
 
   public static callbackUri(origin: string, slug: string): string {
@@ -75,11 +78,13 @@ export class OidcLoginService {
     const start = await client.startAuthorization(OidcLoginService.callbackUri(origin, slug), silent ? { prompt: "none" } : {});
     const em = this.database.fork();
     await em.nativeDelete(OidcLoginState, { expiresAt: { $lte: new Date() } });
+    const id = OidcLoginService.stateKey(start.state, browserBinding);
+    // Encrypted like every other secret: the database alone gives nothing to finish someone's sign-in with.
     await em.insert(OidcLoginState, {
-      id: OidcLoginService.stateKey(start.state, browserBinding),
+      id,
       provider: provider.id,
-      codeVerifier: start.codeVerifier,
-      nonce: start.nonce,
+      codeVerifier: this.vault.encrypt(start.codeVerifier, `oidc-state:${id}:verifier`),
+      nonce: this.vault.encrypt(start.nonce, `oidc-state:${id}:nonce`),
       returnTo: OidcLoginService.safeReturnTo(returnTo),
       silent,
       expiresAt: new Date(Date.now() + STATE_LIFETIME_MS),
@@ -151,7 +156,9 @@ export class OidcLoginService {
       throw new UnauthenticatedError("The sign-in attempt expired or is unknown. Try again.");
     }
     const oidc = await this.clients.clientFor(this.providers.settingsFor(provider));
-    const tokens = await oidc.completeAuthorization(callbackUrl, { state, nonce: pending.nonce, codeVerifier: pending.codeVerifier });
+    const tokens = await oidc.completeAuthorization(callbackUrl, {
+      state, nonce: this.vault.decrypt(pending.nonce, `oidc-state:${id}:nonce`), codeVerifier: this.vault.decrypt(pending.codeVerifier, `oidc-state:${id}:verifier`),
+    });
     const subject = String(tokens.idTokenClaims["sub"]);
     const userInfo = await oidc.userInfo(tokens.accessToken, subject).catch(() => ({}));
     const claims = readIdentityClaims({ ...userInfo, ...tokens.idTokenClaims }, provider.usernameClaim, provider.groupsClaim);

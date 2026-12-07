@@ -30,8 +30,8 @@ export interface SecretView {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
-  /** The service it's for ("sonarr"); null for secrets saved before services had names. */
-  readonly service: string | null;
+  /** The service it's for ("sonarr"). */
+  readonly service: string;
   readonly description: string;
   readonly allowedOrigins: readonly string[];
   /** A template's list field values, which entries choose from; null otherwise. */
@@ -45,7 +45,7 @@ export interface SecretChoice {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
-  readonly service: string | null;
+  readonly service: string;
   readonly allowedOrigins: readonly string[];
   readonly choices: readonly string[] | null;
 }
@@ -59,10 +59,9 @@ export interface SecretNeed {
 
 const TYPE_NAMES: Readonly<Record<SecretType, string>> = { key: "an API key or token", login: "a username and password", template: "an address" };
 
-/** The stored type ("address", from before templates, is a template with no fields). */
 function typeOf(secret: Secret): SecretType {
   const stored = String(secret.type);
-  return stored === "login" ? "login" : stored === "template" || stored === "address" ? "template" : "key";
+  return stored === "login" || stored === "template" ? stored : "key";
 }
 
 @Injectable()
@@ -160,7 +159,7 @@ export class SecretStoreService {
   }
 
   private static choiceOf(secret: Secret): SecretChoice {
-    return { id: secret.id, name: secret.name, type: typeOf(secret), service: secret.service ?? null, allowedOrigins: secret.allowedOrigins, choices: secret.choices ?? null };
+    return { id: secret.id, name: secret.name, type: typeOf(secret), service: secret.service, allowedOrigins: secret.allowedOrigins, choices: secret.choices ?? null };
   }
 
   private static noAddresses(): never {
@@ -169,13 +168,11 @@ export class SecretStoreService {
 
   private static assertFits(secret: Secret, targetUrl: string, need: SecretNeed, remedy: string): void {
     const type = typeOf(secret);
-    const service = secret.service ?? null;
     if (type !== need.type) {
       throw new ForbiddenError(`The secret "${secret.name}" is ${TYPE_NAMES[type]}, but this service needs ${TYPE_NAMES[need.type]}.`);
     }
-    // Secrets saved before services had names fit any service of their type.
-    if (service !== null && service !== need.service) {
-      throw new ForbiddenError(`The secret "${secret.name}" is for ${service}, not ${need.service}.`);
+    if (secret.service !== need.service) {
+      throw new ForbiddenError(`The secret "${secret.name}" is for ${secret.service}, not ${need.service}.`);
     }
     // A template is fetched from its own site; a key or login goes only to one of its listed addresses.
     const fits = type === "template" ? secret.allowedOrigins.includes(originOf(targetUrl)) : allowsAddress(secret.allowedOrigins, targetUrl);

@@ -2,7 +2,7 @@
  * Purpose: A page made of sections, each with its own pages: a row of section tabs (with icons), then a row of page
  *          tabs for the chosen section. Each page has its own address (/<base>/<section>/<page>).
  * Responsibilities: Show both tab rows and render the chosen page; send /<base>, /<base>/<section> and unknown or
- *                   unavailable addresses to the first page that exists; redirect older one-level addresses.
+ *                   unavailable addresses to the first page that exists.
  * Public APIs: SectionedTabs, TabGroup
  * Dependencies: react, react-router, @diademwom/react-icon-resolver, ./TabbedArea
  * Notes: Used by Settings. Which sections and pages exist is the caller's decision (by permission); the server checks
@@ -28,8 +28,6 @@ interface SectionedTabsProps {
   /** Accessible names of the two tab rows. */
   readonly sectionsLabel: string;
   readonly pagesLabel: string;
-  /** Older one-level addresses: key → "section/page". */
-  readonly legacy?: Readonly<Record<string, string>>;
   /** Shown when there are no sections at all. */
   readonly empty?: JSX.Element;
 }
@@ -43,12 +41,7 @@ export function SectionedTabs(props: SectionedTabsProps): JSX.Element {
   }
   const group = groups.find((candidate) => candidate.key === sectionKey);
   if (group === undefined) {
-    const moved = sectionKey === undefined ? undefined : props.legacy?.[sectionKey];
-    const [movedSection, movedPage] = moved?.split("/") ?? [];
-    const target = groups.find((candidate) => candidate.key === movedSection)?.pages.some((page) => page.key === movedPage) === true
-      ? `${props.basePath}/${moved ?? ""}`
-      : `${props.basePath}/${first.key}/${first.pages[0]?.key ?? ""}`;
-    return <Navigate to={target} replace />;
+    return <Navigate to={`${props.basePath}/${first.key}/${first.pages[0]?.key ?? ""}`} replace />;
   }
   const page = group.pages.find((candidate) => candidate.key === pageKey);
   if (page === undefined) {

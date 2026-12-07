@@ -401,7 +401,6 @@
       "tabShared": "Shared",
       "tabPersonal": "Personal",
       "service": "For",
-      "anyService": "Any service",
       "newTemplate": "New address (leave empty to keep the current one)",
       "newValues": "New values, one field per line in order (leave empty to keep the current ones)",
       "listValues": "List values"

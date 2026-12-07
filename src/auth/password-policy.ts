@@ -1,10 +1,9 @@
 /**
  * Purpose: Password rules for local accounts: the default policy, group policies, and checking a password.
- * Responsibilities: Validate stored policies (upgrading older formats), combine the policies that apply to a
- *                   user by taking the maximum of each field (a yes counts as 1), and list the rules a candidate
+ * Responsibilities: Validate stored policies, combine the policies that apply to a user by taking the maximum of each field (a yes counts as 1), and list the rules a candidate
  *                   password breaks, including a minimum strength (zxcvbn score).
  * Public APIs: PasswordPolicyService, PasswordPolicy, EffectivePasswordPolicy, passwordPolicySchema,
- *              storedPolicySchema, DEFAULT_PASSWORD_POLICY, RECOMMENDED_PASSWORD_POLICY, strictestPolicy
+ *              DEFAULT_PASSWORD_POLICY, RECOMMENDED_PASSWORD_POLICY, strictestPolicy
  * Dependencies: zod, @mikro-orm/core, ../db/entities, ../system/system-state-store, ./password-rules,
  *               ./password-strength
  * Notes: Applies to local accounts only; IdP accounts follow the IdP's own policy. The default policy works
@@ -39,32 +38,6 @@ export const passwordPolicySchema = z
   .strict();
 
 export type PasswordPolicy = z.infer<typeof passwordPolicySchema>;
-
-/** The format stored before per-class counts existed; read once and upgraded (true → at least 1). */
-const legacyPolicySchema = z.object({
-  minLength: z.number().int().min(8).max(128),
-  requireUppercase: z.boolean(),
-  requireLowercase: z.boolean(),
-  requireDigit: z.boolean(),
-  requireSymbol: z.boolean(),
-  disallowUsername: z.boolean(),
-}).strict().transform((old): PasswordPolicy => ({
-  minLength: old.minLength,
-  minUppercase: old.requireUppercase ? 1 : 0,
-  minLowercase: old.requireLowercase ? 1 : 0,
-  minDigits: old.requireDigit ? 1 : 0,
-  minSymbols: old.requireSymbol ? 1 : 0,
-  minStrength: 0,
-  disallowUsername: old.disallowUsername,
-  requireMfa: false,
-}));
-
-/** The counts format before strength and two-factor were added; both start off. */
-const countsPolicySchema = passwordPolicySchema.omit({ minStrength: true, requireMfa: true }).strict()
-  .transform((old): PasswordPolicy => ({ ...old, minStrength: 0, requireMfa: false }));
-
-/** Reads a stored policy in the current format or an older one. */
-export const storedPolicySchema = z.union([passwordPolicySchema, countsPolicySchema, legacyPolicySchema]);
 
 export const DEFAULT_PASSWORD_POLICY: PasswordPolicy = Object.freeze({
   minLength: 12,
@@ -129,7 +102,7 @@ export class PasswordPolicyService {
 
   /** The default policy (applies to everyone). */
   public async load(em: EntityManager<AbstractSqlDriver>): Promise<PasswordPolicy> {
-    return (await this.state.read(em, SystemStateKeys.passwordPolicy, storedPolicySchema)) ?? DEFAULT_PASSWORD_POLICY;
+    return (await this.state.read(em, SystemStateKeys.passwordPolicy, passwordPolicySchema)) ?? DEFAULT_PASSWORD_POLICY;
   }
 
   public async save(em: EntityManager<AbstractSqlDriver>, policy: PasswordPolicy): Promise<void> {
@@ -139,7 +112,7 @@ export class PasswordPolicyService {
   /** Group policies by group id. */
   public async groupPolicies(em: EntityManager<AbstractSqlDriver>): Promise<Map<string, PasswordPolicy>> {
     const rows = await em.find(GroupPasswordPolicy, {});
-    return new Map(rows.map((row) => [row.group, storedPolicySchema.parse(row.policy)]));
+    return new Map(rows.map((row) => [row.group, passwordPolicySchema.parse(row.policy)]));
   }
 
   /** The strictest of the default policy and the policies of `groups` (which should include inherited ones). */

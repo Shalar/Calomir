@@ -32,7 +32,7 @@ const CONTROL_FREE = "Leave out line breaks and control characters.";
 /**
  * A service's base address, as a secret's allowed address: http(s), with a path if the service has one (a URL base
  * like /sonarr, or a Home Assistant calendar's /api/calendars/<entity>), but no query, fragment or credentials.
- * Stored without a trailing slash; a bare origin is still a base address (secrets made before paths were allowed).
+ * Stored without a trailing slash; a bare origin is a base address too.
  */
 export function baseAddressOf(url: string): string {
   const parsed = new URL(url);

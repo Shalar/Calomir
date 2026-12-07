@@ -401,7 +401,6 @@
       "tabShared": "Gemeinsam",
       "tabPersonal": "Persönlich",
       "service": "Für",
-      "anyService": "Jeden Dienst",
       "newTemplate": "Neue Adresse (leer lassen, um die bisherige zu behalten)",
       "newValues": "Neue Werte, ein Feld pro Zeile in Reihenfolge (leer lassen, um die bisherigen zu behalten)",
       "listValues": "Werte der Liste"

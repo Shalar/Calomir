@@ -8,8 +8,6 @@
  * Dependencies: zod
  * Notes: A secret is identified by its pair, the service slug and the secret type ("sonarr" + "key"): any widget that
  *        declares the same pair can use it. Every secret is bound to an address: there's no secret-less service.
- *        Older manifests' secretPlacement/secretHeader/secretScheme, and "address" secrets, are read as the matching
- *        `secret` (an address is a template with no fields).
  */
 import { z } from "zod";
 
@@ -90,43 +88,7 @@ export type TemplateSpec = Extract<SecretSpec, { type: "template" }>;
 export type StoredSecretType = SecretType;
 export const SECRET_TYPES: readonly StoredSecretType[] = ["key", "login", "template"];
 
-/** Manifests from before templates said `"type": "address"`: that's a template with no fields. */
-function upgradeAddressSecret(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || !("secret" in value)) {
-    return value;
-  }
-  const secret = value.secret;
-  if (typeof secret !== "object" || secret === null || !("type" in secret) || secret.type !== "address") {
-    return value;
-  }
-  return { ...value, secret: { ...secret, type: "template", fields: [] } };
-}
-
-/**
- * Manifests written before typed secrets said secretPlacement/secretHeader/secretScheme; they're read as the matching
- * `secret`. Anything that doesn't map cleanly is left in place for the strict schema to refuse.
- */
-export function upgradeLegacySecret(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return value;
-  }
-  const { secretPlacement, secretHeader, secretScheme, ...rest } = value as Record<string, unknown>;
-  if (secretPlacement === undefined && secretHeader === undefined && secretScheme === undefined) {
-    return value;
-  }
-  if ("secret" in rest) {
-    return value;
-  }
-  if (secretPlacement === "url") {
-    return secretHeader === undefined && secretScheme === undefined ? { ...rest, secret: { type: "template", fields: [] } } : value;
-  }
-  if ((secretPlacement !== undefined && secretPlacement !== "header") || (secretScheme !== undefined && secretScheme !== "Bearer")) {
-    return value;
-  }
-  return { ...rest, secret: { type: "key", header: secretHeader, ...(secretScheme === "Bearer" ? { format: "Bearer {secret}" } : {}) } };
-}
-
-export const serviceKindSchema = z.preprocess((value) => upgradeAddressSecret(upgradeLegacySecret(value)), z.object({
+export const serviceKindSchema = z.object({
   label,
   /** Which service this is, shared between widgets: a secret for "sonarr" + "key" works in every widget declaring that pair. Defaults to the kind's name, lowercased. */
   service: z.string().regex(SERVICE_SLUG, "Use lowercase letters, digits and -, starting with a letter.").optional(),
@@ -139,7 +101,7 @@ export const serviceKindSchema = z.preprocess((value) => upgradeAddressSecret(up
   url: z.enum(["base", "full"]).optional(),
   /** A GET path that shows whether the secret works (only the outcome is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
-}).strict());
+}).strict();
 
 export type ServiceKind = z.infer<typeof serviceKindSchema>;
 

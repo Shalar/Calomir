@@ -1,6 +1,6 @@
 /**
  * Purpose: MikroORM entity for an OIDC sign-in in progress (between redirect and callback).
- * Responsibilities: Define calomir_oidc_login_state: hashed state, PKCE verifier, nonce and expiry.
+ * Responsibilities: Define calomir_oidc_login_state: hashed state, encrypted PKCE verifier and nonce, and expiry.
  * Public APIs: OidcLoginState, OidcLoginStateSchema
  * Dependencies: @mikro-orm/core defineEntity, ./oidc-provider.entity
  * Notes: Single use: the callback deletes the row before exchanging the code. Expires after 10 minutes. `silent` marks
@@ -15,8 +15,9 @@ export const OidcLoginStateSchema = defineEntity({
   properties: {
     id: p.string().length(64).primary(),
     provider: () => p.manyToOne(OidcProvider).mapToPk().deleteRule("cascade"),
-    codeVerifier: p.string().length(128),
-    nonce: p.string().length(128),
+    /** Encrypted with the vault (context "oidc-state:<id>:verifier"), like the nonce. */
+    codeVerifier: p.text(),
+    nonce: p.text(),
     returnTo: p.string().length(512),
     silent: p.boolean().default(false),
     expiresAt: p.datetime().index(),

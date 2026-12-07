@@ -2462,20 +2462,20 @@
       "columns": {
         "code_verifier": {
           "name": "code_verifier",
-          "type": "varchar(128)",
+          "type": "text",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
           "unique": false,
-          "length": 128,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "text"
         },
         "expires_at": {
           "name": "expires_at",
@@ -2513,20 +2513,20 @@
         },
         "nonce": {
           "name": "nonce",
-          "type": "varchar(128)",
+          "type": "text",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
           "unique": false,
-          "length": 128,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "text"
         },
         "provider_id": {
           "name": "provider_id",
@@ -3678,7 +3678,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
           "length": 40,
           "precision": null,
@@ -5851,7 +5851,7 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": false,
           "length": 16,
           "precision": null,

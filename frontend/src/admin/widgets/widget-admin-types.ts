@@ -168,16 +168,16 @@ export interface SecretChoice {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
-  /** The service it's for; null for secrets saved before services had names (they fit any of their type). */
-  readonly service: string | null;
+  /** The service it's for, e.g. "sonarr". */
+  readonly service: string;
   readonly allowedOrigins: readonly string[];
   /** A template's list values, which entries choose from; null otherwise. */
   readonly choices: readonly string[] | null;
 }
 
-/** Whether a saved secret fits a service kind: the same type, and the same service (or none recorded). */
+/** Whether a saved secret fits a service kind: the same type and the same service. */
 export function fitsKind(secret: SecretChoice, name: string, kind: ServiceKind): boolean {
-  return secret.type === kind.secret.type && (secret.service === null || secret.service === serviceSlugOf(name, kind));
+  return secret.type === kind.secret.type && secret.service === serviceSlugOf(name, kind);
 }
 
 /** The pair a service kind takes, for the New secret dialog. */

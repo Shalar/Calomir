@@ -20,9 +20,10 @@ Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the ne
 
 ## Since 1.1.0-alpha.8 (next release)
 
+- **A fresh start for the database:** every earlier migration and data upgrade is folded into one starting schema. **Set Calomir up again on a new, empty database** (or data directory): a database from an earlier version is refused with a message saying so, rather than half-upgraded. Old widget manifest forms (`secretPlacement`, `secretHeader`, `"address"` secrets) and old Settings addresses are no longer read.
 - **Secrets are tested before they're saved:** one **New secret** dialog, from Settings → Widgets → Secrets (**Add a secret**) or from a service in a widget's settings, asks what the secret is for in plain words ("Sonarr — API key"), takes a name, the credential and the service's address, and saves only after **Test** passes; the server refuses anything untested. People's own sources are tried before they're added too.
 - **One secret per service, shared by widgets:** a secret is for a service and a type (Sonarr + API key), so every installed widget that takes that pair can use it, and a service offers only secrets of its pair. Widgets name services with a lowercase `service` ([docs/widgets.md](widgets.md#secrets)).
-- **Addresses as secrets, with values:** the private-address type became **Address**: a full address with `{1}`, `{2}`… filled from values the widget names (a token in a path, an API key and a location). One value can be a list, such as locations, and each widget entry picks one. A public site is an address with no values: **widgets can no longer declare a service without a secret** (no published widget did), and every service needs something to test with (`testPath` or a read action). Existing secrets keep working.
+- **Addresses as secrets, with values:** the private-address type became **Address**: a full address with `{1}`, `{2}`… filled from values the widget names (a token in a path, an API key and a location). One value can be a list, such as locations, and each widget entry picks one. A public site is an address with no values: **widgets can no longer declare a service without a secret** (no published widget did), and every service needs something to test with (`testPath` or a read action).
 
 ## In 1.1.0-alpha.8: every screen size, and backdrops on phones
 
@@ -70,7 +71,7 @@ Images: `ghcr.io/shalar/calomir:<version>` for every release, `:beta` for the ne
 
 ## In 1.1.0-alpha.2
 
-- **Shared repository format:** package repositories now use [@diademwom/repo-client](https://github.com/Shalar/repo-client) and its signed gemstone format, which other apps share. Repositories added on alpha.1 need adding again ([docs/repositories.md](repositories.md#upgrading-from-110-alpha1)). An index can require a minimum Calomir version, and repositories can be disabled and enabled.
+- **Shared repository format:** package repositories now use [@diademwom/repo-client](https://github.com/Shalar/repo-client) and its signed gemstone format, which other apps share. Repositories added on alpha.1 need adding again ([docs/repositories.md](repositories.md)). An index can require a minimum Calomir version, and repositories can be disabled and enabled.
 - **The calendar moves to Rawn:** Calomir ships no widgets. A new Calomir lists the [Rawn](https://github.com/diademwom/Rawn) repository, disabled until an admin enables it; it offers the Calendar and the default theme.
 
 ## In 1.1.0-alpha.1

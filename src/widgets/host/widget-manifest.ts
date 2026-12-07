@@ -3,7 +3,7 @@
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
- *              legacyManifestSchema, isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
+ *              isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
  *              serviceEntriesOf, personalOf, hasListField, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
  * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds
@@ -12,10 +12,8 @@
  *        the response fields kept, and an optional declarative scope filter the host applies for each viewer.
  *        `requires` names the oldest Calomir a package works with; installing refuses it on an older one.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
- *        settings' service entries and added to requests by the host as each service kind's `secret` says; older
- *        manifests' secretPlacement/secretHeader/secretScheme are read as the matching `secret` (service-kinds.ts). Each
- *        service says which address it takes (`url`: "base" or "full"; a template defaults to "full"). Packages
- *        stored before that no longer load; legacyManifestSchema reads them for data upgrades only.
+ *        settings' service entries and added to requests by the host as each service kind's `secret` says. Each
+ *        service says which address it takes (`url`: "base" or "full"; a template defaults to "full").
  */
 import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
@@ -34,31 +32,6 @@ export { SECRET_TYPES, secretSpecSchema, serviceSlugOf, urlTypeOf, type SecretSp
 export function isRunnableAction(action: WidgetAction): boolean {
   const bodyFixed = Object.values(action.body ?? {}).every((spec) => spec.type === "fixed" || spec.type === "json");
   return action.access === "read" && Object.keys(action.pathParams).length === 0 && bodyFixed && action.format !== "image" && action.format !== "status";
-}
-
-/** Gives a stored older manifest's services the `url` their actions imply: "full" when they all have an empty path. */
-function upgradeLegacyUrls(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || !("services" in value) || typeof value.services !== "object" || value.services === null) {
-    return value;
-  }
-  const actions = "actions" in value && Array.isArray(value.actions) ? (value.actions as unknown[]) : [];
-  const pathsOf = (name: string): unknown[] => actions.flatMap((action) =>
-    (typeof action === "object" && action !== null && "service" in action && action.service === name ? ["path" in action ? action.path : undefined] : []));
-  const services = Object.fromEntries(Object.entries(value.services as Record<string, unknown>).map(([name, kind]) => {
-    if (typeof kind !== "object" || kind === null || "url" in kind) {
-      return [name, kind];
-    }
-    const record = kind as Record<string, unknown>;
-    const secret = record["secret"];
-    const takesAddress = (typeof secret === "object" && secret !== null && "type" in secret && (secret.type === "address" || secret.type === "template"))
-      || (secret === undefined && record["secretPlacement"] === "url" && record["secretHeader"] === undefined && record["secretScheme"] === undefined);
-    if (takesAddress) {
-      return [name, kind];
-    }
-    const paths = pathsOf(name);
-    return [name, { ...record, url: paths.length > 0 && paths.every((path) => path === "") ? "full" : "base" }];
-  }));
-  return { ...value, services };
 }
 
 const settingFieldSchema = z.discriminatedUnion("type", [
@@ -312,35 +285,7 @@ const manifestObjectSchema = z.object({
   }
 });
 
-/**
- * An older manifest's "address" service fetched its secret as it is, whatever path its actions gave (the calendar's
- * ics feed says "/"). It's read as a template with no fields now, which reads its address as it is: its actions'
- * paths are read as empty, as they always behaved.
- */
-function upgradeAddressActions(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || !("services" in value) || !("actions" in value) || !Array.isArray(value.actions) || typeof value.services !== "object" || value.services === null) {
-    return value;
-  }
-  const addresses = new Set(Object.entries(value.services as Record<string, unknown>).filter(([, kind]) => {
-    const record = typeof kind === "object" && kind !== null ? (kind as Record<string, unknown>) : {};
-    const secret = record["secret"];
-    return (typeof secret === "object" && secret !== null && "type" in secret && secret.type === "address" && record["url"] === undefined)
-      || (secret === undefined && record["secretPlacement"] === "url");
-  }).map(([name]) => name));
-  if (addresses.size === 0) {
-    return value;
-  }
-  const actions = (value.actions as unknown[]).map((action) => (typeof action === "object" && action !== null && "service" in action && typeof action.service === "string" && addresses.has(action.service) ? { ...action, path: "" } : action));
-  return { ...value, actions };
-}
-
-export const widgetManifestSchema = z.preprocess(upgradeAddressActions, manifestObjectSchema);
-
-/**
- * For one-time data upgrades only: also reads packages stored before services declared `url`, giving each the type
- * its actions imply. Such packages no longer load; this lets an upgrade still see what they were.
- */
-export const legacyManifestSchema = z.preprocess((value) => upgradeAddressActions(upgradeLegacyUrls(value)), manifestObjectSchema);
+export const widgetManifestSchema = manifestObjectSchema;
 
 export type WidgetManifest = z.infer<typeof widgetManifestSchema>;
 

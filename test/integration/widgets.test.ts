@@ -134,9 +134,9 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await admin.get(`/api/admin/widgets/${ids["calendar"] ?? ""}/scopes`)).status).toBe(403);
     // Its files aren't served until it's approved, either.
     const uiFile = (version: string): supertest.Test => instance.agent().get(`/api/widget-ui/calendar/${version}/index.html`);
-    expect((await uiFile("1.7.1")).status).toBe(404);
+    expect((await uiFile("1.8.0")).status).toBe(404);
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
-    expect((await uiFile("1.7.1")).status).toBe(200);
+    expect((await uiFile("1.8.0")).status).toBe(200);
     const scopes = (await admin.get(`/api/admin/widgets/${ids["calendar"] ?? ""}/scopes`)).body as unknown;
     expect(scopes).toEqual([
       { entryId: entries.main, section: "Sonarr", options: [
@@ -153,7 +153,7 @@ describe(`widgets on ${testDialect}`, () => {
   });
 
   it("gives widgets their services without addresses or secrets", async () => {
-    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.7.1/index.html", minHeight: 220, wide: true, ownSources: false }]);
+    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.8.0/index.html", minHeight: 220, wide: true, ownSources: false }]);
     const start = (await kid.get(`/api/widgets/${ids["calendar"] ?? ""}/start`)).body as Record<string, unknown>;
     expect(start).toEqual({
       // The calendar keeps each viewer's hidden sources and last view in its storage.

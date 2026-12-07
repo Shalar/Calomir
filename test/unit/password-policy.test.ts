@@ -4,7 +4,7 @@
  *                   policies (maximum of each field), minimum strength, and reading older stored formats.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PASSWORD_POLICY, PasswordPolicyService, passwordPolicySchema, storedPolicySchema, strictestPolicy } from "../../src/auth/password-policy.js";
+import { DEFAULT_PASSWORD_POLICY, PasswordPolicyService, passwordPolicySchema, strictestPolicy } from "../../src/auth/password-policy.js";
 
 const strict = { ...DEFAULT_PASSWORD_POLICY, minLength: 8, minUppercase: 2, minLowercase: 1, minDigits: 3, minSymbols: 1, minStrength: 0 };
 
@@ -47,16 +47,6 @@ describe("password policy", () => {
   it("refuses counts outside the allowed range", () => {
     expect(passwordPolicySchema.safeParse({ ...DEFAULT_PASSWORD_POLICY, minDigits: 40 }).success).toBe(false);
     expect(passwordPolicySchema.safeParse({ ...DEFAULT_PASSWORD_POLICY, minLength: 4 }).success).toBe(false);
-  });
-
-  it("upgrades a policy stored in the old yes/no format", () => {
-    const old = { minLength: 14, requireUppercase: true, requireLowercase: false, requireDigit: true, requireSymbol: false, disallowUsername: true };
-    expect(storedPolicySchema.parse(old)).toEqual({ minLength: 14, minUppercase: 1, minLowercase: 0, minDigits: 1, minSymbols: 0, minStrength: 0, disallowUsername: true, requireMfa: false });
-  });
-
-  it("upgrades a policy stored before strength and two-factor existed", () => {
-    const counts = { minLength: 14, minUppercase: 1, minLowercase: 0, minDigits: 1, minSymbols: 2, disallowUsername: true };
-    expect(storedPolicySchema.parse(counts)).toEqual({ ...counts, minStrength: 0, requireMfa: false });
   });
 
   it("requires a minimum strength, using the owner's details as easy guesses", () => {

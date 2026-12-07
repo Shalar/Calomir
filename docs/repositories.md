@@ -30,12 +30,6 @@ The **Refresh package repositories** job (daily by default, under Settings → S
 - **Each download** is fetched from a path inside the repository's folder, on the same site. It must match the `size` and `sha256` in the signed index. Then the package goes through the same strict reader as an upload, and must be the id and version the index says.
 - **Fetching:** https only, no cookies or credentials, no redirects (give the final address), a time limit and size limits. The index is limited to 1 MB, widget packages to 2 MB and theme bundles to 6 MB. Calomir sends only a generic client name, nothing about your instance.
 
-### Upgrading from 1.1.0-alpha.1
-
-1.1.0-alpha.1 used an earlier index format (`calomir-repository/1`). Upgrading removes repositories added in that format, so add them again once their publishers have republished. Widgets and themes installed from them stay installed. They show **Replace** until you install them again from the re-added repository.
-
-The Calendar widget no longer ships with Calomir. Calendar widgets on Home keep their settings but show nothing until you install the Calendar again: enable Rawn (it isn't listed on an upgraded instance, so add it with the address and key from its [README](https://github.com/diademwom/Rawn)), then **Replace** the Calendar under Settings → Widgets → Installation and approve it.
-
 ## Publishing a repository
 
 Use [@diademwom/repo-client](https://github.com/Shalar/repo-client). Its `examples/repository` folder is a template with a GitHub Pages workflow:

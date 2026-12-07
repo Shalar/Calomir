@@ -12,7 +12,6 @@ import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Group, GroupPermission } from "../db/entities/index.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
 import { Permissions } from "../permissions/permission-catalog.js";
-import { DataUpgrades, GUEST_DESCRIPTION } from "./data-upgrades.js";
 
 export const BUILTIN_GROUP_KEYS = { guest: "guest", administrators: "administrators" } as const;
 
@@ -27,7 +26,7 @@ const DEFINITIONS: readonly BuiltinGroupDefinition[] = [
   {
     key: BUILTIN_GROUP_KEYS.guest,
     name: "Guest",
-    description: GUEST_DESCRIPTION,
+    description: "Signed-out visitors only. Signed-in users never get Guest's permissions.",
     permissions: [],
   },
   {
@@ -41,7 +40,6 @@ const DEFINITIONS: readonly BuiltinGroupDefinition[] = [
 export class BuiltinGroups {
   public async ensure(em: EntityManager<AbstractSqlDriver>): Promise<void> {
     await new AuthzVersion().ensure(em);
-    await new DataUpgrades().run(em);
     for (const definition of DEFINITIONS) {
       const group = await this.ensureGroup(em, definition);
       for (const permission of definition.permissions) {

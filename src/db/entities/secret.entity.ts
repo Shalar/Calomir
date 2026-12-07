@@ -7,9 +7,9 @@
  * Notes: The value is encrypted with the secret vault (context "secret:<id>") and never returned, logged or audited.
  *        Widgets only reference a secret by id; Calomir adds it to a request itself, and only when the request goes
  *        to one of allowedOrigins ("scheme://host:port"), so whoever configures a widget can't send it elsewhere.
- *        type is what the value is: "key" (one value), "login" (username and password, stored as JSON), "address"
- *        (an address, whose own origin is its only allowed origin) or "template" (values that fill a templated
- *        address, stored as JSON). With service it's the secret's pair: a widget's service takes one pair.
+ *        type is what the value is: "key" (one value), "login" (username and password, stored as JSON) or "template"
+ *        (an address and the values that fill it, stored as JSON; its own origin is its only allowed origin). With
+ *        service it's the secret's pair: a widget's service takes one pair.
  */
 import { randomUUID } from "node:crypto";
 import { defineEntity, p } from "@mikro-orm/core";
@@ -22,8 +22,8 @@ export const SecretSchema = defineEntity({
     name: p.string().length(128).unique(),
     description: p.string().length(500).default(""),
     type: p.string().length(16).default("key"),
-    /** The service it's for, as widget manifests name it ("sonarr"); null for secrets saved before services had names. */
-    service: p.string().length(40).nullable(),
+    /** The service it's for, as widget manifests name it ("sonarr"). */
+    service: p.string().length(40),
     /** A template's list field values (locations, say), in plain: entries choose one. Null otherwise. */
     choices: p.json<string[]>().nullable(),
     valueCipher: p.text().lazy(),

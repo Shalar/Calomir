@@ -87,12 +87,10 @@ test("users are added, edited and given a password in dialogs, and deleting asks
   await expect(page.getByRole("row", { name: /Dana Renamed/ })).toHaveCount(0);
 });
 
-test("older Settings addresses still land on the right page", async ({ browser }) => {
+test("Settings addresses that don't exist land on a page that does", async ({ browser }) => {
   const page = await signIn(browser, ADMIN);
-  for (const [old, now] of [["identity", "system/sign-in"], ["appearance", "appearance/branding"], ["widgets", "widgets/configuration"], ["audit", "system/audit-log"], ["menu", "menu/editor"]] as const) {
-    await page.goto(`${server.baseUrl}/settings/${old}`);
-    await expect(page).toHaveURL(new RegExp(`/settings/${now}$`));
-  }
+  await page.goto(`${server.baseUrl}/settings/no-such-section`);
+  await expect(page).toHaveURL(/\/settings\/people\/users$/);
   // A section on its own opens its first page.
   await page.goto(`${server.baseUrl}/settings/widgets`);
   await expect(page).toHaveURL(/\/settings\/widgets\/configuration$/);

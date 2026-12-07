@@ -25,7 +25,7 @@ export const WidgetPersonalSourceSchema = defineEntity({
     kind: p.string().length(40),
     url: p.text(),
     /** The credential's type ("key", "login", "address"), or null for a kind that takes none. */
-    secretType: p.string().length(16).nullable(),
+    secretType: p.string().length(16),
     secretCipher: p.text().nullable().lazy(),
     createdAt: p.datetime().onCreate(() => new Date()),
     lastUsedAt: p.datetime().nullable(),

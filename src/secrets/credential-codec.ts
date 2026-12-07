@@ -57,8 +57,7 @@ export function decodeCredential(type: Credential["type"], plain: string, choice
       return { type: "login", username: typeof parsed.username === "string" ? parsed.username : "", password: typeof parsed.password === "string" ? parsed.password : "" };
     }
     case "template": {
-      // Saved before templates, an address was stored as itself: a template with no fields.
-      const parsed = plain.startsWith("{") ? (JSON.parse(plain) as StoredTemplate) : { address: plain, values: [] };
+      const parsed = JSON.parse(plain) as StoredTemplate;
       const values = [...parsed.values];
       if (parsed.list !== undefined) {
         if (choice === undefined || !(choices ?? []).includes(choice)) {

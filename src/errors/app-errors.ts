@@ -153,3 +153,11 @@ export class InvalidEnvironmentError extends Error {
     this.name = "InvalidEnvironmentError";
   }
 }
+
+/** The database was made by a Calomir whose migrations this one doesn't have (one from before its fresh start). */
+export class IncompatibleDatabaseError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "IncompatibleDatabaseError";
+  }
+}

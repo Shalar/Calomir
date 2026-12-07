@@ -67,12 +67,6 @@ const PAGES: readonly AdminSection[] = [
   { section: "system", key: "audit", path: "audit-log", permission: "audit.read", render: () => <AuditPage /> },
 ];
 
-/** Where the one-level addresses of earlier versions moved to. */
-const LEGACY: Readonly<Record<string, string>> = {
-  users: "people/users", groups: "people/groups", menu: "menu/editor", widgets: "widgets/configuration", secrets: "widgets/secrets",
-  appearance: "appearance/branding", identity: "system/sign-in", providers: "system/single-sign-on", audit: "system/audit-log",
-};
-
 /** The Settings pages this user may open (empty: no Settings at all). */
 export function adminSections(me: Me): AdminSection[] {
   if (me.principal.kind === "guest") {
@@ -90,7 +84,7 @@ export function AdminArea(props: { readonly me: Me }): JSX.Element {
       .map((page) => ({ key: page.path, label: t(`settings.pages.${page.key}`), render: (): JSX.Element => page.render(props.me) })),
   }));
   return (
-    <SectionedTabs groups={groups} basePath="/settings" sectionsLabel={t("settings.sectionsLabel")} pagesLabel={t("settings.pagesLabel")} legacy={LEGACY}
+    <SectionedTabs groups={groups} basePath="/settings" sectionsLabel={t("settings.sectionsLabel")} pagesLabel={t("settings.pagesLabel")}
       empty={<section className="page"><p>{t("settings.noAccess")}</p></section>} />
   );
 }

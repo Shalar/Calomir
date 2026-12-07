@@ -21,4 +21,10 @@ describe("secret vault", () => {
     expect(() => vault.decrypt(sealed, "provider:y")).toThrow(SecretDecryptionError);
     expect(() => SecretVault.withKey(randomBytes(32)).decrypt(sealed, "provider:x")).toThrow(SecretDecryptionError);
   });
+
+  it("refuses a ciphertext whose tag was shortened", () => {
+    const [version, iv, tag = "", data] = vault.encrypt("secret", "provider:x").split(".");
+    const short = Buffer.from(tag, "base64url").subarray(0, 4).toString("base64url");
+    expect(() => vault.decrypt([version, iv, short, data].join("."), "provider:x")).toThrow(SecretDecryptionError);
+  });
 });

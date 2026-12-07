@@ -35,7 +35,7 @@ interface SecretView {
   readonly id: string;
   readonly name: string;
   readonly type: SecretType;
-  readonly service: string | null;
+  readonly service: string;
   readonly description: string;
   readonly allowedOrigins: readonly string[];
   readonly choices: readonly string[] | null;
@@ -77,7 +77,7 @@ export function SecretsPage(): JSX.Element {
   // The pairs installed widgets take: what "Add a secret" offers, and a template's fields when editing one.
   const kinds = useResource(useCallback(() => getJson<SecretKind[]>("/api/admin/secrets/kinds"), []));
   const [adding, setAdding] = useState(false);
-  const templateOf = (secret: { readonly service: string | null }): TemplateSpecView | undefined => {
+  const templateOf = (secret: { readonly service: string }): TemplateSpecView | undefined => {
     const found = kinds.data?.find((kind) => kind.type === "template" && kind.service === secret.service)?.secret;
     return found?.type === "template" ? found : undefined;
   };
@@ -123,7 +123,7 @@ export function SecretsPage(): JSX.Element {
       setErrors(formErrors(missing, spec));
       return;
     }
-    const template = current.type === "template" ? templateOf(secrets.data?.find((secret) => secret.id === current.id) ?? { service: null }) : undefined;
+    const template = current.type === "template" ? templateOf(secrets.data?.find((secret) => secret.id === current.id) ?? { service: "" }) : undefined;
     // A new credential only when something was typed: a template's address and values change together.
     const credential = current.type === "key" ? (current.value === "" ? undefined : { type: "key", value: current.value })
       : current.type === "login" ? (current.username === "" ? undefined : { type: "login", username: current.username, password: current.password })
@@ -168,7 +168,7 @@ export function SecretsPage(): JSX.Element {
               {(secrets.data ?? []).map((secret) => (
                 <tr key={secret.id}>
                   <td>{secret.name}{secret.description === "" ? null : <span className="detail-line muted">{secret.description}</span>}</td>
-                  <td data-label={t("settings.secrets.service")}>{secret.service ?? <span className="muted">{t("settings.secrets.anyService")}</span>}</td>
+                  <td data-label={t("settings.secrets.service")}>{secret.service}</td>
                   <td data-label={t("settings.secrets.type")}>{t(`settings.widgetEditor.secretTypes.${secret.type}`)}{secret.choices === null ? null : <span className="detail-line muted">{secret.choices.join(", ")}</span>}</td>
                   <td>
                     {secret.allowedOrigins.map((origin) => <code key={origin} className="origin">{origin}</code>)}
@@ -219,7 +219,7 @@ export function SecretsPage(): JSX.Element {
               <Field id="secret-address" label={t("settings.secrets.newTemplate")} error={errors.fields["credential.address"]}>
                 {(control) => <PasswordInput control={control} autoComplete="off" value={draft.address} onChange={(address) => { setDraft({ ...draft, address }); }} />}
               </Field>
-              {draft.address.trim() === "" ? null : (templateOf(secrets.data?.find((secret) => secret.id === draft.id) ?? { service: null })?.fields ?? []).map((field, index) => (
+              {draft.address.trim() === "" ? null : (templateOf(secrets.data?.find((secret) => secret.id === draft.id) ?? { service: "" })?.fields ?? []).map((field, index) => (
                 <Field key={field.label} id={`secret-field-${String(index)}`} label={`{${String(index + 1)}} ${field.label}`} required help={field.list === true ? t("settings.newSecret.listHelp") : field.help}
                   error={errors.fields[`credential.values.${String(index)}`]}>
                   {(control) => (field.list === true

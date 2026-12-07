@@ -1,6 +1,6 @@
 /**
- * Purpose: Unit tests for typed secrets: the manifest's `secret` block and service pairs (and older manifests read as
- *          them), the headers a credential becomes, what an admin may store as a key, login or template, and how it's stored.
+ * Purpose: Unit tests for typed secrets: the manifest's `secret` block and service pairs, the headers a credential
+ *          becomes, what an admin may store as a key, login or template, and how it's stored.
  * Dependencies: vitest, ../../src/widgets/host/widget-manifest, ../../src/widgets/host/service-credentials,
  *               ../../src/secrets/secret-schemas, ../../src/secrets/credential-codec, ../support/widget-packages
  */
@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { allowsAddress, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
 import { decodeCredential, encodeCredential } from "../../src/secrets/credential-codec.js";
 import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
-import { legacyManifestSchema, serviceSlugOf, urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
+import { serviceSlugOf, urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
 /** The shape of a passed test a new secret carries (checked by the server, not the schema). */
@@ -22,8 +22,6 @@ function issues(manifest: unknown): string {
   const parsed = widgetManifestSchema.safeParse(manifest);
   return parsed.success ? "" : parsed.error.issues.map((issue) => issue.message).join(" | ");
 }
-
-const feedAction = (service: string): Record<string, unknown> => ({ name: `${service}Feed`, service, method: "GET", path: "", fields: [], format: "ics" });
 
 describe("the manifest's secret block", () => {
   it("accepts a key with a header and format, a login and a template", () => {
@@ -44,26 +42,11 @@ describe("the manifest's secret block", () => {
     expect(issues(withServices({ a: { label: "A", url: "base", testPath: "/status", secret: { type: "key" } } }))).not.toBe("");
     expect(issues(withServices({ a: { label: "A", url: "base", testPath: "/status", secret: { type: "login", header: "X" } } }))).not.toBe("");
     expect(issues(withServices({ a: { label: "A", url: "base", testPath: "/status", secret: { type: "key", header: "X" }, secretHeader: "X" } }))).not.toBe("");
+    expect(issues(withServices({ a: { label: "A", secret: { type: "address" } } }))).not.toBe("");
     expect(issues(withServices({ a: { label: "A", secret: { type: "template" }, testPath: "/x" } }))).toContain("can't have a testPath");
     expect(issues(withServices({ a: { label: "A", url: "base", testPath: "/x", secret: { type: "template", fields: [{ label: "A", list: true }, { label: "B", list: true }] } } }))).toContain("At most one");
     expect(issues(withServices({ a: { label: "A", url: "base", testPath: "/x", service: "Not A Slug", secret: { type: "login" } } }))).toContain("lowercase");
     expect(issues(withServices({ a: { label: "A", url: "base", secret: { type: "login" } } }))).toContain("nothing to test");
-  });
-
-  it("reads older manifests' secretHeader, secretScheme, secretPlacement and address secrets as the matching secret", () => {
-    const parsed = widgetManifestSchema.parse({ ...withServices({
-      sonarr: { label: "Sonarr", secretHeader: "X-Api-Key", url: "base", testPath: "/status" },
-      ha: { label: "HA", secretPlacement: "header", secretHeader: "Authorization", secretScheme: "Bearer", url: "base", testPath: "/status" },
-      ics: { label: "Feed", secretPlacement: "url" },
-      feed: { label: "Feed", secret: { type: "address", label: "Feed address" } },
-    }), actions: [feedAction("ics"), feedAction("feed")] });
-    expect(parsed.services["sonarr"]?.secret).toEqual({ type: "key", header: "X-Api-Key" });
-    expect(parsed.services["ha"]?.secret).toEqual({ type: "key", header: "Authorization", format: "Bearer {secret}" });
-    expect(parsed.services["ics"]?.secret).toEqual({ type: "template", fields: [] });
-    expect(parsed.services["feed"]?.secret).toEqual({ type: "template", label: "Feed address", fields: [] });
-    // A parsed manifest (as stored) parses again unchanged.
-    expect(widgetManifestSchema.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
-    expect(issues(withServices({ sonarr: { label: "Sonarr" , secretPlacement: "header" } }))).not.toBe("");
   });
 
   it("names each service's pair: its slug (the kind's name lowercased unless given) and secret type", () => {
@@ -140,10 +123,6 @@ describe("how a credential is stored", () => {
     expect(() => decodeCredential("template", encoded.plain, encoded.choices, undefined, "W")).toThrow("Choose one");
   });
 
-  it("reads an address stored before templates as a template with no fields", () => {
-    expect(decodeCredential("template", "https://cal.example/feed.ics?token=1", null, undefined, "F")).toEqual({ type: "template", address: "https://cal.example/feed.ics?token=1", values: [] });
-  });
-
   it("refuses a template address whose tags could change the server, or that leaves out a field", () => {
     for (const bad of ["https://{1}.example/x", "https://w.example{1}", "https://w.example/{1}#x", "https://w.example/{1}"]) {
       expect(() => encodeCredential({ type: "template", address: bad, values: ["a", "b"] })).toThrow();
@@ -194,15 +173,9 @@ describe("the address each service takes", () => {
     expect(Object.fromEntries(Object.entries(parsed.services).map(([name, kind]) => [name, urlTypeOf(kind)]))).toEqual({ sonarr: "base", ha: "full", feed: "full", bot: "base" });
   });
 
-  it("is required, and worked out from the actions' paths only when reading stored older packages for upgrades", () => {
+  it("is required for a key or login", () => {
     expect(issues(manifest({ sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } } }, [action("tags", "sonarr", "/api/v3/tag")])))
       .toContain('must say which address it takes');
-    const parsed = legacyManifestSchema.parse(manifest({
-      sonarr: { label: "Sonarr", secret: { type: "key", header: "X-Api-Key" } },
-      ha: { label: "HA", secretHeader: "Authorization", secretScheme: "Bearer" },
-      feed: { label: "Feed", secretPlacement: "url" },
-    }, [action("tags", "sonarr", "/api/v3/tag"), action("events", "ha", ""), { ...action("feed", "feed", ""), format: "ics" }]));
-    expect(Object.fromEntries(Object.entries(parsed.services).map(([name, kind]) => [name, urlTypeOf(kind)]))).toEqual({ sonarr: "base", ha: "full", feed: "full" });
   });
 
   it("refuses a full address with paths added, or with a testPath", () => {

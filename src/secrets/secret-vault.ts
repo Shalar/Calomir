@@ -1,5 +1,6 @@
 /**
- * Purpose: Encrypts secrets at rest (OIDC client secrets, refresh tokens, TOTP secrets, later widget API keys).
+ * Purpose: Encrypts secrets at rest (widget secrets and own sources, OIDC client secrets, refresh and ID tokens, sign-in
+ *          state, TOTP secrets, the SMTP password, email-change payloads).
  * Responsibilities: AES-256-GCM with a random 96-bit IV per value; create the 32-byte master key once
  *                   on the data volume (mode 0600) and load it on later starts.
  * Public APIs: SecretVault, SecretDecryptionError
@@ -49,7 +50,7 @@ export class SecretVault {
 
   public encrypt(plaintext: string, context: string): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.key, iv);
+    const cipher = createCipheriv("aes-256-gcm", this.key, iv, { authTagLength: 16 });
     cipher.setAAD(Buffer.from(context, "utf8"));
     const data = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), data.toString("base64url")].join(".");
@@ -61,7 +62,8 @@ export class SecretVault {
       throw new SecretDecryptionError();
     }
     try {
-      const decipher = createDecipheriv("aes-256-gcm", this.key, Buffer.from(iv, "base64url"));
+      // A full 16-byte tag only: GCM would otherwise accept a shortened one, which is easier to forge.
+      const decipher = createDecipheriv("aes-256-gcm", this.key, Buffer.from(iv, "base64url"), { authTagLength: 16 });
       decipher.setAAD(Buffer.from(context, "utf8"));
       decipher.setAuthTag(Buffer.from(tag, "base64url"));
       return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");
