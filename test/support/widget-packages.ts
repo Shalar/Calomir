@@ -72,8 +72,8 @@ export function statsManifest(): Record<string, unknown> {
     actions: [
       { name: "homeStats", service: "tautulli", method: "GET", path: "/api/v2", query: { cmd: { type: "fixed", value: "get_home_stats" } }, cacheSeconds: 60,
         fields: ["response.data.stat_id", "response.data.rows.user_id", "response.data.rows.friendly_name", "response.data.rows.user_thumb", "response.data.rows.total_plays"],
-        people: [{ items: "response.data.rows", id: "user_id", names: ["friendly_name"], images: ["user_thumb"], accounts: { action: "users", items: "response.data", id: "user_id", label: "friendly_name" } }] },
-      { name: "users", service: "tautulli", method: "GET", path: "/api/v2", query: { cmd: { type: "fixed", value: "get_users" } }, fields: ["response.data.user_id", "response.data.friendly_name"] },
+        people: [{ items: "response.data.rows", id: "user_id", names: ["friendly_name"], images: ["user_thumb"], accounts: { action: "users", items: "response.data", id: "user_id", label: "friendly_name", email: "email" } }] },
+      { name: "users", service: "tautulli", method: "GET", path: "/api/v2", query: { cmd: { type: "fixed", value: "get_users" } }, fields: ["response.data.user_id", "response.data.friendly_name", "response.data.email"] },
     ],
   };
 }

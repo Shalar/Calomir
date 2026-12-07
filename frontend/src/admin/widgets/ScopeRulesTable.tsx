@@ -222,7 +222,7 @@ export function ScopeRulesTable(props: Props): JSX.Element {
               </div>
             )}
             {filters.filter((filter) => filter.kind === "people").map((filter) => (
-              <LinkedAccountsEditor key={`${filter.key}-links`} widgetId={props.widgetId} entryId={entryId} section={section} people={props.people} accounts={filter.accounts} accountsError={filter.accountsError} />
+              <LinkedAccountsEditor key={`${filter.key}-links`} widgetId={props.widgetId} entryId={entryId} section={section} people={props.people} accounts={filter.accounts} accountsError={filter.accountsError} emailMatch={filter.emailMatch} />
             ))}
           </fieldset>
         );

@@ -778,7 +778,8 @@
         "widget_update": "Widget geändert",
         "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
         "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt",
-        "widget_sharedStorageClear": "Den gemeinsamen Speicher eines Widgets geleert"
+        "widget_sharedStorageClear": "Den gemeinsamen Speicher eines Widgets geleert",
+        "widget_linkedAccount_byEmail": "Dienstkonten eines Widgets per E-Mail verknüpft"
       }
     },
     "groups": {
@@ -1104,7 +1105,13 @@
       "sharedStorageUsed": "{{used}} KB von {{size}} KB belegt.",
       "sharedStorageClear": "Gemeinsamen Speicher leeren",
       "sharedStorageClearTitle": "Gemeinsamen Speicher dieses Widgets leeren?",
-      "sharedStorageClearText": "Alles, was es für alle gespeichert hat, wird gelöscht. Das lässt sich nicht rückgängig machen."
+      "sharedStorageClearText": "Alles, was es für alle gespeichert hat, wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      "linkByEmail": "Per E-Mail verknüpfen",
+      "linkByEmailHelp": "Verknüpft Personen, deren E-Mail zu genau einem Konto passt: von Calomir bestätigte E-Mails oder solche von deinem Anmeldeanbieter. Bestehende Verknüpfungen bleiben.",
+      "linkedByEmail_one": "{{count}} Person verknüpft.",
+      "linkedByEmail_other": "{{count}} Personen verknüpft.",
+      "linkedByEmailAmbiguous_one": "{{count}} E-Mail wurde ausgelassen: Sie gehört zu mehreren Konten oder Personen.",
+      "linkedByEmailAmbiguous_other": "{{count}} E-Mails wurden ausgelassen: Jede gehört zu mehreren Konten oder Personen."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

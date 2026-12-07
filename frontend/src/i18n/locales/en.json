@@ -778,7 +778,8 @@
         "widget_update": "Changed a widget",
         "widget_linkedAccount_set": "Linked a service account to a widget's service",
         "widget_linkedAccount_remove": "Unlinked a service account from a widget's service",
-        "widget_sharedStorageClear": "Cleared a widget's shared storage"
+        "widget_sharedStorageClear": "Cleared a widget's shared storage",
+        "widget_linkedAccount_byEmail": "Linked a widget's service accounts by email"
       }
     },
     "groups": {
@@ -1104,7 +1105,13 @@
       "sharedStorageUsed": "{{used}} KB of {{size}} KB used.",
       "sharedStorageClear": "Clear shared storage",
       "sharedStorageClearTitle": "Clear this widget's shared storage?",
-      "sharedStorageClearText": "Everything it keeps for everyone is deleted. This can't be undone."
+      "sharedStorageClearText": "Everything it keeps for everyone is deleted. This can't be undone.",
+      "linkByEmail": "Link by email",
+      "linkByEmailHelp": "Links people whose email matches one account's: emails Calomir confirmed, or that come from your sign-in provider. Existing links stay.",
+      "linkedByEmail_one": "Linked {{count}} person.",
+      "linkedByEmail_other": "Linked {{count}} people.",
+      "linkedByEmailAmbiguous_one": "{{count}} email was left alone: it's on several accounts or several people's.",
+      "linkedByEmailAmbiguous_other": "{{count}} emails were left alone: each is on several accounts or several people's."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

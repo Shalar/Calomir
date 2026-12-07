@@ -62,6 +62,8 @@ export interface ScopeSection {
   readonly accounts?: readonly { readonly id: string; readonly label: string }[];
   /** People views only: why the accounts couldn't be listed (they can still be typed). */
   readonly accountsError?: string;
+  /** People views only: the accounts say their email, so people can be linked by it. */
+  readonly emailMatch?: boolean;
 }
 
 export interface ScopeRulesSaved {
@@ -254,16 +256,17 @@ export class WidgetAdminService {
     if (source === undefined) {
       return base;
     }
+    const emailMatch = people.some((spec) => spec.accounts?.email !== undefined) ? { emailMatch: true } : {};
     try {
       const answer = await this.outbound.call("configure", principal, widget, source.action, entry.id, {});
       const accounts = filterOptions({ name: "account", label: "", value: "id", unset: false, options: { action: source.action, items: source.items, id: source.id, label: source.label } }, entry.id, answer)
         .filter((option) => option.kind === undefined).map((option) => ({ id: option.scope.slice(`${entry.id}:account:`.length), label: option.label }));
-      return { ...base, accounts };
+      return { ...base, ...emailMatch, accounts };
     } catch (error: unknown) {
       if (!(error instanceof AppError)) {
         throw error;
       }
-      return { ...base, accountsError: error.message };
+      return { ...base, ...emailMatch, accountsError: error.message };
     }
   }
 

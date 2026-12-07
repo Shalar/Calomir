@@ -35,12 +35,13 @@ describe(`people views on ${testDialect}`, () => {
   let bob: supertest.Agent;
   const ids: Record<string, string> = {};
   let widget = "";
+  const mail: { to: string; text: string }[] = [];
 
   beforeAll(async () => {
     tautulli = createServer((request, response) => {
       const url = new URL(request.url ?? "/", "http://x");
       const body = url.searchParams.get("cmd") === "get_users"
-        ? { response: { result: "success", data: ROWS.map((row) => ({ user_id: row.user_id, friendly_name: row.friendly_name, email: "x@example.com" })) } }
+        ? { response: { result: "success", data: [...ROWS.map((row) => ({ user_id: row.user_id, friendly_name: row.friendly_name, email: `${row.friendly_name.split(" ")[0]?.toLowerCase() ?? ""}@example.com` })), { user_id: 44, friendly_name: "Twin", email: "cy@example.com" }] } }
         : url.searchParams.get("cmd") === "get_home_stats"
           ? { response: { result: "success", data: [{ stat_id: "top_users", rows: ROWS }, { stat_id: "last_watched", rows: [ROWS[2]] }] } }
           : { response: { result: "success", data: {} } };
@@ -52,7 +53,7 @@ describe(`people views on ${testDialect}`, () => {
     await new Promise<void>((resolve) => tautulli.listen(0, "127.0.0.1", resolve));
     const origin = `http://127.0.0.1:${String((tautulli.address() as AddressInfo).port)}`;
     database = await createFreshDatabase();
-    instance = await TestInstance.start();
+    instance = await TestInstance.start({ mailTransport: { send: async (_config, message): Promise<void> => { mail.push(message); return Promise.resolve(); } } });
     await instance.completeSetup(database.url, ADMIN);
     admin = instance.agent();
     expect((await admin.post("/api/auth/login").send(ADMIN)).status).toBe(200);
@@ -99,7 +100,7 @@ describe(`people views on ${testDialect}`, () => {
   it("offers the three views and the service's accounts to link", async () => {
     const sections = (await admin.get(`/api/admin/widgets/${widget}/scopes`)).body as { key: string; kind?: string; options: { label: string }[]; accounts?: { id: string; label: string }[] }[];
     expect(sections).toEqual([expect.objectContaining({ key: `${ENTRY}:people`, kind: "people", options: [expect.objectContaining({ label: "anonymous" }), expect.objectContaining({ label: "self" }), expect.objectContaining({ label: "everyone" })] })]);
-    expect(sections[0]?.accounts).toEqual([{ id: "11", label: "Ann Real" }, { id: "22", label: "Bob Real" }, { id: "33", label: "Cy Real" }]);
+    expect(sections[0]?.accounts).toEqual([{ id: "11", label: "Ann Real" }, { id: "22", label: "Bob Real" }, { id: "33", label: "Cy Real" }, { id: "44", label: "Twin" }]);
   });
 
   it("keeps the accounts list from viewers", async () => {
@@ -140,6 +141,31 @@ describe(`people views on ${testDialect}`, () => {
     await views([{ group: "family", view: "anonymous" }, { user: "ann", view: "everyone" }, { group: "friends", view: "anonymous" }]);
     expect((await stats(ann)).rows).toEqual([...ROWS, ROWS[2]]);
     expect((await stats(bob)).raw).not.toMatch(/Real/);
+  });
+
+  it("links people by a confirmed email only, filling gaps and never replacing a link", async () => {
+    await admin.put("/api/admin/email").send({ enabled: true, host: "smtp.example.com", port: 587, security: "starttls", username: "m", password: "p", from: "c@example.com", publicUrl: "https://dash.example.com/" }).expect(200);
+    const users = (await admin.get("/api/admin/users")).body as { id: string; username: string; version: number }[];
+    const user = (name: string): { id: string; version: number } => users.find((candidate) => candidate.username === name) ?? { id: "", version: 0 };
+    // Ann confirms hers; Bob's is set but unconfirmed; an email on two accounts (cy) is never guessed.
+    for (const [name, email] of [["ann", "ann@example.com"], ["bob", "bob@example.com"]] as const) {
+      const response = await admin.patch(`/api/admin/users/${user(name).id}`).send({ email, version: user(name).version });
+      expect(response.status, JSON.stringify(response.body)).toBeLessThan(300);
+    }
+    await ann.post("/api/me/email/verify").send({}).expect(204);
+    const token = /confirm-email\?token=([A-Za-z0-9_%-]+)/.exec([...mail].reverse().find((message) => message.to === "ann@example.com")?.text ?? "")?.[1] ?? "";
+    await instance.agent().post("/api/auth/email/confirm").send({ token: decodeURIComponent(token) }).expect(204);
+    // Bob's earlier link to 11 stays; take it away so Ann's email can match 11.
+    const existing = (await admin.get(`/api/admin/widgets/${widget}/linked-accounts`)).body as { id: string }[];
+    for (const link of existing) {
+      await admin.delete(`/api/admin/widgets/${widget}/linked-accounts/${link.id}`).send({}).expect(204);
+    }
+    const result = (await admin.post(`/api/admin/widgets/${widget}/linked-accounts/by-email`).send({ serviceEntryId: ENTRY })).body as { linked: number; ambiguous: number };
+    expect(result).toEqual({ linked: 1, ambiguous: 0 });
+    const links = (await admin.get(`/api/admin/widgets/${widget}/linked-accounts`)).body as { userId: string; externalId: string }[];
+    expect(links.map((link) => [link.userId, link.externalId])).toEqual([[ids["ann"], "11"]]);
+    // Again: nothing new, nothing replaced.
+    expect((await admin.post(`/api/admin/widgets/${widget}/linked-accounts/by-email`).send({ serviceEntryId: ENTRY })).body).toEqual({ linked: 0, ambiguous: 0 });
   });
 
   it("is anonymous again when the views are taken away", async () => {

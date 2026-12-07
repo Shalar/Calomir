@@ -34,8 +34,11 @@ export const peopleSchema = z.object({
   images: z.array(fieldPath).max(10).default([]),
   /** Other fields that identify the person (an address, an email): emptied. */
   hidden: z.array(fieldPath).max(20).default([]),
-  /** The read action listing the service's accounts, so admins pick an account to link instead of typing its id. */
-  accounts: z.object({ action: key, items: fieldPath.optional(), id: fieldPath, label: fieldPath.optional() }).strict().optional(),
+  /**
+   * The read action listing the service's accounts, so admins pick an account to link instead of typing its id; with
+   * `email`, admins can also link people whose email matches an account's.
+   */
+  accounts: z.object({ action: key, items: fieldPath.optional(), id: fieldPath, label: fieldPath.optional(), email: fieldPath.optional() }).strict().optional(),
 }).strict();
 
 export type PeopleSpec = z.infer<typeof peopleSchema>;
@@ -160,7 +163,7 @@ export function peopleIssues(actions: readonly PeopleAction[]): string[] {
       const accounts = spec.accounts;
       if (accounts !== undefined) {
         const source = actions.find((candidate) => candidate.name === accounts.action);
-        const needed = [accounts.id, ...(accounts.label === undefined ? [] : [accounts.label])].map((path) => full(accounts.items, path));
+        const needed = [accounts.id, ...(accounts.label === undefined ? [] : [accounts.label]), ...(accounts.email === undefined ? [] : [accounts.email])].map((path) => full(accounts.items, path));
         if (source?.access !== "read" || source.service !== action.service || (source.filters?.length ?? 0) > 0 || (source.people?.length ?? 0) > 0
           || !needed.every((path) => source.fields.includes(path))) {
           issues.push(`Action "${action.name}" lists accounts with "${accounts.action}", which must be an unfiltered read of the same service, without people, keeping ${needed.join(" and ")}.`);

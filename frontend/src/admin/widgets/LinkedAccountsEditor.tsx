@@ -1,7 +1,8 @@
 /**
  * Purpose: Links people to their accounts on one of a widget's services, for its people views ("Self and anonymous").
  * Responsibilities: List the service's links, add one (a person and their account: picked from the service's
- *                   accounts when the widget lists them, typed otherwise) and remove one. Saves at once.
+ *                   accounts when the widget lists them, typed otherwise), remove one, and link people by matching
+ *                   emails where the accounts say theirs. Saves at once.
  * Public APIs: LinkedAccountsEditor
  * Dependencies: react, react-i18next, ../../api/http, ../../app/types
  * Notes: Only admins link accounts, never the person, so nobody can claim someone else's rows. An account linked to
@@ -9,7 +10,7 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteJson, errorText, getJson, putJson } from "../../api/http.js";
+import { deleteJson, errorText, getJson, postJson, putJson } from "../../api/http.js";
 import type { PersonName } from "../../app/types.js";
 
 interface Link {
@@ -28,6 +29,8 @@ interface Props {
   /** The service's accounts, when the widget lists them. */
   readonly accounts?: readonly { readonly id: string; readonly label: string }[] | undefined;
   readonly accountsError?: string | undefined;
+  /** The service's accounts say their email: offer "Link by email". */
+  readonly emailMatch?: boolean | undefined;
 }
 
 export function LinkedAccountsEditor(props: Props): JSX.Element {
@@ -36,6 +39,7 @@ export function LinkedAccountsEditor(props: Props): JSX.Element {
   const [person, setPerson] = useState("");
   const [account, setAccount] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
+  const [matched, setMatched] = useState<string | undefined>(undefined);
   const base = `/api/admin/widgets/${props.widgetId}/linked-accounts`;
   const load = (): void => {
     getJson<Link[]>(base).then((all) => { setLinks(all.filter((link) => link.serviceEntryId === props.entryId)); }, (caught: unknown) => { setError(errorText(caught)); });
@@ -52,6 +56,14 @@ export function LinkedAccountsEditor(props: Props): JSX.Element {
     putJson(base, { userId: person, serviceEntryId: props.entryId, externalId: account.trim() }).then(() => {
       setPerson("");
       setAccount("");
+      load();
+    }, (caught: unknown) => { setError(errorText(caught)); });
+  };
+  const byEmail = (): void => {
+    setError(undefined);
+    setMatched(undefined);
+    postJson<{ linked: number; ambiguous: number }>(`${base}/by-email`, { serviceEntryId: props.entryId }).then((result) => {
+      setMatched(t("settings.widgetEditor.linkedByEmail", { count: result.linked }) + (result.ambiguous === 0 ? "" : ` ${t("settings.widgetEditor.linkedByEmailAmbiguous", { count: result.ambiguous })}`));
       load();
     }, (caught: unknown) => { setError(errorText(caught)); });
   };
@@ -90,6 +102,13 @@ export function LinkedAccountsEditor(props: Props): JSX.Element {
         )}
         <button type="button" className="secondary" disabled={person === "" || account.trim() === ""} onClick={link}>{t("settings.widgetEditor.link")}</button>
       </div>
+      {props.emailMatch === true ? (
+        <div className="row">
+          <button type="button" className="secondary" onClick={byEmail}>{t("settings.widgetEditor.linkByEmail")}</button>
+          <span className="muted">{t("settings.widgetEditor.linkByEmailHelp")}</span>
+        </div>
+      ) : null}
+      {matched === undefined ? null : <p className="muted" role="status">{matched}</p>}
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
     </div>
   );

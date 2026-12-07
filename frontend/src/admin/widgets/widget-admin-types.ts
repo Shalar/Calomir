@@ -185,6 +185,8 @@ export interface ScopeSection {
   /** People views only: the service's accounts to link people to, when the widget lists them. */
   readonly accounts?: readonly { readonly id: string; readonly label: string }[];
   readonly accountsError?: string;
+  /** People views only: the accounts say their email, so people can be linked by it. */
+  readonly emailMatch?: boolean;
 }
 
 export interface SecretChoice {
