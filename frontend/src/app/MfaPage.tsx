@@ -54,7 +54,8 @@ export function MfaPage(): JSX.Element {
   );
   return (
     <section className="page">
-      <h1>{t("security.mfaTitle")}</h1>
+      <div className="card wide" aria-label={t("security.mfaTitle")}>
+      <h2>{t("security.mfaTitle")}</h2>
       {error === undefined ? null : <p className="error" role="alert">{error}</p>}
       {recoveryCodes.length === 0 ? null : (
         <div className="warning">
@@ -93,6 +94,7 @@ export function MfaPage(): JSX.Element {
           }}>{t("security.confirm")}</button>
         </>
       )}
+      </div>
     </section>
   );
 }

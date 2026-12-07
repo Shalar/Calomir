@@ -22,6 +22,7 @@ import { Field } from "../ui/Field.js";
 import { NO_ERRORS, type FormErrors } from "../ui/form-errors.js";
 import { useFormErrors, type Failure } from "../ui/use-form-errors.js";
 import { PasswordInput } from "../ui/PasswordInput.js";
+import { MoreMenu } from "../ui/MoreMenu.js";
 import { StrengthMeter } from "../ui/StrengthMeter.js";
 import { useResource } from "./use-resource.js";
 
@@ -34,8 +35,11 @@ type Open =
   | { readonly kind: "sources"; readonly user: UserView }
   | { readonly kind: "merge"; readonly user: UserView; readonly into: { readonly id: string; readonly username: string } };
 
-/** `canResetPasswords`: the viewer holds users.manage.passwords (the server checks it too). */
-export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.Element {
+/**
+ * `canResetPasswords`: the viewer holds users.manage.passwords (the server checks it too). `selfId`: the viewer, whose
+ * own row offers no Disable, Delete or See as (the server refuses the first two anyway).
+ */
+export function UsersPage(props: { readonly canResetPasswords: boolean; readonly selfId: string }): JSX.Element {
   const { t } = useTranslation();
   const users = useResource(useCallback(() => getJson<UserView[]>("/api/admin/users"), []));
   const [open, setOpen] = useState<Open | undefined>(undefined);
@@ -72,14 +76,11 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                   <strong>{user.displayName}</strong> <span className="muted">{user.username}{user.email === null ? "" : ` · ${user.email}`}</span>
                   {user.sameEmailAs === null ? null : <span className="detail-line warning-text">{t("settings.users.sameEmailAs", { name: user.sameEmailAs.username })}</span>}
                 </td>
-                <td>{user.source === "local" ? t("settings.users.local") : user.source}</td>
-                <td>{signIn(user)}</td>
+                <td data-label={t("settings.users.source")}>{user.source === "local" ? t("settings.users.local") : t("settings.users.provider")}</td>
+                <td data-label={t("settings.users.signIn")}>{signIn(user)}</td>
                 <td>
                   <div className="row">
                     {user.source !== "local" ? null : <button type="button" className="secondary" aria-label={t("settings.users.editUser", { name: user.username })} onClick={() => { setOpen({ kind: "edit", user }); }}>{t("common.edit")}</button>}
-                    <button type="button" className="secondary" onClick={() => { void users.act(() => patchJson(`/api/admin/users/${user.id}`, { disabled: !user.disabled })); }}>
-                      {user.disabled ? t("settings.users.enable") : t("settings.users.disable")}
-                    </button>
                     {user.source !== "local" || !props.canResetPasswords ? null : <button type="button" className="secondary" aria-label={t("settings.users.setPasswordFor", { name: user.username })} onClick={() => { setOpen({ kind: "password", user }); }}>{t("settings.users.setPassword")}</button>}
                     {!user.mfaEnabled || !props.canResetPasswords ? null : <button type="button" className="secondary" onClick={() => { setOpen({ kind: "resetMfa", user }); }}>{t("settings.users.resetMfa")}</button>}
                     {user.sameEmailAs === null ? null : (
@@ -87,10 +88,16 @@ export function UsersPage(props: { readonly canResetPasswords: boolean }): JSX.E
                         {t("settings.users.mergeInto", { name: user.sameEmailAs.username })}
                       </button>
                     )}
-                    <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
-                      onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
-                    <button type="button" className="secondary" aria-label={t("settings.users.widgetSourcesOf", { name: user.username })} onClick={() => { setOpen({ kind: "sources", user }); }}>{t("settings.users.widgetSources")}</button>
-                    <button type="button" className="secondary" aria-label={t("settings.users.deleteUser", { name: user.username })} onClick={() => { setOpen({ kind: "delete", user }); }}>{t("common.delete")}</button>
+                    {user.id === props.selfId ? null : (
+                      <button type="button" className="secondary" aria-label={t("preview.seeAsUserNamed", { name: user.username })}
+                        onClick={() => { void startPreview({ kind: "user", id: user.id }).then(setPreviewError); }}>{t("preview.seeAsUser")}</button>
+                    )}
+                    {/* The rarer actions: not on your own account, except your widget sources. */}
+                    <MoreMenu label={t("common.more")} accessibleName={t("settings.users.moreFor", { name: user.username })} items={[
+                      ...(user.id === props.selfId ? [] : [{ label: user.disabled ? t("settings.users.enable") : t("settings.users.disable"), onSelect: (): void => { void users.act(() => patchJson(`/api/admin/users/${user.id}`, { disabled: !user.disabled })); } }]),
+                      { label: t("settings.users.widgetSources"), onSelect: (): void => { setOpen({ kind: "sources", user }); } },
+                      ...(user.id === props.selfId ? [] : [{ label: t("common.delete"), danger: true, onSelect: (): void => { setOpen({ kind: "delete", user }); } }]),
+                    ]} />
                   </div>
                 </td>
               </tr>
@@ -169,7 +176,7 @@ function AddUserDialog(props: DialogProps<{ username: string; password: string; 
         {(control) => <PasswordInput control={control} autoComplete="new-password" value={password} onChange={setPassword} />}
       </Field>
       <StrengthMeter password={password} userInputs={[username, displayName, email]} />
-      <p className="muted">{t("settings.users.policyNote")}</p>
+      <p className="muted">{t("settings.users.addPolicyNote")}</p>
     </Dialog>
   );
 }

@@ -116,6 +116,8 @@ export interface AuditEntry {
   readonly actorLabel: string;
   readonly action: string;
   readonly target: string | null;
+  /** The target's current name, when it's something people name and still exists. */
+  readonly targetLabel: string | null;
   readonly details: Record<string, unknown> | null;
   readonly ipAddress: string | null;
 }

@@ -2,7 +2,7 @@
  * Purpose: Release versions and channels for the update checker.
  * Responsibilities: Parse release tags ("v1.2.3", "v1.3.0-beta.2", "1.3.0-rc.1", "v2.0.0-alpha.4"), order them,
  *                   and decide which channel a release belongs to.
- * Public APIs: ReleaseVersion, ReleaseChannel, RELEASE_CHANNELS, parseRelease, compareReleases, onChannel
+ * Public APIs: ReleaseVersion, ReleaseChannel, RELEASE_CHANNELS, parseRelease, compareReleases, onChannel, channelOf
  * Dependencies: none
  * Notes: Stable gets full releases only; semi-stable adds betas and release candidates (feature-frozen); cutting
  *        edge adds alphas. Within a version, alpha < beta < rc < the release. A tag that doesn't follow this
@@ -44,6 +44,12 @@ export function parseRelease(tag: string): ReleaseVersion | undefined {
 export function compareReleases(a: ReleaseVersion, b: ReleaseVersion): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch
     || STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || a.build - b.build;
+}
+
+/** The channel a version comes from: what someone running it should hear about by default. */
+export function channelOf(version: string): ReleaseChannel {
+  const stage = parseRelease(version)?.stage;
+  return stage === "alpha" ? "cuttingEdge" : stage === "beta" || stage === "rc" ? "semiStable" : "stable";
 }
 
 export function onChannel(version: ReleaseVersion, channel: ReleaseChannel): boolean {

@@ -47,7 +47,8 @@ export function perUserOf(fields: readonly SettingField[]): { readonly kinds: re
   return field?.type === "services" ? field.perUser : undefined;
 }
 
-export function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined): Draft {
+/** A widget's draft. A new one starts shown to `starters` (Administrators), so it isn't saved seen by nobody. */
+export function draftFor(widget: AdminWidget | undefined, pkg: PackageView | undefined, starters: readonly string[] = []): Draft {
   const fields = pkg?.manifest.settings ?? [];
   const servicesKey = fields.find((field) => field.type === "services")?.key;
   const stored = widget?.settings ?? {};
@@ -61,7 +62,7 @@ export function draftFor(widget: AdminWidget | undefined, pkg: PackageView | und
   const services = servicesKey === undefined ? [] : stored[servicesKey];
   return {
     type: pkg?.manifest.id ?? "", title: widget?.title ?? pkg?.manifest.title ?? "", enabled: widget?.enabled ?? true, values,
-    services: Array.isArray(services) ? (services as ServiceEntry[]).map((entry) => ({ ...entry, secretId: (entry.secretId as string | undefined) ?? "" })) : [], allowGroups: widget?.allowGroups ?? [], writeGroups: widget?.writeGroups ?? [],
+    services: Array.isArray(services) ? (services as ServiceEntry[]).map((entry) => ({ ...entry, secretId: (entry.secretId as string | undefined) ?? "" })) : [], allowGroups: widget?.allowGroups ?? [...starters], writeGroups: widget?.writeGroups ?? [],
     allowUsers: widget?.allowUsers ?? [], writeUsers: widget?.writeUsers ?? [],
     // A new widget starts at the manifest's recommendation per person, unlimited in total.
     storage: pkg?.manifest.storage === undefined ? undefined : { perUser: widget?.storagePerUser ?? pkg.manifest.storage.perUser, total: widget?.storageTotal ?? null },

@@ -25,7 +25,7 @@
     "notFoundTitle": "Nicht gefunden",
     "notFoundText": "Unter dieser Adresse gibt es nichts.",
     "frameBlockedLabel": "{{label}} kann hier nicht angezeigt werden",
-    "frameBlockedTitle": "{{label}} kann nicht im Dashboard angezeigt werden",
+    "frameBlockedTitle": "{{label}} kann nicht in Calomir angezeigt werden",
     "frameBlockedText": "Die Website erlaubt nicht, in eine andere Seite eingebettet zu werden.",
     "frameBlockedOpen": "{{label}} in einem neuen Tab öffnen",
     "serverDown": "Der Server antwortet nicht. Lade die Seite neu, um es noch einmal zu versuchen.",
@@ -79,7 +79,7 @@
     }
   },
   "notices": {
-    "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer dieses Dashboard aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
+    "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer diese Calomir-Instanz aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
     "recoverySession": "Du bist mit einem Wiederherstellungslink angemeldet. Diese kurze Sitzung wird nicht verlängert; korrigiere die Anmeldeeinstellungen und melde dich dann ab.",
     "dismiss": "Ausblenden",
     "updateAvailable": "Calomir {{version}} ist verfügbar.",
@@ -131,7 +131,8 @@
     "sessionOidc": "Mit Single Sign-on angemeldet",
     "sessionRecovery": "Mit einem Wiederherstellungslink angemeldet",
     "sessionSingleUser": "Automatisch angemeldet (Einzelbenutzermodus)",
-    "detailsNote": "Ein Administrator kann deinen Namen und deine E-Mail ändern. Single-Sign-on-Konten übernehmen sie vom Anbieter.",
+    "detailsNote": "Deinen Anzeigenamen ändert ein Administrator, deine E-Mail-Adresse du selbst mit den Schaltflächen oben.",
+    "detailsNoteOidc": "Dein Name und deine E-Mail kommen von deinem Anmeldeanbieter: Ändere sie dort.",
     "language": "Sprache",
     "languageHint": "Automatisch verwendet die erste Sprache aus der Liste deines Geräts, die hier verfügbar ist, sonst die Standardsprache dieser Instanz. Nur du siehst diese Auswahl.",
     "saved": "Gespeichert.",
@@ -223,7 +224,10 @@
     "never": "Nie",
     "yes": "Ja",
     "no": "Nein",
-    "close": "Schließen"
+    "close": "Schließen",
+    "more": "Mehr",
+    "shown": "Sichtbar",
+    "hidden": "Ausgeblendet"
   },
   "settings": {
     "title": "Einstellungen",
@@ -262,10 +266,10 @@
       "user": "Benutzer",
       "source": "Herkunft",
       "signIn": "Anmeldung",
-      "local": "lokal",
+      "local": "Lokales Konto",
       "disabled": "Deaktiviert",
       "password": "Passwort",
-      "noPassword": "kein Passwort",
+      "noPassword": "Kein Passwort",
       "mfa": "Zwei-Faktor",
       "enable": "Aktivieren",
       "disable": "Deaktivieren",
@@ -280,6 +284,7 @@
       "setPasswordFor": "Passwort für {{name}} setzen",
       "setPasswordTitle": "Neues Passwort für {{name}}",
       "policyNote": "Das Passwort muss der Richtlinie der Gruppen des Benutzers entsprechen; andernfalls steht der Grund hier.",
+      "addPolicyNote": "Ein neuer Benutzer ist noch in keiner Gruppe, daher muss das Passwort der Standardrichtlinie entsprechen (System → Anmeldung); andernfalls steht der Grund hier. Füge ihn danach unter Gruppen zu Gruppen hinzu: Ist deren Richtlinie strenger, wird er bei der Anmeldung nach einem neuen Passwort gefragt.",
       "resetMfa": "Zwei-Faktor zurücksetzen",
       "resetMfaTitle": "Zwei-Faktor-Anmeldung von {{name}} zurücksetzen?",
       "resetMfaText": "Authenticator-App und Wiederherstellungscodes funktionieren nicht mehr. Verlangt die Richtlinie Zwei-Faktor-Anmeldung, wird sie bei der nächsten Anmeldung neu eingerichtet.",
@@ -299,7 +304,9 @@
       "mergeText": "{{into}} übernimmt das Single-Sign-on-Konto von {{from}} und behält die eigenen Gruppen und Einstellungen; {{from}} wird gelöscht. {{into}} meldet sich danach nur noch über den Anbieter an: Das lokale Passwort und die Zwei-Faktor-Anmeldung werden entfernt, und die Sitzungen enden. Ist {{into}} deine einzige lokale Administration, funktioniert die Notfall-Anmeldung (/signin?local) für dieses Konto nicht mehr; behalte also eine weitere lokale Administration.",
       "widgetSources": "Widget-Quellen",
       "widgetSourcesOf": "Widget-Quellen von {{name}}",
-      "widgetSourcesTitle": "Widget-Quellen von {{name}}"
+      "widgetSourcesTitle": "Widget-Quellen von {{name}}",
+      "moreFor": "Mehr für {{name}}",
+      "provider": "Anmeldeanbieter"
     },
     "signIn": {
       "modeTitle": "Wie man sich anmeldet",
@@ -644,7 +651,10 @@
           "yLabel": "{{token}}: von oben"
         },
         "narrowHelp": "Optional: ein Bild für Bildschirme bis 640 Pixel Breite, für Motive, die auf einem Telefon eine andere Form brauchen. Ohne zeigen Telefone den Hintergrund, um den Fokuspunkt zugeschnitten."
-      }
+      },
+      "everyoneElse": "Alle ohne eigene Wahl (Standard)",
+      "alsoChosenBy_one": "Von {{count}} Benutzer gewählt",
+      "alsoChosenBy_other": "Von {{count}} Benutzern gewählt"
     },
     "audit": {
       "intro": "Anmeldungen, Fehlversuche und jede Änderung in den Einstellungen. Einträge können weder bearbeitet noch gelöscht werden.",
@@ -654,7 +664,90 @@
       "target": "Ziel",
       "details": "Details",
       "ip": "IP",
-      "older": "Ältere laden"
+      "older": "Ältere laden",
+      "actions": {
+        "appearance_update": "Branding oder Standards geändert",
+        "auth_backchannelLogout": "Vom Anmeldeanbieter abgemeldet",
+        "auth_login": "Angemeldet",
+        "auth_login_failed": "Anmeldung fehlgeschlagen",
+        "auth_logout": "Abgemeldet",
+        "auth_mfa_disable": "Zwei-Faktor-Anmeldung ausgeschaltet",
+        "auth_mfa_enable": "Zwei-Faktor-Anmeldung eingeschaltet",
+        "auth_oidc_linkOffered": "Link zum Verbinden eines Anbieterkontos gesendet",
+        "auth_password_changed": "Eigenes Passwort geändert",
+        "auth_password_reset": "Passwort per E-Mail zurückgesetzt",
+        "auth_password_resetRequested": "Passwort-Zurücksetzung angefordert",
+        "auth_recovery_issued": "Wiederherstellungslink auf dem Host ausgestellt",
+        "auth_singleUser_autoLogin": "Automatisch angemeldet (Einzelbenutzermodus)",
+        "email_settings": "E-Mail-Einstellungen geändert",
+        "email_test": "Test-E-Mail gesendet",
+        "groups_create": "Gruppe erstellt",
+        "groups_delete": "Gruppe gelöscht",
+        "groups_grant": "Berechtigung erteilt",
+        "groups_inherit_add": "Gruppe erbt nun von einer anderen",
+        "groups_inherit_remove": "Gruppe erbt nicht mehr von einer anderen",
+        "groups_member_add": "Person zu einer Gruppe hinzugefügt",
+        "groups_member_remove": "Person aus einer Gruppe entfernt",
+        "groups_passwordPolicy_remove": "Passwortrichtlinie einer Gruppe entfernt",
+        "groups_passwordPolicy_update": "Passwortrichtlinie einer Gruppe geändert",
+        "groups_revoke": "Berechtigung entzogen",
+        "groups_update": "Gruppe umbenannt",
+        "icons_delete": "Symbol gelöscht",
+        "icons_rename": "Symbol umbenannt",
+        "icons_replace": "Symbol ersetzt",
+        "icons_upload": "Symbol hochgeladen",
+        "job_run": "Aufgabe ausgeführt",
+        "job_update": "Aufgabe geändert",
+        "menu_create": "Menüeintrag hinzugefügt",
+        "menu_delete": "Menüeintrag gelöscht",
+        "menu_move": "Menüeintrag verschoben",
+        "menu_update": "Menüeintrag geändert",
+        "personalSource_remove": "Eigene Quelle einer Person entfernt",
+        "preview_start": "Ansicht als jemand anderes begonnen",
+        "preview_stop": "Ansicht als jemand anderes beendet",
+        "repository_add": "Paketquelle hinzugefügt",
+        "repository_disable": "Paketquelle deaktiviert",
+        "repository_enable": "Paketquelle aktiviert",
+        "repository_remove": "Paketquelle entfernt",
+        "secret_create": "Geheimnis hinzugefügt",
+        "secret_delete": "Geheimnis gelöscht",
+        "secret_update": "Geheimnis geändert",
+        "settings_identityMode_update": "Anmeldeart geändert",
+        "settings_oidcProvider_create": "Anmeldeanbieter hinzugefügt",
+        "settings_oidcProvider_delete": "Anmeldeanbieter gelöscht",
+        "settings_oidcProvider_mappings": "Gruppenzuordnung eines Anbieters geändert",
+        "settings_oidcProvider_update": "Anmeldeanbieter geändert",
+        "settings_passwordPolicy_update": "Standard-Passwortrichtlinie geändert",
+        "settings_signInOrder_move": "Reihenfolge der Anmeldung geändert",
+        "setup_complete": "Einrichtung abgeschlossen",
+        "theme_install": "Theme installiert",
+        "theme_remove": "Theme entfernt",
+        "theme_replace": "Theme ersetzt",
+        "updates_channel": "Veröffentlichungskanal geändert",
+        "user_email_changeRequested": "Änderung der E-Mail-Adresse angefordert",
+        "user_email_confirmed": "E-Mail-Adresse bestätigt",
+        "user_linkedAccount_remove": "Dienstkonto getrennt",
+        "user_linkedAccount_set": "Dienstkonto verknüpft",
+        "users_create": "Benutzer hinzugefügt",
+        "users_delete": "Benutzer gelöscht",
+        "users_identity_link": "Anbieterkonto verknüpft",
+        "users_identity_unlink": "Anbieterkonto getrennt",
+        "users_merge": "Zwei Benutzer zusammengeführt",
+        "users_mfa_reset": "Zwei-Faktor-Anmeldung einer Person ausgeschaltet",
+        "users_password_reset": "Passwort einer Person gesetzt",
+        "users_update": "Benutzer geändert",
+        "widget_create": "Widget hinzugefügt",
+        "widget_delete": "Widget gelöscht",
+        "widget_move": "Widget verschoben",
+        "widget_package_approve": "Widget-Paket freigegeben",
+        "widget_package_disable": "Widget-Paket deaktiviert",
+        "widget_package_install": "Widget-Paket installiert",
+        "widget_package_remove": "Widget-Paket entfernt",
+        "widget_package_replace": "Widget-Paket ersetzt",
+        "widget_scopeRules": "Datenfilter eines Widgets geändert",
+        "widget_storageClear": "Gespeicherte Daten eines Widgets gelöscht",
+        "widget_update": "Widget geändert"
+      }
     },
     "groups": {
       "intro": "Gruppen bündeln Berechtigungen und Personen. Eine Gruppe kann von anderen erben und hat dann auch deren Berechtigungen. Menüeinträge und Widgets werden pro Gruppe ein- oder ausgeblendet.",
@@ -732,7 +825,7 @@
       "viewGraph": "Graph",
       "viewOutline": "Gliederung",
       "outlineLabel": "Gliederung der Gruppenvererbung",
-      "outlineHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt, und hat alles, was diese haben. Eine Gruppe, die von mehreren Gruppen erbt, steht unter jeder davon; zeigst du auf sie, werden ihre anderen Stellen hervorgehoben. Wähle einen Namen, um hervorzuheben, wovon die Gruppe erbt und was von ihr erbt; doppelklicke ihn oder nutze Öffnen, um sie zu bearbeiten.",
+      "outlineHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt, und hat alles, was diese haben. Eine Gruppe, die von mehreren Gruppen erbt, steht unter jeder davon; zeigst du auf sie, werden ihre anderen Stellen hervorgehoben. Wähle einen Namen, um hervorzuheben, wovon die Gruppe erbt und was von ihr erbt; doppelklicke oder tippe zweimal darauf oder nutze Öffnen, um sie zu bearbeiten.",
       "outlineExpand": "Zeigen, was von {{name}} erbt",
       "outlineCollapse": "Ausblenden, was von {{name}} erbt",
       "outlineExpandAll": "Alle aufklappen",
@@ -744,7 +837,7 @@
       "outlineAlso": "· erbt auch von {{names}}",
       "outlineRepeat": "· was von ihr erbt, steht unter {{name}}",
       "graphLabel": "Gruppenvererbung",
-      "graphHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt. Wähle eine aus, um hervorzuheben, wovon sie erbt und was von ihr erbt; doppelklicke sie, drücke Enter oder nutze Öffnen, um sie zu bearbeiten. Mit den Pfeiltasten bewegst du dich entlang der Linien.",
+      "graphHelp": "Jede Gruppe steht unter den Gruppen, von denen sie erbt. Wähle eine aus, um hervorzuheben, wovon sie erbt und was von ihr erbt; doppelklicke oder tippe zweimal darauf, drücke Enter oder nutze Öffnen, um sie zu bearbeiten. Mit den Pfeiltasten bewegst du dich entlang der Linien.",
       "graphEmpty": "Es gibt noch keine Gruppen zum Anzeigen.",
       "graphAll": "Hat alle Berechtigungen",
       "graphCounts": "{{permissions}} Berechtigungen · {{members}} Mitglieder",
@@ -944,7 +1037,8 @@
       "addressIsBase": "Die Basisadresse des Dienstes aus der Liste des Geheimnisses. Das Widget hängt seine eigenen Pfade an.",
       "addressIsFull": "Die vollständige Adresse, die das Widget liest, aus der Liste des Geheimnisses (bei einem Home-Assistant-Kalender mit Entität, z. B. …/api/calendars/calendar.family). Das Widget hängt nichts an.",
       "choice": "Wert",
-      "choiceRequired": "Wähle einen der Werte des Geheimnisses."
+      "choiceRequired": "Wähle einen der Werte des Geheimnisses.",
+      "seenByNobody": "Noch sieht niemand dieses Widget: Hake die Gruppen an oder füge die Personen hinzu, die es sehen sollen."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",
@@ -989,7 +1083,7 @@
       "name": "Name",
       "url": "Adresse (URL)",
       "opens": "Öffnet",
-      "inside": "Im Dashboard",
+      "inside": "In Calomir",
       "inTab": "In einem neuen Tab",
       "folder": "Ordner",
       "noFolder": "Kein Ordner (oberste Ebene)",
@@ -1000,8 +1094,8 @@
       "hidingWarning": "Ausblenden entfernt einen Eintrag nur aus dem Menü. Wer die Adresse kennt, kann ihn trotzdem öffnen; schütze also den Dienst selbst.",
       "notChecked": "Noch nicht geprüft.",
       "frame": {
-        "allowed": "Die Seite erlaubt die Anzeige im Dashboard.",
-        "blocked": "Die Seite verweigert die Anzeige im Dashboard. Benutzer erhalten eine Schaltfläche, um sie in einem neuen Tab zu öffnen.",
+        "allowed": "Die Seite erlaubt die Anzeige in Calomir.",
+        "blocked": "Die Seite verweigert die Anzeige in Calomir. Benutzer erhalten eine Schaltfläche, um sie in einem neuen Tab zu öffnen.",
         "unknown": "Der Server konnte die Seite nicht prüfen: Sie war nicht erreichbar oder hat ihn zu einer Anmeldeseite weitergeleitet. Sie öffnet eingebettet; bleibt sie leer, in einem neuen Tab öffnen."
       },
       "checkAgain": "Erneut prüfen",
@@ -1046,8 +1140,8 @@
     },
     "signInOrder": {
       "title": "Reihenfolge der Anmeldung",
-      "help": "Anbieter über „Lokale Konten“ werden automatisch der Reihe nach versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt die Methoden in dieser Reihenfolge. Zum Verschieben eine Methode am Griff ziehen. Um dich trotzdem mit einem lokalen Konto anzumelden, öffne /signin?local: Dort erscheint immer die vollständige Anmeldeseite.",
-      "helpIdp": "Jeder Anbieter wird automatisch in dieser Reihenfolge versucht: Wer bei einem davon schon angemeldet ist, wird ohne Klick bei Calomir angemeldet. Die Anmeldeseite zeigt sie in dieser Reihenfolge. Zum Verschieben einen Anbieter am Griff ziehen.",
+      "help": "Anbieter über „Lokale Konten“ werden automatisch der Reihe nach versucht: Wer bei einem davon schon angemeldet ist, wird ohne weiteres Zutun bei Calomir angemeldet. Die Anmeldeseite zeigt die Methoden in dieser Reihenfolge. Zum Verschieben eine Methode am Griff ziehen. Um dich trotzdem mit einem lokalen Konto anzumelden, öffne /signin?local: Dort erscheint immer die vollständige Anmeldeseite.",
+      "helpIdp": "Jeder Anbieter wird automatisch in dieser Reihenfolge versucht: Wer bei einem davon schon angemeldet ist, wird ohne weiteres Zutun bei Calomir angemeldet. Die Anmeldeseite zeigt sie in dieser Reihenfolge. Zum Verschieben einen Anbieter am Griff ziehen.",
       "local": "Lokale Konten",
       "automatic": "wird automatisch versucht",
       "listLabel": "Anmeldemethoden",
@@ -1094,14 +1188,14 @@
       }
     },
     "updates": {
-      "intro": "Calomir fragt täglich bei GitHub nach einer neueren Version im gewählten Kanal. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über diese Calomir-Instanz. Calomir aktualisiert sich nie selbst.",
+      "intro": "Calomir fragt bei GitHub nach einer neueren Version im gewählten Kanal, so oft wie es die Aufgabe unter Aufgaben vorsieht. Gesendet wird nur eine Anfrage nach der Liste der Versionen, nichts über diese Calomir-Instanz. Calomir aktualisiert sich nie selbst.",
       "current": "Laufende Version",
       "channel": "Versionskanal",
       "lastChecked": "Zuletzt geprüft",
       "checking": "Wird geprüft …",
       "checkFailed": "Die letzte Prüfung ist fehlgeschlagen: {{error}}",
       "checkNow": "Jetzt prüfen",
-      "automatic": "Täglich automatisch prüfen",
+      "automatic": "Automatisch prüfen",
       "channels": {
         "stable": "Stabil",
         "semiStable": "Halbstabil",
@@ -1118,7 +1212,8 @@
       "published": "Veröffentlicht am {{date}}.",
       "releasePage": "Versionsseite",
       "pull": "Zum Aktualisieren das neue Image laden und den Container neu starten:",
-      "notes": "Versionshinweise"
+      "notes": "Versionshinweise",
+      "automaticHow": "Automatisch prüfen: {{interval}}"
     },
     "email": {
       "intro": "Calomir verschickt E-Mails zum Zurücksetzen von Passwörtern und zum Bestätigen von Adressen. Gib die Daten deines Mailservers ein; das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.",
@@ -1174,7 +1269,7 @@
       "deleteUsed": "Diese Einträge verwenden es und zeigen stattdessen ihren Anfangsbuchstaben: {{names}}."
     },
     "repositories": {
-      "intro": "Paketquellen bieten Widgets und Themes zum Installieren mit einem Klick an. Eine Paketquelle ist ein Ordner mit Dateien auf einer beliebigen https-Seite, und ihre Liste ist signiert: Calomir prüft jede Liste mit dem hier angegebenen Schlüssel und jeden Download mit der signierten Liste. Widgets aus einer Paketquelle müssen weiterhin freigegeben werden, bevor sie laufen.",
+      "intro": "Paketquellen bieten Widgets und Themes zum Installieren in einem Schritt an. Eine Paketquelle ist ein Ordner mit Dateien auf einer beliebigen https-Seite, und ihre Liste ist signiert: Calomir prüft jede Liste mit dem hier angegebenen Schlüssel und jeden Download mit der signierten Liste. Widgets aus einer Paketquelle müssen weiterhin freigegeben werden, bevor sie laufen.",
       "add": "Paketquelle hinzufügen",
       "addTitle": "Paketquelle hinzufügen",
       "addButton": "Prüfen und hinzufügen",
@@ -1275,7 +1370,9 @@
       "passed": "Der Test war erfolgreich. Du kannst es jetzt speichern.",
       "testFirst": "Teste es zuerst: Es wird erst nach einem bestandenen Test gespeichert.",
       "testAgain": "Teste es erneut: Seit dem Test hat sich etwas geändert, oder der Test ist älter als 15 Minuten.",
-      "add": "Geheimnis hinzufügen"
+      "add": "Geheimnis hinzufügen",
+      "addressBaseHelp": "Wo {{service}} erreichbar ist, etwa http://sonarr.lan:8989 oder http://host/sonarr. Das Widget hängt seine eigenen Pfade an, und das Geheimnis wird nur dorthin gesendet (weitere Adressen lassen sich später hinzufügen).",
+      "addressFullHelp": "Die vollständige Adresse, die das Widget liest, etwa https://ha.lan:8123/api/calendars/calendar.family. Das Geheimnis wird nur dorthin gesendet (weitere Adressen lassen sich später hinzufügen)."
     }
   },
   "password": {
@@ -1503,7 +1600,7 @@
     "continue": "Eingerichtet: weiter"
   },
   "preview": {
-    "seeing": "Du siehst das Dashboard als {{who}}.",
+    "seeing": "Du siehst Calomir als {{who}}.",
     "readOnly": "Dies ist eine Vorschau zum Ansehen: Nichts kann geändert werden, und Widgets laufen nicht.",
     "stop": "Vorschau beenden",
     "group": "Mitglied von {{name}}",
@@ -1512,7 +1609,7 @@
     "seeAsGroup": "Als Mitglied ansehen",
     "seeAsVisitor": "Als Besucher ansehen",
     "seeAsUser": "Ansehen als",
-    "seeAsUserNamed": "Das Dashboard als {{name}} ansehen",
+    "seeAsUserNamed": "Calomir als {{name}} ansehen",
     "widgetPlaceholder": "Wird hier angezeigt. In der Vorschau laufen Widgets nicht."
   },
   "emailLinks": {

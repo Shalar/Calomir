@@ -51,7 +51,9 @@ interface Props {
 export function WidgetEditor(props: Props): JSX.Element {
   const { t } = useTranslation();
   const usable = props.packages.filter((pkg) => pkg.enabled || pkg.manifest.id === props.widget?.type);
-  const [draft, setDraft] = useState<Draft>(() => draftFor(props.widget, usable.find((pkg) => pkg.manifest.id === props.widget?.type) ?? usable[0]));
+  // A new widget starts shown to Administrators, so it can't be saved seen by nobody without noticing.
+  const starters = props.groups.filter((group) => group.key === "administrators").map((group) => group.id);
+  const [draft, setDraft] = useState<Draft>(() => draftFor(props.widget, usable.find((pkg) => pkg.manifest.id === props.widget?.type) ?? usable[0], starters));
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
   const [tests, setTests] = useState<Readonly<Record<string, string>>>({});
   const [tab, setTab] = useState<EditorTab>(props.initialTab ?? "setup");
@@ -65,7 +67,7 @@ export function WidgetEditor(props: Props): JSX.Element {
   const firstUsable = usable[0];
   useEffect(() => {
     if (props.widget === undefined && draft.type === "" && firstUsable !== undefined) {
-      setDraft(draftFor(undefined, firstUsable));
+      setDraft(draftFor(undefined, firstUsable, starters));
     }
   }, [props.widget, draft.type, firstUsable]);
   const pkg = props.packages.find((candidate) => candidate.manifest.id === draft.type);
@@ -180,7 +182,7 @@ export function WidgetEditor(props: Props): JSX.Element {
           <>
             <Field id="widget-type" label={t("settings.widgetEditor.widget")} help={usable.length === 0 ? t("settings.widgetEditor.enableFirst") : undefined}>
               {(control) => (
-                <select {...control} value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value))); }}>
+                <select {...control} value={draft.type} onChange={(event) => { setDraft(draftFor(undefined, props.packages.find((candidate) => candidate.manifest.id === event.target.value), starters)); }}>
                   {usable.map((candidate) => <option key={candidate.manifest.id} value={candidate.manifest.id}>{candidate.manifest.title}</option>)}
                 </select>
               )}
@@ -204,7 +206,7 @@ export function WidgetEditor(props: Props): JSX.Element {
             case "text":
               return <Field key={field.key} id={id} label={field.label} optional error={fieldError}>{(control) => <input {...control} type="text" maxLength={field.maxLength} value={String(value ?? "")} onChange={(event) => { set(event.target.value); }} />}</Field>;
             case "enum":
-              return <Field key={field.key} id={id} label={field.label} error={fieldError}>{(control) => <select {...control} value={String(value ?? field.default)} onChange={(event) => { set(event.target.value); }}>{field.options.map((option) => <option key={option}>{option}</option>)}</select>}</Field>;
+              return <Field key={field.key} id={id} label={field.label} error={fieldError}>{(control) => <select {...control} value={String(value ?? field.default)} onChange={(event) => { set(event.target.value); }}>{field.options.map((option) => <option key={option} value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>)}</select>}</Field>;
             case "services":
               return (
                 <fieldset key={field.key} className="choice service-entries">
@@ -235,6 +237,7 @@ export function WidgetEditor(props: Props): JSX.Element {
       </section>
       <section className="dialog-panel" id="widget-panel-access" role="tabpanel" aria-labelledby="widget-tab-access" hidden={tab !== "access"}>
         <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>
+        {draft.allowGroups.length === 0 && draft.allowUsers.length === 0 ? <p className="warning" role="note">{t("settings.widgetEditor.seenByNobody")}</p> : null}
         <WidgetAccessTable groups={props.groups} people={props.people} access={draft} writes={writes} sources={ownSourcesOn} onChange={(access) => { setDraft({ ...draft, ...access }); }} />
       </section>
       {filters ? (

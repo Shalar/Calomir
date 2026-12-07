@@ -17,6 +17,8 @@ import type { Frame, Page } from "@playwright/test";
 export const ALLOWED_SCROLLERS: Readonly<Record<string, string>> = {
   ".access-table-wrap": "a widget's access grid has a column per permission and a row per group; it scrolls on narrow screens",
   ".graph-wrap": "the groups graph is a drawing that can be wider than the screen",
+  ".section-tabs": "on a phone, Settings' sections are one line that scrolls sideways instead of wrapping over the page",
+  ".page-tabs": "on a phone, a section's pages are one line that scrolls sideways instead of wrapping over the page",
 };
 
 /** The space between cards stacked one above the other, everywhere. */

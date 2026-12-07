@@ -493,7 +493,7 @@ Things to try:
   - Open Notes and Status, click their buttons, switch between them: frames keep their state until closed.
   - "Blocked site" refuses framing and shows a new-tab button instead.
   - Settings → Users & Groups → Groups: remove Dana from Staff and her menu empties live.
-  - See as: on Users, "See the dashboard as kim"; on Groups, "See as a member" or "See as a visitor" (Guest). Stop previewing
+  - See as: on Users, "See Calomir as kim"; on Groups, "See as a member" or "See as a visitor" (Guest). Stop previewing
     brings you back.
   - Account menu → Security: change your password (with a strength meter) and set up TOTP with the QR code.
   - Settings → System → Sign-in, and Users & Groups → Groups → a group → Password policy: edit policies.

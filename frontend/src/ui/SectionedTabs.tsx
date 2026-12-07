@@ -9,7 +9,7 @@
  *        every request anyway. Must be mounted on a splat route (e.g. /settings/*).
  */
 import { Icon } from "@diademwom/react-icon-resolver";
-import type { JSX } from "react";
+import { useEffect, useRef, type JSX } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import type { TabSection } from "./TabbedArea.js";
 
@@ -34,6 +34,13 @@ interface SectionedTabsProps {
 
 export function SectionedTabs(props: SectionedTabsProps): JSX.Element {
   const [sectionKey, pageKey] = (useParams()["*"] ?? "").split("/").filter((part) => part !== "");
+  const area = useRef<HTMLDivElement>(null);
+  // On a phone each row of tabs scrolls sideways: keep the chosen ones in view.
+  useEffect(() => {
+    for (const active of area.current?.querySelectorAll<HTMLElement>(".tabs .active") ?? []) {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [sectionKey, pageKey]);
   const groups = props.groups.filter((group) => group.pages.length > 0);
   const first = groups[0];
   if (first === undefined) {
@@ -48,7 +55,7 @@ export function SectionedTabs(props: SectionedTabsProps): JSX.Element {
     return <Navigate to={`${props.basePath}/${group.key}/${group.pages[0]?.key ?? ""}`} replace />;
   }
   return (
-    <div className="tabbed-area sectioned">
+    <div className="tabbed-area sectioned" ref={area}>
       <nav className="tabs section-tabs" aria-label={props.sectionsLabel}>
         {groups.map((candidate) => (
           <Link key={candidate.key} to={`${props.basePath}/${candidate.key}/${candidate.pages[0]?.key ?? ""}`}
@@ -58,12 +65,15 @@ export function SectionedTabs(props: SectionedTabsProps): JSX.Element {
           </Link>
         ))}
       </nav>
-      <nav className="tabs page-tabs" aria-label={props.pagesLabel}>
-        {group.pages.map((candidate) => (
-          <Link key={candidate.key} to={`${props.basePath}/${group.key}/${candidate.key}`}
-            className={`tab${candidate.key === page.key ? " active" : ""}`} aria-current={candidate.key === page.key ? "page" : undefined}>{candidate.label}</Link>
-        ))}
-      </nav>
+      {/* A section with one page needs no row of page tabs: its page's heading names it. */}
+      {group.pages.length === 1 ? null : (
+        <nav className="tabs page-tabs" aria-label={props.pagesLabel}>
+          {group.pages.map((candidate) => (
+            <Link key={candidate.key} to={`${props.basePath}/${group.key}/${candidate.key}`}
+              className={`tab${candidate.key === page.key ? " active" : ""}`} aria-current={candidate.key === page.key ? "page" : undefined}>{candidate.label}</Link>
+          ))}
+        </nav>
+      )}
       {page.render()}
     </div>
   );

@@ -74,7 +74,7 @@ export function ProfilePage(props: { readonly defaultLanguage: string; readonly 
           <dt>{t("account.source")}</dt><dd>{profile.source === "oidc" ? t("account.sourceOidc") : t("account.sourceLocal")}</dd>
           <dt>{t("account.session")}</dt><dd>{sessionKey === undefined ? profile.sessionMethod : t(sessionKey)}</dd>
         </dl>
-        <p className="muted">{t("account.detailsNote")}</p>
+        <p className="muted">{t(profile.source === "oidc" ? "account.detailsNoteOidc" : "account.detailsNote")}</p>
       </div>
       <div className="card">
         <Field id="language" label={t("account.language")} help={t("account.languageHint")}>

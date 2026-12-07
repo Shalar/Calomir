@@ -57,7 +57,12 @@ export function NewSecretDialog(props: Props): JSX.Element {
   const [kindKey, setKindKey] = useState(props.kinds.length === 1 && props.kinds[0] !== undefined ? keyOf(props.kinds[0]) : "");
   const kind = props.kinds.find((candidate) => keyOf(candidate) === kindKey);
   const typeLabel = (candidate: SecretKind): string => candidate.secret.label ?? t(`settings.widgetEditor.secretTypes.${candidate.type}`);
-  const [values, setValues] = useState<Values>({ name: props.name ?? "", address: props.address ?? "", value: "", username: "", password: "", fields: [] });
+  /** A name to start from: "Sonarr API key", or a plain address's service ("Calendar feed (ICS)"). */
+  const defaultName = (candidate: SecretKind | undefined): string => (candidate === undefined ? ""
+    : candidate.secret.type === "template" && candidate.secret.fields.length === 0 ? candidate.label : `${candidate.label} ${typeLabel(candidate)}`);
+  const [values, setValues] = useState<Values>({ name: props.name ?? defaultName(kind), address: props.address ?? "", value: "", username: "", password: "", fields: [] });
+  // Until the name is typed in, it follows the kind chosen.
+  const [nameTouched, setNameTouched] = useState(props.name !== undefined);
   const [token, setToken] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<string | undefined>(undefined);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -149,8 +154,9 @@ export function NewSecretDialog(props: Props): JSX.Element {
     <Dialog title={t("settings.newSecret.title")} className="secret-dialog" error={errors.general} failure={errors === NO_ERRORS ? undefined : errors}
       onCancel={props.onCancel} onSubmit={() => { void (token === undefined ? runTest() : save()); }}
       actions={<>
-        <button type="submit" disabled={token === undefined} title={token === undefined ? t("settings.newSecret.testFirst") : undefined}>{t("common.save")}</button>
-        <button type="button" className="secondary" onClick={() => { void runTest(); }}>{t("settings.widgetEditor.test")}</button>
+        {/* Test is the step to take until it passes; then Save is. Enter does whichever is next. */}
+        <button type={token === undefined ? "submit" : "button"} className={token === undefined ? undefined : "secondary"} onClick={token === undefined ? undefined : (): void => { void runTest(); }}>{t("settings.widgetEditor.test")}</button>
+        <button type={token === undefined ? "button" : "submit"} className={token === undefined ? "secondary" : undefined} disabled={token === undefined} title={token === undefined ? t("settings.newSecret.testFirst") : undefined}>{t("common.save")}</button>
         <button type="button" className="secondary" onClick={props.onCancel}>{t("common.cancel")}</button>
       </>}>
       <p className="muted">{t("settings.newSecret.intro")}</p>
@@ -158,7 +164,11 @@ export function NewSecretDialog(props: Props): JSX.Element {
         <Field id="new-secret-kind" label={t("settings.newSecret.kind")} required error={fieldError("service")}
           help={kind === undefined ? (props.kinds.length === 0 ? t("settings.newSecret.noKinds") : undefined) : t("settings.newSecret.usedBy", { widgets: kind.widgets.join(", ") })}>
           {(control) => (
-            <select {...control} value={kindKey} onChange={(event) => { setKindKey(event.target.value); set({ fields: [] }); }}>
+            <select {...control} value={kindKey} onChange={(event) => {
+              const next = props.kinds.find((candidate) => keyOf(candidate) === event.target.value);
+              setKindKey(event.target.value);
+              set({ fields: [], ...(nameTouched ? {} : { name: defaultName(next) }) });
+            }}>
               <option value="">{t("settings.newSecret.chooseKind")}</option>
               {props.kinds.map((candidate) => <option key={keyOf(candidate)} value={keyOf(candidate)}>{t("settings.newSecret.kindLine", { service: candidate.label, type: typeLabel(candidate) })}</option>)}
             </select>
@@ -166,7 +176,7 @@ export function NewSecretDialog(props: Props): JSX.Element {
         </Field>
       )}
       <Field id="new-secret-name" label={t("settings.secrets.name")} required error={fieldError("name")}>
-        {(control) => <input {...control} type="text" maxLength={128} placeholder={kind === undefined ? t("settings.secrets.namePlaceholder") : `${kind.label} ${typeLabel(kind)}`} value={values.name} onChange={(event) => { setValues({ ...values, name: event.target.value }); }} />}
+        {(control) => <input {...control} type="text" maxLength={128} placeholder={t("settings.secrets.namePlaceholder")} value={values.name} onChange={(event) => { setNameTouched(true); setValues({ ...values, name: event.target.value }); }} />}
       </Field>
       {kind === undefined ? null : kind.type === "template" ? (
         <>
@@ -207,7 +217,7 @@ export function NewSecretDialog(props: Props): JSX.Element {
             </>
           )}
           <Field id="new-secret-address" label={t("settings.newSecret.serviceAddress", { service: kind.label })} required error={fieldError("address") ?? fieldError("allowedOrigins")}
-            help={fullAddress ? t("settings.widgetEditor.addressIsFull") : t("settings.widgetEditor.addressIsBase")}>
+            help={fullAddress ? t("settings.newSecret.addressFullHelp", { service: kind.label }) : t("settings.newSecret.addressBaseHelp", { service: kind.label })}>
             {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} placeholder={fullAddress ? "https://ha.lan:8123/api/calendars/calendar.family" : "http://sonarr.lan:8989"} value={values.address} onChange={(event) => { set({ address: event.target.value }); }} />}
           </Field>
         </>

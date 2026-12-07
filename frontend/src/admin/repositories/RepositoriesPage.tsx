@@ -121,8 +121,8 @@ export function RepositoriesPage(): JSX.Element {
                     <span className="detail-line muted">{repository.maintainer === null ? t("settings.repositories.idOnly", { id: repository.id }) : t("settings.repositories.idBy", { id: repository.id, maintainer: repository.maintainer })}</span>
                     <span className="detail-line muted"><code className="origin">{repository.url}</code></span>
                   </td>
-                  <td>{repository.enabled ? t("settings.repositories.counts", { widgets: repository.widgets, themes: repository.themes }) : <span className="muted">{t("settings.repositories.offersDisabled")}</span>}</td>
-                  <td>
+                  <td data-label={t("settings.repositories.offers")}>{repository.enabled ? t("settings.repositories.counts", { widgets: repository.widgets, themes: repository.themes }) : <span className="muted">{t("settings.repositories.offersDisabled")}</span>}</td>
+                  <td data-label={t("settings.repositories.checked")}>
                     {repository.checkedAt === null ? t("settings.repositories.notChecked") : when(repository.checkedAt)}
                     {repository.checkedAt === null ? null : repository.lastError === null ? <span className="detail-line muted">{repository.expiresAt === null ? t("errors.repository.bad_index") : t("settings.repositories.validUntil", { date: when(repository.expiresAt) })}</span>
                       : <span className="detail-line error">{t("settings.repositories.lastFailed", { reason: t(`errors.repository.${repository.lastError}`, { defaultValue: repository.lastError }) })}</span>}

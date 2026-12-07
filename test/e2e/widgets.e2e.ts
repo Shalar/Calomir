@@ -97,10 +97,10 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/installation`);
   await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.8.0" });
+  const review = page.getByRole("dialog", { name: "Calendar 1.8.1" });
   await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
   await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.8.0.")).toBeVisible();
+  await expect(page.getByText("Enabled Calendar 1.8.1.")).toBeVisible();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
@@ -339,7 +339,7 @@ test("a service's new API key is made in the New secret dialog, tested before it
   // It's a saved secret: for Sonarr, allowed only to that address, used by the widget.
   await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
   const row = page.getByRole("row").filter({ hasText: "Second Sonarr API key" });
-  await expect(row).toContainText("sonarr");
+  await expect(row).toContainText("Sonarr");
   await expect(row).toContainText(new URL(sonarr.url).origin);
   await expect(row).toContainText("Typed key");
 
@@ -363,7 +363,7 @@ test("a secret is added on the Secrets page, for a service an installed widget t
   await expect(dialog.getByText("The test passed.")).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("row").filter({ hasText: "Page-made key" })).toContainText("sonarr");
+  await expect(page.getByRole("row").filter({ hasText: "Page-made key" })).toContainText("Sonarr");
   const secrets = (await (await admin.get("/api/admin/secrets")).json()) as { id: string; name: string }[];
   expect((await admin.delete(`/api/admin/secrets/${secrets.find((secret) => secret.name === "Page-made key")?.id ?? ""}`, { data: {} })).status()).toBe(204);
 });

@@ -8,6 +8,8 @@
  */
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { appVersion } from "../../src/config/app-version.js";
+import { channelOf } from "../../src/updates/release-version.js";
 import { RELEASES_URL } from "../../src/updates/update-check.service.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
@@ -61,11 +63,13 @@ describe(`update checker on ${testDialect}`, () => {
 
   it("is a daily job, and nothing is offered before the first check", async () => {
     expect(await job()).toMatchObject({ intervalHours: 24, lastStatus: null });
-    expect((await admin.get("/api/admin/updates")).body).toMatchObject({ channel: "stable", checkedAt: null, available: null });
+    // Until an admin chooses, the channel is the running version's (an alpha hears about the next alpha).
+    expect((await admin.get("/api/admin/updates")).body).toMatchObject({ channel: channelOf(appVersion()), checkedAt: null, available: null });
     expect((await instance.agent().get("/api/admin/updates")).status).toBe(401);
   });
 
   it("offers the newest full release on the stable channel, with notes and the image to pull", async () => {
+    expect((await admin.put("/api/admin/updates").send({ channel: "stable" })).status).toBe(200);
     const view = await check();
     expect(view.available).toMatchObject({ version: "8.0.0", image: "ghcr.io/shalar/calomir:8.0.0", notes: "Notes for v8.0.0" });
     expect(view.checkedAt).not.toBeNull();

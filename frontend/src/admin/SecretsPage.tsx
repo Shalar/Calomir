@@ -77,6 +77,8 @@ export function SecretsPage(): JSX.Element {
   // The pairs installed widgets take: what "Add a secret" offers, and a template's fields when editing one.
   const kinds = useResource(useCallback(() => getJson<SecretKind[]>("/api/admin/secrets/kinds"), []));
   const [adding, setAdding] = useState(false);
+  /** A service's name as installed widgets call it ("Sonarr"), or its slug when no widget declares it any more. */
+  const serviceLabel = (service: string): string => kinds.data?.find((kind) => kind.service === service)?.label ?? service;
   const templateOf = (secret: { readonly service: string }): TemplateSpecView | undefined => {
     const found = kinds.data?.find((kind) => kind.type === "template" && kind.service === secret.service)?.secret;
     return found?.type === "template" ? found : undefined;
@@ -168,13 +170,13 @@ export function SecretsPage(): JSX.Element {
               {(secrets.data ?? []).map((secret) => (
                 <tr key={secret.id}>
                   <td>{secret.name}{secret.description === "" ? null : <span className="detail-line muted">{secret.description}</span>}</td>
-                  <td data-label={t("settings.secrets.service")}>{secret.service}</td>
+                  <td data-label={t("settings.secrets.service")}>{serviceLabel(secret.service)}</td>
                   <td data-label={t("settings.secrets.type")}>{t(`settings.widgetEditor.secretTypes.${secret.type}`)}{secret.choices === null ? null : <span className="detail-line muted">{secret.choices.join(", ")}</span>}</td>
-                  <td>
+                  <td data-label={t("settings.secrets.origins")}>
                     {secret.allowedOrigins.map((origin) => <code key={origin} className="origin">{origin}</code>)}
                     {secret.allowedOrigins.some(unencryptedBeyond) ? <span className="detail-line warning-text"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.secrets.unencrypted")}</span> : null}
                   </td>
-                  <td>{secret.usedBy.length === 0 ? <span className="muted">{t("common.nothing")}</span> : secret.usedBy.join(", ")}</td>
+                  <td data-label={t("settings.secrets.usedBy")}>{secret.usedBy.length === 0 ? <span className="muted">{t("common.nothing")}</span> : secret.usedBy.join(", ")}</td>
                   <td>
                     <div className="row">
                       <button type="button" className="secondary" aria-label={t("settings.secrets.editSecret", { name: secret.name })} onClick={() => { setDraft(draftOf(secret)); }}>{t("common.edit")}</button>

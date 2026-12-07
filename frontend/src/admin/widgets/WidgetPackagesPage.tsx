@@ -113,9 +113,9 @@ export function WidgetPackagesPage(): JSX.Element {
               {list.map((pkg) => (
                 <tr key={pkg.manifest.id}>
                   <td>{pkg.manifest.title} <code>{pkg.manifest.id}</code></td>
-                  <td>{pkg.manifest.version}</td>
-                  <td>{status(pkg)}</td>
-                  <td>{pkg.widgets}</td>
+                  <td data-label={t("settings.packages.version")}>{pkg.manifest.version}</td>
+                  <td data-label={t("settings.packages.status")}>{status(pkg)}</td>
+                  <td data-label={t("settings.packages.used")}>{pkg.widgets}</td>
                   <td><button type="button" className="secondary" aria-label={t("settings.packages.reviewPackage", { name: pkg.manifest.title })} onClick={() => { setReviewing(pkg.manifest.id); setMessage(undefined); }}>{t("settings.packages.review")}</button></td>
                 </tr>
               ))}

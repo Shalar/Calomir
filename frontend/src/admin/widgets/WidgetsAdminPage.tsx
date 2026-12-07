@@ -55,7 +55,7 @@ function WidgetRow(props: RowProps): JSX.Element {
             {[...widget.writeGroups, ...widget.writeUsers].length === 0 ? "" : ` · ${t("settings.widgets.canChange", { groups: props.groupNames([...widget.writeGroups, ...widget.writeUsers]) })}`}</span>
         </span>
         <span className="row">
-          <Switch checked={widget.enabled} label={t("settings.widgets.showWidget", { name: widget.title })} disabled={props.toggling} onChange={props.onToggle} />
+          <Switch checked={widget.enabled} label={t("settings.widgets.showWidget", { name: widget.title })} stateText={widget.enabled ? t("common.shown") : t("common.hidden")} disabled={props.toggling} onChange={props.onToggle} />
           <button type="button" className="secondary" aria-label={t("settings.widgets.editWidget", { name: widget.title })} onClick={props.onEdit}>{t("common.edit")}</button>
           <button type="button" className="secondary" aria-label={t("settings.widgets.deleteWidget", { name: widget.title })} onClick={props.onDelete}>{t("common.delete")}</button>
         </span>

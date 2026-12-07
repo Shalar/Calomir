@@ -80,7 +80,7 @@ function RowBody(props: { readonly entry: AdminMenuEntry; readonly actions: RowA
         <Summary entry={entry} actions={actions} />
       </div>
       <div className="row">
-        <Switch checked={entry.enabled} label={t("settings.menu.showEntry", { name: entry.label })} disabled={actions.toggling === entry.id}
+        <Switch checked={entry.enabled} label={t("settings.menu.showEntry", { name: entry.label })} stateText={entry.enabled ? t("common.shown") : t("common.hidden")} disabled={actions.toggling === entry.id}
           onChange={(enabled) => { actions.onToggle(entry, enabled); }} />
         <button type="button" className="secondary" aria-label={t("settings.menu.editEntry", { name: entry.label })} onClick={() => { actions.onEdit(entry); }}>{t("common.edit")}</button>
         <button type="button" className="secondary" aria-label={t("settings.menu.deleteEntry", { name: entry.label })} onClick={() => { actions.onDelete(entry); }}>{t("common.delete")}</button>

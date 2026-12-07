@@ -76,14 +76,26 @@ test("users are added, edited and given a password in dialogs, and deleting asks
   await password.getByRole("button", { name: "Set password" }).click();
   await expect(password).toHaveCount(0);
 
-  // Deleting asks: Cancel has focus first, and Escape closes the question.
-  await page.getByRole("button", { name: "Delete dana" }).click();
+  // Your own account offers neither Disable nor Delete (and no See as).
+  await page.getByRole("button", { name: `More for ${ADMIN.username}` }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveText(["Widget sources"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `More for ${ADMIN.username}` })).toBeFocused();
+
+  // Deleting, from a row's More menu, asks: Cancel has focus first, and Escape closes the question.
+  const deleteDana = async (): Promise<void> => {
+    await page.getByRole("button", { name: "More for dana" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  };
+  await deleteDana();
   const confirm = page.getByRole("dialog", { name: "Delete Dana Renamed?" });
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(confirm).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Dana Renamed/ })).toBeVisible();
-  await page.getByRole("button", { name: "Delete dana" }).click();
+  await deleteDana();
   await confirm.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("row", { name: /Dana Renamed/ })).toHaveCount(0);
 });
@@ -102,7 +114,8 @@ test("someone with one permission sees only that section and page", async ({ bro
   await page.goto(`${server.baseUrl}/settings/people/users`);
   await expect(page).toHaveURL(/\/settings\/system\/audit-log$/);
   await expect(page.getByRole("navigation", { name: "Settings sections" }).getByRole("link")).toHaveText(["System"]);
-  await expect(page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link")).toHaveText(["Audit log"]);
+  // One page in the section: no row of page tabs, the page's heading names it.
+  await expect(page.getByRole("navigation", { name: "Pages in this section" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
 });
 
@@ -159,9 +172,10 @@ test("Updates shows the running version and channels, and automatic checks can b
   await page.goto(`${server.baseUrl}/settings/system/updates`);
   await expect(page.getByRole("heading", { name: "Updates", level: 1 })).toBeVisible();
   await expect(page.getByText("Running version")).toBeVisible();
-  await expect(page.getByLabel("Release channel")).toHaveValue("stable");
-  await expect(page.getByText("Full releases only. For everyone.")).toBeVisible();
-  const automatic = page.getByRole("switch", { name: "Check automatically every day" });
+  // An alpha starts on the cutting-edge channel (the running version's), until an admin chooses.
+  await expect(page.getByLabel("Release channel")).toHaveValue("cuttingEdge");
+  await expect(page.getByText("Also alphas and work in progress. For testers; not meant for general use.")).toBeVisible();
+  const automatic = page.getByRole("switch", { name: "Check automatically" });
   await expect(automatic).toHaveAttribute("aria-checked", "true");
   await automatic.click();
   await expect(automatic).toHaveAttribute("aria-checked", "false");
@@ -173,9 +187,9 @@ test("Updates shows the running version and channels, and automatic checks can b
 test("an admin sees the dashboard as another user, read only, and stops previewing", async ({ browser }) => {
   const page = await signIn(browser, ADMIN);
   await page.goto(`${server.baseUrl}/settings/people/users`);
-  await page.getByRole("button", { name: `See the dashboard as ${AUDITOR.username}` }).click();
+  await page.getByRole("button", { name: `See Calomir as ${AUDITOR.username}` }).click();
   await expect(page).toHaveURL(`${server.baseUrl}/`);
-  const banner = page.getByRole("status").filter({ hasText: "You're seeing the dashboard as" });
+  const banner = page.getByRole("status").filter({ hasText: "You're seeing Calomir as" });
   await expect(banner).toContainText(AUDITOR.username);
   await expect(banner).toContainText("read-only preview");
   // Their greeting, not the admin's.
@@ -185,7 +199,7 @@ test("an admin sees the dashboard as another user, read only, and stops previewi
   await banner.getByRole("button", { name: "Stop previewing" }).click();
   // Back where the preview started, ready to look at the next person.
   await expect(page).toHaveURL(`${server.baseUrl}/settings/people/users`);
-  await expect(page.getByText("You're seeing the dashboard as")).toHaveCount(0);
+  await expect(page.getByText("You're seeing Calomir as")).toHaveCount(0);
 });
 
 test("email is set up in Settings, and then sign-in offers a password reset that never says who exists", async ({ browser }) => {

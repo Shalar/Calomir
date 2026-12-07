@@ -1,12 +1,14 @@
 /**
  * Purpose: Starts the server in the right mode and switches from setup to normal mode in-process.
- * Responsibilities: Ensure the instance key pair and secret vault, load themes, load config, open and migrate the saved database (if any), decide setup vs normal
+ * Responsibilities: Ensure the instance key pair and secret vault (and that the key is the one the database expects:
+ *                   VaultCheck), load themes, load config, open and migrate the saved database (if any), decide setup vs normal
  *                   mode from the database's setup record, print the setup token, and build each mode's app.
  * Public APIs: Boot, RunningServer
  * Dependencies: @diademwom/db, ../config/*, ../db/*, ../setup/*, ../setup-http/*, ../app/*, ./app-host
  * Notes: Setup completion is read from the database, so a restart after setup goes straight to normal
  *        mode and a lost config file can't reopen setup on a configured database.
  */
+import { existsSync } from "node:fs";
 import type { MailTransport } from "../email/email-transport.js";
 import { join } from "node:path";
 import { DatabaseConnector } from "@diademwom/db";
@@ -31,6 +33,7 @@ import type { FrameProbe } from "../menu/frame-probe.js";
 import { FileSystemIconStore, IconFetcher } from "@diademwom/icon-resolver/server";
 import type { InstanceConfig } from "../config/config-schema.js";
 import { SecretVault } from "../secrets/secret-vault.js";
+import { VaultCheck } from "../secrets/vault-check.js";
 import { AppHost } from "./app-host.js";
 import { NestAppFactory } from "./nest-app-factory.js";
 import { PageRenderer } from "../http/page-renderer.js";
@@ -80,7 +83,10 @@ export class Boot {
     const paths = new DataPaths(settings.dataDir);
     paths.ensureExists();
     InstanceKeys.ensure(paths);
+    // A missing key is created here; the database (once open) says whether that's right (VaultCheck).
+    const keyWasMissing = !existsSync(paths.masterKeyFile);
     const vault = SecretVault.openOrCreate(paths);
+    const vaultCheck = (database: DatabaseHandle): Promise<void> => new VaultCheck().verify(database, vault, paths.masterKeyFile, keyWasMissing);
     const configStore = new ConfigStore(paths, settings.databaseUrl);
     const config = configStore.load();
     const opener = new DatabaseOpener(this.connector, settings.migrationsDir);
@@ -94,6 +100,7 @@ export class Boot {
     let existing: DatabaseHandle | undefined;
     if (url !== undefined) {
       existing = await opener.openAndMigrate(url, { attempts: 30, delayMs: 2_000 });
+      await vaultCheck(existing);
       await this.groups.ensure(existing.fork());
       if (await firstAdmin.isSetupComplete(existing)) {
         await this.enterNormalMode(host, factory, existing, vault, config, themes);
@@ -111,6 +118,7 @@ export class Boot {
       allowPasswordlessAdmin: config.singleUser?.enabled === true,
       existingDatabase: existing,
       onComplete: async (database): Promise<void> => {
+        await vaultCheck(database);
         await this.groups.ensure(database.fork());
         await this.enterNormalMode(host, factory, database, vault, configStore.load(), themes);
         this.logger.log("Setup complete. The setup token no longer works; switched to normal mode.");

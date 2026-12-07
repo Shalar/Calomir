@@ -90,7 +90,8 @@ test("an admin enrols TOTP, signs in with a code, and manages groups", async ({ 
 
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "System" }).click();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Audit log" }).click();
-  await expect(page.getByRole("cell", { name: "groups.grant" })).toBeVisible();
+  // In plain words, not the recorded code.
+  await expect(page.getByRole("cell", { name: "Granted a permission" }).first()).toBeVisible();
 });
 
 test("signed-out visitors opening Settings get the sign-in form, without a second Sign in link", async ({ page }) => {

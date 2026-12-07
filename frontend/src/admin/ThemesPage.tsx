@@ -75,7 +75,10 @@ export function ThemesPage(): JSX.Element {
                 <tr key={theme.name}>
                   <td><span className="theme-cell"><ThemeSwatch theme={theme.name} mode={theme.modes[0] ?? "dark"} /> {theme.displayName} <code>{theme.name}</code></span></td>
                   <td data-label={t("settings.themes.modes")}>{theme.modes.length === 0 ? t("settings.themes.oneLook") : theme.modes.map((mode) => t(`settings.branding.modes.${mode === "light" ? "light" : "dark"}`)).join(", ")}</td>
-                  <td data-label={t("settings.themes.usedBy")}>{t("settings.themes.users", { count: theme.users })}{defaultTheme === theme.name ? <span className="badge">{t("settings.themes.default")}</span> : null}</td>
+                  <td data-label={t("settings.themes.usedBy")}>{defaultTheme === theme.name
+                    // The default theme is everyone's who hasn't chosen one: say so, not "0 users".
+                    ? <>{t("settings.themes.everyoneElse")}{theme.users === 0 ? null : <span className="detail-line muted">{t("settings.themes.alsoChosenBy", { count: theme.users })}</span>}</>
+                    : t("settings.themes.users", { count: theme.users })}</td>
                   <td data-label={t("settings.themes.installedCol")}>{theme.builtin ? t("settings.themes.builtIn") : [theme.installedAt === null ? "" : new Date(theme.installedAt).toLocaleDateString(i18n.language), theme.installedBy === null ? "" : t("settings.themes.by", { name: theme.installedBy })].filter((part) => part !== "").join(" ")}</td>
                   <td className="row-actions">
                     <button type="button" className="secondary" aria-label={t("settings.themes.builder.copyTheme", { name: theme.displayName })} onClick={() => { setParams({ builder: theme.name }); }}>{t("settings.themes.builder.copy")}</button>

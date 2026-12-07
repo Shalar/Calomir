@@ -80,11 +80,11 @@ export function PersonalSources(props: Props): JSX.Element {
               {shown.map((source) => (
                 <tr key={source.id}>
                   <td>{source.pseudonym}<span className="detail-line muted">{source.kind}</span></td>
-                  {props.everyone ? <td>{source.userName}</td> : null}
-                  <td>{source.widgetTitle}</td>
-                  <td><code className="origin">{source.origin}</code></td>
-                  <td>{date(source.createdAt)}</td>
-                  <td>{date(source.lastUsedAt)}</td>
+                  {props.everyone ? <td data-label={t("settings.personalSources.person")}>{source.userName}</td> : null}
+                  <td data-label={t("settings.personalSources.widget")}>{source.widgetTitle}</td>
+                  <td data-label={t("settings.personalSources.goesTo")}><code className="origin">{source.origin}</code></td>
+                  <td data-label={t("settings.personalSources.added")}>{date(source.createdAt)}</td>
+                  <td data-label={t("settings.personalSources.lastUsed")}>{date(source.lastUsedAt)}</td>
                   <td><button type="button" className="secondary" aria-label={t("settings.personalSources.removeOne", { name: source.pseudonym })} onClick={() => { setError(undefined); setRemoving(source); }}>{t("settings.personalSources.remove")}</button></td>
                 </tr>
               ))}

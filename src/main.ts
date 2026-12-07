@@ -9,7 +9,8 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { readRuntimeSettings } from "./config/runtime-settings.js";
-import { InvalidEnvironmentError } from "./errors/app-errors.js";
+import { IncompatibleDatabaseError, InvalidEnvironmentError } from "./errors/app-errors.js";
+import { MasterKeyMismatchError } from "./secrets/vault-check.js";
 import { Boot } from "./kernel/boot.js";
 
 const logger = new Logger("Main");
@@ -38,6 +39,8 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   // A bad environment variable is the operator's to fix: the message says which and how, a stack trace wouldn't help.
-  logger.error(error instanceof InvalidEnvironmentError ? error.message : error instanceof Error ? (error.stack ?? error.message) : "Startup failed.");
+  // Problems an admin fixes (a bad variable, the wrong key, an old database) print only their message.
+  const plain = error instanceof InvalidEnvironmentError || error instanceof MasterKeyMismatchError || error instanceof IncompatibleDatabaseError;
+  logger.error(plain ? error.message : error instanceof Error ? (error.stack ?? error.message) : "Startup failed.");
   process.exit(1);
 });

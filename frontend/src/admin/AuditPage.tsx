@@ -2,15 +2,51 @@
  * Purpose: Settings → System → Audit log, newest first.
  * Responsibilities: Load pages of 100 entries and fetch older ones on request.
  * Public APIs: AuditPage
- * Dependencies: react, react-i18next, ../api/http, ../app/types
- * Notes: Action names and details are shown as recorded (they're identifiers, not translated).
+ * Dependencies: react, react-i18next, ../api/http, ../app/types, ../i18n/locales/en.json (which actions have labels)
+ * Notes: Actions show in plain words (an action without a label shows as recorded), targets by their current name
+ *        when the server knows one, and details as "key: value" lines.
  */
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, getJson } from "../api/http.js";
 import type { AuditEntry } from "../app/types.js";
+import en from "../i18n/locales/en.json" with { type: "json" };
 
 const PAGE = 100;
+
+type ActionKey = keyof typeof en.settings.audit.actions;
+
+/** An action in plain words ("auth.login" → "Signed in"), or as recorded when it has no label. */
+function actionLabel(action: string, t: TFunction): string {
+  const key = action.replaceAll(".", "_");
+  return Object.hasOwn(en.settings.audit.actions, key) ? t(`settings.audit.actions.${key as ActionKey}`) : action;
+}
+
+/** "allowedOrigins" → "allowed origins". */
+const words = (key: string): string => key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+
+function valueText(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.map(valueText).join(", ");
+  }
+  if (value === null || value === undefined) {
+    return "–";
+  }
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return JSON.stringify(value);
+}
+
+/** Details as one "key: value" line each, instead of raw JSON. */
+function DetailsList(props: { readonly details: Readonly<Record<string, unknown>> }): JSX.Element {
+  return (
+    <span className="audit-details">
+      {Object.entries(props.details).map(([key, value]) => <span key={key} className="detail-line"><span className="muted">{words(key)}:</span> {valueText(value)}</span>)}
+    </span>
+  );
+}
 
 export function AuditPage(): JSX.Element {
   const { t, i18n } = useTranslation();
@@ -43,9 +79,9 @@ export function AuditPage(): JSX.Element {
               <tr key={entry.id}>
                 <td>{new Date(entry.occurredAt).toLocaleString(i18n.language)}</td>
                 <td data-label={t("settings.audit.who")}>{entry.actorLabel}</td>
-                <td data-label={t("settings.audit.action")}><code>{entry.action}</code></td>
-                <td data-label={t("settings.audit.target")}>{entry.target ?? ""}</td>
-                <td data-label={t("settings.audit.details")}>{entry.details === null ? "" : <code>{JSON.stringify(entry.details)}</code>}</td>
+                <td data-label={t("settings.audit.action")}>{actionLabel(entry.action, t)}</td>
+                <td data-label={t("settings.audit.target")}>{entry.targetLabel ?? entry.target ?? ""}</td>
+                <td data-label={t("settings.audit.details")}>{entry.details === null ? "" : <DetailsList details={entry.details} />}</td>
                 <td data-label={t("settings.audit.ip")}>{entry.ipAddress ?? ""}</td>
               </tr>
             ))}

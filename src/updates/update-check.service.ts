@@ -14,7 +14,7 @@ import { appVersion } from "../config/app-version.js";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { ServiceCallError } from "../errors/app-errors.js";
 import { SystemStateStore } from "../system/system-state-store.js";
-import { compareReleases, onChannel, parseRelease, RELEASE_CHANNELS, type ReleaseChannel } from "./release-version.js";
+import { channelOf, compareReleases, onChannel, parseRelease, RELEASE_CHANNELS, type ReleaseChannel } from "./release-version.js";
 
 export const RELEASES_URL = "https://api.github.com/repos/shalar/calomir/releases?per_page=50";
 /** Replaces fetch for the releases request (tests). */
@@ -72,7 +72,8 @@ export class UpdateCheckService {
   }
 
   public async channel(): Promise<ReleaseChannel> {
-    return (await this.state.read(this.database.fork(), KEYS.channel, z.enum(RELEASE_CHANNELS))) ?? "stable";
+    // Until an admin chooses, the channel of the running version: an alpha hears about the next alpha.
+    return (await this.state.read(this.database.fork(), KEYS.channel, z.enum(RELEASE_CHANNELS))) ?? channelOf(appVersion());
   }
 
   public async setChannel(channel: ReleaseChannel): Promise<void> {

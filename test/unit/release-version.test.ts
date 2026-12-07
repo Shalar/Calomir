@@ -4,7 +4,7 @@
  * Dependencies: vitest, src/updates/release-version
  */
 import { describe, expect, it } from "vitest";
-import { compareReleases, onChannel, parseRelease, type ReleaseVersion } from "../../src/updates/release-version.js";
+import { channelOf, compareReleases, onChannel, parseRelease, type ReleaseVersion } from "../../src/updates/release-version.js";
 
 const v = (tag: string): ReleaseVersion => {
   const parsed = parseRelease(tag);
@@ -28,6 +28,10 @@ describe("release versions", () => {
     const sorted = ["v1.0.0", "v1.0.0-beta.10", "v1.0.0-alpha.1", "v1.0.0-rc.1", "v0.9.9", "v1.0.0-beta.2", "v1.0.1-alpha.1"]
       .map(v).sort(compareReleases).map((version) => version.text);
     expect(sorted).toEqual(["0.9.9", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-beta.10", "1.0.0-rc.1", "1.0.0", "1.0.1-alpha.1"]);
+  });
+
+  it("starts someone on the channel of the version they run", () => {
+    expect([channelOf("1.1.0-alpha.9"), channelOf("1.1.0-beta.1"), channelOf("1.1.0-rc.2"), channelOf("1.1.0"), channelOf("not a version")]).toEqual(["cuttingEdge", "semiStable", "semiStable", "stable", "stable"]);
   });
 
   it("puts releases on the channels that include them", () => {

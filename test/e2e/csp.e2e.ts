@@ -100,7 +100,8 @@ test("no screen is blocked by the Content-Security-Policy", async ({ browser }) 
   for (const path of SETTINGS_PAGES) {
     await page.goto(`${server.baseUrl}/settings/${path}`);
     await expect(page).toHaveURL(new RegExp(`/settings/${path}$`));
-    await expect(page.getByRole("navigation", { name: "Pages in this section" })).toBeVisible();
+    // The page loaded (its section's tabs show; a section with one page shows none, its heading names it).
+    await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     await page.waitForLoadState("networkidle");
   }
   for (const tab of ACCOUNT_TABS) {

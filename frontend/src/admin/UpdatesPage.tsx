@@ -21,7 +21,10 @@ interface JobState {
   readonly running: boolean;
   readonly lastStatus: "ok" | "failed" | null;
   readonly lastError: string | null;
+  readonly intervalHours: number;
 }
+
+const INTERVAL_KEYS: Readonly<Record<number, "hourly" | "sixHours" | "daily" | "weekly">> = { 1: "hourly", 6: "sixHours", 24: "daily", 168: "weekly" };
 
 export function UpdatesPage(): JSX.Element {
   const { t, i18n } = useTranslation();
@@ -86,7 +89,8 @@ export function UpdatesPage(): JSX.Element {
               <button type="button" className="secondary" disabled={running} onClick={() => { void act(() => postJson("/api/admin/updates/check", {})); }}>{t("settings.updates.checkNow")}</button>
               {job === undefined ? null : (
                 <span className="row">
-                  <span>{t("settings.updates.automatic")}</span>
+                  {/* As often as the job runs (Settings → System → Jobs changes it). */}
+                  <span>{t("settings.updates.automaticHow", { interval: INTERVAL_KEYS[job.intervalHours] === undefined ? "" : t(`settings.jobs.intervals.${INTERVAL_KEYS[job.intervalHours] ?? "daily"}`) })}</span>
                   <Switch checked={job.enabled} label={t("settings.updates.automatic")} onChange={(enabled) => { void act(() => putJson("/api/admin/jobs/updates.check", { enabled })); }} />
                 </span>
               )}
