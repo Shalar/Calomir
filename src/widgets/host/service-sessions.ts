@@ -7,7 +7,7 @@
  *                   wait a minute before trying again; share one sign-in among requests made at the same time.
  * Public APIs: ServiceSessions
  * Dependencies: @nestjs/common, ../../errors/app-errors, ./service-http, ./service-credentials, ./widget-manifest,
- *               ./scope-filter (valueAt)
+ *               ./data-filters (valueAt)
  * Notes: Sessions live in server memory only, per service entry (address and secret), and never reach a widget.
  *        "{username}" and "{password}" are filled in with split/join (no replacement patterns), form-encoded or
  *        JSON-escaped by the request itself, so a password can't change the request's shape. Kept values must be
@@ -16,7 +16,7 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { ServiceCallError } from "../../errors/app-errors.js";
-import { valueAt } from "./scope-filter.js";
+import { valueAt } from "./data-filters.js";
 import { basicAuthorization, type Credential } from "./service-credentials.js";
 import { ServiceHttp, ServiceRejectedError } from "./service-http.js";
 import type { SecretSpec } from "./widget-manifest.js";

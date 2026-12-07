@@ -45,7 +45,7 @@ function manifest(): Record<string, unknown> {
       { name: "news", service: "news", method: "GET", path: "/rss", format: "feed", fields: ["title", "link", "date", "summary"] },
       { name: "privateNews", service: "privateFeed", method: "GET", path: "", format: "feed", fields: ["title"] },
       { name: "sessions", service: "media", method: "GET", path: "/status/sessions", format: "xml", fields: ["MediaContainer.Video.title", "MediaContainer.Video.librarySectionID"],
-        scope: { kind: "tags", listPath: "MediaContainer.Video", itemTagsPath: "librarySectionID", tagSource: { action: "sections", listPath: "MediaContainer.Directory", idField: "key", labelField: "title" }, untagged: false } },
+        filters: [{ name: "tag", label: "Tags", items: "MediaContainer.Video", value: "librarySectionID", options: { action: "sections", items: "MediaContainer.Directory", id: "key", label: "title" }, unset: false }] },
       { name: "sections", service: "media", method: "GET", path: "/library/sections", format: "xml", fields: ["MediaContainer.Directory.key", "MediaContainer.Directory.title"] },
       { name: "hostile", service: "media", method: "GET", path: "/hostile", format: "xml", fields: ["x"] },
       { name: "metrics", service: "node", method: "GET", path: "/metrics", format: "metrics", metrics: ["node_load1", "node_filesystem_*"], fields: ["name", "value", "labels.mountpoint"] },
@@ -128,7 +128,7 @@ describe(`feeds, XML and metrics on ${testDialect}`, () => {
 
   it("turns XML into JSON, with the filter's list a list even for one element, filtered per group", async () => {
     const sections = (await admin.get(`/api/admin/widgets/${widget}/scopes`)).body as { options: { scope: string; label: string }[] }[];
-    expect(sections.flatMap((section) => section.options)).toEqual([{ scope: `${MEDIA}:tag:1`, label: "Movies" }, { scope: `${MEDIA}:tag:2`, label: "Kids" }]);
+    expect(sections.flatMap((section) => section.options)).toEqual([{ scope: `${MEDIA}:tag~all`, label: "All", kind: "all" }, { scope: `${MEDIA}:tag:1`, label: "Movies" }, { scope: `${MEDIA}:tag:2`, label: "Kids" }]);
     expect((await call("sessions", MEDIA)).body).toEqual({ data: { MediaContainer: { Video: [] } } });
     expect((await admin.put(`/api/admin/widgets/${widget}/scope-rules`).send({ rules: [{ groupId: family, scope: `${MEDIA}:tag:2` }] })).status).toBe(204);
     expect((await call("sessions", MEDIA)).body).toEqual({ data: { MediaContainer: { Video: [{ title: "Cartoon", librarySectionID: "2" }] } } });

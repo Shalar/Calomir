@@ -138,15 +138,15 @@ describe(`widgets on ${testDialect}`, () => {
     expect((await admin.put("/api/admin/widget-packages/calendar").send({ enabled: true })).status).toBe(204);
     expect((await uiFile("1.8.1")).status).toBe(200);
     const scopes = (await admin.get(`/api/admin/widgets/${ids["calendar"] ?? ""}/scopes`)).body as unknown;
+    const all = (entry: string): unknown[] => [{ scope: `${entry}:tag~all`, label: "All", kind: "all" }, { scope: `${entry}:tag~none`, label: "None", kind: "unset" }];
+    const section = (entryId: string, name: string, options: unknown[]): unknown => ({ key: `${entryId}:tag`, entryId, section: name, filter: "tag", label: "Tags", options: [...all(entryId), ...options] });
     expect(scopes).toEqual([
-      { entryId: entries.main, section: "Sonarr", options: [
-        { scope: `${entries.main}:untagged`, label: "No tag" }, { scope: `${entries.main}:tag:1`, label: "family" }, { scope: `${entries.main}:tag:2`, label: "adults" },
-      ] },
-      { entryId: entries.anime, section: "Anime Sonarr", options: [{ scope: `${entries.anime}:untagged`, label: "No tag" }, { scope: `${entries.anime}:tag:1`, label: "anime" }] },
-      { entryId: entries.radarr, section: "Radarr", options: [{ scope: `${entries.radarr}:untagged`, label: "No tag" }, { scope: `${entries.radarr}:tag:5`, label: "family" }] },
+      section(entries.main, "Sonarr", [{ scope: `${entries.main}:tag:1`, label: "family" }, { scope: `${entries.main}:tag:2`, label: "adults" }]),
+      section(entries.anime, "Anime Sonarr", [{ scope: `${entries.anime}:tag:1`, label: "anime" }]),
+      section(entries.radarr, "Radarr", [{ scope: `${entries.radarr}:tag:5`, label: "family" }]),
     ]);
     const rules = [
-      { groupId: ids["family"], scope: `${entries.main}:tag:1` }, { groupId: ids["family"], scope: `${entries.main}:untagged` },
+      { groupId: ids["family"], scope: `${entries.main}:tag:1` }, { groupId: ids["family"], scope: `${entries.main}:tag~none` },
       { groupId: ids["family"], scope: `${entries.radarr}:tag:5` }, { groupId: ids["animeFans"], scope: `${entries.anime}:tag:1` },
     ];
     expect((await admin.put(`/api/admin/widgets/${ids["calendar"] ?? ""}/scope-rules`).send({ rules })).status).toBe(204);
@@ -269,7 +269,7 @@ describe(`widgets on ${testDialect}`, () => {
     };
     const savedRules = async (): Promise<{ groupId: string; scope: string }[]> =>
       ((await admin.get("/api/admin/widgets")).body as { id: string; scopeRules: { groupId: string; scope: string }[] }[]).find((widget) => widget.id === calendar)?.scopeRules ?? [];
-    const scopeOf = (entry: string, tag?: number): string => (tag === undefined ? `${entry}:untagged` : `${entry}:tag:${String(tag)}`);
+    const scopeOf = (entry: string, tag?: number): string => (tag === undefined ? `${entry}:tag~none` : `${entry}:tag:${String(tag)}`);
     const rule = (group: string, scope: string): { groupId: string; scope: string } => ({ groupId: ids[group] ?? "", scope });
 
     // Someone deletes the "adults" tag in the main Sonarr, and the anime Sonarr is down.
@@ -278,7 +278,7 @@ describe(`widgets on ${testDialect}`, () => {
     await forgetCachedTags();
     const sections = (await admin.get(`/api/admin/widgets/${calendar}/scopes`)).body as { entryId: string; options: { scope: string }[]; error?: string }[];
     expect(sections.map((section) => [section.entryId, section.error, section.options.length])).toEqual([
-      [entries.main, undefined, 2], [entries.anime, "Anime Sonarr answered with HTTP 503.", 0], [entries.radarr, undefined, 2],
+      [entries.main, undefined, 3], [entries.anime, "Anime Sonarr answered with HTTP 503.", 0], [entries.radarr, undefined, 3],
     ]);
 
     // Saving (say, after changing only Radarr's rules) keeps the offline service's rules and the live tags' rules.

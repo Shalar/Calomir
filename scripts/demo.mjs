@@ -401,7 +401,7 @@ async function seed(token) {
     type: "calendar", title: "Coming up", allowGroups: [group.staff, group.administrators],
     settings: { days: 7, services: Object.values(entries) },
   });
-  const scope = (entry, tag) => (tag === undefined ? `${entry.id}:untagged` : `${entry.id}:tag:${tag}`);
+  const scope = (entry, tag) => (tag === undefined ? `${entry.id}:tag~none` : `${entry.id}:tag:${tag}`);
   await admin.call("PUT", `/api/admin/widgets/${calendar}/scope-rules`, { rules: [
     ...[scope(entries.sonarr, 1), scope(entries.sonarr), scope(entries.radarr, 1), scope(entries.radarr)].map((s) => ({ groupId: group.staff, scope: s })),
     ...[scope(entries.sonarr, 2), scope(entries.anime, 1)].map((s) => ({ groupId: group.ops, scope: s })),

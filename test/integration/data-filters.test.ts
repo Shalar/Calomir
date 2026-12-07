@@ -24,7 +24,7 @@ function manifest(): Record<string, unknown> {
     settings: [{ type: "services", key: "services", label: "Plex", kinds: ["plex"], min: 1, max: 1 }],
     actions: [
       { name: "sessions", service: "plex", method: "GET", path: "/status/sessions", fields: ["MediaContainer.Metadata.title", "MediaContainer.Metadata.librarySectionID"],
-        scope: { kind: "tags", listPath: "MediaContainer.Metadata", itemTagsPath: "librarySectionID", tagSource: { action: "libraries", listPath: "MediaContainer.Directory", idField: "key", labelField: "title" }, untagged: false } },
+        filters: [{ name: "tag", label: "Tags", items: "MediaContainer.Metadata", value: "librarySectionID", options: { action: "libraries", items: "MediaContainer.Directory", id: "key", label: "title" }, unset: false }] },
       { name: "libraries", service: "plex", method: "GET", path: "/library/sections", fields: ["MediaContainer.Directory.key", "MediaContainer.Directory.title"], cacheSeconds: 60 },
     ],
   };
@@ -72,7 +72,7 @@ describe(`data filters on lists inside answers on ${testDialect}`, () => {
 
   it("offers the libraries as filter choices, from the list inside the answer", async () => {
     const sections = (await admin.get(`/api/admin/widgets/${widget}/scopes`)).body as { options: { scope: string; label: string }[] }[];
-    expect(sections[0]?.options).toEqual([{ scope: `${PLEX}:tag:1`, label: "Movies" }, { scope: `${PLEX}:tag:2`, label: "Kids" }]);
+    expect(sections[0]?.options).toEqual([{ scope: `${PLEX}:tag~all`, label: "All", kind: "all" }, { scope: `${PLEX}:tag:1`, label: "Movies" }, { scope: `${PLEX}:tag:2`, label: "Kids" }]);
   });
 
   it("shows a group only the sessions from its libraries, keeping the answer's shape", async () => {

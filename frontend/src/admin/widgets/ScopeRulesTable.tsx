@@ -1,20 +1,20 @@
 /**
- * Purpose: A widget's data filters: for each service (e.g. "Anime Sonarr"), which groups and people see which tags.
- * Responsibilities: Load the scopes a saved widget offers, show one filter per service with a row per group or person
- *                   and a column per tag (plus "No tag"); add a group or person to a filter (making sure they can see
- *                   the widget) and remove one.
+ * Purpose: A widget's data filters: for each service (e.g. "Anime Sonarr"), which groups and people see which items.
+ * Responsibilities: Load the choices a saved widget's filters offer, show one box per service with a table per filter
+ *                   (tags, categories…): a row per group or person, a column per choice ("All", "None", then the
+ *                   values); add a group or person to a service (making sure they can see the widget) and remove one.
  * Public APIs: ScopeRulesTable, ScopeRule, RuleTarget
  * Dependencies: react, ../../api/http, ../../app/types, ./widget-admin-types
- * Notes: Controlled: the widget editor holds the rules and saves them with the widget. A group with no ticks in a
- *        filter sees nothing from that service. The server applies these rules on every read. A service whose tags
- *        couldn't be listed shows its error in its own filter; its rules are left as they are (and the server keeps
- *        them on save), while the server drops rules for tags a service that did answer no longer has.
+ * Notes: Controlled: the widget editor holds the rules and saves them with the widget. A group with no ticks in one
+ *        of a service's filters sees nothing that filter applies to. The server applies these rules on every read. A
+ *        filter whose choices couldn't be listed shows its error; its rules are left as they are (and the server keeps
+ *        them on save), while the server drops rules for choices a service that did answer no longer offers.
  */
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText, getJson } from "../../api/http.js";
 import type { GroupName, PersonName } from "../../app/types.js";
-import type { ScopeRuleTarget, ScopeSection } from "./widget-admin-types.js";
+import type { ScopeOption, ScopeRuleTarget, ScopeSection } from "./widget-admin-types.js";
 
 export type ScopeRule = ScopeRuleTarget;
 
@@ -40,13 +40,29 @@ interface Props {
   readonly reloadKey: number;
 }
 
+/** The filters of one service entry, in the server's order. */
+interface EntryFilters {
+  readonly entryId: string;
+  readonly section: string;
+  readonly filters: readonly ScopeSection[];
+}
+
+function byEntry(sections: readonly ScopeSection[]): EntryFilters[] {
+  const entries = new Map<string, EntryFilters>();
+  for (const section of sections) {
+    const found = entries.get(section.entryId);
+    entries.set(section.entryId, { entryId: section.entryId, section: section.section, filters: [...(found?.filters ?? []), section] });
+  }
+  return [...entries.values()];
+}
+
 export function ScopeRulesTable(props: Props): JSX.Element {
   const { t } = useTranslation();
-  /** "No tag" comes from the server in English; it's recognised by its scope. */
-  const label = (option: { readonly scope: string; readonly label: string }): string => (option.scope.endsWith(":untagged") ? t("settings.widgetEditor.noTag") : option.label);
+  /** "All" and "None" come from the server in English; they're recognised by their kind. */
+  const label = (option: ScopeOption): string => (option.kind === "all" ? t("settings.widgetEditor.allChoice") : option.kind === "unset" ? t("settings.widgetEditor.noneChoice") : option.label);
   const [options, setOptions] = useState<readonly ScopeSection[] | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
-  /** Groups added to a filter that have no ticks yet, by service entry. */
+  /** Groups added to a service that have no ticks yet, by service entry. */
   const [added, setAdded] = useState<Readonly<Record<string, readonly string[]>>>({});
   useEffect(() => {
     setOptions(undefined);
@@ -77,56 +93,65 @@ export function ScopeRulesTable(props: Props): JSX.Element {
     ...props.groups.map((group) => ({ key: `g:${group.id}`, name: group.name })),
     ...props.people.map((person) => ({ key: `u:${person.id}`, name: t("settings.widgetEditor.personRow", { name: person.displayName, username: person.username }) })),
   ];
+  /** Rules belong to a filter by their prefix ("<entry>:<filter>:" or "<entry>:<filter>~"). */
+  const inFilter = (filter: ScopeSection, scope: string): boolean => scope.startsWith(`${filter.key}:`) || scope.startsWith(`${filter.key}~`);
   return (
     <>
-      {options.map(({ entryId, section, options: scopes, error: failed }) => {
-        if (failed !== undefined) {
-          return (
-            <fieldset key={entryId} className="choice data-filter" aria-label={t("settings.widgetEditor.filterLabel", { section })}>
-              <legend>{section}</legend>
-              <p className="error" role="alert">{t("settings.widgetEditor.tagsFailed", { section, error: failed })}</p>
-              <p className="muted">{t("settings.widgetEditor.tagsFailedHelp")}</p>
-            </fieldset>
-          );
-        }
-        const inSection = new Set(scopes.map((option) => option.scope));
+      {byEntry(options).map(({ entryId, section, filters }) => {
+        const inEntry = (scope: string): boolean => filters.some((filter) => inFilter(filter, scope));
         const rowKeys = [...new Set([
-          ...props.rules.filter((rule) => inSection.has(rule.scope)).map(keyOf),
+          ...props.rules.filter((rule) => inEntry(rule.scope)).map(keyOf),
           ...(added[entryId] ?? []),
         ])];
         const rows = targets.filter((target) => rowKeys.includes(target.key));
         const addable = targets.filter((target) => !rowKeys.includes(target.key));
         const remove = (key: string): void => {
-          props.onChange(props.rules.filter((rule) => !(keyOf(rule) === key && inSection.has(rule.scope))));
+          props.onChange(props.rules.filter((rule) => !(keyOf(rule) === key && inEntry(rule.scope))));
           setAdded({ ...added, [entryId]: (added[entryId] ?? []).filter((id) => id !== key) });
         };
         return (
           <fieldset key={entryId} className="choice data-filter" aria-label={t("settings.widgetEditor.filterLabel", { section })}>
             <legend>{section}</legend>
-            {rows.length === 0 ? <p className="muted">{t("settings.widgetEditor.noGroupSees", { section })}</p> : (
-              <div className="table-wrap">
-                <table aria-label={t("settings.widgetEditor.tagsLabel", { section })}>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("settings.widgetEditor.group")}</th>
-                      {scopes.map((option) => <th key={option.scope} scope="col">{label(option)}</th>)}
-                      <th scope="col"><span className="sr-only">{t("common.remove")}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((target) => (
-                      <tr key={target.key}>
-                        <th scope="row">{target.name}</th>
-                        {scopes.map((option) => (
-                          <td key={option.scope}><input type="checkbox" aria-label={t("settings.widgetEditor.groupSeesTag", { name: target.name, tag: label(option), section })} checked={has(target.key, option.scope)} onChange={() => { toggle(target.key, option.scope); }} /></td>
-                        ))}
-                        <td><button type="button" className="secondary small" aria-label={t("settings.widgetEditor.removeFromFilter", { name: target.name, section })} onClick={() => { remove(target.key); }}>{t("common.remove")}</button></td>
+            {rows.length === 0 ? <p className="muted">{t("settings.widgetEditor.noGroupSees", { section })}</p> : filters.map((filter) => {
+              // A service with one filter is named alone ("Sonarr"); with several, each table adds its filter ("Client · States").
+              const named = filters.length > 1 ? t("settings.widgetEditor.filterOf", { section, filter: filter.label }) : section;
+              if (filter.error !== undefined) {
+                return (
+                  <div key={filter.key}>
+                    <p className="error" role="alert">{t("settings.widgetEditor.tagsFailed", { section: named, error: filter.error })}</p>
+                    <p className="muted">{t("settings.widgetEditor.tagsFailedHelp")}</p>
+                  </div>
+                );
+              }
+              return (
+                <div key={filter.key} className="table-wrap">
+                  <table aria-label={named}>
+                    {filters.length > 1 ? <caption>{filter.label}</caption> : null}
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("settings.widgetEditor.group")}</th>
+                        {filter.options.map((option) => <th key={option.scope} scope="col">{label(option)}</th>)}
+                        <th scope="col"><span className="sr-only">{t("common.remove")}</span></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody>
+                      {rows.map((target) => {
+                        const none = !props.rules.some((rule) => keyOf(rule) === target.key && inFilter(filter, rule.scope));
+                        return (
+                          <tr key={target.key}>
+                            <th scope="row">{target.name}{none ? <span className="muted"> · {t("settings.widgetEditor.seesNothing")}</span> : null}</th>
+                            {filter.options.map((option) => (
+                              <td key={option.scope}><input type="checkbox" aria-label={t("settings.widgetEditor.groupSeesTag", { name: target.name, tag: label(option), section: named })} checked={has(target.key, option.scope)} onChange={() => { toggle(target.key, option.scope); }} /></td>
+                            ))}
+                            <td><button type="button" className="secondary small" aria-label={t("settings.widgetEditor.removeFromFilter", { name: target.name, section })} onClick={() => { remove(target.key); }}>{t("common.remove")}</button></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
             {addable.length === 0 ? null : (
               <div className="row">
                 <select aria-label={t("settings.widgetEditor.addToFilter", { section })} value="" onChange={(event) => {

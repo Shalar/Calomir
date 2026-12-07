@@ -30,7 +30,7 @@ function manifest(): Record<string, unknown> {
     },
     settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["shared", "mine"], min: 1, max: 4, perUser: { kinds: ["mine"], max: 3 } }],
     actions: [
-      { name: "items", service: "shared", method: "GET", path: "/items", fields: ["name", "tags"], scope: { kind: "tags", itemTagsPath: "tags", tagSource: { action: "tags", idField: "id", labelField: "label" }, untagged: false } },
+      { name: "items", service: "shared", method: "GET", path: "/items", fields: ["name", "tags"], filters: [{ name: "tag", label: "Tags", value: "tags", options: { action: "tags", id: "id", label: "label" }, unset: false }] },
       { name: "tags", service: "shared", method: "GET", path: "/tags", fields: ["id", "label"] },
       { name: "myItems", service: "mine", method: "GET", path: "/items", fields: ["name", "tags"], cacheSeconds: 60 },
     ],

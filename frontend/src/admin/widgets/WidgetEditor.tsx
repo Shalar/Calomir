@@ -85,7 +85,7 @@ export function WidgetEditor(props: Props): JSX.Element {
     );
   };
   const writes = pkg?.manifest.actions.some((action) => action.access === "write") ?? false;
-  const filters = pkg?.manifest.actions.some((action) => action.scope !== undefined) ?? false;
+  const filters = pkg?.manifest.actions.some((action) => (action.filters?.length ?? 0) > 0) ?? false;
   /** Groups that may change data: ones that see it, not Guest, and only if the widget can change anything at all. */
   const writeGroups = (): string[] => (writes ? draft.writeGroups.filter((id) => draft.allowGroups.includes(id) && props.groups.find((group) => group.id === id)?.key !== "guest") : []);
   const viewers = groupsThatSee(props.groups, draft.allowGroups);

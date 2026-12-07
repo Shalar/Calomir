@@ -22,7 +22,7 @@ export interface ManifestAction {
   readonly method: string;
   readonly path: string;
   readonly fields: readonly string[];
-  readonly scope?: { readonly kind: "tags"; readonly itemTagsPath: string };
+  readonly filters?: readonly { readonly name: string; readonly label: string }[];
   readonly format?: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "status";
   /** Metrics actions: the metric names (or prefixes ending in "*") kept. */
   readonly metrics?: readonly string[];
@@ -151,15 +151,23 @@ export interface AdminWidget {
 /** A data filter rule names a group or a single person. */
 export type ScopeRuleTarget = { readonly groupId: string; readonly userId?: undefined; readonly scope: string } | { readonly userId: string; readonly groupId?: undefined; readonly scope: string };
 
+/** A choice in a data filter: a value from the service, or "All" / "None" (kind set; the label is then English). */
 export interface ScopeOption {
   readonly scope: string;
   readonly label: string;
+  readonly kind?: "all" | "unset";
 }
 
-/** One service's filter: its tags ("No tag" first), or why they couldn't be listed. */
+/** One data filter of one service entry: its choices, or why they couldn't be listed. */
 export interface ScopeSection {
+  /** "<entryId>:<filter>". */
+  readonly key: string;
   readonly entryId: string;
+  /** The service entry's name. */
   readonly section: string;
+  readonly filter: string;
+  /** The filter's name from the manifest. */
+  readonly label: string;
   readonly options: readonly ScopeOption[];
   readonly error?: string;
 }

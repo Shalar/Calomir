@@ -61,7 +61,7 @@ describe(`the calendar's Lidarr source on ${testDialect}`, () => {
   it("lists Lidarr's tags for the data filters", async () => {
     const sections = (await admin.get(`/api/admin/widgets/${widget}/scopes`)).body as { options: { label: string }[]; error?: string }[];
     expect(sections.map((section) => section.error)).toEqual([undefined]);
-    expect(sections.flatMap((section) => section.options.map((option) => option.label))).toEqual(expect.arrayContaining(["No tag", "family"]));
+    expect(sections.flatMap((section) => section.options.map((option) => option.label))).toEqual(expect.arrayContaining(["None", "family"]));
   });
 
   it("shows each group only the albums its tag rules allow, with only the declared fields", async () => {

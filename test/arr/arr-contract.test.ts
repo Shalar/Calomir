@@ -137,7 +137,7 @@ describe("Sonarr and Radarr contract", () => {
     })).body as { id: string }).id;
     const sections = (await admin.get(`/api/admin/widgets/${widget}/scopes`)).body as { options: { scope: string; label: string }[]; error?: string }[];
     expect(sections.map((section) => section.error)).toEqual([undefined, undefined]);
-    expect(sections.flatMap((section) => section.options).map((scope) => scope.label)).toEqual(expect.arrayContaining(["No tag", "family", "grown"]));
+    expect(sections.flatMap((section) => section.options).map((scope) => scope.label)).toEqual(expect.arrayContaining(["All", "None", "family", "grown"]));
     expect((await admin.put(`/api/admin/widgets/${widget}/scope-rules`).send({ rules: [
       { groupId: groups["family"], scope: `${ENTRIES.sonarr}:tag:${String(tags["sonarr:family"])}` },
       { groupId: groups["family"], scope: `${ENTRIES.radarr}:tag:${String(tags["radarr:family"])}` },

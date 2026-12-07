@@ -3,17 +3,17 @@
  * Responsibilities: Create, update (with optimistic concurrency), move and delete widgets; validate settings against
  *                   the package's manifest, including that each service entry's secret exists and may go to its
  *                   address; replace group rules (read only unless also given write, never for Guest); list the
- *                   scopes a widget offers (from its tag-source actions, one section per service entry, each
- *                   loading or failing on its own) and replace its scope rules, pruning rules for tags a service no
- *                   longer lists; test a service entry.
+ *                   choices its data filters offer (one section per service entry and filter, each loading or
+ *                   failing on its own) and replace its data filter rules, pruning rules for choices a service no
+ *                   longer offers; test a service entry.
  * Public APIs: WidgetAdminService, AdminWidgetView, ScopeOption, ScopeSection
  * Dependencies: @nestjs/common, fractional-indexing, ../../db, ../../system/version-counter,
  *               ../../secrets/secret-store.service, ./widget-store, ./widget-packages.service, ./widget-manifest,
- *               ./outbound-call.service, ./scope-rule-store, ./scope-filter, ./service-tester,
+ *               ./outbound-call.service, ./scope-rule-store, ./data-filters, ./service-tester,
  *               ./widget-schemas
  * Notes: Every write takes the widgets-version row lock first, so positions are computed one at a time and open
  *        dashboards hear about it. Settings never hold secret values: service entries reference secrets by id.
- *        Pruning only touches a service whose tags were just listed: a service that didn't answer keeps its rules.
+ *        Pruning only touches a filter whose choices were just listed: a service that didn't answer keeps its rules.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -28,10 +28,10 @@ import { BUILTIN_GROUP_KEYS } from "../../system/builtin-groups.js";
 import { VersionCounter, VersionKeys } from "../../system/version-counter.js";
 import { parseInput } from "../../validation/parse-input.js";
 import { OutboundCallService } from "./outbound-call.service.js";
-import { itemsOf, tagScope, untaggedScope, valueAt } from "./scope-filter.js";
+import { filterOptions, sectionKey, sectionOf, type DataFilter, type FilterOption } from "./data-filters.js";
 import { ScopeRuleStore, type ScopeRuleView } from "./scope-rule-store.js";
 import { personalMaxOf, serviceEntriesOf, serviceSlugOf, settingsSchemaFor, type WidgetSettings } from "./widget-manifest.js";
-import { ServiceTester, testServicePlan } from "./service-tester.js";
+import { safeDefaults, ServiceTester, testServicePlan } from "./service-tester.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
@@ -40,30 +40,26 @@ export interface AdminWidgetView extends WidgetRecord {
   readonly scopeRules: readonly ScopeRuleView[];
 }
 
-export interface ScopeOption {
-  readonly scope: string;
-  readonly label: string;
-}
+export type ScopeOption = FilterOption;
 
-/** One service entry's filter: its options, or why its tags couldn't be listed. */
+/** One data filter of one service entry: its choices, or why they couldn't be listed. */
 export interface ScopeSection {
+  /** "<entryId>:<filter>": the rules it holds start with it. */
+  readonly key: string;
   readonly entryId: string;
   /** The service entry's name. */
   readonly section: string;
+  readonly filter: string;
+  /** The filter's name from the manifest ("Categories"). */
+  readonly label: string;
   readonly options: readonly ScopeOption[];
-  /** Set when the service's tags couldn't be listed; options is then empty. */
+  /** Set when the choices couldn't be listed; options is then empty. */
   readonly error?: string;
 }
 
 export interface ScopeRulesSaved {
   readonly kept: number;
   readonly pruned: number;
-}
-
-/** The service entry a scope belongs to (scopes are "<entryId>:..."). */
-function entryOf(scope: string): string {
-  const at = scope.indexOf(":");
-  return at < 0 ? scope : scope.slice(0, at);
 }
 
 export const serviceTestSchema = z.object({ type: z.string().min(1).max(64), kind: z.string().min(1).max(40), url: z.string().max(2000), secretId: z.uuid().optional(), choice: z.string().min(1).max(500).optional() }).strict();
@@ -166,23 +162,25 @@ export class WidgetAdminService {
   }
 
   /**
-   * The scopes this widget offers: for each service entry with a tag filter, "No tag" and each of its tags. A service
-   * that can't list its tags gets a section with the error (already safe to show) instead of failing the others.
+   * The choices this widget's data filters offer, per service entry and filter: "All", "None" (if offered) and each
+   * value. A filter whose choices can't be listed gets its section with the error (already safe to show) instead of
+   * failing the others.
    */
   public async scopes(id: string, principal: Principal): Promise<ScopeSection[]> {
     return this.scopeSections(await this.store.get(id), principal);
   }
 
   /**
-   * Replaces the widget's scope rules. Rules for a service entry whose tags were just listed are kept only for scopes
-   * it still offers (a deleted tag's rule is dropped); rules for an entry that couldn't be listed are kept as sent, so
-   * an offline service doesn't lose them; rules for entries the widget no longer has are dropped.
+   * Replaces the widget's data filter rules. Rules for a filter whose choices were just listed are kept only for
+   * choices it still offers (a deleted tag's rule is dropped); rules for one that couldn't be listed are kept as sent,
+   * so an offline service doesn't lose them; rules for filters or entries the widget no longer has are dropped.
    */
   public async setScopeRules(id: string, rules: readonly ScopeRuleView[], principal: Principal): Promise<ScopeRulesSaved> {
     const sections = await this.scopeSections(await this.store.get(id), principal);
-    const byEntry = new Map(sections.map((section) => [section.entryId, section]));
+    const byKey = new Map(sections.map((section) => [section.key, section]));
     const kept = rules.filter((rule) => {
-      const section = byEntry.get(entryOf(rule.scope));
+      const at = sectionOf(rule.scope);
+      const section = at === undefined ? undefined : byKey.get(at);
       return section !== undefined && (section.error !== undefined || section.options.some((option) => option.scope === rule.scope));
     });
     await this.write(async (em) => {
@@ -195,38 +193,32 @@ export class WidgetAdminService {
     const manifest = await this.packages.approvedManifest(widget.type);
     const entries = serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget));
     const sections: ScopeSection[] = [];
-    const done = new Set<string>();
-    for (const action of manifest.actions) {
-      const filter = action.scope;
-      if (filter === undefined) {
-        continue;
-      }
-      for (const entry of entries.filter((candidate) => candidate.kind === action.service)) {
-        // Scopes are named per entry ("<entryId>:tag:<id>"), so an entry has one tag source: the first filter naming it.
-        if (done.has(entry.id)) {
-          continue;
+    for (const entry of entries) {
+      // Actions of one service that declare the same filter share its rules (the manifest makes their choices match).
+      const filters = new Map<string, { readonly action: (typeof manifest.actions)[number]; readonly filter: DataFilter }>();
+      for (const action of manifest.actions.filter((candidate) => candidate.service === entry.kind)) {
+        for (const filter of action.filters ?? []) {
+          if (!filters.has(filter.name)) {
+            filters.set(filter.name, { action, filter });
+          }
         }
-        done.add(entry.id);
-        let tags: unknown;
+      }
+      for (const { action, filter } of filters.values()) {
+        const base = { key: sectionKey(entry.id, filter.name), entryId: entry.id, section: entry.name, filter: filter.name, label: filter.label };
+        let answer: unknown;
         try {
-          tags = await this.outbound.call("configure", principal, widget, filter.tagSource.action, entry.id, {});
+          const options = filter.options;
+          answer = "fixed" in options ? undefined
+            : "fromItems" in options ? await this.outbound.call("configure", principal, widget, action.name, entry.id, { query: safeDefaults(action.query) })
+            : await this.outbound.call("configure", principal, widget, options.action, entry.id, { query: safeDefaults(manifest.actions.find((candidate) => candidate.name === options.action)?.query ?? {}) });
         } catch (error: unknown) {
           if (!(error instanceof AppError)) {
             throw error;
           }
-          sections.push({ entryId: entry.id, section: entry.name, options: [], error: error.message });
+          sections.push({ ...base, options: [], error: error.message });
           continue;
         }
-        const options: ScopeOption[] = filter.untagged ? [{ scope: untaggedScope(entry.id), label: "No tag" }] : [];
-        const list = itemsOf(tags, filter.tagSource.listPath);
-        for (const tag of Array.isArray(list) ? list : []) {
-          const tagId = valueAt(tag, filter.tagSource.idField);
-          const label = valueAt(tag, filter.tagSource.labelField);
-          if (typeof tagId === "number" || typeof tagId === "string") {
-            options.push({ scope: tagScope(entry.id, tagId), label: typeof label === "string" && label !== "" ? label : String(tagId) });
-          }
-        }
-        sections.push({ entryId: entry.id, section: entry.name, options });
+        sections.push({ ...base, options: filterOptions(filter, entry.id, answer) });
       }
     }
     return sections;

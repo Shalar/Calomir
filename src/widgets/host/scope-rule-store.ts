@@ -1,17 +1,17 @@
 /**
  * Purpose: Which groups may see which parts (scopes) of a widget's data.
- * Responsibilities: Read a widget's rules, replace them, and give the scopes a set of groups is granted.
- * Public APIs: ScopeRuleStore, ScopeRuleView
+ * Responsibilities: Read a widget's rules, replace them, and give the scopes each of a viewer's groups is granted.
+ * Public APIs: ScopeRuleStore (rulesFor, grantsFor, replace), ScopeRuleView
  * Dependencies: @nestjs/common, ../../db, ./widget-visibility
- * Notes: Scopes are opaque strings the widget type defines (the calendar: one per service tag, plus "no tag").
- *        Data no granted scope allows is hidden, so a widget with no rules shows nothing scoped.
+ * Notes: Scopes name a service entry, one of its data filters and a choice (see data-filters.ts). Data no granted
+ *        scope allows is hidden, so a widget with no rules shows nothing from a filtered action.
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
 import { Group, ScopeRule, ScopeRuleUser, User } from "../../db/entities/index.js";
 import { InvalidInputError } from "../../errors/app-errors.js";
-import { allowedScopes, type ScopeTarget } from "./widget-visibility.js";
+import { grantSets, type ScopeTarget } from "./widget-visibility.js";
 
 /** A data filter rule: a group, or a single user, sees this scope. */
 export type ScopeRuleView = ScopeTarget & { readonly scope: string };
@@ -26,9 +26,9 @@ export class ScopeRuleStore {
     return [...rules.map((rule) => ({ groupId: rule.group, scope: rule.scope })), ...userRules.map((rule) => ({ userId: rule.user, scope: rule.scope }))];
   }
 
-  /** `audience`: the viewer's groups plus their own user id. */
-  public async scopesFor(widgetId: string, audience: ReadonlySet<string>): Promise<Set<string>> {
-    return allowedScopes(await this.rulesFor(widgetId), audience);
+  /** `audience`: the viewer's groups plus their own user id. One set of scopes per group (or the person) with rules. */
+  public async grantsFor(widgetId: string, audience: ReadonlySet<string>): Promise<Set<string>[]> {
+    return grantSets(await this.rulesFor(widgetId), audience);
   }
 
   /** Replaces all of a widget's rules, inside the caller's transaction. Every group must exist. */

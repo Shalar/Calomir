@@ -41,7 +41,7 @@ export function testServicePlan(manifest: WidgetManifest, kindName: string): Tes
 }
 
 /** Safe values for an action's typed parameters: the next week for date-times, the first choice, the minimum, false. */
-function defaults(params: WidgetAction["query"]): Record<string, unknown> {
+export function safeDefaults(params: WidgetAction["query"]): Record<string, unknown> {
   const now = Date.now();
   let dates = 0;
   const values: Record<string, unknown> = {};
@@ -96,7 +96,7 @@ export class ServiceTester {
         }
         const action = plan.action;
         const body = action.body === undefined ? undefined : buildBody(action, {});
-        const request = { service: label, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent(buildQuery(action, defaults(action.query))), headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
+        const request = { service: label, method: action.method, baseUrl: target.baseUrl, path: target.path, query: sent(buildQuery(action, safeDefaults(action.query))), headers, bodyFormat: action.bodyFormat, publicOnly, ...(body === undefined ? {} : { body }) };
         switch (action.format) {
           case "xml":
             xmlAnswer(await this.http.requestDocument({ ...request, accept: XML_ACCEPT }), action.lists ?? [], label);

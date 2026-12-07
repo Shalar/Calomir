@@ -13,13 +13,13 @@
  *                   (5) call the service;
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered);
- *                   (7) apply the action's declarative scope filter for this viewer, on every read (not to a
+ *                   (7) apply the action's data filters for this viewer, on every read (not to a
  *                       person's own source, whose answers are cached under its own id and never shared).
  *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-target,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
- *               ./widget-visibility, ./widget-manifest, ./scope-filter, ./call-params, ./widget-images, ./service-sessions
+ *               ./widget-visibility, ./widget-manifest, ./data-filters, ./call-params, ./widget-images, ./service-sessions
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
@@ -32,7 +32,7 @@ import { SecretStoreService } from "../../secrets/secret-store.service.js";
 import { buildBody, buildPath, buildQuery } from "./call-params.js";
 import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
-import { applyScopeFilter } from "./scope-filter.js";
+import { applyDataFilters } from "./data-filters.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import type { Credential } from "./service-credentials.js";
 import { serviceTarget } from "./service-target.js";
@@ -159,8 +159,8 @@ export class OutboundCallService {
       } else if (action.format === "xml") {
         // The lists data filters read (this action's own, or another's that takes its tags from this one) are always
         // lists too, so filtering never meets a lone element.
-        const lists = [...(action.lists ?? []), ...(action.scope?.listPath === undefined ? [] : [action.scope.listPath]),
-          ...manifest.actions.flatMap((other) => (other.scope?.tagSource.action === action.name && other.scope.tagSource.listPath !== undefined ? [other.scope.tagSource.listPath] : []))];
+        const lists = [...(action.lists ?? []), ...(action.filters ?? []).flatMap((filter) => (filter.items === undefined ? [] : [filter.items])),
+          ...manifest.actions.flatMap((other) => (other.filters ?? []).flatMap((filter) => ("action" in filter.options && filter.options.action === action.name && filter.options.items !== undefined ? [filter.options.items] : [])))];
         data = xmlAnswer(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: XML_ACCEPT })), lists, entry.name);
       } else if (action.format === "metrics") {
         data = metricSamples(await signedIn((headers) => this.http.requestDocument({ ...request, headers, accept: METRICS_ACCEPT })), action.metrics ?? [], entry.name);
@@ -173,12 +173,13 @@ export class OutboundCallService {
       }
     }
     // 7. The per-viewer filter, on every read.
-    // Data filters are the admin's, for shared services; a person's own source shows them everything it has.
-    if (action.scope === undefined || personal !== undefined) {
+    // Data filters are the admin's, for shared services; a person's own source shows them everything it has, and an
+    // admin setting the widget up (the choices for its filters) sees the service's whole answer.
+    const filters = action.filters ?? [];
+    if (filters.length === 0 || personal !== undefined || purpose === "configure") {
       return full;
     }
-    const granted = purpose === "view" ? await this.scopes.scopesFor(widget.id, groups) : new Set<string>();
-    return applyScopeFilter(action.scope, full, entry.id, granted);
+    return applyDataFilters(filters, full, entry.id, await this.scopes.grantsFor(widget.id, groups));
   }
 
   /** The widget's settings, checked against its package's current manifest. */

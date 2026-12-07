@@ -1,6 +1,6 @@
 /**
  * Purpose: Unit tests for the widget host's pure parts: manifest contract, package reader, parameters, projection,
- *          the tag filter, the response cache, the bridge's message checks, and the theme variables list.
+ *          the tag data filter, the response cache, the bridge's message checks, and the theme variables list.
  * Dependencies: vitest, fflate, src/widgets/host/*, frontend/src/widgets/widget-bridge (guards only)
  */
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { InvalidInputError } from "../../src/errors/app-errors.js";
 import { buildBody, buildQuery } from "../../src/widgets/host/call-params.js";
 import { projectFields } from "../../src/widgets/host/field-projection.js";
 import { ResponseCache } from "../../src/widgets/host/response-cache.js";
-import { applyScopeFilter, tagScope, untaggedScope } from "../../src/widgets/host/scope-filter.js";
+import { applyDataFilters, unsetScope, valueScope, type DataFilter } from "../../src/widgets/host/data-filters.js";
 import { settingsSchemaFor, widgetManifestSchema, type WidgetManifest } from "../../src/widgets/host/widget-manifest.js";
 import { readWidgetPackage } from "../../src/widgets/host/widget-package-reader.js";
 import { calendarManifest, writerManifest } from "../support/widget-packages.js";
@@ -41,7 +41,7 @@ describe("widget manifest", () => {
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", access: "write", method: "POST", path: "/api", fields: [], cacheSeconds: 10 }] })).toContain("can't be cached");
     expect(issues({ ...base, actions: [{ name: "x", service: "plex", method: "GET", path: "/api", fields: [] }] })).toContain("isn't declared in services");
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api?apikey=1", fields: [] }] })).toContain("Paths are fixed");
-    expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api", fields: ["id"], scope: { kind: "tags", itemTagsPath: "tags", tagSource: { action: "nope", idField: "id", labelField: "label" }, untagged: true } }] })).toContain("which isn't in its fields");
+    expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api", fields: ["id"], filters: [{ name: "tag", label: "Tags", value: "tags", options: { action: "nope", id: "id", label: "label" } }] }] })).toContain("which isn't in its fields");
     expect(issues({ ...base, extra: true })).not.toBe("");
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "calendar", fields: [] }] })).toContain("Paths are fixed");
     const services = base["services"] as Record<string, Record<string, unknown>>;
@@ -116,16 +116,17 @@ describe("field projection", () => {
   });
 });
 
-describe("tag scope filter", () => {
-  const filter = { kind: "tags" as const, itemTagsPath: "series.tags", tagSource: { action: "t", idField: "id", labelField: "label" }, untagged: true };
+describe("tag data filter", () => {
+  const filter: DataFilter = { name: "tag", label: "Tags", value: "series.tags", options: { action: "t", id: "id", label: "label" }, unset: true };
   const items = [{ series: { tags: [1] } }, { series: { tags: [2] } }, { series: { tags: [] } }, { series: {} }, "junk"];
 
   it("shows only granted tags, untagged only when granted, and fails closed", () => {
-    expect(applyScopeFilter(filter, items, "e1", new Set([tagScope("e1", 1)]))).toEqual([{ series: { tags: [1] } }]);
-    expect(applyScopeFilter(filter, items, "e1", new Set([untaggedScope("e1")]))).toEqual([{ series: { tags: [] } }]);
-    expect(applyScopeFilter(filter, items, "e1", new Set([tagScope("e2", 1)]))).toEqual([]);
-    expect(applyScopeFilter({ ...filter, untagged: false }, items, "e1", new Set([untaggedScope("e1")]))).toEqual([]);
-    expect(applyScopeFilter(filter, { not: "a list" }, "e1", new Set([tagScope("e1", 1)]))).toEqual([]);
+    expect(applyDataFilters([filter], items, "e1", [new Set([valueScope("e1", "tag", 1)])])).toEqual([{ series: { tags: [1] } }]);
+    expect(applyDataFilters([filter], items, "e1", [new Set([unsetScope("e1", "tag")])])).toEqual([{ series: { tags: [] } }]);
+    expect(applyDataFilters([filter], items, "e1", [new Set([valueScope("e2", "tag", 1)])])).toEqual([]);
+    expect(applyDataFilters([{ ...filter, unset: false }], items, "e1", [new Set([unsetScope("e1", "tag")])])).toEqual([]);
+    expect(applyDataFilters([filter], "not items", "e1", [new Set([valueScope("e1", "tag", 1)])])).toEqual([]);
+    expect(applyDataFilters([filter], items, "e1", [])).toEqual([]);
   });
 });
 

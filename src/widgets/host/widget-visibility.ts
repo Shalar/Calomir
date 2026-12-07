@@ -1,9 +1,9 @@
 /**
- * Purpose: Decides whether a principal sees a widget, and which scopes their rules allow.
+ * Purpose: Decides whether a principal sees a widget, and which scopes their data filter rules allow.
  * Responsibilities: Apply a widget's rules (enabled, then allowed groups and users) to a principal's audience; say
  *                   whether they may also change data (a write group or user, never a guest); collect the scopes
- *                   granted to any of their groups or to them.
- * Public APIs: isWidgetVisible, canWrite, allowedScopes, WidgetRules, ScopeTarget
+ *                   each of their groups (or they themselves) is granted.
+ * Public APIs: isWidgetVisible, canWrite, canAddSources, grantSets, WidgetRules, ScopeTarget
  * Dependencies: none
  * Notes: The audience (PermissionResolver.audienceOf) holds the principal's groups, inherited ones included, plus
  *        their own user id, so a rule naming a user counts like one more group of theirs. A widget with no allowed
@@ -38,7 +38,17 @@ export function canAddSources(rules: WidgetRules, audience: ReadonlySet<string>,
 /** A data filter rule names a group or a single user. */
 export type ScopeTarget = { readonly groupId: string; readonly userId?: undefined } | { readonly userId: string; readonly groupId?: undefined };
 
-/** Scopes granted to anyone in `audience` by a widget's scope rules. */
-export function allowedScopes(rules: readonly (ScopeTarget & { readonly scope: string })[], audience: ReadonlySet<string>): Set<string> {
-  return new Set(rules.filter((rule) => audience.has(rule.groupId ?? rule.userId)).map((rule) => rule.scope));
+/**
+ * The scopes a widget's data filter rules grant `audience`, one set per group (or the person) with rules: each set is
+ * judged on its own, so two groups' rules never combine into more than either allows.
+ */
+export function grantSets(rules: readonly (ScopeTarget & { readonly scope: string })[], audience: ReadonlySet<string>): Set<string>[] {
+  const sets = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const target = rule.groupId ?? rule.userId;
+    if (audience.has(target)) {
+      sets.set(target, (sets.get(target) ?? new Set<string>()).add(rule.scope));
+    }
+  }
+  return [...sets.values()];
 }

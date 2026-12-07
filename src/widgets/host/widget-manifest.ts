@@ -2,14 +2,14 @@
  * Purpose: The widget manifest contract: everything an (untrusted) widget package may do, declared up front.
  * Responsibilities: The zod schema for manifest.json (with cross-checks), and the schema for one widget's settings
  *                   built from its manifest.
- * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, ScopeFilter, SettingField, ServiceEntry,
+ * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, SettingField, ServiceEntry,
  *              isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
- *              serviceEntriesOf, personalOf, hasListField, joinPath, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
- * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds
+ *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
- *        the response fields kept, and an optional declarative scope filter the host applies for each viewer.
+ *        the response fields kept, and optional data filters the host applies for each viewer.
  *        `requires` names the oldest Calomir a package works with; installing refuses it on an older one.
  *        Actions are "read" (GET) or "write" (changes data; never allowed for guests). Secrets are referenced by the
  *        settings' service entries and added to requests by the host as each service kind's `secret` says. Each
@@ -17,6 +17,7 @@
  */
 import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
+import { dataFilterSchema, filterIssues } from "./data-filters.js";
 import { serviceKindSchema, urlTypeOf } from "./service-kinds.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
@@ -78,31 +79,6 @@ export const PATH_PLACEHOLDER = /\{([a-zA-Z][a-zA-Z0-9]{0,39})\}/g;
 export const IMAGE_TYPES = ["png", "jpeg", "webp", "gif", "svg"] as const;
 export type ImageType = (typeof IMAGE_TYPES)[number];
 
-/** Declarative per-viewer filters the host applies to an action's response on every read. */
-const scopeFilterSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("tags"),
-    /** Where the list of items is in the answer (e.g. MediaContainer.Metadata); the answer itself when absent. */
-    listPath: fieldPath.optional(),
-    /** Path, inside each item, to its tag ids (e.g. series.tags), or to a single one (e.g. librarySectionID). */
-    itemTagsPath: fieldPath,
-    /**
-     * The read action listing the service's tags (where its list is, if not the answer itself), and which of its
-     * fields hold the id and label.
-     */
-    tagSource: z.object({ action: key, listPath: fieldPath.optional(), idField: fieldPath, labelField: fieldPath }).strict(),
-    /** Offer a "No tag" scope for items without tags. */
-    untagged: z.boolean(),
-  }).strict(),
-]);
-
-export type ScopeFilter = z.infer<typeof scopeFilterSchema>;
-
-/** A field's full path in the answer: under `list` when the items sit in a list inside it. */
-export function joinPath(list: string | undefined, field: string): string {
-  return list === undefined ? field : `${list}.${field}`;
-}
-
 const actionSchema = z.object({
   name: key,
   service: key,
@@ -123,7 +99,8 @@ const actionSchema = z.object({
   fields: z.array(keptField).max(80),
   /** How long the full response is shared from the server's cache (reads only). */
   cacheSeconds: z.number().int().min(0).max(3600).default(0),
-  scope: scopeFilterSchema.optional(),
+  /** Which items each group or person sees, applied by the host on every read (see data-filters.ts). */
+  filters: z.array(dataFilterSchema).max(8).optional(),
   /**
    * "ics": the response is an iCalendar feed the host parses into events (uid, summary, start, end, allDay, location).
    * "feed": an RSS or Atom feed the host parses into items (id, title, link, date, summary, author).
@@ -227,8 +204,8 @@ const manifestObjectSchema = z.object({
     if (new Set(placeholders).size !== placeholders.length) {
       issue(`Action "${action.name}" uses a path parameter twice.`);
     }
-    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.scope !== undefined)) {
-      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or scope filter.`);
+    if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined)) {
+      issue(`Action "${action.name}" returns ${action.format === "image" ? "an image" : "a status"}: it must be a GET read with no fields or data filters.`);
     }
     if (action.accept !== undefined && action.format !== "image") {
       issue(`Action "${action.name}" lists image types, but it doesn't return an image.`);
@@ -252,8 +229,8 @@ const manifestObjectSchema = z.object({
     if (action.method === "GET" && action.body !== undefined) {
       issue(`Action "${action.name}" is a GET, so it can't have a body.`);
     }
-    if (action.access === "write" && (action.cacheSeconds > 0 || action.scope !== undefined)) {
-      issue(`Action "${action.name}" is a write: it can't be cached or have a scope filter.`);
+    if (action.access === "write" && action.cacheSeconds > 0) {
+      issue(`Action "${action.name}" is a write: it can't be cached.`);
     }
     if (Object.values(action.body ?? {}).some((spec) => spec.type === "json") && action.bodyFormat !== "json") {
       issue(`Action "${action.name}" sends a form, which can't hold fixed JSON values.`);
@@ -265,24 +242,11 @@ const manifestObjectSchema = z.object({
     if (keyParam?.type === "key" && keyParam.query !== undefined && keyParam.query in action.query) {
       issue(`Action "${action.name}" has a query parameter named like its service's key ("${keyParam.query}").`);
     }
-    const filtered = action.scope === undefined ? undefined : joinPath(action.scope.listPath, action.scope.itemTagsPath);
-    if (filtered !== undefined && !action.fields.includes(filtered)) {
-      issue(`Action "${action.name}" filters on "${filtered}", which isn't in its fields.`);
+    if ((action.filters ?? []).some((filter) => "fromItems" in filter.options) && !isRunnableAction(action)) {
+      issue(`Action "${action.name}" takes filter choices from its own items, so it must be a read that needs no id.`);
     }
   }
-  for (const action of manifest.actions) {
-    const source = action.scope?.tagSource;
-    if (source === undefined) {
-      continue;
-    }
-    const tags = manifest.actions.find((candidate) => candidate.name === source.action);
-    const idField = joinPath(source.listPath, source.idField);
-    const labelField = joinPath(source.listPath, source.labelField);
-    if (tags?.access !== "read" || tags.service !== action.service || tags.scope !== undefined
-      || !tags.fields.includes(idField) || !tags.fields.includes(labelField)) {
-      issue(`Action "${action.name}" takes its tags from "${source.action}", which must be an unfiltered read of the same service keeping ${idField} and ${labelField}.`);
-    }
-  }
+  filterIssues(manifest.actions).forEach(issue);
 });
 
 export const widgetManifestSchema = manifestObjectSchema;
