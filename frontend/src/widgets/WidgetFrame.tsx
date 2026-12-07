@@ -18,6 +18,7 @@ import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk
 import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
 import { WidgetLinkContext } from "./widget-links.js";
 import { OwnSourcesDialog } from "./OwnSourcesDialog.js";
+import { SignInDialog } from "./SignInDialog.js";
 
 const START_TIMEOUT_MS = 10_000;
 const MAX_HEIGHT = 2000;
@@ -38,6 +39,7 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
   const [attempt, setAttempt] = useState(0);
   /** "Your sources" is open; when it changed anything, the widget restarts to see its new services. */
   const [sources, setSources] = useState(false);
+  const [signIn, setSignIn] = useState(false);
   const mode = view.effective.mode;
   const language = i18n.language;
 
@@ -99,12 +101,18 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     <section className={`widget card${widget.wide ? " wide" : ""}`} aria-label={widget.title}>
       <div className="widget-head">
         <h2 className="widget-title">{widget.title}</h2>
+        {widget.signIn ? (
+          <button type="button" className="secondary small" onClick={() => { setSignIn(true); }}>
+            <i className="fa-solid fa-right-to-bracket" aria-hidden="true" /> {t("widgets.signIn.open")}
+          </button>
+        ) : null}
         {widget.ownSources ? (
           <button type="button" className="secondary small" onClick={() => { setSources(true); }}>
             <i className="fa-solid fa-plug" aria-hidden="true" /> {t("widgets.sources.open")}
           </button>
         ) : null}
       </div>
+      {signIn ? <SignInDialog widgetId={widget.id} title={widget.title} onClose={(changed) => { setSignIn(false); if (changed) { setAttempt((current) => current + 1); } }} /> : null}
       {sources ? <OwnSourcesDialog widgetId={widget.id} title={widget.title} onClose={(changed) => { setSources(false); if (changed) { setAttempt((current) => current + 1); } }} /> : null}
       {state === "failed" ? (
         <div className="widget-fallback" role="alert">

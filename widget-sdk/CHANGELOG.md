@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- `init.services` entries can say `signIn: "needed" | "done"`: a service each person signs in to themselves (Calomir 1.1.0-alpha.11, manifests' `userSignIn`). Until they sign in with Calomir's Sign in button on the widget, calls to it fail with `CallFailed` code `sign_in_needed`; show a hint instead of an error.
+- `host.call()`'s `body` also carries an action's `inputs` (placed inside a fixed JSON or XML body by Calomir), and `ids` values are lists. No code changes: these are manifest features of Calomir 1.1.0-alpha.11.
+
 ## 1.1.0
 
 - `host.call()` takes `path`: values for an action's `{name}` path segments (ids only), e.g. `host.call("art", service, { path: { itemId } })`. Needs Calomir 1.1.0-alpha.5.

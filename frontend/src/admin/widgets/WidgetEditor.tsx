@@ -79,7 +79,7 @@ export function WidgetEditor(props: Props): JSX.Element {
   };
   const test = (entry: ServiceEntry): void => {
     setTests({ ...tests, [entry.id]: t("settings.widgetEditor.testing") });
-    postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, secretId: entry.secretId, ...(entry.choice === undefined ? {} : { choice: entry.choice }) }).then(
+    postJson("/api/admin/widgets/service-test", { type: draft.type, kind: entry.kind, url: entry.url, ...(entry.secretId === "" ? {} : { secretId: entry.secretId }), ...(entry.choice === undefined ? {} : { choice: entry.choice }) }).then(
       () => { setTests((current) => ({ ...current, [entry.id]: t("settings.widgetEditor.works") })); },
       (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
     );
@@ -127,7 +127,14 @@ export function WidgetEditor(props: Props): JSX.Element {
       return;
     }
     setErrors(NO_ERRORS);
-    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: draft.services }) };
+    // A service each person signs in to is saved without a secret (people bring their own).
+    const services = draft.services.map((entry) => {
+      if (pkg?.manifest.services[entry.kind]?.userSignIn !== true) {
+        return entry;
+      }
+      return { id: entry.id, name: entry.name, kind: entry.kind, url: entry.url };
+    });
+    const settings = { ...draft.values, ...(servicesField === undefined ? {} : { [servicesField.key]: services }) };
     try {
       if (props.widget === undefined) {
         const created = await postJson<{ id: string }>("/api/admin/widgets", { type: draft.type, title: draft.title, enabled: draft.enabled, settings, ...access(), ...limits() });

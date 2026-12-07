@@ -95,6 +95,14 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
           )}
         </Field>
       </div>
+      {kind?.userSignIn === true ? (
+        <>
+          <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")} help={t("settings.widgetEditor.addressIsBase")}>
+            {(control) => <input {...control} type="url" placeholder="https://" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value.trim() }); }} />}
+          </Field>
+          <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
+        </>
+      ) : <>
       <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec?.help === undefined ? {} : { help: spec.help })}>
         {(control) => (
           <select {...control} value={chosen === undefined ? "" : entry.secretId} onChange={(event) => { choose(event.target.value); }}>
@@ -130,8 +138,9 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
       {spec?.type === "login" ? <p className="muted">{t("settings.widgetEditor.sharedLogin")}</p> : null}
       {mismatch ? <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: bases.join(", ") })}</p> : null}
       {!props.canCreateSecrets && choices.length === 0 ? <p className="muted">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
+      </>}
       <div className="row">
-        <button type="button" className="secondary" disabled={kind === undefined || entry.url === "" || chosen === undefined} onClick={props.onTest}>{t("settings.widgetEditor.test")}</button>
+        <button type="button" className="secondary" disabled={kind === undefined || entry.url === "" || (chosen === undefined && kind.userSignIn !== true)} onClick={props.onTest}>{t("settings.widgetEditor.test")}</button>
         <button type="button" className="secondary" onClick={props.onRemove}>{t("common.remove")}</button>
         {props.testStatus === undefined ? null : <span className="muted" role="status">{props.testStatus}</span>}
       </div>

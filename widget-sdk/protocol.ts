@@ -17,6 +17,11 @@ export interface WidgetServiceInfo {
   readonly kind: string;
   /** One of the viewer's own sources (since 1.1.0), as opposed to one the admin set up. */
   readonly personal?: boolean;
+  /**
+   * A service each person signs in to themselves (since 1.2.0): "needed" until the viewer signs in with Calomir's
+   * Sign in button on the widget, "done" after. Calls to it fail with code "sign_in_needed" until then.
+   */
+  readonly signIn?: "needed" | "done";
 }
 
 export interface WidgetTheme {
@@ -55,6 +60,7 @@ export interface StorageKeys {
 }
 
 export interface CallError {
+  /** e.g. "sign_in_needed" (the viewer hasn't signed in to that service), "forbidden", "service_error". */
   readonly code: string;
   readonly message: string;
 }

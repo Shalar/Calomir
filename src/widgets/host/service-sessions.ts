@@ -91,6 +91,12 @@ export class ServiceSessions {
     }
   }
 
+  /** Forgets one source's session (a person signed out, or signed in again). */
+  public forget(key: string): void {
+    this.sessions.delete(key);
+    this.failedAt.delete(key);
+  }
+
   /** Forgets every session (a secret's value or addresses changed). */
   public clear(): void {
     this.sessions.clear();

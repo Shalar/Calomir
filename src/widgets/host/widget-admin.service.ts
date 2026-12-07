@@ -266,6 +266,11 @@ export class WidgetAdminService {
       throw new InvalidInputError("This widget has no such kind of service.");
     }
     const entry = WidgetAdminService.entrySchema.parse({ url: input.url });
+    if (kind.userSignIn === true) {
+      // Each person signs in themselves: all an admin can check is that the address answers.
+      await this.tester.reachable(entry.url, kind.label);
+      return { ok: true };
+    }
     if (testServicePlan(manifest, input.kind) === undefined) {
       throw new InvalidInputError("This kind of service has no test.");
     }
@@ -314,8 +319,8 @@ export class WidgetAdminService {
     const settings = parseInput(settingsSchemaFor(manifest), raw, ["settings"]);
     for (const entry of serviceEntriesOf(manifest, settings)) {
       const kind = manifest.services[entry.kind];
-      if (kind !== undefined) {
-        await this.secrets.assertUsable(entry.secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), choice: entry.choice });
+      if (kind !== undefined && kind.userSignIn !== true) {
+        await this.secrets.assertUsable(entry.secretId ?? WidgetAdminService.noSecret(), entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), choice: entry.choice });
       }
     }
     return settings;

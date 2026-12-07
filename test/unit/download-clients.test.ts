@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { buildBody, buildQuery, buildXml } from "../../src/widgets/host/call-params.js";
 import { basicAuthorization, credentialPlacement } from "../../src/widgets/host/service-credentials.js";
-import { widgetManifestSchema, type SecretSpec, type WidgetAction } from "../../src/widgets/host/widget-manifest.js";
+import { settingsSchemaFor, widgetManifestSchema, type SecretSpec, type WidgetAction } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
 function manifest(services: Record<string, unknown>, actions: unknown[] = []): Record<string, unknown> {
@@ -128,6 +128,26 @@ describe("inputs inside a JSON-RPC body, and lists of ids", () => {
     // A form joins the ids with the declared separator; a separator can't be a letter or digit.
     expect(buildBody(action("stopMany"), { hashes: ["ab12", "cd34"] })).toEqual({ hashes: "ab12|cd34" });
     expect(issues(manifest({ qbit }, [{ ...several, body: { hashes: { type: "ids", join: "a" } } }]))).toContain("punctuation");
+  });
+});
+
+describe("services people sign in to themselves", () => {
+  const seerr = { label: "Seerr", url: "base", userSignIn: true, testPath: "/api/v1/auth/me", secret: { type: "login" } };
+  const read = { name: "me", service: "seerr", method: "GET", path: "/api/v1/auth/me", fields: ["id"] };
+
+  it("take a login or key, no data filters or people, and aren't also own sources", () => {
+    expect(issues(manifest({ seerr }, [read]))).toBe("");
+    expect(issues(manifest({ seerr: { ...seerr, secret: { type: "template", fields: [] } } }, [read]))).toContain("a login or a key");
+    expect(issues(manifest({ seerr }, [{ ...read, filters: [{ name: "x", label: "X", value: "id", options: { fixed: [{ value: "1", label: "1" }] } }] }]))).toContain("their own data");
+    expect(issues({ ...manifest({ seerr }, [read]), settings: [{ type: "services", key: "services", label: "S", kinds: ["seerr"], min: 1, max: 1, perUser: { kinds: ["seerr"], max: 1 } }] })).toContain("can't also be a source");
+  });
+
+  it("are set up in a widget with an address and no secret", () => {
+    const parsed = widgetManifestSchema.parse({ ...manifest({ seerr }, [read]), settings: [{ type: "services", key: "services", label: "S", kinds: ["seerr"], min: 1, max: 1 }] });
+    const schema = settingsSchemaFor(parsed);
+    const entry = { id: "f1111111-1111-4111-8111-111111111111", name: "Seerr", kind: "seerr", url: "https://seerr.example" };
+    expect(schema.safeParse({ services: [entry] }).success).toBe(true);
+    expect(schema.safeParse({ services: [{ ...entry, secretId: "f2222222-2222-4222-8222-222222222222" }] }).success).toBe(false);
   });
 });
 

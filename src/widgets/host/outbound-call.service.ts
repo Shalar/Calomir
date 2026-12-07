@@ -26,7 +26,7 @@
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import { ForbiddenError, NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
+import { ForbiddenError, NotFoundError, SignInNeededError, TooManyRequestsError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import { Permissions } from "../../permissions/permission-catalog.js";
 import type { Principal } from "../../permissions/principal.js";
@@ -36,6 +36,7 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
+import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
 import { applyPeopleView, peopleViewFor } from "./people-views.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import type { Credential } from "./service-credentials.js";
@@ -77,6 +78,7 @@ export class OutboundCallService {
     @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
     @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
     @Inject(LinkedAccountStore) private readonly links: LinkedAccountStore,
+    @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -103,6 +105,12 @@ export class OutboundCallService {
       ?? (purpose === "view" && principal.kind === "user" ? (await this.personal.entries(widget, principal.userId)).find((candidate) => candidate.id === entryId) : undefined)
       ?? OutboundCallService.notOurs();
     const personal = entry.personal === true && principal.kind === "user" ? principal.userId : undefined;
+    // A service each person signs in to themselves: only their own sign-in, never a shared secret (and never while
+    // previewing someone else's view, or for a visitor).
+    const signInUser = manifest.services[entry.kind]?.userSignIn === true && personal === undefined
+      ? (principal.kind === "user" && principal.preview === undefined ? principal.userId : OutboundCallService.signInNeeded(entry.name))
+      : undefined;
+    const ownCredential = signInUser === undefined ? undefined : (await this.signIns.credentialFor(widget.id, signInUser, entry.id)) ?? OutboundCallService.signInNeeded(entry.name);
     if (entry.kind !== action.service) {
       throw new ForbiddenError(`"${action.name}" talks to ${manifest.services[action.service]?.label ?? action.service}, but that service entry is ${manifest.services[entry.kind]?.label ?? entry.kind}.`);
     }
@@ -122,7 +130,9 @@ export class OutboundCallService {
     }
     this.limit(principal, widget.id);
     // A personal source's key is its own id: its answers are never shared with anyone else.
-    const source = personal === undefined ? `${entry.url}#${entry.secretId}${entry.choice === undefined ? "" : `#${entry.choice}`}` : `${entry.url}#personal:${entry.id}`;
+    // A person's own sign-in is keyed by them: their sessions and answers are never anyone else's.
+    const source = personal !== undefined ? `${entry.url}#personal:${entry.id}` : signInUser !== undefined ? signInSource(entry.url, signInUser, entry.id)
+      : `${entry.url}#${entry.secretId ?? ""}${entry.choice === undefined ? "" : `#${entry.choice}`}`;
     const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}${xml === undefined ? "" : `#${xml.text}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
@@ -132,8 +142,8 @@ export class OutboundCallService {
       if (kind === undefined) {
         throw new ForbiddenError("That service isn't one of this widget's.");
       }
-      const credential: Credential = personal !== undefined ? (await this.personal.credentialOf(entry.id, personal)).credential
-        : await this.secrets.credentialFor(entry.secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), ...(entry.choice === undefined ? {} : { choice: entry.choice }) });
+      const credential: Credential = ownCredential ?? (personal !== undefined ? (await this.personal.credentialOf(entry.id, personal)).credential
+        : await this.secrets.credentialFor(entry.secretId ?? OutboundCallService.notOurs(), entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), ...(entry.choice === undefined ? {} : { choice: entry.choice }) }));
       // A person's own source reaches public addresses only, unless the admin allowed its internal origin.
       const publicOnly = entry.publicOnly === true;
       // Where the request goes and what it carries: the entry's address with a key or login, the secret's own
@@ -189,7 +199,7 @@ export class OutboundCallService {
     // everything it has, and an admin setting the widget up (the choices for its filters) sees the whole answer.
     const filters = action.filters ?? [];
     const people = action.people ?? [];
-    if ((filters.length === 0 && people.length === 0) || personal !== undefined || purpose === "configure") {
+    if ((filters.length === 0 && people.length === 0) || personal !== undefined || signInUser !== undefined || purpose === "configure") {
       return full;
     }
     const grants = await this.scopes.grantsFor(widget.id, groups);
@@ -215,6 +225,10 @@ export class OutboundCallService {
 
   private static adminEntry(manifest: WidgetManifest, widget: WidgetRecord, entryId: string): ServiceEntry | undefined {
     return serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).find((candidate) => candidate.id === entryId);
+  }
+
+  private static signInNeeded(service: string): never {
+    throw new SignInNeededError(`Sign in to ${service} to use it here.`);
   }
 
   private static notOurs(): never {

@@ -3,7 +3,7 @@
  * Responsibilities: zod schemas for creating, updating and moving widgets, enabling packages, scope rules, linked
  *                   accounts, widget action calls and package uploads.
  * Public APIs: widgetCreateSchema, widgetUpdateSchema, widgetMoveSchema, widgetTypeSchema, scopeRulesSchema,
- *              linkedAccountSchema, widgetLinkSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
+ *              linkedAccountSchema, widgetLinkSchema, signInSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
  * Dependencies: zod, ../../secrets/secret-schemas
  * Notes: A widget's settings are validated separately against its type's manifest (settingsSchemaFor).
  */
@@ -90,6 +90,9 @@ export const actionCallSchema = z.object({
   query: z.record(z.string(), z.unknown()).optional(),
   body: z.record(z.string(), z.unknown()).optional(),
 }).strict();
+
+/** A viewer's own sign-in to one of a widget's services: a login or a key. */
+export const signInSchema = z.object({ credential: credentialInputSchema }).strict();
 
 /** A source of a viewer's own: name, kind, address and the credential its kind takes (one value per template field). */
 export const ownSourceSchema = z.object({

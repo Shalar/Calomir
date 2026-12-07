@@ -2,8 +2,8 @@
  * Purpose: Builds widget package zips for tests.
  * Responsibilities: Zip a manifest and UI files (fflate), give the calendar's real manifest and package, and a
  *                   small manifest with a write action (to test that guests can't use it), and a Tautulli-like stats
- *                   manifest with people (for people views).
- * Public APIs: zipPackage, calendarManifest, calendarPackageBase64, writerManifest, statsManifest, packageBase64, CALENDAR_FIXTURE
+ *                   manifest with people (for people views), and a Seerr-like manifest people sign in to themselves.
+ * Public APIs: zipPackage, calendarManifest, calendarPackageBase64, writerManifest, statsManifest, requestsManifest, packageBase64, CALENDAR_FIXTURE
  * Dependencies: fflate, node:fs, node:path
  * Notes: The calendar ships from the Rawn repository, not with Calomir; test/fixtures/widgets/calendar is a copy of
  *        its built package (manifest.json and ui/), so the tests use a real widget.
@@ -73,6 +73,21 @@ export function statsManifest(): Record<string, unknown> {
         fields: ["response.data.stat_id", "response.data.rows.user_id", "response.data.rows.friendly_name", "response.data.rows.user_thumb", "response.data.rows.total_plays"],
         people: [{ items: "response.data.rows", id: "user_id", names: ["friendly_name"], images: ["user_thumb"], accounts: { action: "users", items: "response.data", id: "user_id", label: "friendly_name" } }] },
       { name: "users", service: "tautulli", method: "GET", path: "/api/v2", query: { cmd: { type: "fixed", value: "get_users" } }, fields: ["response.data.user_id", "response.data.friendly_name"] },
+    ],
+  };
+}
+
+/** A Seerr-like widget whose service each person signs in to themselves (local accounts, a session cookie). */
+export function requestsManifest(): Record<string, unknown> {
+  return {
+    sdk: 1, id: "requests", version: "1.0.0", title: "Requests", description: "Test widget for a service people sign in to themselves.", ui: { entry: "index.html" },
+    services: { seerr: { label: "Seerr", url: "base", userSignIn: true, testPath: "/api/v1/auth/me", secret: { type: "login", session: {
+      signIn: { method: "POST", path: "/api/v1/auth/local", json: { email: "{username}", password: "{password}" } }, keep: { from: "cookie", names: ["connect.sid"] },
+    } } } },
+    settings: [{ type: "services", key: "services", label: "Seerr", kinds: ["seerr"], min: 1, max: 1 }],
+    actions: [
+      { name: "me", service: "seerr", method: "GET", path: "/api/v1/auth/me", fields: ["id", "email"], cacheSeconds: 60 },
+      { name: "request", service: "seerr", access: "write", method: "POST", path: "/api/v1/request", fields: ["id"], body: { mediaId: { type: "integer", min: 1, max: 9999999 }, mediaType: { type: "fixed", value: "movie" } } },
     ],
   };
 }

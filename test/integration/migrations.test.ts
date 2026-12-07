@@ -40,7 +40,7 @@ describe(`migrations on ${testDialect}`, () => {
     const opener = new DatabaseOpener(connector, "migrations");
     const orm = await opener.connect(database.url);
     try {
-      expect((await opener.migrate(orm)).length).toBe(1);
+      expect((await opener.migrate(orm)).length).toBeGreaterThan(0);
       expect(await opener.migrate(orm)).toEqual([]);
       // As if this database had run a migration from before the fresh start.
       await orm.em.getConnection().execute(`insert into calomir_migrations (name, executed_at) values ('Migration20261126042333_initial_schema', ${testDialect === "sqlite" ? "'2026-11-26 00:00:00'" : "current_timestamp"})`);

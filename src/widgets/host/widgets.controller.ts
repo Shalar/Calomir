@@ -5,7 +5,8 @@
  *                   /api/widgets/:id/open?url= (redirect to a link the widget may open), POST /api/widgets/:id/link
  *                   (check one, to open it in a menu app's frame), the viewer's own storage under
  *                   /api/widgets/:id/storage (list, read, write, remove; signed-in viewers of widgets that declare
- *                   it), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), and the live
+ *                   it), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), their own sign-ins to the
+ *                   widget's services under /api/widgets/:id/sign-ins (list, sign in, sign out), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
@@ -23,8 +24,8 @@ import { parseInput } from "../../validation/parse-input.js";
 import { z } from "zod";
 import type { MenuLinkTarget } from "../../menu/menu-links.js";
 import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
-import { actionCallSchema, ownSourceSchema } from "./widget-schemas.js";
-import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
+import { actionCallSchema, ownSourceSchema, signInSchema } from "./widget-schemas.js";
+import { WidgetsService, type OwnSourcesView, type SignInsView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
@@ -93,6 +94,26 @@ export class WidgetsController {
   @HttpCode(204)
   public async removeOwnSource(@Param("id") widgetId: string, @Param("sourceId") sourceId: string, @CurrentRequest() request: Request): Promise<void> {
     await this.widgets.removeOwnSource(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, sourceId));
+  }
+
+  /** The Sign in dialog: the services the viewer signs in to themselves, and whether they have. */
+  @Get(":id/sign-ins")
+  public async signIns(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<SignInsView> {
+    return this.widgets.signInsOf(await this.principals.resolve(request), parseInput(id, widgetId));
+  }
+
+  /** Signs the viewer in to one service: tried first, saved (encrypted) only if it works. */
+  @Put(":id/sign-ins/:entryId")
+  @HttpCode(204)
+  public async signIn(@Param("id") widgetId: string, @Param("entryId") entryId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(signInSchema, body);
+    await this.widgets.signIn(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId), input.credential);
+  }
+
+  @Delete(":id/sign-ins/:entryId")
+  @HttpCode(204)
+  public async signOut(@Param("id") widgetId: string, @Param("entryId") entryId: string, @CurrentRequest() request: Request): Promise<void> {
+    await this.widgets.signOut(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId));
   }
 
   /** The viewer's own storage keys, and how much of their cap they use. */

@@ -21,7 +21,7 @@ import { z } from "zod";
 import { dataFilterSchema, filterIssues } from "./data-filters.js";
 import { peopleIssues, peopleSchema } from "./people-views.js";
 import { fixedHeadersSchema, xmlBodySchema, xmlRequestIssues } from "./xml-request.js";
-import { serviceKindSchema, urlTypeOf } from "./service-kinds.js";
+import { serviceKindSchema, urlTypeOf, userSignInIssues } from "./service-kinds.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
@@ -317,6 +317,7 @@ const manifestObjectSchema = z.object({
   }
   filterIssues(manifest.actions).forEach(issue);
   peopleIssues(manifest.actions).forEach(issue);
+  userSignInIssues(manifest.services, manifest.actions, manifest.settings).forEach(issue);
 });
 
 export const widgetManifestSchema = manifestObjectSchema;
@@ -329,7 +330,8 @@ export interface ServiceEntry {
   readonly name: string;
   readonly kind: string;
   readonly url: string;
-  readonly secretId: string;
+  /** The admin's secret; none for a service each person signs in to themselves (`userSignIn`). */
+  readonly secretId?: string;
   /** For a template whose field is a list: the value this entry uses (one of the secret's list). */
   readonly choice?: string;
 }
@@ -365,7 +367,8 @@ export function settingsSchemaFor(manifest: WidgetManifest): z.ZodType<WidgetSet
           name: z.string().trim().min(1).max(64),
           kind: z.literal(kind),
           url: serviceUrl,
-          secretId: z.uuid(),
+          // A service each person signs in to themselves has no shared secret.
+          ...(manifest.services[kind]?.userSignIn === true ? {} : { secretId: z.uuid() }),
           ...(hasListField(manifest, kind) ? { choice: z.string().min(1).max(500) } : {}),
         }).strict()) as unknown as [z.ZodObject, ...z.ZodObject[]])).min(field.min).max(field.max)
           .refine((entries) => new Set(entries.map((entry) => entry["id"])).size === entries.length, "Each service entry needs its own id.");

@@ -4,7 +4,8 @@
  *                   any widget may share), its secret (`key`, `login` or `template`, with how Calomir sends it), the address it takes (`url`: "base" or "full") and its testPath. Helpers for the slug, the
  *                   address type and template tags.
  * Public APIs: serviceKindSchema, ServiceKind, secretSpecSchema, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES,
- *              TemplateSpec, TEMPLATE_TAG, templateTags, serviceSlugOf, urlTypeOf, UrlType, SERVICE_SLUG, MAX_TEMPLATE_FIELDS
+ *              TemplateSpec, TEMPLATE_TAG, templateTags, serviceSlugOf, urlTypeOf, UrlType, SERVICE_SLUG, MAX_TEMPLATE_FIELDS,
+ *              userSignInIssues
  * Dependencies: zod
  * Notes: A secret is identified by its pair, the service slug and the secret type ("sonarr" + "key"): any widget that
  *        declares the same pair can use it. Every secret is bound to an address: there's no secret-less service.
@@ -101,7 +102,13 @@ export const serviceKindSchema = z.object({
   url: z.enum(["base", "full"]).optional(),
   /** A GET path that shows whether the secret works (only the outcome is shown). */
   testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
-}).strict();
+  /**
+   * Each person signs in themselves (their own login or key, through Calomir's Sign in dialog), and their calls go
+   * out as them: the admin gives only the address, with no shared secret. For services that act as the person
+   * (making requests in Seerr). A login or key only.
+   */
+  userSignIn: z.boolean().optional(),
+}).strict().refine((kind) => kind.userSignIn !== true || kind.secret.type !== "template", "A service people sign in to themselves takes a login or a key, not a template.");
 
 export type ServiceKind = z.infer<typeof serviceKindSchema>;
 
@@ -115,4 +122,22 @@ export function urlTypeOf(kind: ServiceKind): UrlType {
 /** The service a kind is, for matching secrets: its `service`, or its name lowercased. */
 export function serviceSlugOf(name: string, kind: ServiceKind): string {
   return kind.service ?? name.toLowerCase();
+}
+
+/**
+ * The manifest's problems with services people sign in to themselves: those answer with each person's own data, so
+ * there's nothing for the admin to filter or hide, and they aren't also sources people add.
+ */
+export function userSignInIssues(
+  services: Readonly<Record<string, { readonly userSignIn?: boolean | undefined }>>,
+  actions: readonly { readonly name: string; readonly service: string; readonly filters?: unknown; readonly people?: unknown }[],
+  settings: readonly { readonly type: string; readonly perUser?: { readonly kinds: readonly string[] } | undefined }[],
+): string[] {
+  const own = (kind: string): boolean => services[kind]?.userSignIn === true;
+  return [
+    ...actions.filter((action) => own(action.service) && (action.filters !== undefined || action.people !== undefined))
+      .map((action) => `Action "${action.name}" talks to a service people sign in to themselves, which shows each person their own data: it can't have data filters or people.`),
+    ...settings.flatMap((field) => (field.perUser?.kinds ?? []).filter(own))
+      .map((kind) => `Service "${kind}" is one people sign in to themselves, so it can't also be a source they add.`),
+  ];
 }

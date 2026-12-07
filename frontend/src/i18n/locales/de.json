@@ -76,6 +76,19 @@
       },
       "templateHelp": "Die vollständige Adresse, mit diesen Platzhaltern dort, wo die Werte hingehören: {{tags}}.",
       "templateFormat": "Gib eine vollständige http://- oder https://-Adresse ein, mit dem Server vor jedem Platzhalter und dem Platzhalter jedes Felds darin."
+    },
+    "signIn": {
+      "open": "Anmelden",
+      "title": "Anmelden: {{widget}}",
+      "intro": "Diese Dienste zeigen dir dein eigenes Konto. Melde dich bei jedem mit deinen eigenen Daten an: Calomir speichert sie verschlüsselt, nutzt sie nur für dich, und das Widget sieht sie nie.",
+      "signedIn": "Angemeldet",
+      "notSignedIn": "Nicht angemeldet",
+      "signIn": "Anmelden",
+      "checking": "Wird geprüft…",
+      "signInTo": "Bei {{service}} anmelden",
+      "change": "Anmeldung bei {{service}} ändern",
+      "signOut": "Von {{service}} abmelden",
+      "formTitle": "Dein Konto bei {{service}}"
     }
   },
   "notices": {
@@ -1065,7 +1078,8 @@
       "linkAccountPlaceholder": "Konto…",
       "linkAccountId": "Ihre Konto-ID bei {{section}}",
       "linkAccountIdPlaceholder": "Konto-ID",
-      "link": "Verknüpfen"
+      "link": "Verknüpfen",
+      "userSignInNote": "Jede Person meldet sich selbst bei {{service}} an, über das Widget auf der Startseite, und ihre Aufrufe laufen in ihrem Namen. Es gibt kein gemeinsames Geheimnis; Testen prüft nur, ob die Adresse antwortet."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

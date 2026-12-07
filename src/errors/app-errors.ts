@@ -102,6 +102,12 @@ export class TooManyRequestsError extends AppError {
 }
 
 /** An outside service (Sonarr, Radarr) couldn't be reached or answered with an error. Never carries keys or URLs. */
+/** The service needs the viewer's own sign-in, which they haven't given (or a visitor, who can't). */
+export class SignInNeededError extends AppError {
+  public readonly httpStatus = 403;
+  public readonly code = "sign_in_needed";
+}
+
 /** A widget's storage write would go over a cap; nothing was written. `limit` says which. */
 export class StorageFullError extends AppError {
   public readonly httpStatus = 409;

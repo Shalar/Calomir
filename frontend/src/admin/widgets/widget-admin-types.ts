@@ -65,6 +65,8 @@ export interface ServiceKind {
   /** "base": the widget adds its paths to the address; "full": it reads the address as it is (a template's default). */
   readonly url?: "base" | "full";
   readonly testPath?: string;
+  /** Each person signs in themselves: the admin gives only the address, with no shared secret. */
+  readonly userSignIn?: boolean;
 }
 
 /** The service a kind is, for matching secrets: its `service`, or its name lowercased (as the server says). */

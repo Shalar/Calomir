@@ -76,6 +76,19 @@
       },
       "templateHelp": "The full address, with these tags where the values go: {{tags}}.",
       "templateFormat": "Enter a full http:// or https:// address, with the server written out before any tag and every field's tag in it."
+    },
+    "signIn": {
+      "open": "Sign in",
+      "title": "Sign in: {{widget}}",
+      "intro": "These services show you your own account. Sign in to each with your own details: Calomir keeps them encrypted, uses them only for you, and the widget never sees them.",
+      "signedIn": "Signed in",
+      "notSignedIn": "Not signed in",
+      "signIn": "Sign in",
+      "checking": "Checking…",
+      "signInTo": "Sign in to {{service}}",
+      "change": "Change {{service}} sign-in",
+      "signOut": "Sign out of {{service}}",
+      "formTitle": "Your {{service}} account"
     }
   },
   "notices": {
@@ -1065,7 +1078,8 @@
       "linkAccountPlaceholder": "Account…",
       "linkAccountId": "Their account id on {{section}}",
       "linkAccountIdPlaceholder": "Account id",
-      "link": "Link"
+      "link": "Link",
+      "userSignInNote": "Each person signs in to {{service}} themselves, from the widget on Home, and their calls go out as them. There's no shared secret; Test only checks that the address answers."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

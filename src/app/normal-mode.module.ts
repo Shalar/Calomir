@@ -84,6 +84,7 @@ import { MenuStore } from "../menu/menu-store.js";
 import { MenuStatusService } from "../menu/menu-status.js";
 import { WidgetStorageService } from "../widgets/host/widget-storage.service.js";
 import { PersonalSourcesService } from "../widgets/host/personal-sources.service.js";
+import { UserSignInsService } from "../widgets/host/user-sign-ins.service.js";
 import { PersonalSourcesController } from "../widgets/host/personal-sources.controller.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
@@ -174,7 +175,7 @@ export class NormalModeModule {
         ServiceSessions,
         MenuStatusService,
         WidgetStorageService,
-        PersonalSourcesService,
+        PersonalSourcesService, UserSignInsService,
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {
           provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],

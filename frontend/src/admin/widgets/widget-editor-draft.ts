@@ -107,7 +107,8 @@ export function missingFields(draft: Draft, servicesKey: string | undefined, man
     if (spec?.type !== "template" && entry.url.trim() === "") {
       issues.push({ path: `${base}.url`, code: "required" });
     }
-    if (entry.secretId === "") {
+    // A service each person signs in to has no shared secret.
+    if (entry.secretId === "" && manifest?.services[entry.kind]?.userSignIn !== true) {
       issues.push({ path: `${base}.secretId`, code: "required" });
     }
   });

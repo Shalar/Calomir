@@ -153,7 +153,7 @@ describe(`widgets on ${testDialect}`, () => {
   });
 
   it("gives widgets their services without addresses or secrets", async () => {
-    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.9.0/index.html", minHeight: 220, wide: true, ownSources: false }]);
+    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.9.0/index.html", minHeight: 220, wide: true, ownSources: false, signIn: false }]);
     const start = (await kid.get(`/api/widgets/${ids["calendar"] ?? ""}/start`)).body as Record<string, unknown>;
     expect(start).toEqual({
       // The calendar keeps each viewer's hidden sources and last view in its storage.

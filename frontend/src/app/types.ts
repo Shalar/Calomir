@@ -218,4 +218,6 @@ export interface WidgetSummary {
   readonly wide: boolean;
   /** Offer "Your sources": the viewer may add their own here, or has some. */
   readonly ownSources: boolean;
+  /** Offer "Sign in": the widget has services each person signs in to themselves. */
+  readonly signIn: boolean;
 }

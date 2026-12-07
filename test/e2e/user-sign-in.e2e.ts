@@ -1,0 +1,128 @@
+/**
+ * Purpose: Browser tests of services people sign in to themselves: the admin sets one up with only an address, a
+ *          person signs in through Calomir's Sign in dialog on Home (a wrong password is refused, nothing saved), and
+ *          signs out; the dialog keeps its layout on a desktop, a tablet and a phone.
+ * Dependencies: @playwright/test, node:http, ./server-process, ./layout-checks, ./pinned-navigation, ../support/widget-packages
+ */
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { devices, expect, request as playwrightRequest, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { layoutProblems } from "./layout-checks.js";
+import { pinnedContext } from "./pinned-navigation.js";
+import { ServerProcess } from "./server-process.js";
+import { packageBase64, requestsManifest } from "../support/widget-packages.js";
+
+const ADMIN = { username: "admin", password: "correct horse battery" };
+const ANN = { username: "ann", password: "staple kettle orbit" };
+const ENTRY = "e3333333-3333-4333-8333-333333333333";
+let server: ServerProcess;
+let seerr: Server;
+let admin: APIRequestContext;
+let origin = "";
+
+test.describe.configure({ mode: "serial" });
+
+async function signIn(browser: Browser, user: { username: string; password: string }, options: Parameters<Browser["newContext"]>[0] = {}): Promise<Page> {
+  const page = await (await pinnedContext(browser, options)).newPage();
+  await page.goto(`${server.baseUrl}/signin`);
+  await page.getByLabel("Username").fill(user.username);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: `Welcome, ${user.username}` })).toBeVisible();
+  return page;
+}
+
+test.beforeAll(async () => {
+  seerr = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk: Buffer) => { raw += chunk.toString(); });
+    request.on("end", () => {
+      if (request.url === "/api/v1/auth/local") {
+        const body = JSON.parse(raw) as { email: string; password: string };
+        const ok = body.email === "ann@x" && body.password === "ann-pw";
+        response.writeHead(ok ? 200 : 403, { "content-type": "application/json", ...(ok ? { "set-cookie": "connect.sid=s1; Path=/" } : {}) }).end(JSON.stringify(ok ? { id: 1 } : { message: "Access denied." }));
+      } else if ((request.headers.cookie ?? "").includes("connect.sid=s1")) {
+        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: 1, email: "ann@x" }));
+      } else {
+        response.writeHead(request.url === "/" ? 200 : 403, { "content-type": "application/json" }).end("{}");
+      }
+    });
+  });
+  await new Promise<void>((resolve) => seerr.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${String((seerr.address() as AddressInfo).port)}`;
+  server = await ServerProcess.start();
+  const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
+  const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
+  expect((await setup.post("/api/setup/database", { data: { url: status.defaultDatabaseUrl } })).status()).toBe(200);
+  expect((await setup.post("/api/setup/admin", { data: ADMIN })).status()).toBe(200);
+  await setup.dispose();
+  admin = await playwrightRequest.newContext({ baseURL: server.baseUrl });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  const family = ((await (await admin.post("/api/admin/groups", { data: { key: "family", name: "Family" } })).json()) as { id: string }).id;
+  const ann = ((await (await admin.post("/api/admin/users", { data: ANN })).json()) as { id: string }).id;
+  expect((await admin.put(`/api/admin/groups/${family}/members/${ann}`, { data: {} })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(requestsManifest()) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/requests", { data: { enabled: true } })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widgets", { data: { type: "requests", title: "Requests", allowGroups: [family], settings: { services: [{ id: ENTRY, name: "Seerr", kind: "seerr", url: origin }] } } })).status()).toBe(201);
+});
+
+test.afterAll(async () => {
+  await admin.dispose();
+  await server.stop();
+  await new Promise<void>((resolve) => { seerr.close(() => { resolve(); }); });
+});
+
+test("the admin's service editor asks only for an address", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Edit Requests" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Requests" });
+  await expect(edit.getByText("Each person signs in to Seerr themselves")).toBeVisible();
+  await expect(edit.getByLabel("Address", { exact: true })).toHaveValue(origin);
+  await edit.getByRole("button", { name: "Test" }).click();
+  await expect(edit.getByText("It works.")).toBeVisible();
+});
+
+test("a person signs in through Calomir's dialog, is refused a wrong password, and signs out", async ({ browser }) => {
+  const page = await signIn(browser, ANN, { viewport: { width: 1280, height: 1000 } });
+  await page.getByRole("region", { name: "Requests" }).getByRole("button", { name: "Sign in" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign in: Requests" });
+  await expect(dialog.getByText("Not signed in")).toBeVisible();
+  // One service, not signed in yet: its form is already open.
+  await dialog.getByLabel("Username").fill("ann@x");
+  await dialog.getByLabel("Password", { exact: true }).fill("wrong");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Seerr");
+  await expect(dialog.getByText("Not signed in")).toBeVisible();
+  await dialog.getByLabel("Password", { exact: true }).fill("ann-pw");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog.getByText("Signed in", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Sign out of Seerr" }).click();
+  await expect(dialog.getByText("Not signed in")).toBeVisible();
+  // Its form opens again by itself (the only service, not signed in).
+  await dialog.getByLabel("Username").fill("ann@x");
+  await dialog.getByLabel("Password", { exact: true }).fill("ann-pw");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog.getByText("Signed in", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+const SCREENS = [
+  { name: "desktop", profile: { viewport: { width: 1280, height: 800 } }, touch: false },
+  { name: "tablet", profile: { viewport: devices["iPad Mini"].viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }, touch: true },
+  { name: "phone", profile: { viewport: devices["Pixel 7"].viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }, touch: true },
+] as const;
+
+for (const screen of SCREENS) {
+  test(`the Sign in dialog keeps its layout on a ${screen.name}`, async ({ browser }) => {
+    const page = await signIn(browser, ANN, screen.profile);
+    await page.getByRole("region", { name: "Requests" }).getByRole("button", { name: "Sign in" }).click();
+    const dialog = page.getByRole("dialog", { name: "Sign in: Requests" });
+    await dialog.getByRole("button", { name: "Change Seerr sign-in" }).click();
+    await expect(dialog.getByLabel("Password", { exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await layoutProblems(page, screen.touch)).toEqual([]);
+  });
+}

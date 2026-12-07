@@ -72,6 +72,13 @@ export class ResponseCache {
     }
   }
 
+  /** Forgets every answer from one source (a person signed out, or signed in as someone else). */
+  public forgetSource(service: string): void {
+    for (const key of [...this.entries.keys()].filter((candidate) => candidate.startsWith(`${service}|`))) {
+      this.remove(key);
+    }
+  }
+
   /** Forgets everything (a secret's value or allowed addresses changed). */
   public clear(): void {
     this.entries.clear();

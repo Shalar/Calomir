@@ -68,6 +68,17 @@ export class ServiceTester {
   ) {}
 
   /**
+   * Whether a service people sign in to themselves answers at `url` at all (there's no shared credential to try):
+   * a GET of the address, whose answer is never read. Throws ServiceCallError when nothing answers below 500.
+   */
+  public async reachable(url: string, label: string): Promise<void> {
+    const status = await this.http.status({ baseUrl: url, path: "", query: new URLSearchParams(), headers: {} });
+    if (!status.up) {
+      throw new ServiceCallError(status.status === null ? `${label} didn't answer at that address.` : `${label} answered with HTTP ${String(status.status)}.`);
+    }
+  }
+
+  /**
    * Tries `kindName` at `url` with `credential`. Resolves when the service answered as the plan expects; throws
    * ServiceCallError (with a plain message naming the service) otherwise. `sessionKey` keys any sign-in session;
    * `publicOnly` keeps a person's own source on public addresses.
