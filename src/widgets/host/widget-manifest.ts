@@ -99,7 +99,14 @@ export function placeholdersIn(value: unknown): string[] {
 }
 
 /** A value a widget puts into the path: an id, letters, digits, "-" and "_" only, so it can't reach another endpoint. */
-const pathParamSchema = z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict();
+const pathParamSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("id"), maxLength: z.number().int().min(1).max(128).default(64) }).strict(),
+  /**
+   * A file name (a poster's "abc123.jpg"): like an id, with dots between its parts, never at the start or doubled,
+   * so it can't climb out of its folder.
+   */
+  z.object({ type: z.literal("file"), maxLength: z.number().int().min(1).max(200).default(128) }).strict(),
+]);
 
 export type PathParamSpec = z.infer<typeof pathParamSchema>;
 

@@ -98,6 +98,19 @@ describe("buildPath", () => {
   });
 });
 
+describe("file names in paths", () => {
+  const poster = action({ ...art, name: "poster", path: "/t/p/{size}/{file}", pathParams: { size: { type: "id" }, file: { type: "file" } } });
+
+  it("takes a file name with dots, and nothing that leaves its folder", () => {
+    expect(buildPath(poster, { size: "w300", file: "abc123.jpg" })).toBe("/t/p/w300/abc123.jpg");
+    expect(buildPath(poster, { size: "w300", file: "a.b-c_d.tar.gz" })).toBe("/t/p/w300/a.b-c_d.tar.gz");
+    for (const bad of ["..", ".", ".hidden", "a..b", "a.", "a/b.jpg", "%2e%2e", "a b.jpg", "", "x".repeat(129)]) {
+      expect(() => buildPath(poster, { size: "w300", file: bad }), bad).toThrow("must be a file name");
+    }
+    expect(() => buildPath(poster, { size: "w3.00", file: "a.jpg" })).toThrow("must be an id");
+  });
+});
+
 describe("checkWidgetImage", () => {
   it("hands over an accepted raster image as a data: URL", () => {
     expect(checkWidgetImage(png(300, 450), DEFAULT_IMAGE_TYPES, "Jellyfin")).toMatch(/^data:image\/png;base64,/);

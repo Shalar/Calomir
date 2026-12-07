@@ -13,6 +13,8 @@ import { buildXmlBody } from "./xml-request.js";
 
 /** An id a path may carry: nothing that could change which endpoint the path reaches. */
 const PATH_ID = /^[A-Za-z0-9_-]+$/;
+/** A file name a path may carry: id-like parts joined by single dots ("w300", "abc123.jpg"); never "." or "..". */
+const PATH_FILE = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/;
 
 /** Control characters (C0, DEL, C1) and Unicode line and paragraph separators: never in free text. */
 function isControl(character: string): boolean {
@@ -175,8 +177,8 @@ export function buildPath(action: WidgetAction, input: Readonly<Record<string, u
     const spec = action.pathParams[name];
     const value = input[name];
     const text = typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? String(value) : value;
-    if (spec === undefined || typeof text !== "string" || text.length > spec.maxLength || !PATH_ID.test(text)) {
-      throw new InvalidInputError(`"${name}" must be an id (letters, digits, "-" and "_") for "${action.name}".`);
+    if (spec === undefined || typeof text !== "string" || text.length > spec.maxLength || !(spec.type === "file" ? PATH_FILE : PATH_ID).test(text)) {
+      throw new InvalidInputError(spec?.type === "file" ? `"${name}" must be a file name (letters, digits, "-", "_" and single dots) for "${action.name}".` : `"${name}" must be an id (letters, digits, "-" and "_") for "${action.name}".`);
     }
     return text;
   });
