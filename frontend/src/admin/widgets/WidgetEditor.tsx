@@ -221,7 +221,7 @@ export function WidgetEditor(props: Props): JSX.Element {
                 <fieldset key={field.key} className="choice service-entries">
                   <legend>{field.label}</legend>
                   {draft.services.map((entry, index) => (
-                    <ServiceEntryEditor key={entry.id} entry={entry} position={index + 1} kinds={field.kinds} manifest={pkg?.manifest} secrets={secrets}
+                    <ServiceEntryEditor key={entry.id} entry={entry} position={index + 1} kinds={field.kinds} manifest={pkg?.manifest} secrets={secrets} widgetId={props.widget?.id}
                       canCreateSecrets={props.canCreateSecrets} errors={errors} path={(key) => servicePath(index, key)} testStatus={tests[entry.id]}
                       onChange={(change) => { setEntry(index, change); }}
                       onNewSecret={() => { setNewSecretFor(entry.id); }}

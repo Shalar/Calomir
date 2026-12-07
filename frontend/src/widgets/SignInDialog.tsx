@@ -26,7 +26,7 @@ interface SignInService {
   readonly label: string;
   readonly secret: SecretSpec;
   /** Signed in to at the service itself: approving Calomir on plex.tv, or Jellyfin's Quick Connect. */
-  readonly flow?: "plex" | "jellyfin";
+  readonly flow?: "plex" | "jellyfin" | "oauth";
   readonly signedIn: boolean;
 }
 
@@ -117,7 +117,7 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
   };
   const keyLabel = spec?.type === "key" ? spec.label ?? t("widgets.sources.secretTypes.key") : "";
   /** The form is for typing: a service without a flow, or one whose person chose to type a key. */
-  const showForm = service !== undefined && (service.flow === undefined || typing);
+  const showForm = service !== undefined && (service.flow === undefined || (typing && service.flow !== "oauth"));
 
   return (
     <Dialog title={t("widgets.signIn.title", { widget: props.title })} error={errors.general} failure={errors === NO_ERRORS ? undefined : errors}
@@ -144,27 +144,28 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
           ))}
         </ul>
       )}
-      {service?.flow === undefined || typing ? null : (
+      {service?.flow === undefined || (typing && service.flow !== "oauth") ? null : (
         <fieldset className="choice">
           <legend>{t("widgets.signIn.formTitle", { service: service.name })}</legend>
           {flow?.entryId !== service.entryId ? (
             <>
-              <p className="muted">{t(`widgets.signIn.flowIntro.${service.flow}`)}</p>
+              <p className="muted">{service.flow === "oauth" ? t("widgets.signIn.flowIntro.oauth", { service: service.label }) : t(`widgets.signIn.flowIntro.${service.flow}`)}</p>
               <div className="row">
-                <button type="button" onClick={() => { startFlow(service.entryId); }}>{t(`widgets.signIn.withFlow.${service.flow}`)}</button>
-                <button type="button" className="secondary" onClick={() => { setTyping(true); }}>{t("widgets.signIn.typeInstead", { label: keyLabel })}</button>
+                <button type="button" onClick={() => { startFlow(service.entryId); }}>{service.flow === "oauth" ? t("widgets.signIn.withFlow.oauth", { service: service.label }) : t(`widgets.signIn.withFlow.${service.flow}`)}</button>
+                {service.flow === "oauth" ? null : <button type="button" className="secondary" onClick={() => { setTyping(true); }}>{t("widgets.signIn.typeInstead", { label: keyLabel })}</button>}
               </div>
             </>
-          ) : flow.url !== undefined ? (
+          ) : flow.code !== undefined ? (
             <>
-              <p>{t("widgets.signIn.approveAt.plex")}</p>
-              <p><a className="button" href={flow.url} target="_blank" rel="noopener noreferrer">{t("widgets.signIn.openPlex")}</a></p>
+              <p>{service.flow === "jellyfin" ? t("widgets.signIn.approveAt.jellyfin") : t("widgets.signIn.approveAt.device", { service: service.label })}</p>
+              <p className="sign-in-code" aria-label={t("widgets.signIn.codeLabel")}>{flow.code}</p>
+              {flow.url === undefined ? null : <p><a className="button" href={flow.url} target="_blank" rel="noopener noreferrer">{t("widgets.signIn.openService", { service: service.label })}</a></p>}
               <p className="muted" role="status">{t("widgets.signIn.waiting")}</p>
             </>
           ) : (
             <>
-              <p>{t("widgets.signIn.approveAt.jellyfin")}</p>
-              <p className="sign-in-code" aria-label={t("widgets.signIn.codeLabel")}>{flow.code}</p>
+              <p>{service.flow === "plex" ? t("widgets.signIn.approveAt.plex") : t("widgets.signIn.approveAt.oauth", { service: service.label })}</p>
+              <p><a className="button" href={flow.url} target="_blank" rel="noopener noreferrer">{service.flow === "plex" ? t("widgets.signIn.openPlex") : t("widgets.signIn.openService", { service: service.label })}</a></p>
               <p className="muted" role="status">{t("widgets.signIn.waiting")}</p>
             </>
           )}

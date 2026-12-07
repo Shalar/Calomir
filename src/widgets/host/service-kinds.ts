@@ -11,13 +11,14 @@
  *        declares the same pair can use it. Every secret is bound to an address: there's no secret-less service.
  */
 import { z } from "zod";
+import { oauthSchema } from "./oauth.js";
 
 const label = z.string().trim().min(1).max(80);
 const kindKey = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const kindField = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like user.id.");
 
 /** Sign-ins Calomir can run so a person never types a password into it. */
-export const SIGN_IN_FLOWS = ["plex", "jellyfin"] as const;
+export const SIGN_IN_FLOWS = ["plex", "jellyfin", "oauth"] as const;
 export type SignInFlow = (typeof SIGN_IN_FLOWS)[number];
 const secretHelp = z.string().trim().min(1).max(200);
 /** A header name Calomir may put a credential in. */
@@ -127,10 +128,14 @@ export const serviceKindSchema = z.object({
   userSignIn: z.boolean().optional(),
   /**
    * How people sign in without typing a password into Calomir (a service people sign in to, taking a key): "plex"
-   * (approve Calomir on plex.tv; the key is their Plex token) or "jellyfin" (Quick Connect: a code entered in a
-   * Jellyfin app they're signed in to; the key is an access token). Typing the key stays possible.
+   * (approve Calomir on plex.tv; the key is their Plex token), "jellyfin" (Quick Connect: a code entered in a
+   * Jellyfin app they're signed in to; the key is an access token) or "oauth" (allow Calomir at the provider, with
+   * an app the admin registered; the key is the access token, refreshed by Calomir). Typing the key stays possible
+   * for plex and jellyfin.
    */
   signInFlow: z.enum(SIGN_IN_FLOWS).optional(),
+  /** With signInFlow "oauth": the provider's endpoints and the scopes asked for (see oauth.ts). */
+  oauth: oauthSchema.optional(),
   /**
    * After someone signs in: the read action that says who they are and the field with their account id (or, with a
    * sign-in flow, the account the flow signed in), and the kinds of the widget's other services that id is theirs on
@@ -142,6 +147,7 @@ export const serviceKindSchema = z.object({
   .refine((kind) => kind.userSignIn !== true || kind.secret.type !== "template", "A service people sign in to themselves takes a login or a key, not a template.")
   .refine((kind) => kind.signInFlow === undefined || (kind.userSignIn === true && kind.secret.type === "key"), "A sign-in flow is for a service people sign in to themselves, taking a key.")
   .refine((kind) => kind.whoAmI === undefined || kind.userSignIn === true, "\"whoAmI\" is for a service people sign in to themselves.")
+  .refine((kind) => (kind.oauth !== undefined) === (kind.signInFlow === "oauth"), "Declare `oauth` exactly when the sign-in flow is \"oauth\".")
   .refine((kind) => kind.whoAmI === undefined || kind.whoAmI.action !== undefined || kind.signInFlow !== undefined, "\"whoAmI\" needs an action, unless a sign-in flow says who signed in.");
 
 export type ServiceKind = z.infer<typeof serviceKindSchema>;

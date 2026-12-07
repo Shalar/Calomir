@@ -152,6 +152,10 @@ export function WidgetPackagesPage(): JSX.Element {
                   : service.secret.query !== undefined
                     ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
                     : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
+              {service.userSignIn === true ? <> {t("settings.packages.userSignIn")}</> : null}
+              {service.oauth === undefined ? null : (
+                <> {t("settings.packages.oauthLine", { host: new URL(service.oauth.authorizeUrl ?? service.oauth.deviceUrl ?? service.oauth.tokenUrl).host })} <code>{service.oauth.scopes.length === 0 ? "-" : service.oauth.scopes.join(" ")}</code></>
+              )}
             </li>
           ))}</ul>
           {reviewed.manifest.storage === undefined ? null : <p className="muted">{t("settings.packages.storage", { purpose: reviewed.manifest.storage.purpose, size: Math.round(reviewed.manifest.storage.perUser / 1024) })}</p>}

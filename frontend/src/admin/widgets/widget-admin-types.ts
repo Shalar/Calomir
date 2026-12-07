@@ -72,6 +72,10 @@ export interface ServiceKind {
   readonly testPath?: string;
   /** Each person signs in themselves: the admin gives only the address, with no shared secret. */
   readonly userSignIn?: boolean;
+  /** How people sign in at the service itself, if they can. */
+  readonly signInFlow?: "plex" | "jellyfin" | "oauth";
+  /** With signInFlow "oauth": where people allow Calomir, and the scopes asked for (shown in review). */
+  readonly oauth?: { readonly authorizeUrl?: string; readonly deviceUrl?: string; readonly tokenUrl: string; readonly scopes: readonly string[] };
 }
 
 /** The service a kind is, for matching secrets: its `service`, or its name lowercased (as the server says). */

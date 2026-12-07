@@ -89,6 +89,9 @@ import { PLEX_TV_URL, SignInFlows } from "../widgets/host/sign-in-flows.js";
 import { SignInsService } from "../widgets/host/sign-ins.service.js";
 import { SharedStorageService } from "../widgets/host/shared-storage.service.js";
 import { EmailLinksService } from "../widgets/host/email-links.service.js";
+import { OAuthClientsService } from "../widgets/host/oauth-clients.service.js";
+import { OAuthTokensService } from "../widgets/host/oauth-tokens.service.js";
+import { OAuthClientsController, OAuthController } from "../widgets/host/oauth.controller.js";
 import { PersonalSourcesController } from "../widgets/host/personal-sources.controller.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
@@ -162,7 +165,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
-        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, WidgetLinkedAccountsController, PersonalSourcesController,
+        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, WidgetLinkedAccountsController, OAuthController, OAuthClientsController, PersonalSourcesController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [
@@ -181,7 +184,7 @@ export class NormalModeModule {
         ServiceSessions,
         MenuStatusService,
         WidgetStorageService,
-        PersonalSourcesService, UserSignInsService, SignInFlows, SignInsService, SharedStorageService, EmailLinksService,
+        PersonalSourcesService, UserSignInsService, SignInFlows, SignInsService, SharedStorageService, EmailLinksService, OAuthClientsService, OAuthTokensService,
         ...(options.plexTvUrl === undefined ? [] : [{ provide: PLEX_TV_URL, useValue: options.plexTvUrl }]),
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {

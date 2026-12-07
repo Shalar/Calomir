@@ -88,6 +88,14 @@ test.beforeAll(async () => {
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(flowsManifest()) } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/media", { data: { enabled: true } })).status()).toBe(204);
   expect((await admin.post("/api/admin/widgets", { data: { type: "media", title: "Media", allowGroups: [family], settings: { services: [{ id: "e4444444-4444-4444-8444-444444444444", name: "Jellyfin", kind: "jellyfin", url: jellyfinUrl }] } } })).status()).toBe(201);
+  // An OAuth service, for the admin's app box (its provider is never reached here).
+  const tasks = { sdk: 1, id: "tasks", version: "1.0.0", title: "Tasks", description: "OAuth test widget.", ui: { entry: "index.html" },
+    services: { tasks: { label: "Tasks", url: "base", userSignIn: true, signInFlow: "oauth", testPath: "/me", secret: { type: "key", header: "Authorization", format: "Bearer {secret}" },
+      oauth: { deviceUrl: "http://127.0.0.1:9/device", tokenUrl: "http://127.0.0.1:9/token", scopes: ["tasks.read"] } } },
+    settings: [{ type: "services", key: "services", label: "Tasks", kinds: ["tasks"], min: 1, max: 1 }], actions: [] };
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(tasks) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/tasks", { data: { enabled: true } })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widgets", { data: { type: "tasks", title: "Tasks", allowGroups: [family], settings: { services: [{ id: "e5555555-5555-4555-8555-555555555555", name: "Tasks", kind: "tasks", url: "http://127.0.0.1:9" }] } } })).status()).toBe(201);
   expect((await admin.post("/api/admin/widgets", { data: { type: "requests", title: "Requests", allowGroups: [family], settings: { services: [{ id: ENTRY, name: "Seerr", kind: "seerr", url: origin }] } } })).status()).toBe(201);
 });
 
@@ -153,6 +161,17 @@ const SCREENS = [
 ] as const;
 
 for (const screen of SCREENS) {
+  test(`the OAuth app box keeps its layout on a ${screen.name}`, async ({ browser }) => {
+    const page = await signIn(browser, ADMIN, screen.profile);
+    await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+    await page.getByRole("button", { name: "Edit Tasks" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit Tasks" });
+    await expect(edit.getByLabel("Client id")).toBeVisible();
+    await expect(edit.getByText("Set Calomir's public address")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await layoutProblems(page, screen.touch)).toEqual([]);
+  });
+
   test(`the Sign in dialog keeps its layout on a ${screen.name}`, async ({ browser }) => {
     const page = await signIn(browser, ANN, screen.profile);
     await page.getByRole("region", { name: "Requests" }).getByRole("button", { name: "Sign in" }).click();

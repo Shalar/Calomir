@@ -38,6 +38,7 @@ import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
 import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
 import { requestTarget } from "./service-sessions.js";
+import { OAuthTokensService } from "./oauth-tokens.service.js";
 import { applyPeopleView, peopleViewFor } from "./people-views.js";
 import { ScopeRuleStore } from "./scope-rule-store.js";
 import type { Credential } from "./service-credentials.js";
@@ -80,6 +81,7 @@ export class OutboundCallService {
     @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
     @Inject(LinkedAccountStore) private readonly links: LinkedAccountStore,
     @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
+    @Inject(OAuthTokensService) private readonly oauthTokens: OAuthTokensService,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -111,7 +113,11 @@ export class OutboundCallService {
     const signInUser = manifest.services[entry.kind]?.userSignIn === true && personal === undefined
       ? (principal.kind === "user" && principal.preview === undefined ? principal.userId : OutboundCallService.signInNeeded(entry.name))
       : undefined;
-    const ownCredential = signInUser === undefined ? undefined : (await this.signIns.credentialFor(widget.id, signInUser, entry.id)) ?? OutboundCallService.signInNeeded(entry.name);
+    const signInKind = manifest.services[entry.kind];
+    // An OAuth sign-in's token is refreshed first when it's about to run out.
+    const ownCredential = signInUser === undefined ? undefined
+      : (signInKind?.oauth !== undefined ? await this.oauthTokens.credentialFor(signInKind.oauth, entry.name, widget.id, signInUser, entry.id) : await this.signIns.credentialFor(widget.id, signInUser, entry.id))
+        ?? OutboundCallService.signInNeeded(entry.name);
     if (entry.kind !== action.service) {
       throw new ForbiddenError(`"${action.name}" talks to ${manifest.services[action.service]?.label ?? action.service}, but that service entry is ${manifest.services[entry.kind]?.label ?? entry.kind}.`);
     }

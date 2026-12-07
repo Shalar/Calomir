@@ -18,6 +18,7 @@ import { NotFoundError } from "../../errors/app-errors.js";
 import { decodeCredential, encodeCredential } from "../../secrets/credential-codec.js";
 import type { CredentialInput } from "../../secrets/secret-schemas.js";
 import { SecretVault } from "../../secrets/secret-vault.js";
+import type { OAuthTokens } from "./oauth.js";
 import type { Credential } from "./service-credentials.js";
 
 const TOUCH_EVERY_MS = 60 * 60 * 1000;
@@ -40,14 +41,42 @@ export class UserSignInsService {
     return new Set(rows.map((row) => row.serviceEntry));
   }
 
-  /** Saves (or replaces) the person's sign-in to one service entry: only after it passed its test. */
-  public async save(widgetId: string, userId: string, entryId: string, credential: CredentialInput & { readonly type: "key" | "login" }): Promise<void> {
+  /**
+   * Saves (or replaces) the person's sign-in to one service entry: only after it passed its test. With `oauth`, the
+   * key is an OAuth access token, kept with its refresh token and expiry.
+   */
+  public async save(widgetId: string, userId: string, entryId: string, credential: CredentialInput & { readonly type: "key" | "login" }, oauth?: Omit<OAuthTokens, "accessToken">): Promise<void> {
     const id = randomUUID();
-    const cipher = this.vault.encrypt(encodeCredential(credential).plain, UserSignInsService.context(id));
+    const plain = oauth === undefined || credential.type !== "key" ? encodeCredential(credential).plain : JSON.stringify({ access: credential.value, refresh: oauth.refreshToken ?? null, expiresAt: oauth.expiresAt ?? null });
+    const cipher = this.vault.encrypt(plain, UserSignInsService.context(id));
     await this.database.fork().transactional(async (em) => {
       await em.nativeDelete(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId });
-      await em.insert(WidgetSignIn, { id, widget: widgetId, user: userId, serviceEntry: entryId, secretType: credential.type, secretCipher: cipher, accountId: null, createdAt: new Date(), lastUsedAt: null });
+      await em.insert(WidgetSignIn, { id, widget: widgetId, user: userId, serviceEntry: entryId, secretType: oauth === undefined ? credential.type : "oauth", secretCipher: cipher, accountId: null, createdAt: new Date(), lastUsedAt: null });
     });
+  }
+
+  /** A person's OAuth tokens for a service entry (to use, or refresh first), or undefined if they haven't signed in. */
+  public async oauthTokensFor(widgetId: string, userId: string, entryId: string): Promise<OAuthTokens | undefined> {
+    const row = await this.database.fork().findOne(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId, secretType: "oauth" }, { populate: ["secretCipher"] });
+    if (row === null) {
+      return undefined;
+    }
+    const stored = JSON.parse(this.vault.decrypt(row.secretCipher, UserSignInsService.context(row.id))) as { access?: unknown; refresh?: unknown; expiresAt?: unknown };
+    return typeof stored.access !== "string" ? undefined : {
+      accessToken: stored.access,
+      ...(typeof stored.refresh === "string" ? { refreshToken: stored.refresh } : {}),
+      ...(typeof stored.expiresAt === "number" ? { expiresAt: stored.expiresAt } : {}),
+    };
+  }
+
+  /** Replaces a person's OAuth tokens after a refresh, keeping who they are. */
+  public async updateOAuth(widgetId: string, userId: string, entryId: string, tokens: OAuthTokens): Promise<void> {
+    const em = this.database.fork();
+    const row = await em.findOne(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId, secretType: "oauth" });
+    if (row !== null) {
+      const plain = JSON.stringify({ access: tokens.accessToken, refresh: tokens.refreshToken ?? null, expiresAt: tokens.expiresAt ?? null });
+      await em.nativeUpdate(WidgetSignIn, { id: row.id }, { secretCipher: this.vault.encrypt(plain, UserSignInsService.context(row.id)) });
+    }
   }
 
   /** Removes the person's sign-in; gives the account id its "who am I" found, if any (to remove the links it made). */
@@ -76,7 +105,13 @@ export class UserSignInsService {
     if (row.lastUsedAt == null || Date.now() - row.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
       await em.nativeUpdate(WidgetSignIn, { id: row.id }, { lastUsedAt: new Date() });
     }
-    return decodeCredential(row.secretType === "login" ? "login" : "key", this.vault.decrypt(row.secretCipher, UserSignInsService.context(row.id)), null, undefined, "sign-in");
+    const plain = this.vault.decrypt(row.secretCipher, UserSignInsService.context(row.id));
+    if (row.secretType === "oauth") {
+      // OAuth tokens: the access token is the key (OAuthTokensService refreshes it before it runs out).
+      const access = (JSON.parse(plain) as { access?: unknown }).access;
+      return typeof access === "string" ? { type: "key", value: access } : undefined;
+    }
+    return decodeCredential(row.secretType === "login" ? "login" : "key", plain, null, undefined, "sign-in");
   }
 
   private static context(id: string): string {

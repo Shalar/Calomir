@@ -91,20 +91,25 @@
       "formTitle": "Dein Konto bei {{service}}",
       "flowIntro": {
         "plex": "Melde dich auf der Seite von Plex an: Calomir sieht dein Plex-Passwort nie.",
-        "jellyfin": "Melde dich mit Quick Connect aus einer Jellyfin-App an, in der du schon angemeldet bist: Calomir sieht dein Passwort nie."
+        "jellyfin": "Melde dich mit Quick Connect aus einer Jellyfin-App an, in der du schon angemeldet bist: Calomir sieht dein Passwort nie.",
+        "oauth": "Melde dich auf der Seite von {{service}} an und erlaube Calomir den Zugriff: Calomir sieht dein Passwort nie, und du kannst den Zugriff dort jederzeit zurücknehmen."
       },
       "withFlow": {
         "plex": "Mit Plex anmelden",
-        "jellyfin": "Mit Jellyfin anmelden"
+        "jellyfin": "Mit Jellyfin anmelden",
+        "oauth": "Mit {{service}} anmelden"
       },
       "typeInstead": "Stattdessen {{label}} eingeben",
       "approveAt": {
         "plex": "Öffne Plex, melde dich an, falls gefragt, und erlaube Calomir den Zugriff. Dieser Dialog schließt die Anmeldung selbst ab.",
-        "jellyfin": "Öffne in einer Jellyfin-App, in der du angemeldet bist, dein Profil, dann Quick Connect, und gib diesen Code ein. Dieser Dialog schließt die Anmeldung selbst ab."
+        "jellyfin": "Öffne in einer Jellyfin-App, in der du angemeldet bist, dein Profil, dann Quick Connect, und gib diesen Code ein. Dieser Dialog schließt die Anmeldung selbst ab.",
+        "device": "Öffne {{service}}, melde dich an, falls gefragt, und gib diesen Code ein. Dieser Dialog schließt die Anmeldung selbst ab.",
+        "oauth": "Öffne {{service}}, melde dich an, falls gefragt, und erlaube Calomir den Zugriff. Danach siehst du eine Seite, die es bestätigt; dieser Dialog schließt die Anmeldung selbst ab."
       },
       "openPlex": "Plex öffnen",
       "waiting": "Wartet auf deine Freigabe…",
-      "codeLabel": "Quick-Connect-Code"
+      "codeLabel": "Quick-Connect-Code",
+      "openService": "{{service}} öffnen"
     }
   },
   "notices": {
@@ -779,7 +784,9 @@
         "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
         "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt",
         "widget_sharedStorageClear": "Den gemeinsamen Speicher eines Widgets geleert",
-        "widget_linkedAccount_byEmail": "Dienstkonten eines Widgets per E-Mail verknüpft"
+        "widget_linkedAccount_byEmail": "Dienstkonten eines Widgets per E-Mail verknüpft",
+        "widget_oauthClient_set": "Die OAuth-App eines Widget-Dienstes registriert",
+        "widget_oauthClient_remove": "Die OAuth-App eines Widget-Dienstes entfernt"
       }
     },
     "groups": {
@@ -936,7 +943,9 @@
       "serviceTemplateLine_other": "{{service}}: liest eine Adresse, die ein Admin angibt, mit {{count}} eingesetzten Werten (geheim gehalten).",
       "people": "Personen je Gruppe: {{fields}}",
       "sharedStorage": "Es speichert Daten für alle, die es sehen (bis zu {{size}} KB), die ändern darf, wer Daten ändern darf: {{purpose}}",
-      "serviceDigestLine": "{{service}}: Benutzername und Passwort, per HTTP Digest beantwortet (das Passwort selbst wird nie gesendet)."
+      "serviceDigestLine": "{{service}}: Benutzername und Passwort, per HTTP Digest beantwortet (das Passwort selbst wird nie gesendet).",
+      "userSignIn": "Jede Person meldet sich selbst an; es gibt kein gemeinsames Geheimnis.",
+      "oauthLine": "Personen melden sich per OAuth bei {{host}} an und erlauben diese Bereiche:"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",
@@ -1111,7 +1120,19 @@
       "linkedByEmail_one": "{{count}} Person verknüpft.",
       "linkedByEmail_other": "{{count}} Personen verknüpft.",
       "linkedByEmailAmbiguous_one": "{{count}} E-Mail wurde ausgelassen: Sie gehört zu mehreren Konten oder Personen.",
-      "linkedByEmailAmbiguous_other": "{{count}} E-Mails wurden ausgelassen: Jede gehört zu mehreren Konten oder Personen."
+      "linkedByEmailAmbiguous_other": "{{count}} E-Mails wurden ausgelassen: Jede gehört zu mehreren Konten oder Personen.",
+      "oauthIntro": "Personen melden sich bei {{service}} mit OAuth an. Registriere Calomir einmal als App bei {{service}} (in dessen Entwicklereinstellungen) und gib dann die Client-ID der App und, falls vorhanden, ihr Geheimnis ein. Damit allein lassen sich keine Daten lesen: Jede Person erlaubt Calomir den Zugriff selbst.",
+      "oauthRedirect": "Zu registrierende Weiterleitungsadresse:",
+      "oauthNoPublicUrl": "Lege die öffentliche Adresse von Calomir fest (Einstellungen → System → E-Mail), um die Weiterleitungsadresse zu erhalten. Bis dahin können sich Personen nur anmelden, wo der Anbieter einen Code zum Eingeben anbietet.",
+      "oauthClientId": "Client-ID",
+      "oauthClientSecret": "Client-Geheimnis",
+      "oauthSecretHelp": "Wird verschlüsselt gespeichert, nie wieder angezeigt und nur an die Token-Adresse des Anbieters gesendet.",
+      "oauthSecretKept": "Ein Geheimnis ist gespeichert; lass das Feld leer, um es zu behalten.",
+      "oauthSave": "App speichern",
+      "oauthRemove": "App entfernen",
+      "oauthChecking": "Wird beim Anbieter geprüft…",
+      "oauthSaved": "Gespeichert: Der Anbieter kennt diese App.",
+      "oauthSaveFirst": "Speichere zuerst das Widget und registriere Calomir dann hier bei {{service}}."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

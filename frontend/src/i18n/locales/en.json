@@ -91,20 +91,25 @@
       "formTitle": "Your {{service}} account",
       "flowIntro": {
         "plex": "Sign in on Plex's own page: Calomir never sees your Plex password.",
-        "jellyfin": "Sign in with Quick Connect from a Jellyfin app you're already signed in to: Calomir never sees your password."
+        "jellyfin": "Sign in with Quick Connect from a Jellyfin app you're already signed in to: Calomir never sees your password.",
+        "oauth": "Sign in on {{service}}'s own page and allow Calomir: Calomir never sees your password, and you can take its access back there at any time."
       },
       "withFlow": {
         "plex": "Sign in with Plex",
-        "jellyfin": "Sign in with Jellyfin"
+        "jellyfin": "Sign in with Jellyfin",
+        "oauth": "Sign in with {{service}}"
       },
       "typeInstead": "Type the {{label}} instead",
       "approveAt": {
         "plex": "Open Plex, sign in if it asks, and allow Calomir. This dialog finishes on its own.",
-        "jellyfin": "In a Jellyfin app you're signed in to, open your profile, then Quick Connect, and enter this code. This dialog finishes on its own."
+        "jellyfin": "In a Jellyfin app you're signed in to, open your profile, then Quick Connect, and enter this code. This dialog finishes on its own.",
+        "device": "Open {{service}}, sign in if it asks, and enter this code. This dialog finishes on its own.",
+        "oauth": "Open {{service}}, sign in if it asks, and allow Calomir. You'll land on a page saying it worked; this dialog finishes on its own."
       },
       "openPlex": "Open Plex",
       "waiting": "Waiting for you to allow it…",
-      "codeLabel": "Quick Connect code"
+      "codeLabel": "Quick Connect code",
+      "openService": "Open {{service}}"
     }
   },
   "notices": {
@@ -779,7 +784,9 @@
         "widget_linkedAccount_set": "Linked a service account to a widget's service",
         "widget_linkedAccount_remove": "Unlinked a service account from a widget's service",
         "widget_sharedStorageClear": "Cleared a widget's shared storage",
-        "widget_linkedAccount_byEmail": "Linked a widget's service accounts by email"
+        "widget_linkedAccount_byEmail": "Linked a widget's service accounts by email",
+        "widget_oauthClient_set": "Registered a widget service's OAuth app",
+        "widget_oauthClient_remove": "Removed a widget service's OAuth app"
       }
     },
     "groups": {
@@ -936,7 +943,9 @@
       "serviceTemplateLine_other": "{{service}}: reads an address the admin gives, with {{count}} values filled into it (kept secret).",
       "people": "People per group: {{fields}}",
       "sharedStorage": "It keeps data shared by everyone who sees it (up to {{size}} KB), which those who may change data can change: {{purpose}}",
-      "serviceDigestLine": "{{service}}: a username and password, answered with HTTP Digest (the password itself is never sent)."
+      "serviceDigestLine": "{{service}}: a username and password, answered with HTTP Digest (the password itself is never sent).",
+      "userSignIn": "Each person signs in themselves; there's no shared secret.",
+      "oauthLine": "People sign in with OAuth at {{host}}, allowing these scopes:"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",
@@ -1111,7 +1120,19 @@
       "linkedByEmail_one": "Linked {{count}} person.",
       "linkedByEmail_other": "Linked {{count}} people.",
       "linkedByEmailAmbiguous_one": "{{count}} email was left alone: it's on several accounts or several people's.",
-      "linkedByEmailAmbiguous_other": "{{count}} emails were left alone: each is on several accounts or several people's."
+      "linkedByEmailAmbiguous_other": "{{count}} emails were left alone: each is on several accounts or several people's.",
+      "oauthIntro": "People sign in to {{service}} with OAuth. Register Calomir as an app at {{service}} once (its developer settings), then enter the app's client id and, if it gave one, its secret. They can't read anyone's data by themselves: each person still allows Calomir.",
+      "oauthRedirect": "Redirect address to register:",
+      "oauthNoPublicUrl": "Set Calomir's public address (Settings → System → Email) to get the redirect address to register. Until then, people can only sign in where the provider offers a code to enter.",
+      "oauthClientId": "Client id",
+      "oauthClientSecret": "Client secret",
+      "oauthSecretHelp": "Kept encrypted, never shown again, and only sent to the provider's token address.",
+      "oauthSecretKept": "A secret is saved; leave this empty to keep it.",
+      "oauthSave": "Save app",
+      "oauthRemove": "Remove app",
+      "oauthChecking": "Checking with the provider…",
+      "oauthSaved": "Saved: the provider knows this app.",
+      "oauthSaveFirst": "Save the widget first, then register Calomir with {{service}} here."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

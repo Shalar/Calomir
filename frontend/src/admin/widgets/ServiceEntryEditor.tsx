@@ -14,6 +14,7 @@
 import type { TFunction } from "i18next";
 import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
+import { OAuthClientEditor } from "./OAuthClientEditor.js";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
 import { allowsAddress, exposureOf } from "./exposure.js";
@@ -28,6 +29,8 @@ export function secretLabel(spec: SecretSpec | undefined, t: TFunction): string 
 
 interface Props {
   readonly entry: ServiceEntry;
+  /** The saved widget, if it is (an OAuth app is registered for a saved service). */
+  readonly widgetId?: string | undefined;
   /** 1-based, names an entry that has no name yet. */
   readonly position: number;
   readonly kinds: readonly string[];
@@ -101,6 +104,7 @@ export function ServiceEntryEditor(props: Props): JSX.Element {
             {(control) => <input {...control} type="url" placeholder="https://" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value.trim() }); }} />}
           </Field>
           <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
+          {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={props.widgetId} entryId={entry.id} service={kind.label} /> : null}
         </>
       ) : <>
       <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec?.help === undefined ? {} : { help: spec.help })}>
