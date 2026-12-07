@@ -6,5 +6,7 @@ test-results
 playwright-report
 .git
 test
+# The demo image's offline fallback widget (Dockerfile.demo).
+!test/fixtures/widgets/calendar
 *.log
 .env

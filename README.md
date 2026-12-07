@@ -18,6 +18,8 @@ docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/c
 docker logs calomir    # shows the one-time setup token
 ```
 
+Just want a look? `docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo` starts a demo with sample data, every theme and a calendar; sign in as admin / password ([docs/demo.md](docs/demo.md#the-demo-image)).
+
 Images are published for linux/amd64 and linux/arm64. Each release has its own tag (`:1.1.0-alpha.5`). Alphas get only that tag, with no `:alpha`. `:beta` follows the newest beta, which is still 1.0.0-beta.2 until 1.1 reaches beta, and `:latest` will be the newest stable release once there is one. To build one yourself instead: `docker build -t calomir:local .`
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:

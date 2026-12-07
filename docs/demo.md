@@ -19,6 +19,16 @@ Widgets and themes come from [Rawn](https://github.com/diademwom/Rawn), as on a 
 
 To see a page on a desktop, a tablet and a phone at once, run `npm run demo:shots -- /settings/appearance/themes` (any paths, `--as dana` or `--as kim` for another user, `--signed-out` for visitors) while the demo runs. It saves full-page screenshots in `./demo-shots` and lists any layout problems, with the same checks as `test/e2e/layout.e2e.ts`, widgets included.
 
+## The demo image
+
+To try Calomir without building anything, run the public demo image:
+
+```sh
+docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo
+```
+
+Then open http://localhost:8080 and sign in as **admin / password** (dana, olly and kim use `password` too; there are no password rules beyond 8 characters). It's the same sample data as `npm run demo`, on SQLite, with every widget and theme Rawn offers installed from Rawn at start and a calendar of fake releases covering the current month and the week after. Port 18490 serves the sample apps the menu opens; leave it out and those items won't load. Everything resets when the container restarts. It follows the newest stable release, or the newest release while there's no stable one. It's built from `Dockerfile.demo`, which runs `scripts/demo.mjs --image`.
+
 ## Trying the setup wizard
 
 ```sh

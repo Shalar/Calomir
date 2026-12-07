@@ -11,6 +11,8 @@
 //          --no-build  skip `npm run build`;  --keep  reuse the data directory instead of starting fresh
 //          --setup     try the setup wizard (data in ./demo-setup-data, so ./demo-data is left alone)
 //          --no-db     with --setup: don't start the Postgres/MariaDB containers (SQLite only)
+//          --image     the public demo image (Dockerfile.demo): port 8080 on every interface, /data, SQLite,
+//                      admin / password and no password rules; nothing is built
 //        The containers keep running after the demo stops (the integration tests use them too);
 //        `npm run db:down` stops them. docs/demo.md lists their connection settings; keep it in step.
 // Notes: Dev only. docs/demo.md describes the users, groups and menu created here; keep it in step.
@@ -41,20 +43,28 @@ function calendarPackageBase64() {
   return Buffer.from(zipSync(entries)).toString("base64");
 }
 
-const PORT = 18480;
+const args = new Set(process.argv.slice(2));
+// --image: the public demo image (Dockerfile.demo). Listens on every interface, keeps its data in /data (fresh on
+// every start), and uses simple passwords with no password rules, so anyone can try it.
+const IMAGE = args.has("--image");
+const SETUP_ONLY = args.has("--setup");
+const PORT = IMAGE ? Number(process.env.PORT ?? 8080) : 18480;
+const HOST = IMAGE ? "0.0.0.0" : "127.0.0.1";
 const APPS_PORT = 18490;
 const BASE = `http://127.0.0.1:${PORT}`;
-const APPS = `http://127.0.0.1:${APPS_PORT}`;
-const args = new Set(process.argv.slice(2));
-const SETUP_ONLY = args.has("--setup");
-const DATA_DIR = resolve(SETUP_ONLY ? "demo-setup-data" : "demo-data");
-// Strong enough for the Administrators' policy below, so admin can use Settings straight away.
-const ADMIN = { username: "admin", password: "Velvet-Kettle-Orbit-Lantern-73!" };
+// The sample apps' address as visitors' browsers see it (the image publishes port 18490 too).
+const APPS = IMAGE ? (process.env.DEMO_APPS_URL ?? `http://localhost:${APPS_PORT}`) : `http://127.0.0.1:${APPS_PORT}`;
+const DATA_DIR = IMAGE ? (process.env.DATA_DIR ?? "/data") : resolve(SETUP_ONLY ? "demo-setup-data" : "demo-data");
+// The dev demo's admin password meets the Administrators' policy below; the image has no password rules.
+const ADMIN = { username: "admin", password: IMAGE ? "password" : "Velvet-Kettle-Orbit-Lantern-73!" };
+const USER_PASSWORD = IMAGE ? "password" : "demo horse battery";
 const USERS = [
-  { username: "dana", password: "demo horse battery", displayName: "Dana (Staff)", email: "dana@demo.test", groups: ["staff"] },
-  { username: "olly", password: "demo horse battery", displayName: "Olly (Ops)", email: "olly@demo.test", groups: ["ops"] },
-  { username: "kim", password: "demo horse battery", displayName: "Kim (Staff + Kids)", email: "kim@demo.test", groups: ["staff", "kids"] },
+  { username: "dana", password: USER_PASSWORD, displayName: "Dana (Staff)", email: "dana@demo.test", groups: ["staff"] },
+  { username: "olly", password: USER_PASSWORD, displayName: "Olly (Ops)", email: "olly@demo.test", groups: ["ops"] },
+  { username: "kim", password: USER_PASSWORD, displayName: "Kim (Staff + Kids)", email: "kim@demo.test", groups: ["staff", "kids"] },
 ];
+/** The image's only password rule is the schema's floor: 8 characters. */
+const NO_RULES = { minLength: 8, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 0, disallowUsername: false, requireMfa: false };
 
 // ---- Sample apps -------------------------------------------------------------------------------
 const page = (title, colour, body) => `<!doctype html><meta charset="utf-8"><title>${title}</title>
@@ -88,32 +98,41 @@ const apps = createServer((request, response) => {
 
 // ---- Fake Sonarr and Radarr for the calendar widget ---------------------------------------------
 // Small stand-ins following the real /api/v3 contract (X-Api-Key, tag, calendar, system/status), with
-// releases around today, so the calendar has something to show without real services.
+// releases through this month and the week after, so the calendar has something to show without real services.
 const ARR = {
   sonarr: { port: 18491, key: "demo-sonarr-key-1234", kind: "sonarr", tags: [{ id: 1, label: "family" }, { id: 2, label: "grown-ups" }] },
   anime: { port: 18492, key: "demo-anime-key-5678", kind: "sonarr", tags: [{ id: 1, label: "anime" }] },
   radarr: { port: 18493, key: "demo-radarr-key-9012", kind: "radarr", tags: [{ id: 1, label: "family" }] },
 };
 const day = (offset, hour = 20) => { const date = new Date(); date.setUTCHours(hour, 0, 0, 0); return new Date(date.getTime() + offset * 86400000).toISOString().replace(/\.\d+Z$/, "Z"); };
-const ep = (id, series, tags, offset, hasFile = false, monitored = true) => ({ id, seasonNumber: 1, episodeNumber: id, title: `Episode ${id}`, airDateUtc: day(offset), hasFile, monitored, overview: "", series: { title: series, tags } });
-/** A weekly show: episodes from `first` days ago, downloaded once aired except the ones listed as missing. */
-const weekly = (startId, series, tags, first, count, missing = []) => Array.from({ length: count }, (_, index) => {
-  const offset = first + index * 7;
-  return ep(startId + index, series, tags, offset, offset < 0 && !missing.includes(index));
-});
+const ep = (id, series, tags, offset, hasFile = false, monitored = true, number = id) => ({ id, seasonNumber: 1, episodeNumber: number, title: `Episode ${number}`, airDateUtc: day(offset), hasFile, monitored, overview: "", series: { title: series, tags } });
+/**
+ * Releases from the first of this month to a week past its end (counted from the day the demo starts), so the month
+ * view and the week after it are full: several weekly shows, a daily one, anime, and films, with past episodes
+ * downloaded except a few missing, and an unmonitored show.
+ */
+const today = new Date();
+const FIRST = -(today.getDate() - 1);
+const LAST = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() - today.getDate() + 7;
+/** A show airing every `every` days from `offset`, through the window; `missing` are aired episodes not downloaded. */
+const series = (startId, title, tags, offset, every, missing = [], monitored = true) => {
+  const items = [];
+  for (let at = FIRST + offset, index = 0; at <= LAST; at += every, index += 1) {
+    items.push(ep(startId + index, title, tags, at, monitored && at < 0 && !missing.includes(index), monitored, index + 1));
+  }
+  return items;
+};
+const film = (id, title, tags, date, hasFile = false) => ({ id, title, year: today.getFullYear(), ...date, hasFile, monitored: true, tags });
 const ARR_ITEMS = {
   sonarr: [
-    ep(1, "The Garden Club", [1], 0, true), ep(2, "Night Shift", [2], 1), ep(3, "The Garden Club", [1], 3), ep(4, "Quiz Hour", [], 2), ep(5, "Night Shift", [2], 5),
-    ...weekly(20, "Harbour Lights", [1], -26, 8, [2]), ...weekly(40, "Cold Case Kitchen", [2], -24, 8, [3]), ...weekly(60, "Quiz Hour", [], -23, 3),
-    ep(80, "Old Reruns", [], -9, false, false), ep(81, "Old Reruns", [], 9, false, false),
+    ...series(1, "The Garden Club", [1], 0, 7), ...series(100, "Night Shift", [2], 2, 7, [1]), ...series(200, "Harbour Lights", [1], 4, 7, [2]),
+    ...series(300, "Cold Case Kitchen", [2], 5, 7), ...series(400, "Quiz Hour", [], 1, 3), ...series(500, "Old Reruns", [], 3, 10, [], false),
   ],
-  anime: [ep(10, "Star Courier", [1], 1), ep(11, "Star Courier", [1], 4), ...weekly(30, "Moon Bakery", [1], -20, 6, [1])],
+  anime: [...series(10, "Star Courier", [1], 1, 7), ...series(600, "Moon Bakery", [1], 6, 7, [1])],
   radarr: [
-    { id: 100, title: "Paper Boats", year: 2026, inCinemas: day(2, 0), hasFile: false, monitored: true, tags: [1] },
-    { id: 101, title: "Midnight Freight", year: 2026, digitalRelease: day(4, 0), hasFile: false, monitored: true, tags: [] },
-    { id: 102, title: "The Lighthouse Year", year: 2026, digitalRelease: day(-12, 0), hasFile: true, monitored: true, tags: [1] },
-    { id: 103, title: "Second Summer", year: 2026, physicalRelease: day(-5, 0), hasFile: false, monitored: true, tags: [] },
-    { id: 104, title: "Long Way North", year: 2026, inCinemas: day(16, 0), hasFile: false, monitored: true, tags: [1] },
+    film(1000, "The Lighthouse Year", [1], { digitalRelease: day(FIRST + 3, 0) }, true), film(1001, "Second Summer", [], { physicalRelease: day(FIRST + 9, 0) }),
+    film(1002, "Paper Boats", [1], { inCinemas: day(2, 0) }), film(1003, "Midnight Freight", [], { digitalRelease: day(4, 0) }),
+    film(1004, "Long Way North", [1], { inCinemas: day(Math.min(LAST, 12), 0) }), film(1005, "Quiet Engines", [], { digitalRelease: day(LAST - 1, 0) }),
   ],
 };
 const arrServers = SETUP_ONLY ? [] : Object.entries(ARR).map(([name, arr]) => createServer((request, response) => {
@@ -261,6 +280,20 @@ Data lives in ./demo-setup-data. Press Ctrl+C to stop.`);
 }
 
 // ---- Seeding -----------------------------------------------------------------------------------
+/** Who to sign in as and what they see, as aligned columns. */
+function signInTable() {
+  const rows = [
+    [`admin / ${ADMIN.password}`, "everything; Settings (menu editor, users, groups, audit…)"],
+    [`dana  / ${USERS[0].password}`, 'Staff items, including "Grown-ups only"'],
+    [`olly  / ${USERS[1].password}`, `Staff items via Ops inheriting Staff, plus "Status"; can read the audit log${IMAGE ? "" : "\n(first asked to set up two-factor sign-in: Ops requires it)"}`],
+    [`kim   / ${USERS[2].password}`, 'Staff items, but not "Grown-ups only" (Kids is denied)'],
+    ["(signed out)", '"Welcome board" and "Lobby" (Guest)'],
+  ];
+  const width = Math.max(...rows.map(([who]) => who.length)) + 4;
+  const indent = " ".repeat(width + 2);
+  return [`  ${"Sign in as".padEnd(width)}Sees`, ...rows.map(([who, sees]) => `  ${who.padEnd(width)}${sees.split("\n").join(`\n${indent}`)}`)].join("\n");
+}
+
 /** What seeding installed from Rawn, for the summary. */
 const seeded = { rawn: { widgets: [], themes: [], notes: [] } };
 
@@ -295,8 +328,13 @@ async function installFromRawn(admin) {
 async function seed(token) {
   const setup = new Client({ "x-setup-token": token });
   const status = await setup.call("GET", "/api/setup/status");
-  await setup.call("POST", "/api/setup/database", { url: status.defaultDatabaseUrl });
-  await setup.call("POST", "/api/setup/admin", ADMIN);
+  if (IMAGE) {
+    // SQLite, and no password rules beyond the 8-character floor.
+    await setup.call("POST", "/api/setup/finish", { database: { url: status.defaultDatabaseUrl }, policy: NO_RULES, admin: ADMIN, mfa: false });
+  } else {
+    await setup.call("POST", "/api/setup/database", { url: status.defaultDatabaseUrl });
+    await setup.call("POST", "/api/setup/admin", ADMIN);
+  }
   await new Promise((done) => setTimeout(done, 500));
 
   const admin = new Client();
@@ -311,9 +349,12 @@ async function seed(token) {
   // Policies: each user gets the maximum of every rule across the default policy and their groups.
   // Administrators need a stronger password (admin's already passes). Ops members must use two-factor sign-in, so
   // Olly is asked to set it up.
-  const base = { minLength: 12, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 2, disallowUsername: true, requireMfa: false };
-  await admin.call("PUT", `/api/admin/password-policy/groups/${group.administrators}`, { ...base, minLength: 16, minUppercase: 1, minDigits: 1, minSymbols: 1, minStrength: 3 });
-  await admin.call("PUT", `/api/admin/password-policy/groups/${group.ops}`, { ...base, requireMfa: true });
+  // The image skips them: anyone trying it signs straight in with "password".
+  if (!IMAGE) {
+    const base = { minLength: 12, minUppercase: 0, minLowercase: 0, minDigits: 0, minSymbols: 0, minStrength: 2, disallowUsername: true, requireMfa: false };
+    await admin.call("PUT", `/api/admin/password-policy/groups/${group.administrators}`, { ...base, minLength: 16, minUppercase: 1, minDigits: 1, minSymbols: 1, minStrength: 3 });
+    await admin.call("PUT", `/api/admin/password-policy/groups/${group.ops}`, { ...base, requireMfa: true });
+  }
   for (const user of USERS) {
     const { id } = await admin.call("POST", "/api/admin/users", { username: user.username, password: user.password, displayName: user.displayName, email: user.email });
     for (const key of user.groups) {
@@ -383,7 +424,7 @@ async function seed(token) {
 }
 
 // ---- Main --------------------------------------------------------------------------------------
-if (!args.has("--no-build")) {
+if (!args.has("--no-build") && !IMAGE) {
   console.log("Building…");
   if (spawnSync("npm", ["run", "build"], { stdio: "inherit" }).status !== 0) {
     process.exit(1);
@@ -394,21 +435,26 @@ if (await reachable(`${BASE}/health`)) {
   process.exit(1);
 }
 const fresh = !args.has("--keep") || !existsSync(DATA_DIR);
-if (fresh) {
-  rmSync(DATA_DIR, { recursive: true, force: true });
+if (fresh && existsSync(DATA_DIR)) {
+  // Empty it rather than remove it: in the image it's a mounted volume.
+  for (const entry of readdirSync(DATA_DIR)) {
+    rmSync(join(DATA_DIR, entry), { recursive: true, force: true });
+  }
 }
 if (!SETUP_ONLY) {
-  await new Promise((done) => apps.listen(APPS_PORT, "127.0.0.1", done));
+  await new Promise((done) => apps.listen(APPS_PORT, HOST, done));
 }
 let output = "";
 const server = spawn(process.execPath, ["dist/server/main.js"], {
-  env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", DATA_DIR, NO_COLOR: "1" },
+  env: { ...process.env, PORT: String(PORT), HOST, DATA_DIR, NO_COLOR: "1" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 server.stdout.on("data", (chunk) => { output += chunk; if (args.has("--verbose")) process.stdout.write(chunk); });
 server.stderr.on("data", (chunk) => { output += chunk; process.stderr.write(chunk); });
 const stop = () => { server.kill("SIGTERM"); apps.close(); arrServers.forEach((arr) => arr.close()); };
-process.on("SIGINT", () => { console.log("\nStopping the demo."); stop(); process.exit(0); });
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => { console.log("\nStopping the demo."); stop(); process.exit(0); });
+}
 server.on("exit", (code) => { if (code !== null && code !== 0) { console.error(`The server exited (${code}).\n${output.slice(-3000)}`); apps.close(); arrServers.forEach((arr) => arr.close()); process.exit(1); } });
 
 try {
@@ -428,18 +474,11 @@ try {
     const rawn = seeded.rawn;
     const fromRawn = !fresh ? "" : `\nFrom Rawn: widgets ${rawn.widgets.join(", ") || "none"}; themes ${rawn.themes.join(", ") || "none"} (plus Harbor from examples/themes).${rawn.notes.map((note) => `\n  ${note}`).join("")}\n`;
     console.log(`
-Calomir demo is running: ${BASE}${fromRawn}
+Calomir demo is running: ${IMAGE ? `http://localhost:${String(PORT)} (or wherever port ${String(PORT)} is published)` : BASE}${fromRawn}
 (Open it in a normal and a private window to watch live updates between two users.)
 
-Sign in as                         Sees
-  admin / ${ADMIN.password}
-                                   everything; Settings (menu editor, users, groups, audit…)
-  dana  / ${USERS[0].password}      Staff items, including "Grown-ups only"
-  olly  / ${USERS[1].password}      Staff items via Ops inheriting Staff, plus "Status"; can read the audit log
-                                   (first asked to set up two-factor sign-in: Ops requires it)
-  kim   / ${USERS[2].password}      Staff items, but not "Grown-ups only" (Kids is denied)
-  (signed out)                     "Welcome board" and "Lobby" (Guest)
-${providers.length > 0 ? `\nSingle sign-on: ${providers.join(" and ")} (alice / alice-password-123 is in calomir-ops, boss / boss-password-123 in calomir-admins).\n` : "\nSingle sign-on: start the test IdPs with `npm run oidc:up` before `npm run demo` to get Keycloak and Authentik buttons.\n"}
+${signInTable()}
+${IMAGE ? "" : providers.length > 0 ? `\nSingle sign-on: ${providers.join(" and ")} (alice / alice-password-123 is in calomir-ops, boss / boss-password-123 in calomir-admins).\n` : "\nSingle sign-on: start the test IdPs with `npm run oidc:up` before `npm run demo` to get Keycloak and Authentik buttons.\n"}
 Icons come from the icon resolver: mdi-, si-, hl- and sh- icons are fetched once by the server and served
 from /api/icons (needs internet the first time); fa-, emoji and generative icons need no network.
 
@@ -456,7 +495,7 @@ Things to try:
     untagged releases; Olly (Ops) also sees grown-up and anime ones. Settings → Widgets → Edit changes who sees what;
     Settings → Secrets holds the API keys (write-only).
 
-Data lives in ./demo-data (wiped on each start; add -- --keep to reuse it). Press Ctrl+C to stop.`);
+${IMAGE ? "Everything resets when the container restarts." : "Data lives in ./demo-data (wiped on each start; add -- --keep to reuse it). Press Ctrl+C to stop."}`);
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

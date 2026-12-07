@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1.7
+# Purpose: The public demo image (ghcr.io/shalar/calomir:demo): Calomir with sample users, groups and a menu, every
+#          widget and theme Rawn offers (installed from it at start), and a calendar of fake releases covering this
+#          month and the week after. SQLite, nothing else needed. Sign in as admin / password; there are no password
+#          rules. Everything resets when the container restarts.
+# Run:     docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo
+#          (18490 serves the sample apps the menu opens; leave it out and those menu items won't load.)
+# Build:   docker buildx build -f Dockerfile.demo -t calomir:demo .
+# Notes:   scripts/demo.mjs --image does the seeding (docs/demo.md describes it). Rawn needs internet access at
+#          start; without it the demo falls back to the bundled Calendar and Harbor theme.
+
+FROM node:24-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json tsconfig.build.json vite.config.ts ./
+COPY src ./src
+COPY frontend ./frontend
+COPY widget-sdk ./widget-sdk
+COPY migrations ./migrations
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+
+FROM node:24-bookworm-slim AS runtime
+LABEL org.opencontainers.image.source="https://github.com/Shalar/Calomir" \
+      org.opencontainers.image.description="Calomir demo: sample data, every Rawn theme and widget, a fake calendar. admin / password. Resets on restart." \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=8080 \
+    DATA_DIR=/data \
+    WEB_ROOT=/app/dist/web \
+    MIGRATIONS_DIR=/app/migrations
+WORKDIR /app
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/migrations ./migrations
+# The seeding script and its offline fallbacks.
+COPY scripts/demo.mjs ./scripts/demo.mjs
+COPY test/fixtures/widgets/calendar ./test/fixtures/widgets/calendar
+COPY examples/themes/harbor.theme.json ./examples/themes/harbor.theme.json
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
+USER node
+EXPOSE 8080 18490
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD ["node", "dist/server/healthcheck.js"]
+CMD ["node", "scripts/demo.mjs", "--image"]
