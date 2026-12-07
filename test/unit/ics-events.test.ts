@@ -1,7 +1,8 @@
 /**
  * Purpose: Unit tests for parsing iCalendar feeds into events.
  * Responsibilities: Timed and all-day events in range; weekly recurrences with an excluded date and a moved
- *                   occurrence; time zones; an endless rule stops; non-feeds are refused.
+ *                   occurrence; time zones (each feed's own only); floating times stay local; an endless rule stops;
+ *                   non-feeds are refused.
  * Dependencies: vitest, src/widgets/host/ics-events
  */
 import { describe, expect, it } from "vitest";
@@ -41,6 +42,22 @@ describe("iCalendar feeds", () => {
       "BEGIN:VEVENT", "UID:z", "SUMMARY:Call", "DTSTART;TZID=Europe/Berlin:20300110T100000", "DTEND;TZID=Europe/Berlin:20300110T110000", "END:VEVENT",
     ].join("\r\n")), FROM, TO);
     expect(events[0]?.start).toBe("2030-01-10T09:00:00.000Z");
+  });
+
+  it("leaves a floating time (no time zone) local, for the viewer's browser to place", () => {
+    const events = icsEvents(feed([
+      "BEGIN:VEVENT", "UID:f", "SUMMARY:Standup", "DTSTART:20300110T090000", "DTEND:20300110T091500", "END:VEVENT",
+    ].join("\r\n")), FROM, TO);
+    expect(events[0]).toMatchObject({ start: "2030-01-10T09:00:00", end: "2030-01-10T09:15:00", allDay: false });
+  });
+
+  it("applies a feed's time zones to that feed only", () => {
+    // A feed defining "Europe/Berlin" as UTC+5 mustn't change how the next feed (with no definition of its own) reads it.
+    const bogus = ["BEGIN:VTIMEZONE", "TZID:Europe/Berlin", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0500", "TZOFFSETTO:+0500", "END:STANDARD", "END:VTIMEZONE"];
+    const first = icsEvents(feed([...bogus, "BEGIN:VEVENT", "UID:x", "SUMMARY:X", "DTSTART;TZID=Europe/Berlin:20300110T100000", "DTEND;TZID=Europe/Berlin:20300110T110000", "END:VEVENT"].join("\r\n")), FROM, TO);
+    expect(first[0]?.start).toBe("2030-01-10T05:00:00.000Z");
+    const second = icsEvents(feed(["BEGIN:VEVENT", "UID:y", "SUMMARY:Y", "DTSTART;TZID=Europe/Berlin:20300110T100000", "DTEND;TZID=Europe/Berlin:20300110T110000", "END:VEVENT"].join("\r\n")), FROM, TO);
+    expect(second[0]?.start).not.toBe("2030-01-10T05:00:00.000Z");
   });
 
   it("stops an endless rule and refuses what isn't a feed", () => {

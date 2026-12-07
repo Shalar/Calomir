@@ -6,7 +6,10 @@
  * Public APIs: icsEvents, IcsEvent, MAX_ICS_EVENTS
  * Dependencies: ical.js (MPL-2.0)
  * Notes: No widget code runs here: this is the host's own parser, and the widget only gets the projected list.
- *        All-day events have date-only start and end ("2030-01-02"); timed ones are ISO instants in UTC.
+ *        All-day events have date-only start and end ("2030-01-02"); timed ones are ISO instants in UTC, except floating
+ *        times (no time zone), which stay local ("2030-01-02T09:00:00") for the viewer's browser to place, so the
+ *        server's own time zone never matters. A floating time's range check uses the server's zone: hours at most.
+ *        Each feed's VTIMEZONEs apply to that feed only.
  */
 import ICAL from "ical.js";
 
@@ -33,6 +36,30 @@ export interface IcsEvent {
 
 /** Throws a plain Error when the text isn't an iCalendar feed. */
 export function icsEvents(text: string, from: Date, to: Date): IcsEvent[] {
+  // ical.js keeps time zones in one registry for the whole process: each feed's own are registered only while it's
+  // read (synchronously, so no other feed can see them), so one feed can't redefine another's zones.
+  ICAL.TimezoneService.reset();
+  try {
+    return readFeed(text, from, to);
+  } finally {
+    ICAL.TimezoneService.reset();
+  }
+}
+
+/**
+ * A time as the widget gets it: a date for all-day events; for a floating time (no time zone: "9:00 wherever you
+ * are"), the local date-time without an offset, which the viewer's browser reads in its own zone; otherwise an
+ * instant in UTC.
+ */
+function timeText(time: ICAL.Time): string {
+  if (time.isDate) {
+    return time.toString();
+  }
+  const zone = time.zone as ICAL.Timezone | null | undefined;
+  return zone == null || zone === ICAL.Timezone.localTimezone || zone.tzid === "floating" ? time.toString() : time.toJSDate().toISOString();
+}
+
+function readFeed(text: string, from: Date, to: Date): IcsEvent[] {
   const root = new ICAL.Component(ICAL.parse(text) as unknown[]);
   if (root.name !== "vcalendar") {
     throw new Error("not an iCalendar feed");
@@ -56,8 +83,8 @@ export function icsEvents(text: string, from: Date, to: Date): IcsEvent[] {
     out.push({
       uid: `${event.uid}${event.isRecurring() ? `@${start.toString()}` : ""}`,
       summary: event.summary,
-      start: allDay ? start.toString() : startDate.toISOString(),
-      end: allDay ? end.toString() : endDate.toISOString(),
+      start: timeText(start),
+      end: timeText(end),
       allDay,
       location: event.location === "" ? null : event.location,
     });

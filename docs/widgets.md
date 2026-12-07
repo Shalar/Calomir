@@ -193,7 +193,8 @@ A widget whose manifest declares `storage` can keep a little data for each signe
   - With `ics`, the response is an iCalendar feed that Calomir parses on the server into events `{ uid, summary, start, end, allDay, location }`:
     - recurrences are expanded (RRULE, EXDATE, changed occurrences), and time zones are applied;
     - only events in the `start`/`end` query range are kept (the next 31 days without one), capped at 1000;
-    - all-day events have date-only `start` and `end`; timed ones are ISO instants in UTC.
+    - all-day events have date-only `start` and `end`; timed ones are ISO instants in UTC, except floating times (written without a time zone, meaning "9:00 wherever you are"), which stay local without an offset (`2030-01-10T09:00:00`), so `new Date(start)` places them in the viewer's own zone;
+    - a feed's own time zone definitions (`VTIMEZONE`) apply to that feed only.
     `ics` actions must be GET reads.
   - With `feed`, the response is an RSS (2.0 or 1.0) or Atom feed that Calomir parses on the server into items `{ id, title, link, date, summary, author }`: `date` is an ISO instant (or `""`), `summary` is plain text (HTML tags dropped, at most 1000 characters), and at most 500 items are kept, in the feed's order. List the item fields the widget needs in `fields`. `feed` actions must be GET reads. A feed can take a key or login, or be an address secret (a public feed's plain address, or a private link), as with `ics`. Opening an item's link still needs `links` (or one of the services' addresses).
   - With `xml`, the XML answer is turned into JSON and then kept and filtered like JSON (`fields`, `scope`):

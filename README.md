@@ -14,13 +14,15 @@ What's included:
 ## Run with Docker
 
 ```sh
-docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.8
+docker run -d --name calomir -p 8080:8080 -v calomir-data:/data ghcr.io/shalar/calomir:1.1.0-alpha.9
 docker logs calomir    # shows the one-time setup token
 ```
 
 Just want a look? `docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo` starts a demo with sample data, every theme and a calendar; sign in as admin / password ([docs/demo.md](docs/demo.md#the-demo-image)).
 
 Images are published for linux/amd64 and linux/arm64. Each release has its own tag (`:1.1.0-alpha.5`). Alphas get only that tag, with no `:alpha`. `:beta` follows the newest beta, which is still 1.0.0-beta.2 until 1.1 reaches beta, and `:latest` will be the newest stable release once there is one. To build one yourself instead: `docker build -t calomir:local .`
+
+The container runs as an ordinary user (`node`, uid 1000), never as root, and writes only to `/data`. To run it as another user, use Docker's own setting (`--user 1001:1001`, or `user: "1001:1001"` in Compose) with a data folder that user owns, such as a bind-mounted host folder: the image's own `/data` belongs to uid 1000. It needs no extra privileges, so `cap_drop: [ALL]`, `no-new-privileges` and a read-only root filesystem work too ([docker-compose.yml](docker-compose.yml) shows them). `TZ` isn't needed: Calomir keeps times in UTC and every browser shows them in its own time zone.
 
 Open http://localhost:8080, enter the token, and follow the setup wizard:
 
@@ -45,7 +47,7 @@ Setup routes close once setup completes, and later restarts go straight to the d
 
 Behind a reverse proxy, list the proxy's addresses in `trustedProxies` in `config.json`, so client IPs and HTTPS are detected correctly. **[docs/reverse-proxies.md](docs/reverse-proxies.md)** shows how, with ready-made configurations for SWAG, Nginx Proxy Manager, Caddy, Traefik, nginx and Cloudflare Tunnels, and troubleshooting for single sign-on behind a proxy.
 
-`DATA_DIR/master.key` encrypts stored secrets (OIDC client secrets, refresh tokens, TOTP seeds). Back it up with the database: without it those secrets can't be read.
+`DATA_DIR/master.key` encrypts stored secrets (widget secrets and people's own sources, OIDC client secrets and tokens, TOTP seeds, the SMTP password). Back it up, and keep that copy apart from database backups: without the key those secrets can't be read, and with both, they can.
 
 ## Single sign-on (OIDC)
 
@@ -183,6 +185,7 @@ Adding a second user or a password, or turning on single sign-on, turns it off. 
 ## Security notes
 
 - **Headers.** Every page is sent with a Content-Security-Policy that only lets Calomir's own scripts run and only lets the browser talk to Calomir. Menu items may still frame any http(s) address. Over HTTPS, Calomir also sends `Strict-Transport-Security` (one year, without `includeSubDomains`). Behind a reverse proxy, list the proxy in `trustedProxies` (see [Configuration](#configuration)) so Calomir knows the request came in over HTTPS.
+- **At rest.** Passwords are stored as argon2id hashes, and sign-in sessions and one-time tokens only as SHA-256 hashes. Every other secret (widget API keys, logins and addresses, OIDC client secrets and tokens, TOTP seeds, the SMTP password, sign-in state) is encrypted with AES-256-GCM under `master.key`, which lives in the data directory, never in the database. A copy of a PostgreSQL or MariaDB database alone reveals no secret. With SQLite, the database file and the key share the data directory, so protect that directory, and its backups, as a whole.
 - **Password guessing** is slowed per username and per address (10 and 50 failures in 15 minutes). The counts are kept in memory, so restarting Calomir resets them.
 - **Widgets** run sandboxed and never see API keys; see [docs/widgets.md](docs/widgets.md#security-model).
 

@@ -2,12 +2,18 @@
 # The setup token is printed in `docker compose logs dashboard` on first start.
 services:
   dashboard:
-    image: ghcr.io/shalar/calomir:beta
+    image: ghcr.io/shalar/calomir:1.1.0-alpha.9
     ports:
       - "8080:8080"
     volumes:
       - calomir-data:/data
     restart: unless-stopped
+    # Calomir runs as an ordinary user and writes only to /data: it needs no privileges at all.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    # To run as another user, add `user: "1001:1001"` and mount a host folder that user owns instead of the volume.
 
 volumes:
   calomir-data:
