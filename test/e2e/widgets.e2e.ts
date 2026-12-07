@@ -97,10 +97,10 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/installation`);
   await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.8.1" });
+  const review = page.getByRole("dialog", { name: "Calendar 1.9.0" });
   await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
   await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.8.1.")).toBeVisible();
+  await expect(page.getByText("Enabled Calendar 1.9.0.")).toBeVisible();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
