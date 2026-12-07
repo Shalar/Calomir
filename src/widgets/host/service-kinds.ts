@@ -5,7 +5,7 @@
  *                   address type and template tags.
  * Public APIs: serviceKindSchema, ServiceKind, secretSpecSchema, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES,
  *              TemplateSpec, TEMPLATE_TAG, templateTags, serviceSlugOf, urlTypeOf, UrlType, SERVICE_SLUG, MAX_TEMPLATE_FIELDS,
- *              userSignInIssues
+ *              userSignInIssues, SIGN_IN_FLOWS, SignInFlow
  * Dependencies: zod
  * Notes: A secret is identified by its pair, the service slug and the secret type ("sonarr" + "key"): any widget that
  *        declares the same pair can use it. Every secret is bound to an address: there's no secret-less service.
@@ -13,6 +13,12 @@
 import { z } from "zod";
 
 const label = z.string().trim().min(1).max(80);
+const kindKey = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
+const kindField = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like user.id.");
+
+/** Sign-ins Calomir can run so a person never types a password into it. */
+export const SIGN_IN_FLOWS = ["plex", "jellyfin"] as const;
+export type SignInFlow = (typeof SIGN_IN_FLOWS)[number];
 const secretHelp = z.string().trim().min(1).max(200);
 /** A header name Calomir may put a credential in. */
 const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
@@ -108,7 +114,24 @@ export const serviceKindSchema = z.object({
    * (making requests in Seerr). A login or key only.
    */
   userSignIn: z.boolean().optional(),
-}).strict().refine((kind) => kind.userSignIn !== true || kind.secret.type !== "template", "A service people sign in to themselves takes a login or a key, not a template.");
+  /**
+   * How people sign in without typing a password into Calomir (a service people sign in to, taking a key): "plex"
+   * (approve Calomir on plex.tv; the key is their Plex token) or "jellyfin" (Quick Connect: a code entered in a
+   * Jellyfin app they're signed in to; the key is an access token). Typing the key stays possible.
+   */
+  signInFlow: z.enum(SIGN_IN_FLOWS).optional(),
+  /**
+   * After someone signs in: the read action that says who they are and the field with their account id (or, with a
+   * sign-in flow, the account the flow signed in), and the kinds of the widget's other services that id is theirs on
+   * too (their Plex account in Tautulli), linked for people views.
+   */
+  whoAmI: z.object({ action: kindKey.optional(), id: kindField.optional(), linkKinds: z.array(kindKey).max(10).default([]) }).strict()
+    .refine((spec) => (spec.action === undefined) === (spec.id === undefined), "Name both the action and its id field, or neither.").optional(),
+}).strict()
+  .refine((kind) => kind.userSignIn !== true || kind.secret.type !== "template", "A service people sign in to themselves takes a login or a key, not a template.")
+  .refine((kind) => kind.signInFlow === undefined || (kind.userSignIn === true && kind.secret.type === "key"), "A sign-in flow is for a service people sign in to themselves, taking a key.")
+  .refine((kind) => kind.whoAmI === undefined || kind.userSignIn === true, "\"whoAmI\" is for a service people sign in to themselves.")
+  .refine((kind) => kind.whoAmI === undefined || kind.whoAmI.action !== undefined || kind.signInFlow !== undefined, "\"whoAmI\" needs an action, unless a sign-in flow says who signed in.");
 
 export type ServiceKind = z.infer<typeof serviceKindSchema>;
 
@@ -129,12 +152,25 @@ export function serviceSlugOf(name: string, kind: ServiceKind): string {
  * there's nothing for the admin to filter or hide, and they aren't also sources people add.
  */
 export function userSignInIssues(
-  services: Readonly<Record<string, { readonly userSignIn?: boolean | undefined }>>,
-  actions: readonly { readonly name: string; readonly service: string; readonly filters?: unknown; readonly people?: unknown }[],
+  services: Readonly<Record<string, { readonly userSignIn?: boolean | undefined; readonly whoAmI?: { readonly action?: string | undefined; readonly id?: string | undefined; readonly linkKinds: readonly string[] } | undefined }>>,
+  actions: readonly { readonly name: string; readonly service: string; readonly access: string; readonly fields: readonly string[]; readonly runnable: boolean; readonly filters?: unknown; readonly people?: unknown }[],
   settings: readonly { readonly type: string; readonly perUser?: { readonly kinds: readonly string[] } | undefined }[],
 ): string[] {
   const own = (kind: string): boolean => services[kind]?.userSignIn === true;
+  const whoAmI = Object.entries(services).flatMap(([kind, service]) => {
+    const spec = service.whoAmI;
+    if (spec === undefined) {
+      return [];
+    }
+    const action = spec.action === undefined ? undefined : actions.find((candidate) => candidate.name === spec.action);
+    return [
+      ...(spec.action !== undefined && spec.id !== undefined && (action?.service !== kind || action.access !== "read" || !action.runnable || !action.fields.includes(spec.id))
+        ? [`Service "${kind}" asks "${spec.action}" who someone is, which must be a read of it that needs no id, keeping ${spec.id}.`] : []),
+      ...spec.linkKinds.filter((other) => !(other in services)).map((other) => `Service "${kind}" links accounts on "${other}", which isn't one of its services.`),
+    ];
+  });
   return [
+    ...whoAmI,
     ...actions.filter((action) => own(action.service) && (action.filters !== undefined || action.people !== undefined))
       .map((action) => `Action "${action.name}" talks to a service people sign in to themselves, which shows each person their own data: it can't have data filters or people.`),
     ...settings.flatMap((field) => (field.perUser?.kinds ?? []).filter(own))

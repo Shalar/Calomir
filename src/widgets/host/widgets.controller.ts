@@ -6,7 +6,8 @@
  *                   (check one, to open it in a menu app's frame), the viewer's own storage under
  *                   /api/widgets/:id/storage (list, read, write, remove; signed-in viewers of widgets that declare
  *                   it), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), their own sign-ins to the
- *                   widget's services under /api/widgets/:id/sign-ins (list, sign in, sign out), and the live
+ *                   widget's services under /api/widgets/:id/sign-ins (list, sign in, sign out, and flows at the
+ *                   service: start and follow), and the live
  *                   topic that keeps open boards' widget lists current.
  * Public APIs: WidgetsController, WidgetsTopic
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
@@ -25,7 +26,8 @@ import { z } from "zod";
 import type { MenuLinkTarget } from "../../menu/menu-links.js";
 import { WidgetStorageService, type StorageUsage } from "./widget-storage.service.js";
 import { actionCallSchema, ownSourceSchema, signInSchema } from "./widget-schemas.js";
-import { WidgetsService, type OwnSourcesView, type SignInsView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
+import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
+import { SignInsService, type FlowView, type SignInsView } from "./sign-ins.service.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
@@ -48,6 +50,7 @@ export class WidgetsController {
     @Inject(WidgetsService) private readonly widgets: WidgetsService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
+    @Inject(SignInsService) private readonly signInService: SignInsService,
   ) {}
 
   @Get()
@@ -99,7 +102,19 @@ export class WidgetsController {
   /** The Sign in dialog: the services the viewer signs in to themselves, and whether they have. */
   @Get(":id/sign-ins")
   public async signIns(@Param("id") widgetId: string, @CurrentRequest() request: Request): Promise<SignInsView> {
-    return this.widgets.signInsOf(await this.principals.resolve(request), parseInput(id, widgetId));
+    return this.signInService.list(await this.principals.resolve(request), parseInput(id, widgetId));
+  }
+
+  /** Starts a sign-in at the service itself (Plex, Jellyfin Quick Connect): where to approve it, or the code. */
+  @Post(":id/sign-ins/:entryId/flow")
+  public async startFlow(@Param("id") widgetId: string, @Param("entryId") entryId: string, @CurrentRequest() request: Request): Promise<FlowView> {
+    return this.signInService.startFlow(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId));
+  }
+
+  /** Whether that sign-in is done yet (then it's tried and saved). */
+  @Get(":id/sign-ins/:entryId/flow/:flowId")
+  public async followFlow(@Param("id") widgetId: string, @Param("entryId") entryId: string, @Param("flowId") flowId: string, @CurrentRequest() request: Request): Promise<FlowView> {
+    return this.signInService.followFlow(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId), parseInput(id, flowId));
   }
 
   /** Signs the viewer in to one service: tried first, saved (encrypted) only if it works. */
@@ -107,13 +122,13 @@ export class WidgetsController {
   @HttpCode(204)
   public async signIn(@Param("id") widgetId: string, @Param("entryId") entryId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(signInSchema, body);
-    await this.widgets.signIn(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId), input.credential);
+    await this.signInService.signIn(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId), input.credential);
   }
 
   @Delete(":id/sign-ins/:entryId")
   @HttpCode(204)
   public async signOut(@Param("id") widgetId: string, @Param("entryId") entryId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.widgets.signOut(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId));
+    await this.signInService.signOut(await this.principals.resolve(request), parseInput(id, widgetId), parseInput(id, entryId));
   }
 
   /** The viewer's own storage keys, and how much of their cap they use. */

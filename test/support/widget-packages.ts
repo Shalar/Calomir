@@ -2,8 +2,9 @@
  * Purpose: Builds widget package zips for tests.
  * Responsibilities: Zip a manifest and UI files (fflate), give the calendar's real manifest and package, and a
  *                   small manifest with a write action (to test that guests can't use it), and a Tautulli-like stats
- *                   manifest with people (for people views), and a Seerr-like manifest people sign in to themselves.
- * Public APIs: zipPackage, calendarManifest, calendarPackageBase64, writerManifest, statsManifest, requestsManifest, packageBase64, CALENDAR_FIXTURE
+ *                   manifest with people (for people views), a Seerr-like manifest people sign in to themselves, and
+ *                   one whose Plex and Jellyfin are signed in to at the service (with a Tautulli the Plex account links to).
+ * Public APIs: zipPackage, calendarManifest, calendarPackageBase64, writerManifest, statsManifest, requestsManifest, flowsManifest, packageBase64, CALENDAR_FIXTURE
  * Dependencies: fflate, node:fs, node:path
  * Notes: The calendar ships from the Rawn repository, not with Calomir; test/fixtures/widgets/calendar is a copy of
  *        its built package (manifest.json and ui/), so the tests use a real widget.
@@ -88,6 +89,24 @@ export function requestsManifest(): Record<string, unknown> {
     actions: [
       { name: "me", service: "seerr", method: "GET", path: "/api/v1/auth/me", fields: ["id", "email"], cacheSeconds: 60 },
       { name: "request", service: "seerr", access: "write", method: "POST", path: "/api/v1/request", fields: ["id"], body: { mediaId: { type: "integer", min: 1, max: 9999999 }, mediaType: { type: "fixed", value: "movie" } } },
+    ],
+  };
+}
+
+/** Plex and Jellyfin signed in to at the service itself (plex.tv, Quick Connect), and a Tautulli Plex accounts link to. */
+export function flowsManifest(): Record<string, unknown> {
+  return {
+    sdk: 1, id: "media", version: "1.0.0", title: "Media", description: "Test widget for sign-ins at the service.", ui: { entry: "index.html" },
+    services: {
+      plex: { label: "Plex", url: "base", userSignIn: true, signInFlow: "plex", testPath: "/identity", secret: { type: "key", label: "Plex token", header: "X-Plex-Token" }, whoAmI: { linkKinds: ["tautulli"] } },
+      jellyfin: { label: "Jellyfin", url: "base", userSignIn: true, signInFlow: "jellyfin", testPath: "/System/Info", secret: { type: "key", header: "Authorization", format: "MediaBrowser Token=\"{secret}\"" }, whoAmI: { linkKinds: [] } },
+      tautulli: { label: "Tautulli", url: "base", testPath: "/api/v2", secret: { type: "key", query: "apikey" } },
+    },
+    settings: [{ type: "services", key: "services", label: "Servers", kinds: ["plex", "jellyfin", "tautulli"], min: 1, max: 3 }],
+    actions: [
+      { name: "identity", service: "plex", method: "GET", path: "/identity", fields: ["machineIdentifier"] },
+      { name: "info", service: "jellyfin", method: "GET", path: "/System/Info", fields: ["ServerName"] },
+      { name: "stats", service: "tautulli", method: "GET", path: "/api/v2", fields: ["response.result"] },
     ],
   };
 }

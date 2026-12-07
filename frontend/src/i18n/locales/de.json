@@ -88,7 +88,23 @@
       "signInTo": "Bei {{service}} anmelden",
       "change": "Anmeldung bei {{service}} ändern",
       "signOut": "Von {{service}} abmelden",
-      "formTitle": "Dein Konto bei {{service}}"
+      "formTitle": "Dein Konto bei {{service}}",
+      "flowIntro": {
+        "plex": "Melde dich auf der Seite von Plex an: Calomir sieht dein Plex-Passwort nie.",
+        "jellyfin": "Melde dich mit Quick Connect aus einer Jellyfin-App an, in der du schon angemeldet bist: Calomir sieht dein Passwort nie."
+      },
+      "withFlow": {
+        "plex": "Mit Plex anmelden",
+        "jellyfin": "Mit Jellyfin anmelden"
+      },
+      "typeInstead": "Stattdessen {{label}} eingeben",
+      "approveAt": {
+        "plex": "Öffne Plex, melde dich an, falls gefragt, und erlaube Calomir den Zugriff. Dieser Dialog schließt die Anmeldung selbst ab.",
+        "jellyfin": "Öffne in einer Jellyfin-App, in der du angemeldet bist, dein Profil, dann Quick Connect, und gib diesen Code ein. Dieser Dialog schließt die Anmeldung selbst ab."
+      },
+      "openPlex": "Plex öffnen",
+      "waiting": "Wartet auf deine Freigabe…",
+      "codeLabel": "Quick-Connect-Code"
     }
   },
   "notices": {

@@ -2,7 +2,9 @@
  * Purpose: "Sign in" for a widget on Home: the viewer's own sign-ins to the services each person signs in to
  *          themselves (their Seerr account, say), so the widget's calls to them go out as the viewer.
  * Responsibilities: List those services with whether the viewer is signed in; sign in (a username and password, or a
- *                   key, as the service takes) and sign out. The server tries a sign-in before saving it.
+ *                   key, as the service takes; or at the service itself: approving Calomir on Plex's page, or entering a
+ *                   Quick Connect code in a Jellyfin app, while the dialog waits) and sign out. The server tries a
+ *                   sign-in before saving it.
  * Public APIs: SignInDialog
  * Dependencies: react, react-i18next, ../api/http, ../ui (Dialog, Field, PasswordInput, form-errors),
  *               ../admin/widgets/widget-admin-types
@@ -11,7 +13,7 @@
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { deleteJson, getJson, putJson } from "../api/http.js";
+import { deleteJson, getJson, postJson, putJson } from "../api/http.js";
 import type { SecretSpec } from "../admin/widgets/widget-admin-types.js";
 import { Dialog } from "../ui/Dialog.js";
 import { Field } from "../ui/Field.js";
@@ -23,8 +25,20 @@ interface SignInService {
   readonly name: string;
   readonly label: string;
   readonly secret: SecretSpec;
+  /** Signed in to at the service itself: approving Calomir on plex.tv, or Jellyfin's Quick Connect. */
+  readonly flow?: "plex" | "jellyfin";
   readonly signedIn: boolean;
 }
+
+/** A sign-in at the service, while the dialog waits for it. */
+interface Flow {
+  readonly entryId: string;
+  readonly flowId: string;
+  readonly url?: string;
+  readonly code?: string;
+}
+
+const POLL_MS = 2000;
 
 const EMPTY = { value: "", username: "", password: "" };
 
@@ -37,6 +51,9 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [flow, setFlow] = useState<Flow | undefined>(undefined);
+  /** For a service with a flow: type a key instead. */
+  const [typing, setTyping] = useState(false);
   const base = `/api/widgets/${encodeURIComponent(props.widgetId)}/sign-ins`;
   const load = useCallback((): void => {
     getJson<{ services: SignInService[] }>(base).then((view) => {
@@ -47,6 +64,28 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
     }, (caught: unknown) => { setErrors(formErrorsFrom(caught, {})); });
   }, [base]);
   useEffect(load, [load]);
+  // While a flow waits, ask every two seconds whether the person approved it.
+  useEffect(() => {
+    if (flow === undefined) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      getJson<{ status: "waiting" | "done" }>(`${base}/${flow.entryId}/flow/${flow.flowId}`).then((state) => {
+        if (state.status === "done") {
+          setFlow(undefined);
+          setOpen(undefined);
+          setChanged(true);
+          load();
+        }
+      }, (caught: unknown) => { setFlow(undefined); setErrors(formErrorsFrom(caught, {})); });
+    }, POLL_MS);
+    return (): void => { window.clearInterval(timer); };
+  }, [flow, base, load]);
+  const startFlow = (entryId: string): void => {
+    setErrors(NO_ERRORS);
+    postJson<Omit<Flow, "entryId">>(`${base}/${entryId}/flow`, {}).then((started) => { setFlow({ ...started, entryId }); },
+      (caught: unknown) => { setErrors(formErrorsFrom(caught, {})); });
+  };
   const service = services?.find((candidate) => candidate.entryId === open);
   const spec = service?.secret;
   const formSpec: FormSpec = {
@@ -77,11 +116,13 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
     deleteJson(`${base}/${entryId}`).then(() => { setChanged(true); load(); }, (caught: unknown) => { setErrors(formErrorsFrom(caught, {})); });
   };
   const keyLabel = spec?.type === "key" ? spec.label ?? t("widgets.sources.secretTypes.key") : "";
+  /** The form is for typing: a service without a flow, or one whose person chose to type a key. */
+  const showForm = service !== undefined && (service.flow === undefined || typing);
 
   return (
     <Dialog title={t("widgets.signIn.title", { widget: props.title })} error={errors.general} failure={errors === NO_ERRORS ? undefined : errors}
       onCancel={() => { props.onClose(changed); }} onSubmit={() => { void signIn(); }}
-      actions={<>{service === undefined ? null : <button type="submit" disabled={busy}>{busy ? t("widgets.signIn.checking") : t("widgets.signIn.signIn")}</button>}<button type="button" className="secondary" onClick={() => { props.onClose(changed); }}>{t("widgets.sources.done")}</button></>}>
+      actions={<>{!showForm ? null : <button type="submit" disabled={busy}>{busy ? t("widgets.signIn.checking") : t("widgets.signIn.signIn")}</button>}<button type="button" className="secondary" onClick={() => { props.onClose(changed); }}>{t("widgets.sources.done")}</button></>}>
       <p className="muted">{t("widgets.signIn.intro")}</p>
       {services === undefined ? null : (
         <ul className="own-sources">
@@ -93,17 +134,43 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
               </span>
               {candidate.signedIn ? (
                 <span className="row">
-                  <button type="button" className="secondary small" onClick={() => { setErrors(NO_ERRORS); setDraft(EMPTY); setOpen(candidate.entryId); }}>{t("widgets.signIn.change", { service: candidate.name })}</button>
+                  <button type="button" className="secondary small" onClick={() => { setErrors(NO_ERRORS); setDraft(EMPTY); setTyping(false); setFlow(undefined); setOpen(candidate.entryId); }}>{t("widgets.signIn.change", { service: candidate.name })}</button>
                   <button type="button" className="secondary small" onClick={() => { signOut(candidate.entryId); }}>{t("widgets.signIn.signOut", { service: candidate.name })}</button>
                 </span>
               ) : open === candidate.entryId ? null : (
-                <button type="button" className="secondary small" onClick={() => { setErrors(NO_ERRORS); setDraft(EMPTY); setOpen(candidate.entryId); }}>{t("widgets.signIn.signInTo", { service: candidate.name })}</button>
+                <button type="button" className="secondary small" onClick={() => { setErrors(NO_ERRORS); setDraft(EMPTY); setTyping(false); setFlow(undefined); setOpen(candidate.entryId); }}>{t("widgets.signIn.signInTo", { service: candidate.name })}</button>
               )}
             </li>
           ))}
         </ul>
       )}
-      {service === undefined ? null : (
+      {service?.flow === undefined || typing ? null : (
+        <fieldset className="choice">
+          <legend>{t("widgets.signIn.formTitle", { service: service.name })}</legend>
+          {flow?.entryId !== service.entryId ? (
+            <>
+              <p className="muted">{t(`widgets.signIn.flowIntro.${service.flow}`)}</p>
+              <div className="row">
+                <button type="button" onClick={() => { startFlow(service.entryId); }}>{t(`widgets.signIn.withFlow.${service.flow}`)}</button>
+                <button type="button" className="secondary" onClick={() => { setTyping(true); }}>{t("widgets.signIn.typeInstead", { label: keyLabel })}</button>
+              </div>
+            </>
+          ) : flow.url !== undefined ? (
+            <>
+              <p>{t("widgets.signIn.approveAt.plex")}</p>
+              <p><a className="button" href={flow.url} target="_blank" rel="noopener noreferrer">{t("widgets.signIn.openPlex")}</a></p>
+              <p className="muted" role="status">{t("widgets.signIn.waiting")}</p>
+            </>
+          ) : (
+            <>
+              <p>{t("widgets.signIn.approveAt.jellyfin")}</p>
+              <p className="sign-in-code" aria-label={t("widgets.signIn.codeLabel")}>{flow.code}</p>
+              <p className="muted" role="status">{t("widgets.signIn.waiting")}</p>
+            </>
+          )}
+        </fieldset>
+      )}
+      {!showForm ? null : (
         <fieldset className="choice">
           <legend>{t("widgets.signIn.formTitle", { service: service.name })}</legend>
           {spec?.type === "login" ? (

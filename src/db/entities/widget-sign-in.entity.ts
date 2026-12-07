@@ -2,7 +2,7 @@
  * Purpose: MikroORM entity for a person's own sign-in to one of a widget's services (a service whose manifest says
  *          each person signs in themselves, such as Seerr).
  * Responsibilities: Define calomir_widget_sign_in: the person, the widget, its service entry, the credential's type and
- *                   the encrypted credential, when it was saved and last used.
+ *                   the encrypted credential, the account id the service said it is, when it was saved and last used.
  * Public APIs: WidgetSignIn, WidgetSignInSchema
  * Dependencies: @mikro-orm/core defineEntity, ./widget.entity, ./user.entity
  * Notes: One per person, widget and service entry. The credential is encrypted with the secret vault (context
@@ -25,6 +25,8 @@ export const WidgetSignInSchema = defineEntity({
     /** "key" or "login". */
     secretType: p.string().length(16),
     secretCipher: p.text().lazy(),
+    /** The person's account id on the service, as its "who am I" said (links made from it go when they sign out). */
+    accountId: p.string().length(255).nullable(),
     createdAt: p.datetime().onCreate(() => new Date()),
     lastUsedAt: p.datetime().nullable(),
   },

@@ -171,6 +171,6 @@ describe(`services people sign in to themselves on ${testDialect}`, () => {
   it("refuses a sign-in of the wrong type, to an entry that isn't one, and from a visitor", async () => {
     await ann.put(`/api/widgets/${widget}/sign-ins/${ENTRY}`).send({ credential: { type: "key", value: "x" } }).expect(400);
     await ann.put(`/api/widgets/${widget}/sign-ins/a9999999-9999-4999-8999-999999999999`).send({ credential: { type: "login", username: "a", password: "b" } }).expect(404);
-    await instance.agent().put(`/api/widgets/${widget}/sign-ins/${ENTRY}`).send({ credential: { type: "login", username: "a", password: "b" } }).expect(404);
+    await instance.agent().put(`/api/widgets/${widget}/sign-ins/${ENTRY}`).send({ credential: { type: "login", username: "a", password: "b" } }).expect(403);
   });
 });

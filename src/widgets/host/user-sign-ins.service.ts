@@ -2,7 +2,8 @@
  * Purpose: People's own sign-ins to a widget's services, for services whose manifest says each person signs in
  *          themselves (`userSignIn`): there's no shared secret, so a person's calls go out as them or not at all.
  * Responsibilities: Which of a widget's services a person has signed in to; save a sign-in (encrypted; the caller
- *                   tests it first), remove one, and give the call path a person's credential for a service entry.
+ *                   tests it first) and who the service said they are, remove one, and give the call path a person's
+ *                   credential for a service entry.
  * Public APIs: UserSignInsService, signInSource
  * Dependencies: @nestjs/common, ../../db, ../../errors/app-errors, ../../secrets/secret-vault,
  *               ../../secrets/credential-codec, ./service-credentials
@@ -45,14 +46,24 @@ export class UserSignInsService {
     const cipher = this.vault.encrypt(encodeCredential(credential).plain, UserSignInsService.context(id));
     await this.database.fork().transactional(async (em) => {
       await em.nativeDelete(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId });
-      await em.insert(WidgetSignIn, { id, widget: widgetId, user: userId, serviceEntry: entryId, secretType: credential.type, secretCipher: cipher, createdAt: new Date(), lastUsedAt: null });
+      await em.insert(WidgetSignIn, { id, widget: widgetId, user: userId, serviceEntry: entryId, secretType: credential.type, secretCipher: cipher, accountId: null, createdAt: new Date(), lastUsedAt: null });
     });
   }
 
-  public async remove(widgetId: string, userId: string, entryId: string): Promise<void> {
-    if ((await this.database.fork().nativeDelete(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId })) === 0) {
+  /** Removes the person's sign-in; gives the account id its "who am I" found, if any (to remove the links it made). */
+  public async remove(widgetId: string, userId: string, entryId: string): Promise<string | undefined> {
+    const em = this.database.fork();
+    const row = await em.findOne(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId });
+    if (row === null) {
       throw new NotFoundError("You aren't signed in to that service.");
     }
+    await em.nativeDelete(WidgetSignIn, { id: row.id });
+    return row.accountId ?? undefined;
+  }
+
+  /** Records who the service said the person is. */
+  public async setAccount(widgetId: string, userId: string, entryId: string, accountId: string): Promise<void> {
+    await this.database.fork().nativeUpdate(WidgetSignIn, { widget: widgetId, user: userId, serviceEntry: entryId }, { accountId });
   }
 
   /** For the call path only: the person's credential for a service entry (and a note of its use, at most hourly). */

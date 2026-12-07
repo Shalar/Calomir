@@ -85,6 +85,8 @@ import { MenuStatusService } from "../menu/menu-status.js";
 import { WidgetStorageService } from "../widgets/host/widget-storage.service.js";
 import { PersonalSourcesService } from "../widgets/host/personal-sources.service.js";
 import { UserSignInsService } from "../widgets/host/user-sign-ins.service.js";
+import { PLEX_TV_URL, SignInFlows } from "../widgets/host/sign-in-flows.js";
+import { SignInsService } from "../widgets/host/sign-ins.service.js";
 import { PersonalSourcesController } from "../widgets/host/personal-sources.controller.js";
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
@@ -139,6 +141,8 @@ export interface NormalModeOptions {
   readonly releasesFetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Replaces fetch for package repository requests (tests). */
   readonly repositoryFetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Where plex.tv is, for Plex sign-ins (tests point it at a fake). */
+  readonly plexTvUrl?: string;
   /** Replaces the SMTP transport (tests capture messages instead). */
   readonly mailTransport?: MailTransport;
 }
@@ -175,7 +179,8 @@ export class NormalModeModule {
         ServiceSessions,
         MenuStatusService,
         WidgetStorageService,
-        PersonalSourcesService, UserSignInsService,
+        PersonalSourcesService, UserSignInsService, SignInFlows, SignInsService,
+        ...(options.plexTvUrl === undefined ? [] : [{ provide: PLEX_TV_URL, useValue: options.plexTvUrl }]),
         { provide: LIVE_TOPICS, useFactory: (menu: MenuTopic, widgets: WidgetsTopic): LiveTopic[] => [menu, widgets], inject: [MenuTopic, WidgetsTopic] },
         {
           provide: JOBS, useFactory: (icons: IconRefreshJob, updates: UpdateCheckJob, repositories: RepositoryRefreshJob): JobDefinition[] => [icons, updates, repositories],

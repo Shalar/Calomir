@@ -605,3 +605,5 @@ td.row-actions button + button { margin-left: 6px; }
 .field > input, .field > select, .field > textarea,
 .row .field > input[type], .row .field > select, .row .field > textarea,
 .service-entry .row .field > input[type], .service-entry .row .field > select { flex: none; }
+/* A Quick Connect code to type into another app: large, spaced, easy to read across a room. */
+.sign-in-code { font-size: 2rem; font-weight: 700; letter-spacing: 0.3em; font-family: var(--font-mono, monospace); margin: 8px 0; }

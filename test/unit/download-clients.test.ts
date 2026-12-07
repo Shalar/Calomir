@@ -142,6 +142,20 @@ describe("services people sign in to themselves", () => {
     expect(issues({ ...manifest({ seerr }, [read]), settings: [{ type: "services", key: "services", label: "S", kinds: ["seerr"], min: 1, max: 1, perUser: { kinds: ["seerr"], max: 1 } }] })).toContain("can't also be a source");
   });
 
+  it("take a sign-in flow only with a key, and whoAmI only with an action or a flow", () => {
+    const plex = { label: "Plex", url: "base", userSignIn: true, signInFlow: "plex", testPath: "/identity", secret: { type: "key", header: "X-Plex-Token" } };
+    const identity = { name: "identity", service: "plex", method: "GET", path: "/identity", fields: ["id"] };
+    expect(issues(manifest({ plex: { ...plex, whoAmI: { linkKinds: [] } } }, [identity]))).toBe("");
+    expect(issues(manifest({ plex: { ...plex, signInFlow: "github" } }, [identity]))).not.toBe("");
+    expect(issues(manifest({ plex: { ...plex, secret: { type: "login" } } }, [identity]))).toContain("taking a key");
+    expect(issues(manifest({ plex: { ...plex, userSignIn: false } }, [identity]))).toContain("sign-in flow is for a service");
+    expect(issues(manifest({ seerr: { ...seerr, whoAmI: { linkKinds: [] } } }, [read]))).toContain("needs an action");
+    expect(issues(manifest({ seerr: { ...seerr, whoAmI: { action: "me" } } }, [read]))).toContain("or neither");
+    expect(issues(manifest({ seerr: { ...seerr, whoAmI: { action: "me", id: "id", linkKinds: ["nope"] } } }, [read]))).toContain("isn't one of its services");
+    expect(issues(manifest({ seerr: { ...seerr, whoAmI: { action: "me", id: "email" } } }, [read]))).toContain("keeping email");
+    expect(issues(manifest({ seerr: { ...seerr, whoAmI: { action: "me", id: "id" } } }, [read]))).toBe("");
+  });
+
   it("are set up in a widget with an address and no secret", () => {
     const parsed = widgetManifestSchema.parse({ ...manifest({ seerr }, [read]), settings: [{ type: "services", key: "services", label: "S", kinds: ["seerr"], min: 1, max: 1 }] });
     const schema = settingsSchemaFor(parsed);

@@ -3,17 +3,16 @@
  * Responsibilities: List the widgets visible to a principal (enabled, allowed by their groups, package approved);
  *                   build a widget's start-up payload (non-secret settings, service entries without addresses or
  *                   secrets, read-only for guests); run an action for the viewer through OutboundCallService; the
- *                   viewer's own sources and their own sign-ins to services each person signs in to (tried first).
- * Public APIs: WidgetsService, WidgetSummary, WidgetStart, OwnSourcesView, SignInsView
+ *                   viewer's own sources (tried first). The Sign in dialog's work is in ./sign-ins.service.
+ * Public APIs: WidgetsService, WidgetSummary, WidgetStart, OwnSourcesView
  * Dependencies: @nestjs/common, ../../permissions, ./widget-store, ./widget-packages.service, ./outbound-call.service,
- *               ./widget-manifest, ./widget-visibility, ./service-tester (own sources and sign-ins are tried before
- *               saving), ./user-sign-ins.service, ./service-sessions, ./response-cache
+ *               ./widget-manifest, ./widget-visibility, ./service-tester (own sources are tried before saving),
+ *               ./user-sign-ins.service (which services a viewer has signed in to)
  * Notes: The start-up payload is what an untrusted widget gets: no secret ids, no service addresses, nothing the
  *        viewer couldn't see on screen. Widgets whose package isn't approved are left out rather than failing.
  */
 import { Inject, Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
-import { ForbiddenError, InvalidInputError, NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
+import { ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { allowedLink } from "./widget-links.js";
@@ -23,12 +22,8 @@ import { isItemVisible } from "../../menu/menu-filter.js";
 import { menuLinkFor, type MenuLinkTarget } from "../../menu/menu-links.js";
 import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
-import { personalOf, serviceEntriesOf, type SecretSpec, type ServiceEntry, type ServiceKind, type WidgetManifest } from "./widget-manifest.js";
-import { ResponseCache } from "./response-cache.js";
-import { ServiceSessions } from "./service-sessions.js";
-import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
-import { decodeCredential, encodeCredential } from "../../secrets/credential-codec.js";
-import type { CredentialInput } from "../../secrets/secret-schemas.js";
+import { personalOf, serviceEntriesOf, type SecretSpec, type WidgetManifest } from "./widget-manifest.js";
+import { UserSignInsService } from "./user-sign-ins.service.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
 import { canAddSources, canWrite, isWidgetVisible } from "./widget-visibility.js";
@@ -46,11 +41,6 @@ export interface WidgetSummary {
   readonly ownSources: boolean;
   /** Whether to offer "Sign in": the widget has services each person signs in to themselves (signed-in viewers only). */
   readonly signIn: boolean;
-}
-
-/** What the Sign in dialog shows: each service the viewer signs in to themselves, and whether they have. */
-export interface SignInsView {
-  readonly services: readonly { readonly entryId: string; readonly name: string; readonly label: string; readonly secret: SecretSpec; readonly signedIn: boolean }[];
 }
 
 /** What "Your sources" shows: the viewer's own, whether they may add more, and the kinds they may add. */
@@ -73,12 +63,8 @@ export interface WidgetStart {
   readonly storage: boolean;
 }
 
-/** Sign-in tries a person may make per service entry and minute. */
-const MAX_SIGN_IN_TRIES = 5;
-
 @Injectable()
 export class WidgetsService {
-  private readonly signInTries = new Map<string, number[]>();
 
   public constructor(
     @Inject(WidgetStore) private readonly store: WidgetStore,
@@ -89,8 +75,6 @@ export class WidgetsService {
     @Inject(PersonalSourcesService) private readonly personal: PersonalSourcesService,
     @Inject(ServiceTester) private readonly tester: ServiceTester,
     @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
-    @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
-    @Inject(ResponseCache) private readonly cache: ResponseCache,
   ) {}
 
   public async visible(principal: Principal): Promise<WidgetSummary[]> {
@@ -104,7 +88,7 @@ export class WidgetsService {
           id: widget.id, title: widget.title, package: manifest.id, minHeight: manifest.ui.minHeight, wide: manifest.ui.wide,
           ui: `/api/widget-ui/${encodeURIComponent(manifest.id)}/${encodeURIComponent(manifest.version)}/${manifest.ui.entry}`,
           ownSources: owned.has(widget.id) || (personalOf(manifest) !== undefined && canAddSources(widget, groups, principal.kind === "guest")),
-          signIn: principal.kind === "user" && WidgetsService.signInEntries(manifest, widget).length > 0,
+          signIn: principal.kind === "user" && serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).some((entry) => manifest.services[entry.kind]?.userSignIn === true),
         });
       }
     }
@@ -159,68 +143,9 @@ export class WidgetsService {
     return menuLinkFor(visible, allowed);
   }
 
-  /** The Sign in dialog: the services the viewer signs in to themselves, and whether they have. */
-  public async signInsOf(principal: Principal, id: string): Promise<SignInsView> {
-    const { widget, manifest, userId } = await this.ownSourcesOf(principal, id);
-    const signedIn = await this.signIns.signedIn(widget.id, userId);
-    return {
-      services: WidgetsService.signInEntries(manifest, widget).map(({ entry, kind }) => ({
-        entryId: entry.id, name: entry.name, label: kind.label, secret: kind.secret, signedIn: signedIn.has(entry.id),
-      })),
-    };
-  }
-
-  /** Signs the viewer in to one of the widget's services: tried first, saved only if it works. */
-  public async signIn(principal: Principal, id: string, entryId: string, credential: CredentialInput): Promise<void> {
-    const { widget, manifest, userId } = await this.ownSourcesOf(principal, id);
-    const found = WidgetsService.signInEntries(manifest, widget).find((candidate) => candidate.entry.id === entryId);
-    if (found === undefined) {
-      throw new NotFoundError("This widget has no such service to sign in to.");
-    }
-    if (credential.type !== found.kind.secret.type || credential.type === "template") {
-      throw new InvalidInputError("That isn't the kind of sign-in this service takes.", [], [{ path: "credential", code: "invalid" }]);
-    }
-    const source = signInSource(found.entry.url, userId, entryId);
-    // A few tries a minute, so the dialog can't be used to guess a password (or get the account locked).
-    const now = Date.now();
-    const tries = (this.signInTries.get(source) ?? []).filter((at) => now - at < 60_000);
-    if (tries.length >= MAX_SIGN_IN_TRIES) {
-      throw new TooManyRequestsError("Too many sign-in attempts. Wait a minute, then try again.");
-    }
-    this.signInTries.set(source, [...tries, now]);
-    const decoded = decodeCredential(credential.type, encodeCredential(credential).plain, null, undefined, found.entry.name);
-    // Tried at the admin's address only, under a key of its own (forgotten after), so it never disturbs the saved one.
-    const testKey = `sign-in-test#${source}#${randomUUID()}`;
-    try {
-      await this.tester.test(manifest, found.entry.kind, found.entry.url, decoded, testKey);
-    } finally {
-      this.sessions.forget(testKey);
-    }
-    await this.signIns.save(widget.id, userId, entryId, credential);
-    this.forget(source);
-  }
-
-  /** Signs the viewer out of one of the widget's services: their sign-in, session and cached answers are gone. */
-  public async signOut(principal: Principal, id: string, entryId: string): Promise<void> {
-    const { widget, manifest, userId } = await this.ownSourcesOf(principal, id);
-    await this.signIns.remove(widget.id, userId, entryId);
-    const found = WidgetsService.signInEntries(manifest, widget).find((candidate) => candidate.entry.id === entryId);
-    if (found !== undefined) {
-      this.forget(signInSource(found.entry.url, userId, entryId));
-    }
-  }
-
-  private forget(source: string): void {
-    this.sessions.forget(source);
-    this.cache.forgetSource(source);
-  }
-
-  /** The widget's service entries whose kind each person signs in to themselves. */
-  private static signInEntries(manifest: WidgetManifest, widget: WidgetRecord): { readonly entry: ServiceEntry; readonly kind: ServiceKind }[] {
-    return serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).flatMap((entry) => {
-      const kind = manifest.services[entry.kind];
-      return kind?.userSignIn === true ? [{ entry, kind }] : [];
-    });
+  /** The widget and its manifest, if the viewer sees it (for the Sign in dialog). */
+  public async viewable(principal: Principal, id: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest }> {
+    return this.require(principal, id);
   }
 
   /** "Your sources" for the signed-in viewer: their own, and what they may add. */

@@ -317,7 +317,7 @@ const manifestObjectSchema = z.object({
   }
   filterIssues(manifest.actions).forEach(issue);
   peopleIssues(manifest.actions).forEach(issue);
-  userSignInIssues(manifest.services, manifest.actions, manifest.settings).forEach(issue);
+  userSignInIssues(manifest.services, manifest.actions.map((action) => ({ ...action, runnable: isRunnableAction(action) })), manifest.settings).forEach(issue);
 });
 
 export const widgetManifestSchema = manifestObjectSchema;

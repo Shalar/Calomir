@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser tests of services people sign in to themselves: the admin sets one up with only an address, a
  *          person signs in through Calomir's Sign in dialog on Home (a wrong password is refused, nothing saved), and
- *          signs out; the dialog keeps its layout on a desktop, a tablet and a phone.
+ *          signs out; signs in with Jellyfin Quick Connect (the code shown, the dialog finishing on its own); the
+ *          dialog keeps its layout on a desktop, a tablet and a phone.
  * Dependencies: @playwright/test, node:http, ./server-process, ./layout-checks, ./pinned-navigation, ../support/widget-packages
  */
 import { createServer, type Server } from "node:http";
@@ -10,13 +11,15 @@ import { devices, expect, request as playwrightRequest, test, type APIRequestCon
 import { layoutProblems } from "./layout-checks.js";
 import { pinnedContext } from "./pinned-navigation.js";
 import { ServerProcess } from "./server-process.js";
-import { packageBase64, requestsManifest } from "../support/widget-packages.js";
+import { flowsManifest, packageBase64, requestsManifest } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
 const ANN = { username: "ann", password: "staple kettle orbit" };
 const ENTRY = "e3333333-3333-4333-8333-333333333333";
 let server: ServerProcess;
 let seerr: Server;
+let jellyfin: Server;
+let quickConnectPolls = 0;
 let admin: APIRequestContext;
 let origin = "";
 
@@ -50,6 +53,25 @@ test.beforeAll(async () => {
   });
   await new Promise<void>((resolve) => seerr.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${String((seerr.address() as AddressInfo).port)}`;
+  // A Jellyfin whose Quick Connect is approved on the second poll.
+  jellyfin = createServer((request, response) => {
+    const send = (status: number, value: unknown): void => { response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value)); };
+    request.resume();
+    request.on("end", () => {
+      if (request.url === "/QuickConnect/Initiate") {
+        send(200, { Secret: "qc", Code: "654321" });
+      } else if (request.url === "/QuickConnect/Connect?secret=qc") {
+        quickConnectPolls += 1;
+        send(200, { Secret: "qc", Code: "654321", Authenticated: quickConnectPolls >= 2 });
+      } else if (request.url === "/Users/AuthenticateWithQuickConnect") {
+        send(200, { AccessToken: "jf-token", User: { Id: "jf-1" } });
+      } else {
+        send(request.headers.authorization === "MediaBrowser Token=\"jf-token\"" ? 200 : 401, { ServerName: "jf" });
+      }
+    });
+  });
+  await new Promise<void>((resolve) => jellyfin.listen(0, "127.0.0.1", resolve));
+  const jellyfinUrl = `http://127.0.0.1:${String((jellyfin.address() as AddressInfo).port)}`;
   server = await ServerProcess.start();
   const setup = await playwrightRequest.newContext({ baseURL: server.baseUrl, extraHTTPHeaders: { "x-setup-token": server.setupToken() ?? "" } });
   const status = (await (await setup.get("/api/setup/status")).json()) as { defaultDatabaseUrl: string };
@@ -63,6 +85,9 @@ test.beforeAll(async () => {
   expect((await admin.put(`/api/admin/groups/${family}/members/${ann}`, { data: {} })).status()).toBe(204);
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(requestsManifest()) } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/requests", { data: { enabled: true } })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(flowsManifest()) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/media", { data: { enabled: true } })).status()).toBe(204);
+  expect((await admin.post("/api/admin/widgets", { data: { type: "media", title: "Media", allowGroups: [family], settings: { services: [{ id: "e4444444-4444-4444-8444-444444444444", name: "Jellyfin", kind: "jellyfin", url: jellyfinUrl }] } } })).status()).toBe(201);
   expect((await admin.post("/api/admin/widgets", { data: { type: "requests", title: "Requests", allowGroups: [family], settings: { services: [{ id: ENTRY, name: "Seerr", kind: "seerr", url: origin }] } } })).status()).toBe(201);
 });
 
@@ -70,6 +95,7 @@ test.afterAll(async () => {
   await admin.dispose();
   await server.stop();
   await new Promise<void>((resolve) => { seerr.close(() => { resolve(); }); });
+  await new Promise<void>((resolve) => { jellyfin.close(() => { resolve(); }); });
 });
 
 test("the admin's service editor asks only for an address", async ({ browser }) => {
@@ -107,6 +133,17 @@ test("a person signs in through Calomir's dialog, is refused a wrong password, a
   await expect(dialog.getByText("Signed in", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("a person signs in with Jellyfin Quick Connect: the dialog shows the code and finishes on its own", async ({ browser }) => {
+  const page = await signIn(browser, ANN, { viewport: { width: 1280, height: 1000 } });
+  await page.getByRole("region", { name: "Media" }).getByRole("button", { name: "Sign in" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign in: Media" });
+  await expect(dialog.getByRole("button", { name: "Type the API key instead" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Sign in with Jellyfin" }).click();
+  await expect(dialog.getByLabel("Quick Connect code")).toHaveText("654321");
+  await expect(dialog.getByText("Signed in", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByLabel("Quick Connect code")).toHaveCount(0);
 });
 
 const SCREENS = [

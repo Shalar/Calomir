@@ -2,7 +2,8 @@
  * Purpose: Links between dashboard users and their accounts on services widgets talk to.
  * Responsibilities: List a user's or a widget's links, set one (per widget and service entry), remove one, and give
  *                   a viewer's account id on a service entry (for people views).
- * Public APIs: LinkedAccountStore (list, listForWidget, set, remove, removeFromWidget, externalIdFor), LinkedAccountView
+ * Public APIs: LinkedAccountStore (list, listForWidget, set, remove, removeFromWidget, removeMatching, externalIdFor),
+ *              LinkedAccountView
  * Dependencies: @nestjs/common, ../../db
  * Notes: Only admins set links (users.manage on a user, widgets.manage on a widget), never the user, so nobody can
  *        claim someone else's account. Links go with the user or the widget. One account id is linked to one person
@@ -52,6 +53,13 @@ export class LinkedAccountStore {
     } else {
       existing.externalId = externalId;
       await em.flush();
+    }
+  }
+
+  /** Removes a person's links to `externalId` on these service entries (the ones their sign-in made). */
+  public async removeMatching(userId: string, widgetId: string, entryIds: readonly string[], externalId: string): Promise<void> {
+    if (entryIds.length > 0) {
+      await this.database.fork().nativeDelete(LinkedAccount, { user: userId, widget: widgetId, serviceEntry: { $in: [...entryIds] }, externalId });
     }
   }
 
