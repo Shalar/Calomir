@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser tests that menus and lists stay where people can use them, on a desktop, a tablet and a phone: a
  *          row's More menu always opens fully on screen (rows near the bottom, at the left, scrolled), and the groups
- *          list only stays in view beside the details, never with the details scrolling under it.
+ *          list only stays in view beside the details, never with the details scrolling under it. The header's
+ *          account menu opens fully on screen too.
  * Dependencies: @playwright/test, ./server-process, ./pinned-navigation
  */
 import { devices, expect, request as playwrightRequest, test, type Browser, type Page } from "@playwright/test";
@@ -75,6 +76,22 @@ for (const screen of SCREENS) {
       }
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
+    }
+  });
+
+  test(`the account menu opens fully on screen, on a ${screen.name}`, async ({ browser }) => {
+    const page = await signIn(browser, screen.profile);
+    await page.locator(".account-button").click();
+    const menu = page.locator(".account-menu");
+    await expect(menu).toBeVisible();
+    const box = await menu.boundingBox();
+    const viewport = page.viewportSize() ?? { width: 0, height: 0 };
+    expect(box).not.toBeNull();
+    if (box !== null) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
   });
 
