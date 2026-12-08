@@ -169,7 +169,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .account-menu a, .account-menu .link-button { display: block; margin: 0; padding: 8px 10px; border-radius: var(--radius-control); border: none; background: transparent; color: var(--color-text-primary); text-decoration: none; text-align: left; font: inherit; }
 .account-menu a:hover, .account-menu .link-button:hover { background: var(--color-surface-strong); }
 /* A row's "More" menu (ui/MoreMenu): fixed under its button, outside tables so nothing clips it. */
-.more-menu { position: fixed; z-index: 60; min-width: 12rem; display: grid; padding: 6px; margin: 0; background: var(--color-surface-raised); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
+.more-menu { position: fixed; z-index: 60; width: max-content; min-width: 12rem; max-width: calc(100vw - 16px); display: grid; padding: 6px; margin: 0; background: var(--color-surface-raised); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
 .more-menu [role="menuitem"] { display: block; margin: 0; min-height: 40px; padding: 8px 10px; border-radius: var(--radius-control); border: none; background: transparent; color: var(--color-text-primary); text-align: left; font: inherit; }
 .more-menu [role="menuitem"]:hover, .more-menu [role="menuitem"]:focus-visible { background: var(--color-surface-strong); }
 .more-menu [role="menuitem"].danger { background: transparent; color: var(--color-danger); }
@@ -288,8 +288,11 @@ fieldset.choice, fieldset.group-picker { border: 1px solid var(--color-border-su
 .strength-bar.score-3 .filled, .strength-bar.score-4 .filled { background: var(--color-success); }
 /* ---- Groups: list + detail ---- */
 .master-detail { display: grid; grid-template-columns: minmax(14rem, 18rem) 1fr; gap: 16px; align-items: start; }
+/* The group list stays in view beside the details; stacked above them (narrow screens), it scrolls away with the page
+   rather than letting the details slide under it. */
 @media (max-width: 760px) { .master-detail { grid-template-columns: 1fr; } }
 .group-list { position: sticky; top: 0; display: grid; gap: 8px; }
+@media (max-width: 760px) { .group-list { position: static; } }
 .group-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .group-list-item { margin: 0; width: 100%; display: grid; gap: 2px; text-align: left; padding: 8px 10px; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border-subtle); }
 .group-list-item.selected { border-color: var(--color-accent); background: var(--color-accent-soft); }

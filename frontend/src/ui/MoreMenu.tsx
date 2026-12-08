@@ -1,13 +1,13 @@
 /**
  * Purpose: A "More" button opening a short menu of less-used actions, so a row offers only its everyday ones.
- * Responsibilities: Open below the button (above, when there's no room), rendered outside tables and cards so
- *                   nothing clips it; work from the keyboard (arrow keys move, Enter chooses, Escape and Tab close)
+ * Responsibilities: Open below the button (above, when there's no room), always fully on screen (measured once
+ *                   drawn, then moved into place), rendered outside tables and cards so nothing clips it; work from the keyboard (arrow keys move, Enter chooses, Escape and Tab close)
  *                   and close on choosing, clicking elsewhere, scrolling or resizing; give focus back to the button.
  * Public APIs: MoreMenu, MoreMenuItem
  * Dependencies: react, react-dom (createPortal), ./dialog-host
  * Notes: An item that needs confirming (Delete) opens the page's ConfirmDialog, like a button would.
  */
-import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useDialogHost } from "./dialog-host.js";
 
@@ -20,7 +20,18 @@ export interface MoreMenuItem {
 
 interface Place {
   readonly top: number;
-  readonly right: number;
+  readonly left: number;
+  /** False until the menu has been measured and moved fully on screen; it's invisible until then. */
+  readonly settled: boolean;
+}
+
+/** Space kept between the menu and the screen's edges. */
+const EDGE = 8;
+
+/** The visible part of the screen (on a phone, the zoomed-in part), in the page's coordinates. */
+function visibleArea(): { readonly left: number; readonly top: number; readonly width: number; readonly height: number } {
+  const view = window.visualViewport;
+  return view === null ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } : { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height };
 }
 
 export function MoreMenu(props: { readonly label: string; readonly accessibleName: string; readonly items: readonly MoreMenuItem[] }): JSX.Element | null {
@@ -37,16 +48,30 @@ export function MoreMenu(props: { readonly label: string; readonly accessibleNam
   };
   const open = (): void => {
     const rect = button.current?.getBoundingClientRect();
-    if (rect === undefined) {
+    if (rect !== undefined) {
+      // A first guess, invisible: the menu is measured once drawn and then moved into place.
+      setPlace({ top: rect.bottom + 4, left: rect.left, settled: false });
+    }
+  };
+  // Once drawn: below the button with right edges aligned, above it when the screen ends first, and always fully on
+  // screen. Moving by the difference between where it should be and where it landed works whatever positions it.
+  useLayoutEffect(() => {
+    const drawn = menu.current?.getBoundingClientRect();
+    const anchor = button.current?.getBoundingClientRect();
+    if (place === undefined || place.settled || drawn === undefined || anchor === undefined) {
       return;
     }
-    // Below the button, right edges aligned; above it when the screen ends first.
-    const below = rect.bottom + 4;
-    const height = 44 * props.items.length + 16;
-    setPlace({ top: below + height > window.innerHeight && rect.top - height - 4 > 0 ? rect.top - height - 4 : below, right: Math.max(8, window.innerWidth - rect.right) });
-  };
+    const area = visibleArea();
+    const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(value, high));
+    const left = clamp(anchor.right - drawn.width, area.left + EDGE, area.left + area.width - drawn.width - EDGE);
+    const below = anchor.bottom + 4;
+    const above = anchor.top - 4 - drawn.height;
+    const fitsBelow = below + drawn.height <= area.top + area.height - EDGE;
+    const top = fitsBelow ? below : above >= area.top + EDGE ? above : clamp(below, area.top + EDGE, area.top + area.height - drawn.height - EDGE);
+    setPlace({ top: place.top + (top - drawn.top), left: place.left + (left - drawn.left), settled: true });
+  }, [place]);
   useEffect(() => {
-    if (place === undefined) {
+    if (place?.settled !== true) {
       return undefined;
     }
     menu.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
@@ -91,7 +116,7 @@ export function MoreMenu(props: { readonly label: string; readonly accessibleNam
         {props.label} <i className="fa-solid fa-caret-down" aria-hidden="true" />
       </button>
       {place === undefined ? null : createPortal(
-        <div ref={menu} id={id} className="card more-menu" role="menu" aria-label={props.accessibleName} style={{ top: place.top, right: place.right }} onKeyDown={onKeyDown}>
+        <div ref={menu} id={id} className="card more-menu" role="menu" aria-label={props.accessibleName} style={{ top: place.top, left: place.left, visibility: place.settled ? "visible" : "hidden" }} onKeyDown={onKeyDown}>
           {props.items.map((item) => (
             <button key={item.label} type="button" role="menuitem" className={item.danger === true ? "danger" : undefined}
               onClick={() => { close(true); item.onSelect(); }}>{item.label}</button>
