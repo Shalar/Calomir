@@ -97,6 +97,27 @@ test("a user switches theme and mode, and the server renders the choice on reloa
   expect(await background(page)).toBe("238 243 245");
 });
 
+test("a theme whose stylesheet is still loading takes over only once it has arrived", async ({ browser }) => {
+  const page = await signIn(browser, ADMIN);
+  const before = await background(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/themes/harbor/css", async (route) => { await held; await route.continue(); });
+  await page.getByRole("button", { name: ADMIN.username, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await page.getByRole("navigation", { name: "Account sections" }).getByRole("link", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Harbor" }).check();
+  // Saved, but Harbor's CSS isn't here yet: the old theme keeps showing instead of a page with no theme.
+  await expect(page.getByRole("radio", { name: "Harbor" })).toBeChecked();
+  await page.waitForTimeout(300);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "calomir");
+  expect(await background(page)).toBe(before);
+  release();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "harbor");
+  await expect.poll(() => background(page)).not.toBe(before);
+  await expect(page.locator("link#calomir-theme-link")).toHaveCount(1);
+});
+
 test("a user switches to German without a reload, and the server renders it next time", async ({ browser }) => {
   const page = await signIn(browser, VIEWER);
   await page.goto(`${server.baseUrl}/account/profile`);

@@ -60,22 +60,44 @@ const FALLBACK: AppearanceView = {
 
 const LINK_ID = "calomir-theme-link";
 
-/** Sets data-theme/data-mode, loading the theme's CSS unless the server already inlined it. */
+/** The theme stylesheet still loading, if any; a newer choice makes an older one's load a no-op. */
+let loading: HTMLLinkElement | null = null;
+
+/**
+ * Sets data-theme/data-mode, loading the theme's CSS unless the server already inlined it. A theme whose CSS isn't
+ * here yet loads beside the current one and takes over once it has arrived, so the page never shows with no theme.
+ */
 export function applyTheme(theme: string, mode: ModeChoice): void {
   const root = document.documentElement;
+  const show = (): void => {
+    root.dataset["theme"] = theme;
+    root.dataset["mode"] = mode;
+  };
   const inlined = document.getElementById("calomir-theme")?.textContent.includes(`[data-theme="${theme}"]`) ?? false;
-  if (!inlined) {
-    const existing = document.getElementById(LINK_ID);
-    const link = existing instanceof HTMLLinkElement
-      ? existing
-      : document.head.appendChild(Object.assign(document.createElement("link"), { id: LINK_ID, rel: "stylesheet" }));
-    const href = `/api/themes/${encodeURIComponent(theme)}/css`;
-    if (link.getAttribute("href") !== href) {
-      link.href = href;
-    }
+  const current = document.getElementById(LINK_ID);
+  const href = `/api/themes/${encodeURIComponent(theme)}/css`;
+  if (inlined || (current instanceof HTMLLinkElement && current.getAttribute("href") === href)) {
+    loading?.remove();
+    loading = null;
+    show();
+    return;
   }
-  root.dataset["theme"] = theme;
-  root.dataset["mode"] = mode;
+  const next = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+  const arrived = (): void => {
+    if (loading !== next) {
+      return;
+    }
+    loading = null;
+    current?.remove();
+    next.id = LINK_ID;
+    show();
+  };
+  // A failed load switches anyway, as before: the theme's names still apply and the page stays usable.
+  next.addEventListener("load", arrived);
+  next.addEventListener("error", arrived);
+  loading?.remove();
+  loading = next;
+  document.head.appendChild(next);
 }
 
 /**
