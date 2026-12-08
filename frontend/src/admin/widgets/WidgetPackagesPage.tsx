@@ -149,6 +149,7 @@ export function WidgetPackagesPage(): JSX.Element {
             <li key={kind}>
               {service.secret.type === "template" ? t("settings.packages.serviceTemplateLine", { service: service.label, count: service.secret.fields.length })
                 : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} digest={service.secret.digest} />
+                  : service.secret.session !== undefined ? <LoginLine service={service.label} session={service.secret.session} />
                   : service.secret.query !== undefined
                     ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
                     : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}

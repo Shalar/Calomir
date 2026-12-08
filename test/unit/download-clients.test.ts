@@ -38,6 +38,13 @@ describe("download clients in the manifest", () => {
     } } } }))).toBe("");
   });
 
+  it("lets a key sign in instead of going on each request, but not both, and not with Basic", () => {
+    const session = { signIn: { method: "POST", path: "/api/v1/auth/plex", json: { authToken: "{secret}" } }, keep: { from: "cookie", names: ["connect.sid"] } };
+    expect(issues(manifest({ seerr: { label: "Seerr", url: "base", testPath: "/me", secret: { type: "key", session } } }))).toBe("");
+    expect(issues(manifest({ seerr: { label: "Seerr", url: "base", testPath: "/me", secret: { type: "key", header: "X-Api-Key", session } } }))).toContain("or signs in through a session");
+    expect(issues(manifest({ seerr: { label: "Seerr", url: "base", testPath: "/me", secret: { type: "key", session: { ...session, basic: true } } } }))).toContain("without Basic");
+  });
+
   it("refuses a key in both or neither place, a session with no way to start, and a sign-in with two bodies", () => {
     expect(issues(manifest({ a: { label: "A", url: "base", testPath: "/status", secret: { type: "key", header: "X-Api-Key", query: "apikey" } } }))).toContain("exactly one");
     expect(issues(manifest({ a: { label: "A", url: "base", testPath: "/status", secret: { type: "key" } } }))).toContain("exactly one");

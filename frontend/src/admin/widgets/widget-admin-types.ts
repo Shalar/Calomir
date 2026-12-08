@@ -58,7 +58,7 @@ export interface LoginSession {
 
 /** What a service needs to sign in (the manifest's `secret`): shapes the form an admin enters it in. */
 export type SecretSpec =
-  | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string }
+  | { readonly type: "key"; readonly label?: string; readonly help?: string; readonly header?: string; readonly query?: string; readonly format?: string; readonly session?: LoginSession }
   | { readonly type: "login"; readonly label?: string; readonly help?: string; readonly session?: LoginSession; readonly digest?: boolean }
   | { readonly type: "template"; readonly label?: string; readonly help?: string; readonly fields: readonly TemplateField[] };
 

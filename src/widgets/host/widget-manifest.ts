@@ -290,7 +290,7 @@ const manifestObjectSchema = z.object({
       issue(`Action "${action.name}" is a GET, so it can't have an XML body.`);
     }
     const secret = manifest.services[action.service]?.secret;
-    const session = secret?.type === "login" ? secret.session : undefined;
+    const session = secret?.type === "login" || secret?.type === "key" ? secret.session : undefined;
     const credentialHeaders = [
       ...(secret?.type === "key" && secret.header !== undefined ? [secret.header] : []),
       ...[...(session === undefined ? [] : [session.keep]), ...(session?.alsoKeep ?? [])].flatMap((keep) => (keep.from === "header" ? [keep.name, ...(keep.sendAs === undefined ? [] : [keep.sendAs])] : keep.from === "json" ? [keep.sendAs] : [])),

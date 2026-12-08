@@ -48,7 +48,8 @@ const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.numbe
 
 /**
  * How a login signs in when the service doesn't take HTTP Basic on every request:
- * - `signIn`: a request made first (form or JSON body), whose answer gives what to `keep`;
+ * - `signIn`: a request made first (form or JSON body; "{username}" and "{password}" filled from a login, "{secret}"
+ *   from a key), whose answer gives what to `keep`;
  * - `keep`: cookies by name, a response header, or a JSON field, sent back on each request (`sendAs`, a header);
  * - `handshakeStatus`: a status (Transmission's 409) whose answer carries a new value for `keep`; the request is
  *   then repeated once with it;
@@ -92,8 +93,14 @@ const templateFieldSchema = z.object({ label, help: secretHelp.optional(), list:
  *   filled from the named `fields` (none for an address that's whole as it is, such as a private calendar feed).
  */
 export const secretSpecSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName.optional(), query: queryName.optional(), format: secretFormat.optional() }).strict()
-    .refine((spec) => (spec.header === undefined) !== (spec.query === undefined), "A key goes in a header or a query parameter: name exactly one."),
+  /**
+   * `session`: a key that signs in instead of going on every request (Seerr's Plex sign-in sends the Plex token once,
+   * as "{secret}" in the sign-in's body, and keeps the cookie it answers with).
+   */
+  z.object({ type: z.literal("key"), label: label.optional(), help: secretHelp.optional(), header: headerName.optional(), query: queryName.optional(), format: secretFormat.optional(), session: sessionSchema.optional() }).strict()
+    .refine((spec) => (spec.session === undefined ? (spec.header === undefined) !== (spec.query === undefined) : spec.header === undefined && spec.query === undefined),
+      "A key goes in a header or a query parameter (name exactly one), or signs in through a session (then neither).")
+    .refine((spec) => spec.session === undefined || (spec.session.signIn !== undefined && spec.session.basic !== true), "A key's session signs in first, without Basic."),
   /** `digest`: HTTP Digest instead of Basic (the password never travels); not with a session. */
   z.object({ type: z.literal("login"), label: label.optional(), help: secretHelp.optional(), session: sessionSchema.optional(), digest: z.boolean().optional() }).strict()
     .refine((spec) => spec.digest !== true || spec.session === undefined, "A login signs in with Digest or with a session, not both."),
