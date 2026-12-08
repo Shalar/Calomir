@@ -2,7 +2,7 @@
 # The setup token is printed in `docker compose logs dashboard` on first start.
 services:
   dashboard:
-    image: ghcr.io/shalar/calomir:1.1.0-alpha.11
+    image: ghcr.io/shalar/calomir:1.1.0-alpha.12
     ports:
       - "8080:8080"
     volumes:
