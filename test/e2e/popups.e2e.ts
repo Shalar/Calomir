@@ -2,7 +2,8 @@
  * Purpose: Browser tests that menus and lists stay where people can use them, on a desktop, a tablet and a phone: a
  *          row's More menu always opens fully on screen (rows near the bottom, at the left, scrolled), and the groups
  *          list only stays in view beside the details, never with the details scrolling under it. The header's
- *          account menu opens fully on screen too.
+ *          account menu opens fully on screen too, a tapped control gets no browser tap flash over the theme,
+ *          and the browser knows the page is dark, so nothing it paints itself flashes white.
  * Dependencies: @playwright/test, ./server-process, ./pinned-navigation
  */
 import { devices, expect, request as playwrightRequest, test, type Browser, type Page } from "@playwright/test";
@@ -93,6 +94,16 @@ for (const screen of SCREENS) {
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
+  });
+
+  test(`a tapped tab gets no browser tap flash and the page is marked dark, on a ${screen.name}`, async ({ browser }) => {
+    const page = await signIn(browser, screen.profile);
+    await page.goto(`${server.baseUrl}/settings/widgets/installation`);
+    const tab = page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Secrets" });
+    await expect(tab).toBeVisible();
+    expect(await tab.evaluate((element) => getComputedStyle(element).getPropertyValue("-webkit-tap-highlight-color"))).toBe("rgba(0, 0, 0, 0)");
+    // The browser knows the page is dark, so anything it paints itself (an undrawn part of the page) isn't white.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
   });
 
   test(`the groups list only stays in view beside the details, on a ${screen.name}`, async ({ browser }) => {

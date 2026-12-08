@@ -12,7 +12,14 @@
   background-position: var(--backdrop-position, 0 0);
   background-attachment: fixed;
   min-height: 100%;
+  /* No browser tap flash (a blue box on Android, whatever the theme); controls show their own pressed and selected look. */
+  -webkit-tap-highlight-color: transparent;
 }
+/* Tell the browser which way the page leans, so whatever it paints itself (a part of the page it hasn't drawn yet,
+   scrollbars, the file picker's button) is dark on a dark page instead of flashing white. */
+:root[data-mode="dark"] { color-scheme: dark; }
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="system"] { color-scheme: light dark; }
 /* Cards over the backdrop: solid, tinted glass or frosted glass. The theme's CSS sets --card-theme-* for each mode
    (src/themes/card-glass.ts); the visitor's own choice, data-card and data-card-opacity on <html>, overrides them.
    --card-filter is "none" unless cards are frosted, so a solid or tinted card never gets a backdrop filter.
