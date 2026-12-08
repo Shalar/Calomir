@@ -15,7 +15,7 @@ import { TestInstance } from "../support/test-instance.js";
 import { packageBase64 } from "../support/widget-packages.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
-const ENTRIES = { digest: "d1111111-1111-4111-8111-111111111111", unifi: "d2222222-2222-4222-8222-222222222222" };
+const ENTRIES = { digest: "d1111111-1111-4111-8111-111111111111", unifi: "d2222222-2222-4222-8222-222222222222", jwt: "d3333333-3333-4333-8333-333333333333" };
 const md5 = (text: string): string => createHash("md5").update(text).digest("hex");
 
 function manifest(): Record<string, unknown> {
@@ -27,11 +27,15 @@ function manifest(): Record<string, unknown> {
         signIn: { method: "POST", path: "/api/auth/login", json: { username: "{username}", password: "{password}" } },
         keep: { from: "cookie", names: ["TOKEN"] }, alsoKeep: [{ from: "header", name: "x-csrf-token", sendAs: "X-CSRF-Token" }],
       } } },
+      jwt: { label: "Books", url: "base", secret: { type: "login", session: {
+        signIn: { method: "POST", path: "/api/v1/auth/login", json: { username: "{username}", password: "{password}" } }, keep: { from: "json", path: "accessToken", sendAs: "Authorization", format: "Bearer {secret}" },
+      } } },
     },
-    settings: [{ type: "services", key: "services", label: "Devices", kinds: ["digest", "unifi"], min: 1, max: 2 }],
+    settings: [{ type: "services", key: "services", label: "Devices", kinds: ["digest", "unifi", "jwt"], min: 1, max: 3 }],
     actions: [
       { name: "status", service: "digest", method: "GET", path: "/status", query: { verbose: { type: "boolean" } }, fields: ["ok"] },
       { name: "health", service: "unifi", method: "GET", path: "/proxy/network/api/s/default/stat/health", fields: ["data.status"] },
+      { name: "books", service: "jwt", method: "GET", path: "/api/v1/app/books/recently-added", query: { time_range: { type: "integer", min: 1, max: 365 }, "page.size": { type: "fixed", value: "5" } }, fields: ["title", "query"] },
     ],
   };
 }
@@ -75,6 +79,16 @@ describe(`Digest and multi-value sessions on ${testDialect}`, () => {
           json(ok ? 200 : 401, {}, ok ? { "set-cookie": "TOKEN=jwt-1; Path=/; HttpOnly", "x-csrf-token": "csrf-1" } : {});
           return;
         }
+        if (request.url === "/jwt/api/v1/auth/login") {
+          const ok = (JSON.parse(body) as { password?: string }).password === "bk-pw";
+          json(ok ? 200 : 401, ok ? { accessToken: "eyJ.jwt.1", refreshToken: "r1", expires: 3600 } : {});
+          return;
+        }
+        if (request.url?.startsWith("/jwt/api/v1/app/books/recently-added") === true) {
+          const ok = request.headers.authorization === "Bearer eyJ.jwt.1";
+          json(ok ? 200 : 401, [{ title: "A Book", query: new URL(request.url, "http://x").search }]);
+          return;
+        }
         if (request.url === "/unifi/proxy/network/api/s/default/stat/health") {
           const both = (request.headers.cookie ?? "").includes("TOKEN=jwt-1") && request.headers["x-csrf-token"] === "csrf-1";
           json(both ? 200 : 401, { data: [{ status: "ok" }] });
@@ -93,11 +107,13 @@ describe(`Digest and multi-value sessions on ${testDialect}`, () => {
     await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest()) }).expect(201);
     await admin.put("/api/admin/widget-packages/net").send({ enabled: true }).expect(204);
     const digestSecret = await testedSecret(admin, { name: "Router", service: "digest", credential: { type: "login", username: "me", password: "rt-pw" }, allowedOrigins: [`${origin}/digest`] });
+    const jwtSecret = await testedSecret(admin, { name: "Books", service: "jwt", credential: { type: "login", username: "me", password: "bk-pw" }, allowedOrigins: [`${origin}/jwt`] });
     const unifiSecret = await testedSecret(admin, { name: "UniFi", service: "unifi", credential: { type: "login", username: "me", password: "uf-pw" }, allowedOrigins: [`${origin}/unifi`] });
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
     widget = ((await admin.post("/api/admin/widgets").send({ type: "net", title: "Network", allowGroups: [administrators], settings: { services: [
       { id: ENTRIES.digest, name: "Router", kind: "digest", url: `${origin}/digest`, secretId: digestSecret },
       { id: ENTRIES.unifi, name: "UniFi", kind: "unifi", url: `${origin}/unifi`, secretId: unifiSecret },
+      { id: ENTRIES.jwt, name: "Books", kind: "jwt", url: `${origin}/jwt`, secretId: jwtSecret },
     ] } })).body as { id: string }).id;
   });
 
@@ -122,6 +138,10 @@ describe(`Digest and multi-value sessions on ${testDialect}`, () => {
     await call("status", ENTRIES.digest).expect(200);
     expect(seen.challenges).toBe(before);
     expect(seen.nonces.size).toBeGreaterThan(1);
+  });
+
+  it("sends a JWT from the sign-in's answer as a Bearer token, and query names as the service spells them", async () => {
+    expect((await call("books", ENTRIES.jwt, { time_range: 30 })).body).toEqual({ data: [{ title: "A Book", query: "?time_range=30&page.size=5" }] });
   });
 
   it("keeps a cookie and a CSRF header from one UniFi sign-in, and sends both", async () => {

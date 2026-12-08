@@ -217,7 +217,8 @@ export class ServiceSessions {
       }
       case "header": {
         const value = answer.headers.get(keep.name);
-        return value === null || !HEADER_TEXT.test(value) ? undefined : { [keep.sendAs ?? keep.name]: value };
+        const sent = value === null ? null : keep.format === undefined ? value : keep.format.replace("{secret}", () => value);
+        return sent === null || value === null || !HEADER_TEXT.test(value) || !HEADER_TEXT.test(sent) ? undefined : { [keep.sendAs ?? keep.name]: sent };
       }
       case "json": {
         let parsed: unknown;
@@ -228,7 +229,11 @@ export class ServiceSessions {
         }
         const value = valueAt(parsed, keep.path);
         const text = typeof value === "number" ? String(value) : value;
-        return typeof text !== "string" || !HEADER_TEXT.test(text) ? undefined : { [keep.sendAs]: text };
+        if (typeof text !== "string" || !HEADER_TEXT.test(text)) {
+          return undefined;
+        }
+        const sent = keep.format === undefined ? text : keep.format.replace("{secret}", () => text);
+        return HEADER_TEXT.test(sent) ? { [keep.sendAs]: sent } : undefined;
       }
     }
   }

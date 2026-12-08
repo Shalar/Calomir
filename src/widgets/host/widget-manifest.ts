@@ -5,7 +5,7 @@
  * Public APIs: widgetManifestSchema, WidgetManifest, WidgetAction, SettingField, ServiceEntry,
  *              isRunnableAction, settingsSchemaFor, and (from ./service-kinds) ServiceKind, UrlType,
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
- *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType,
+ *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, FIELD_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType,
  *              INPUT_PLACEHOLDER, placeholdersIn
  * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views, ./xml-request
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
@@ -26,6 +26,8 @@ import { serviceKindSchema, urlTypeOf, userSignInIssues } from "./service-kinds.
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
 export const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
+/** A query parameter's or body field's name as the service spells it: also "_", "-" and "." (Tautulli's time_range). */
+export const FIELD_NAME = /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/;
 const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like series.title.");
 /** A kept field: like fieldPath, and "*" stands for every key of an object (result.torrents.*.name). */
 const keptField = z.string().max(200).regex(/^([A-Za-z][A-Za-z0-9_-]*|\*)(\.([A-Za-z][A-Za-z0-9_-]*|\*))*$/, "Field paths look like series.title, with * for every key of a map.");
@@ -129,9 +131,9 @@ const actionSchema = z.object({
    */
   path: z.string().max(500).regex(/^(\/(?:[A-Za-z0-9/_.-]|\{[a-zA-Z][a-zA-Z0-9]{0,39}\})*)?$/, "Paths are fixed: no query; only {name} segments can vary."),
   pathParams: z.record(z.string().regex(PARAM_NAME), pathParamSchema).default({}),
-  query: z.record(z.string().regex(PARAM_NAME), paramSchema).default({}),
+  query: z.record(z.string().regex(FIELD_NAME), paramSchema).default({}),
   /** Write actions only: the JSON body's fields. */
-  body: z.record(z.string().regex(PARAM_NAME), paramSchema).optional(),
+  body: z.record(z.string().regex(FIELD_NAME), paramSchema).optional(),
   /**
    * Values the widget passes (with the body's) that go inside the body's fixed JSON: a string exactly "{name}" in a
    * `json` value is replaced by the checked value, keeping its JSON type (JSON-RPC's `"params": [["{hash}"]]`).

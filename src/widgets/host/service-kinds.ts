@@ -58,8 +58,9 @@ const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.numbe
 /** One value a sign-in's answer gives, kept and sent back on each request. */
 const keepSchema = z.discriminatedUnion("from", [
   z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
-  z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional() }).strict(),
-  z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/), sendAs: headerName }).strict(),
+  z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional(), format: secretFormat.optional() }).strict(),
+  /** `format`: how the value is sent, e.g. "Bearer {secret}" for a JWT a sign-in answers with. */
+  z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/), sendAs: headerName, format: secretFormat.optional() }).strict(),
 ]);
 
 export type KeepSpec = z.infer<typeof keepSchema>;
