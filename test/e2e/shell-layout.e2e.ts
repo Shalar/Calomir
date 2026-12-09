@@ -1,7 +1,8 @@
 /**
  * Purpose: Browser test of the desktop sidebar: hovering overlays the page, pinning makes room for it.
  * Responsibilities: While hovered, the sidebar widens on top of the header bar and canvas, which keep their
- *                   position and width; pinned, the header and canvas move over; unpinned, they move back.
+ *                   position and width; pinned, the header and canvas move over; unpinned, they move back. A dialog
+ *                   open in Settings stays under the sidebar when it widens.
  * Dependencies: @playwright/test, ./server-process
  */
 import { expect, request as playwrightRequest, test, type Page } from "@playwright/test";
@@ -72,4 +73,24 @@ test("hovering the sidebar overlays the header and canvas; pinning moves them", 
   await page.getByRole("button", { name: "Unpin navigation" }).click();
   await page.mouse.move(900, 400);
   await expect.poll(async () => (await box(page, ".headerbar")).x).toBe(64);
+});
+
+test("a Settings dialog's backdrop stays under the sidebar when it widens", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(server.baseUrl);
+  await page.getByLabel("Username").fill(ADMIN.username);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "admin", exact: true })).toBeVisible();
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a widget" })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Navigation" }).hover();
+  await expect.poll(async () => (await box(page, ".sidebar")).width).toBe(260);
+  // Over the canvas, where the backdrop is, the widened sidebar is on top.
+  expect(await page.evaluate(() => document.elementFromPoint(200, 400)?.closest(".sidebar") !== null)).toBe(true);
+  await page.mouse.move(900, 400);
+  await expect.poll(async () => (await box(page, ".sidebar")).width).toBe(64);
+  await expect(page.getByRole("dialog", { name: "Add a widget" })).toBeVisible();
 });

@@ -185,7 +185,9 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--colo
 .canvas-page { flex: 1; overflow: auto; }
 .canvas-page .center { min-height: 100%; }
 /* Settings and Account stay loaded (kept panes): their dialogs cover only the canvas, so the menu stays usable to
-   look something up in an app mid-form. */
+   look something up in an app mid-form. The pane is its own layer, so a dialog's backdrop stays under the sidebar
+   when it widens over the canvas (and under the phone drawer). */
+.kept-pane { isolation: isolate; }
 .kept-pane .overlay { position: absolute; }
 .frames { display: contents; }
 .frame { flex: 1 1 auto; align-self: stretch; width: 100%; min-height: 0; border: none; display: block; background: var(--color-background); }
