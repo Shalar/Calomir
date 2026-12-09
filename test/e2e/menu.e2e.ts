@@ -296,13 +296,19 @@ test("Settings stays loaded while an app is open: an open dialog keeps what was 
   await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Lookup" }).click();
   await expect(page).toHaveURL(/\/app\//);
   await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Settings" }).click();
+  // The menu marks Settings as still loaded, like an open app.
+  const settingsLink = page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Settings" });
+  await expect(settingsLink).toHaveClass(/open-frame/);
+  await settingsLink.click();
   await expect(page).toHaveURL(/\/settings\/widgets\/secrets$/);
+  await expect(settingsLink).toHaveClass(/\bactive\b/);
+  await expect(settingsLink).not.toHaveClass(/open-frame/);
   await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Half-typed key");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   // Its X closes Settings for good.
   await page.getByRole("toolbar").getByRole("button", { name: "Close Settings" }).click();
   await expect(page).toHaveURL(`${server.baseUrl}/`);
+  await expect(settingsLink).not.toHaveClass(/open-frame/);
   expect((await admin.delete(`/api/admin/menu/entries/${lookup}`, { data: {} })).status()).toBe(204);
 });
 

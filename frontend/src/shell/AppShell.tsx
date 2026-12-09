@@ -188,7 +188,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
     { key: "home", label: t("shell.home"), to: "/", icon: "fa-house" },
     ...(adminSections(me).length > 0 ? [{ key: "settings", label: t("shell.settings"), icon: "fa-gear",
       // Back to where Settings was left (it stays loaded), else its first page.
-      to: keptSettings.location === undefined ? "/settings" : `${keptSettings.location.pathname}${keptSettings.location.search}` }] : []),
+      to: keptSettings.location === undefined ? "/settings" : `${keptSettings.location.pathname}${keptSettings.location.search}`,
+      loaded: keptSettings.location !== undefined }] : []),
   ];
   const activeKey = activeItem !== undefined ? `item:${activeItem.id}` : location.pathname.startsWith("/settings") ? "settings" : location.pathname === "/" ? "home" : "";
   const guest = me.principal.kind === "guest";

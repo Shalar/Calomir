@@ -3,7 +3,7 @@
  * Responsibilities: A narrow strip of glyphs that widens over the page on hover (devices with a real pointer
  *                   only) or beside it when pinned (the pin state lives in AppShell); a drawer on phone widths;
  *                   pinned shell links (Home or Sign in, Settings) on top; then the user's menu with folders
- *                   that open and close (remembered per folder). Marks the active entry and open frames. The
+ *                   that open and close (remembered per folder). Marks the active entry, open frames and a loaded Settings. The
  *                   drawer has its own close button where the header's menu button is, since it covers the header,
  *                   and takes focus when it opens.
  * Public APIs: Sidebar, ShellLink
@@ -23,6 +23,8 @@ export interface ShellLink {
   readonly to: string;
   /** Icon resolver string, e.g. "fa-house". */
   readonly icon: string;
+  /** Still loaded while something else is shown (Settings), marked like an open app. */
+  readonly loaded?: boolean;
 }
 
 interface SidebarProps {
@@ -108,7 +110,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         <ul className="nav-list">
           {props.links.map((link) => (
             <li key={link.key}>
-              <Link to={link.to} className={`nav-entry${props.activeKey === link.key ? " active" : ""}`} title={link.label}
+              <Link to={link.to} className={`nav-entry${props.activeKey === link.key ? " active" : link.loaded === true ? " open-frame" : ""}`} title={link.label}
                 aria-current={props.activeKey === link.key ? "page" : undefined}>
                 <EntryGlyph label={link.label} icon={link.icon} />
                 <span className="nav-label">{link.label}</span>
