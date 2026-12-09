@@ -432,10 +432,21 @@ dl.details dt { font-weight: 600; color: var(--color-text-secondary); }
 dl.details dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Widgets on Home (WidgetBoard, WidgetFrame): each runs in its own sandboxed frame. */
-.widget-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+/* Home: as many 22rem columns as fit, up to 2400px wide. A widget asks for one column, two or the whole row; two
+   only once two fit (45rem = two columns and their gap), so a phone always has one. Packed, the board uses 1px rows:
+   each card spans its height plus the gap below (WidgetFrame sets --widget-rows), and dense placement moves a short
+   widget up into the space under its neighbours. With one column, that's simply the admin's order. */
+.page.home { max-width: 2400px; }
+.widget-board { container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.widget-board.packed { grid-auto-flow: row dense; grid-auto-rows: 1px; row-gap: 0; }
+.widget-board.packed > .widget { grid-row-end: span var(--widget-rows, 200); }
+.widget.width-full { grid-column: 1 / -1; }
+@container (min-width: 45rem) { .widget.width-wide { grid-column: span 2; } }
+/* Folded on a phone until "Show more": the frame fades out at the bottom. */
+.widget-frame-box.folded { overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); }
+.widget-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; }
 .widget.card { width: auto; padding: 14px 16px; }
 .widget-title { margin: 0 0 8px; font-size: 1rem; }
-.widget.wide { grid-column: 1 / -1; }
 .widget-frame { display: block; width: 100%; border: none; background: transparent; }
 .widget-fallback p { margin: 0 0 8px; color: var(--color-text-secondary); }
 

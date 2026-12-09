@@ -41,6 +41,8 @@
     "board": "Widgets",
     "none": "No widgets here yet.",
     "didntStart": "This widget didn't start.",
+    "showMore": "Show more",
+    "showLess": "Show less",
     "tryAgain": "Try again",
     "sources": {
       "open": "Your sources",
@@ -1067,6 +1069,19 @@
       "storageClearText": "What they saved here is deleted and can't be recovered.",
       "storageClearConfirm": "Clear",
       "storageTooBig": "Enter at most 16384 KB per person and 1048576 KB in total.",
+      "layout": "On Home",
+      "layoutHelp": "How much room this widget takes on Home. Wider screens fit more columns; phones always show one.",
+      "width": "Width",
+      "widthAuto": "Automatic ({{width}})",
+      "widths": {
+        "normal": "One column",
+        "wide": "Two columns",
+        "full": "Full width"
+      },
+      "maxHeight": "Maximum height (px)",
+      "maxHeightOwn": "Taller content scrolls inside the widget; phones show “Show more”. Empty: the widget's own {{px}} px.",
+      "maxHeightNone": "Taller content scrolls inside the widget; phones show “Show more”. Empty: no limit.",
+      "maxHeightRange": "Enter a height from 120 to 4000 pixels, or leave it empty.",
       "canAddSources": "Can add own sources",
       "groupAddsSources": "{{name}} can add own sources",
       "visitorsNoSources": "Visitors can't add sources",

@@ -7,7 +7,7 @@
  *                   sees (e.g. which Sonarr tags). One Save stores all of it.
  * Public APIs: WidgetEditor, EditorTab (from ./widget-editor-draft)
  * Dependencies: react, react-i18next, ../../api/http, ../../ui/Dialog, ../../ui/Field, ../../ui/form-errors,
- *               ./WidgetAccessTable, ./ScopeRulesTable, ./ServiceEntryEditor, ./NewSecretDialog, ./widget-admin-types
+ *               ./WidgetAccessTable, ./ScopeRulesTable, ./ServiceEntryEditor, ./NewSecretDialog, ./LayoutSettings, ./widget-admin-types
  * Notes: "Enter a new one…" opens the New secret dialog (tested before it's saved); the saved secret is then chosen
  *        for its entry. Required fields are checked before saving and the server's refusals are shown next to their field (see
  *        ui/form-errors); the tab holding the first problem opens and its field takes focus.
@@ -28,6 +28,7 @@ import { secretLabel, ServiceEntryEditor } from "./ServiceEntryEditor.js";
 import { draftFor, groupsThatSee, missingFields, perUserOf, tabOf, type Draft, type EditorTab } from "./widget-editor-draft.js";
 
 export type { EditorTab } from "./widget-editor-draft.js";
+import { LayoutSettings, layoutInput } from "./LayoutSettings.js";
 import { StorageSettings } from "./StorageSettings.js";
 import { SharedStorageSettings } from "./SharedStorageSettings.js";
 import { OwnSourceSettings } from "./OwnSourceSettings.js";
@@ -93,7 +94,8 @@ export function WidgetEditor(props: Props): JSX.Element {
   const viewers = groupsThatSee(props.groups, draft.allowGroups);
   /** People who may change data: ones who see it, and only if the widget can change anything. */
   const writeUsers = (): string[] => (writes ? draft.writeUsers.filter((id) => draft.allowUsers.includes(id)) : []);
-  const limits = (): Record<string, number | null | readonly string[]> => ({
+  const limits = (): Record<string, string | number | null | readonly string[]> => ({
+    ...layoutInput(draft.layout),
     ...(draft.storage === undefined ? {} : { storagePerUser: draft.storage.perUser, storageTotal: draft.storage.total }),
     ...(draft.ownSources === undefined ? {} : { personalMax: draft.ownSources.max, personalOrigins: draft.ownSources.origins.split(/\s+/).filter((origin) => origin !== "") }),
   });
@@ -107,6 +109,8 @@ export function WidgetEditor(props: Props): JSX.Element {
     title: { required: t("settings.widgetEditor.titleRequired") },
     storagePerUser: { too_big: t("settings.widgetEditor.storageTooBig"), invalid: t("settings.widgetEditor.storageTooBig") },
     storageTotal: { too_big: t("settings.widgetEditor.storageTooBig"), invalid: t("settings.widgetEditor.storageTooBig") },
+    width: {},
+    maxHeight: { too_small: t("settings.widgetEditor.maxHeightRange"), too_big: t("settings.widgetEditor.maxHeightRange"), invalid: t("settings.widgetEditor.maxHeightRange") },
     ...Object.fromEntries(fields.filter((field) => field.type !== "services").map((field) => [`settings.${field.key}`, {}])),
     ...(servicesField === undefined ? {} : {
       [`settings.${servicesField.key}.*.name`]: { required: t("settings.widgetEditor.serviceNameRequired") },
@@ -242,6 +246,9 @@ export function WidgetEditor(props: Props): JSX.Element {
         {draft.storage === undefined || pkg?.manifest.storage === undefined ? null : (
           <StorageSettings purpose={pkg.manifest.storage.purpose} limits={draft.storage} widgetId={props.widget?.id} errors={errors.fields}
             onChange={(storage) => { setDraft({ ...draft, storage }); }} />
+        )}
+        {pkg === undefined ? null : (
+          <LayoutSettings ui={pkg.manifest.ui} values={draft.values} choice={draft.layout} errors={errors.fields} onChange={(layout) => { setDraft({ ...draft, layout }); }} />
         )}
         {pkg?.manifest.sharedStorage === undefined ? null : (
           <SharedStorageSettings purpose={pkg.manifest.sharedStorage.purpose} size={pkg.manifest.sharedStorage.size} widgetId={props.widget?.id} />

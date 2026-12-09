@@ -1,7 +1,8 @@
 /**
  * Purpose: MikroORM entity for one widget on the Home board.
  * Responsibilities: Define calomir_widget: its type (manifest id), title, enabled flag, fractional position,
- *                   settings (validated against the manifest) and an optimistic-concurrency version.
+ *                   settings (validated against the manifest), the admin's width and height on Home, and an
+ *                   optimistic-concurrency version.
  * Public APIs: Widget, WidgetSchema
  * Dependencies: @mikro-orm/core defineEntity
  * Notes: `position` is a fractional-index key sorted in code (as for menu items). Settings never hold secrets;
@@ -28,6 +29,10 @@ export const WidgetSchema = defineEntity({
     personalMax: p.integer().nullable(),
     /** Internal origins people's own sources may use; any other address must be public. */
     personalOrigins: p.json<string[]>().nullable(),
+    /** The admin's width on Home ("normal", "wide", "full"); null: what the manifest asks for. */
+    width: p.string().length(16).nullable(),
+    /** The admin's height cap on Home in px; null: the manifest's (or none). */
+    maxHeight: p.integer().nullable(),
     version: p.integer().default(1),
     createdAt: p.datetime().onCreate(() => new Date()),
     updatedAt: p.datetime().onCreate(() => new Date()),

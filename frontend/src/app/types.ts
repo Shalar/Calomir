@@ -214,8 +214,10 @@ export interface WidgetSummary {
   /** The sandboxed UI's address. */
   readonly ui: string;
   readonly minHeight: number;
-  /** Takes the board's full width. */
-  readonly wide: boolean;
+  /** How wide it would like to be; the board caps it at the columns that fit (one on a phone). */
+  readonly width: "normal" | "wide" | "full";
+  /** Where its frame stops growing (px): it scrolls inside, or on a phone folds behind "Show more". Null: full height. */
+  readonly maxHeight: number | null;
   /** Offer "Your sources": the viewer may add their own here, or has some. */
   readonly ownSources: boolean;
   /** Offer "Sign in": the widget has services each person signs in to themselves. */

@@ -109,6 +109,7 @@ export class WidgetAdminService {
         storagePerUser: storage === undefined ? null : (input.storagePerUser ?? storage.perUser),
         storageTotal: storage === undefined ? null : (input.storageTotal ?? null),
         personalMax: input.personalMax ?? null, personalOrigins: input.personalOrigins ?? [],
+        width: input.width ?? null, maxHeight: input.maxHeight ?? null,
       });
       await WidgetAdminService.replaceGroups(em, id, input.allowGroups, input.writeGroups, input.sourceGroups);
       await WidgetAdminService.replaceUsers(em, id, input.allowUsers, input.writeUsers, input.sourceUsers);
@@ -132,6 +133,8 @@ export class WidgetAdminService {
         ...(input.storageTotal === undefined ? {} : { storageTotal: input.storageTotal }),
         ...(input.personalMax === undefined ? {} : { personalMax: input.personalMax }),
         ...(input.personalOrigins === undefined ? {} : { personalOrigins: input.personalOrigins }),
+        ...(input.width === undefined ? {} : { width: input.width }),
+        ...(input.maxHeight === undefined ? {} : { maxHeight: input.maxHeight }),
         version: widget.version + 1,
         updatedAt: new Date(),
       });

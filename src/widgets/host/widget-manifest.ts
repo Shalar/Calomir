@@ -7,7 +7,7 @@
  *              urlTypeOf, serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema,
  *              serviceEntriesOf, personalOf, hasListField, personalMaxOf, WidgetSettings, PARAM_NAME, FIELD_NAME, PathParamSpec, PATH_PLACEHOLDER, IMAGE_TYPES, ImageType,
  *              INPUT_PLACEHOLDER, placeholdersIn
- * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views, ./xml-request
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./service-kinds, ./data-filters, ./people-views, ./xml-request, ./widget-layout
  * Notes: Validated at upload and at every start. Widgets run only in a sandboxed iframe; the server runs no widget
  *        code. A widget reaches a service only through a declared action: fixed method and path, typed parameters,
  *        the response fields kept, and optional data filters the host applies for each viewer.
@@ -20,6 +20,7 @@ import { isVersion } from "@diademwom/repo-client";
 import { z } from "zod";
 import { dataFilterSchema, filterIssues } from "./data-filters.js";
 import { peopleIssues, peopleSchema } from "./people-views.js";
+import { checkWidgetUi, widgetUiSchema } from "./widget-layout.js";
 import { fixedHeadersSchema, xmlBodySchema, xmlRequestIssues } from "./xml-request.js";
 import { serviceKindSchema, urlTypeOf, userSignInIssues } from "./service-kinds.js";
 
@@ -202,10 +203,11 @@ const manifestObjectSchema = z.object({
   sharedStorage: z.object({ size: z.number().int().min(1024).max(1024 * 1024), purpose: z.string().trim().min(1).max(200) }).strict().optional(),
   /** https:// prefixes of links the widget may open besides its services' own addresses (host.openLink). */
   links: z.array(linkPrefix).max(20).default([]),
-  ui: z.object({ entry: z.string().regex(/^[A-Za-z0-9_-]+\.html$/), minHeight: z.number().int().min(40).max(2000).default(160), wide: z.boolean().default(false) }).strict(),
+  ui: widgetUiSchema,
 }).strict().superRefine((manifest, context) => {
   const issue = (message: string): void => { context.addIssue({ code: "custom", message }); };
   const seen = new Set<string>();
+  checkWidgetUi(manifest.ui, manifest.settings, issue);
   for (const field of manifest.settings) {
     if (seen.has(field.key)) {
       issue(`Duplicate setting "${field.key}".`);
@@ -414,3 +416,4 @@ export function serviceEntriesOf(manifest: WidgetManifest, settings: WidgetSetti
   const value = field === undefined ? undefined : settings[field.key];
   return Array.isArray(value) ? [...(value as readonly ServiceEntry[])] : [];
 }
+

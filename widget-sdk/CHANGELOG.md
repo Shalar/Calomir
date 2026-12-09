@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- `host.onSize(listener)`: the frame's width, height and band (`"narrow"`, `"medium"` or `"wide"`, from `sizeBand(width)` and `SIZE_BANDS`) now and whenever it changes, so a widget lays out for the room it has. A phone is always narrow.
+- Calomir 1.1.0-alpha.14 manifests can ask for room on Home in `ui`: `width` (`"normal"`, `"wide"` or `"full"`), `widthBy` (a width per option of one choice setting) and `maxHeight`. The admin can override both per widget; nothing changes in the SDK for these.
+
 ## 1.2.0
 
 - `host.sharedStorage`: storage shared by everyone who sees the widget (`available`, `writable`, `get`, `set`, `remove`, `keys`), for manifests that declare `sharedStorage` (Calomir 1.1.0-alpha.11). `init.sharedStorage` says "read" or "write".

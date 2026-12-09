@@ -5113,6 +5113,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "max_height": {
+          "name": "max_height",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "personal_max": {
           "name": "personal_max",
           "type": "int",
@@ -5282,6 +5299,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "width": {
+          "name": "width",
+          "type": "varchar(16)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 16,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
         }
       },
       "indexes": [

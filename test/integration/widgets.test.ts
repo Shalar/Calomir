@@ -153,7 +153,7 @@ describe(`widgets on ${testDialect}`, () => {
   });
 
   it("gives widgets their services without addresses or secrets", async () => {
-    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.9.0/index.html", minHeight: 220, wide: true, ownSources: false, signIn: false }]);
+    expect((await kid.get("/api/widgets")).body).toEqual([{ id: ids["calendar"], title: "Calendar", package: "calendar", ui: "/api/widget-ui/calendar/1.9.0/index.html", minHeight: 220, width: "full", maxHeight: null, ownSources: false, signIn: false }]);
     const start = (await kid.get(`/api/widgets/${ids["calendar"] ?? ""}/start`)).body as Record<string, unknown>;
     expect(start).toEqual({
       // The calendar keeps each viewer's hidden sources and last view in its storage.
@@ -305,5 +305,34 @@ describe(`widgets on ${testDialect}`, () => {
     await forgetCachedTags();
     expect((await admin.put(`/api/admin/widgets/${calendar}/scope-rules`).send({ rules: kept })).status).toBe(204);
     expect((await savedRules()).map((saved) => saved.scope)).not.toContain(scopeOf(entries.anime, 1));
+  });
+
+  it("sizes a widget on Home as the admin chooses, else as the manifest asks (by its settings)", async () => {
+    const calendar = ids["calendar"] ?? "";
+    const current = async (): Promise<{ version: number; width: string | null; maxHeight: number | null }> => {
+      const found = ((await admin.get("/api/admin/widgets")).body as { id: string; version: number; width: string | null; maxHeight: number | null }[]).find((widget) => widget.id === calendar);
+      if (found === undefined) {
+        throw new Error("calendar missing");
+      }
+      return found;
+    };
+    const shown = async (): Promise<unknown> => ((await kid.get("/api/widgets")).body as { id: string; width: string; maxHeight: number | null }[])
+      .filter((widget) => widget.id === calendar).map(({ width, maxHeight }) => ({ width, maxHeight }));
+    expect(await current()).toMatchObject({ width: null, maxHeight: null });
+    expect(await shown()).toEqual([{ width: "full", maxHeight: null }]);
+
+    expect((await admin.put(`/api/admin/widgets/${calendar}`).send({ version: (await current()).version, width: "wide", maxHeight: 600 })).status).toBe(204);
+    expect(await current()).toMatchObject({ width: "wide", maxHeight: 600 });
+    expect(await shown()).toEqual([{ width: "wide", maxHeight: 600 }]);
+
+    // Out of range, or not a width: refused, naming the field.
+    const tooLow = await admin.put(`/api/admin/widgets/${calendar}`).send({ version: (await current()).version, maxHeight: 50 });
+    expect(tooLow.status).toBe(400);
+    expect((tooLow.body as { error: { fields: { path: string; code: string }[] } }).error.fields).toContainEqual(expect.objectContaining({ path: "maxHeight", code: "too_small" }));
+    expect((await admin.put(`/api/admin/widgets/${calendar}`).send({ version: (await current()).version, width: "huge" })).status).toBe(400);
+
+    // Back to automatic: the manifest's width again.
+    expect((await admin.put(`/api/admin/widgets/${calendar}`).send({ version: (await current()).version, width: null, maxHeight: null })).status).toBe(204);
+    expect(await shown()).toEqual([{ width: "full", maxHeight: null }]);
   });
 });

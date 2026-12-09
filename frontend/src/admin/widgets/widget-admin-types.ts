@@ -3,7 +3,8 @@
  * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth),
  *                   and the small pair helpers that match the server's (a secret's service and type).
  * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
- *              SecretSpec, ServiceKind, LoginSession, TemplateField, SecretKind, serviceSlugOf, urlTypeOf, fitsKind, secretKindOf
+ *              SecretSpec, ServiceKind, LoginSession, TemplateField, SecretKind, WidgetWidth, WidgetUi, serviceSlugOf, urlTypeOf, fitsKind,
+ *              secretKindOf, widgetWidthOf
  * Dependencies: none
  */
 export type SettingField =
@@ -114,6 +115,26 @@ export interface Manifest {
   readonly sharedStorage?: { readonly size: number; readonly purpose: string };
   /** https:// prefixes of links it may open besides its services' addresses. */
   readonly links?: readonly string[];
+  /** Its frame on Home: the width it asks for (or per option of one setting) and where it stops growing. */
+  readonly ui?: WidgetUi;
+}
+
+/** How wide a widget would like to be on Home. */
+export type WidgetWidth = "normal" | "wide" | "full";
+
+export interface WidgetUi {
+  readonly minHeight: number;
+  readonly wide?: boolean;
+  readonly width?: WidgetWidth;
+  readonly widthBy?: { readonly setting: string; readonly widths: Readonly<Record<string, WidgetWidth>> };
+  readonly maxHeight?: number;
+}
+
+/** The width a widget asks for with these settings, as the server works it out (widget-layout.ts). */
+export function widgetWidthOf(ui: WidgetUi | undefined, values: Readonly<Record<string, unknown>>): WidgetWidth {
+  const chosen = ui?.widthBy === undefined ? undefined : values[ui.widthBy.setting];
+  const picked = ui?.widthBy !== undefined && typeof chosen === "string" ? ui.widthBy.widths[chosen] : undefined;
+  return picked ?? ui?.width ?? (ui?.wide === true ? "full" : "normal");
 }
 
 export interface PackageView {
@@ -160,6 +181,9 @@ export interface AdminWidget {
   readonly sourceUsers: readonly string[];
   readonly personalMax: number | null;
   readonly personalOrigins: readonly string[];
+  /** The admin's width and height cap on Home; null: what the manifest asks for. */
+  readonly width: WidgetWidth | null;
+  readonly maxHeight: number | null;
 }
 
 /** A data filter rule names a group or a single person. */

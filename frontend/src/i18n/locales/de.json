@@ -41,6 +41,8 @@
     "board": "Widgets",
     "none": "Hier gibt es noch keine Widgets.",
     "didntStart": "Dieses Widget ist nicht gestartet.",
+    "showMore": "Mehr anzeigen",
+    "showLess": "Weniger anzeigen",
     "tryAgain": "Erneut versuchen",
     "sources": {
       "open": "Deine Quellen",
@@ -1067,6 +1069,19 @@
       "storageClearText": "Was hier gespeichert wurde, wird gelöscht und lässt sich nicht wiederherstellen.",
       "storageClearConfirm": "Löschen",
       "storageTooBig": "Gib höchstens 16384 KB pro Person und 1048576 KB insgesamt ein.",
+      "layout": "Auf der Startseite",
+      "layoutHelp": "Wie viel Platz dieses Widget auf der Startseite einnimmt. Breitere Bildschirme haben mehr Spalten; Telefone zeigen immer eine.",
+      "width": "Breite",
+      "widthAuto": "Automatisch ({{width}})",
+      "widths": {
+        "normal": "Eine Spalte",
+        "wide": "Zwei Spalten",
+        "full": "Volle Breite"
+      },
+      "maxHeight": "Maximale Höhe (px)",
+      "maxHeightOwn": "Höherer Inhalt scrollt im Widget; Telefone zeigen „Mehr anzeigen“. Leer: die eigenen {{px}} px des Widgets.",
+      "maxHeightNone": "Höherer Inhalt scrollt im Widget; Telefone zeigen „Mehr anzeigen“. Leer: keine Grenze.",
+      "maxHeightRange": "Gib eine Höhe von 120 bis 4000 Pixeln ein oder lass das Feld leer.",
       "canAddSources": "Darf eigene Quellen hinzufügen",
       "groupAddsSources": "{{name}} darf eigene Quellen hinzufügen",
       "visitorsNoSources": "Besucher können keine Quellen hinzufügen",

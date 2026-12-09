@@ -4,11 +4,12 @@
  *                   accounts, widget action calls and package uploads.
  * Public APIs: widgetCreateSchema, widgetUpdateSchema, widgetMoveSchema, widgetTypeSchema, scopeRulesSchema,
  *              linkedAccountSchema, widgetLinkSchema, signInSchema, actionCallSchema, packageUploadSchema, WidgetCreate, WidgetUpdate
- * Dependencies: zod, ../../secrets/secret-schemas
+ * Dependencies: zod, ../../secrets/secret-schemas, ./widget-layout
  * Notes: A widget's settings are validated separately against its type's manifest (settingsSchemaFor).
  */
 import { z } from "zod";
 import { credentialInputSchema } from "../../secrets/secret-schemas.js";
+import { MAX_HEIGHT_MAX, MAX_HEIGHT_MIN, widgetWidthSchema } from "./widget-layout.js";
 
 const groups = z.array(z.uuid()).max(200);
 const users = z.array(z.uuid()).max(200);
@@ -18,6 +19,9 @@ const storagePerUser = z.number().int().min(0).max(STORAGE_PER_USER_MAX);
 const storageTotal = z.number().int().min(0).max(1024 * 1024 * 1024).nullable();
 /** At most this many own sources per person (the manifest's maximum caps it), or null for the manifest's maximum. */
 const personalMax = z.number().int().min(0).max(20).nullable();
+/** The admin's width and height cap on Home; null: what the manifest asks for. */
+const width = widgetWidthSchema.nullable();
+const maxHeight = z.number().int().min(MAX_HEIGHT_MIN).max(MAX_HEIGHT_MAX).nullable();
 /** Internal addresses people's own sources may use: http(s) origins only. */
 const personalOrigins = z.array(z.string().trim().max(500).refine((value) => {
   try {
@@ -47,6 +51,8 @@ export const widgetCreateSchema = z.object({
   sourceUsers: users.default([]),
   personalMax: personalMax.optional(),
   personalOrigins: personalOrigins.optional(),
+  width: width.optional(),
+  maxHeight: maxHeight.optional(),
 }).strict();
 
 export const widgetUpdateSchema = z.object({
@@ -64,6 +70,8 @@ export const widgetUpdateSchema = z.object({
   sourceUsers: users.optional(),
   personalMax: personalMax.optional(),
   personalOrigins: personalOrigins.optional(),
+  width: width.optional(),
+  maxHeight: maxHeight.optional(),
 }).strict();
 
 /** Put the widget after `afterId` (null: first). */

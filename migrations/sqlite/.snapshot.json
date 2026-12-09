@@ -5199,6 +5199,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "max_height": {
+          "name": "max_height",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "personal_max": {
           "name": "personal_max",
           "type": "integer",
@@ -5368,6 +5385,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "integer"
+        },
+        "width": {
+          "name": "width",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         }
       },
       "indexes": [

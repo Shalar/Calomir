@@ -3,9 +3,9 @@
 /**
  * Purpose: The widget SDK: what a widget's UI uses to talk to Calomir from inside its sandboxed iframe.
  * Responsibilities: Announce the widget is ready and wait for its start-up data, apply the viewer's theme, run the
- *                   widget's declared actions through the host, report the content height, and keep the viewer's own
- *                   and the widget's shared storage.
- * Public APIs: connect, WidgetHost, CallFailed, plus the protocol types
+ *                   widget's declared actions through the host, report the content height, tell the widget how much
+ *                   room it has (onSize, sizeBand), and keep the viewer's own and the widget's shared storage.
+ * Public APIs: connect, WidgetHost, CallFailed, WidgetSize, SizeBand, sizeBand, SIZE_BANDS, plus the protocol types
  * Dependencies: ./protocol
  * Notes: Widgets never see API keys or service addresses and can't reach the network (CSP connect-src 'none'):
  *        everything goes through call(), which Calomir checks against the manifest and filters for the viewer.
@@ -29,6 +29,24 @@ export interface CallOptions {
   readonly body?: Readonly<Record<string, unknown>>;
 }
 
+/** How much room a widget has, by its frame's width: one column (narrow), about two (medium), or more (wide). */
+export type SizeBand = "narrow" | "medium" | "wide";
+
+/** Where the bands start, in CSS pixels of the frame's width: medium from 560, wide from 960. */
+export const SIZE_BANDS: Readonly<{ medium: number; wide: number }> = { medium: 560, wide: 960 };
+
+/** The band a frame this wide is in. */
+export function sizeBand(width: number): SizeBand {
+  return width >= SIZE_BANDS.wide ? "wide" : width >= SIZE_BANDS.medium ? "medium" : "narrow";
+}
+
+/** The frame's size now: its width and height in CSS pixels and its band. */
+export interface WidgetSize {
+  readonly width: number;
+  readonly height: number;
+  readonly band: SizeBand;
+}
+
 export interface WidgetHost {
   readonly init: WidgetInit;
   /** Runs one of the manifest's actions against one of the widget's services. */
@@ -37,6 +55,12 @@ export interface WidgetHost {
   resize(height: number): void;
   /** Reports the document's height now and whenever it changes. */
   autoResize(): void;
+  /**
+   * Calls `listener` with the frame's size now and whenever it changes (the window resizes, the admin changes the
+   * widget's width, a phone turns): lay out for the room you have, e.g. a list when narrow and a grid when wide. A
+   * phone is always narrow. Returns a function that stops listening. Since 1.3.0.
+   */
+  onSize(listener: (size: WidgetSize) => void): () => void;
   /**
    * Asks Calomir to open `url` in a new tab: allowed on the widget's services' own addresses and on the https:// link
    * prefixes its manifest declares. Call it from a click (browsers block tabs opened otherwise). Since 1.1.0.
@@ -182,6 +206,21 @@ export function connect(): Promise<WidgetHost> {
         };
         new ResizeObserver(report).observe(document.body);
         report();
+      },
+      onSize: (listener: (size: WidgetSize) => void): (() => void) => {
+        // The frame is the widget's window, so its size is the window's.
+        let last = "";
+        const report = (): void => {
+          const size: WidgetSize = { width: window.innerWidth, height: window.innerHeight, band: sizeBand(window.innerWidth) };
+          const key = `${String(size.width)}x${String(size.height)}`;
+          if (key !== last) {
+            last = key;
+            listener(size);
+          }
+        };
+        window.addEventListener("resize", report);
+        report();
+        return (): void => { window.removeEventListener("resize", report); };
       },
     };
   }

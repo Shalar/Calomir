@@ -241,7 +241,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
               <DialogHost>
               <Routes>
                 <Route path="/" element={me.principal.kind !== "guest" ? <HomePage me={me} widgets={widgets} />
-                  : guestHasHome ? <section className="page"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
+                  : guestHasHome ? <section className="page home"><WidgetBoard widgets={widgets} emptyHint={false} /></section>
                   : live.widgets === undefined ? null : <LoginForm onSignedIn={props.onMeChanged} />} />
                 <Route path="/signin" element={me.principal.kind === "guest" ? <LoginForm onSignedIn={props.onMeChanged} /> : <Navigate to="/" replace />} />
                 {/* Signed in, Settings and Account render below as kept panes. */}

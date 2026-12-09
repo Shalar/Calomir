@@ -1,14 +1,15 @@
 /**
  * Purpose: The widget editor's draft: what the dialog edits, and the checks it makes before saving.
  * Responsibilities: Build a draft from a widget and its package (settings with defaults, services, access, storage and
- *                   own-source limits); list the groups that see a widget (inheritance); say which tab shows a field;
+ *                   own-source limits, width and height on Home); list the groups that see a widget (inheritance); say which tab shows a field;
  *                   find required fields left empty, as the server would report them.
  * Public APIs: Draft, draftFor, perUserOf, groupsThatSee, EditorTab, tabOf, missingFields
- * Dependencies: ../../api/field-issues, ../../app/types, ./OwnSourceSettings, ./StorageSettings, ./widget-admin-types
+ * Dependencies: ../../api/field-issues, ../../app/types, ./LayoutSettings, ./OwnSourceSettings, ./StorageSettings, ./widget-admin-types
  * Notes: Pure helpers for WidgetEditor; the server stays the authority on every check.
  */
 import type { FieldIssue } from "../../api/field-issues.js";
 import type { GroupName } from "../../app/types.js";
+import type { LayoutChoice } from "./LayoutSettings.js";
 import type { OwnSourceLimits } from "./OwnSourceSettings.js";
 import type { StorageLimits } from "./StorageSettings.js";
 import type { AdminWidget, Manifest, PackageView, ServiceEntry, SettingField } from "./widget-admin-types.js";
@@ -29,6 +30,8 @@ export interface Draft {
   readonly sourceUsers: readonly string[];
   /** Own-source settings, for widgets whose manifest lets people add their own. */
   readonly ownSources: OwnSourceLimits | undefined;
+  /** Its width and height on Home (null and "": what the manifest asks for). */
+  readonly layout: LayoutChoice;
 }
 
 function defaults(fields: readonly SettingField[]): Record<string, string | number | boolean> {
@@ -68,6 +71,7 @@ export function draftFor(widget: AdminWidget | undefined, pkg: PackageView | und
     storage: pkg?.manifest.storage === undefined ? undefined : { perUser: widget?.storagePerUser ?? pkg.manifest.storage.perUser, total: widget?.storageTotal ?? null },
     sourceGroups: widget?.sourceGroups ?? [], sourceUsers: widget?.sourceUsers ?? [],
     ownSources: perUserOf(fields) === undefined ? undefined : { max: widget?.personalMax ?? perUserOf(fields)?.max ?? 0, origins: (widget?.personalOrigins ?? []).join("\n") },
+    layout: { width: widget?.width ?? null, maxHeight: widget?.maxHeight === null || widget?.maxHeight === undefined ? "" : String(widget.maxHeight) },
   };
 }
 

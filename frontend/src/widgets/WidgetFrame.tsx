@@ -2,10 +2,12 @@
  * Purpose: One widget on Home: its sandboxed iframe and the bridge to Calomir's API.
  * Responsibilities: Load the widget's UI in <iframe sandbox="allow-scripts"> (opaque origin: no cookies, no API
  *                   access), answer its "ready" with its start-up data, run its calls through the API, size the
- *                   frame to its content, and show a fallback if it doesn't start or misbehaves.
+ *                   frame to its content up to its maximum height (beyond it the frame scrolls; on a phone it folds
+ *                   behind "Show more" instead, so the page never has a scroll area inside it), tell the board how
+ *                   tall the card is (for packing), and show a fallback if it doesn't start or misbehaves.
  * Public APIs: WidgetFrame
  * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ./widget-links,
- *               ../../../widget-sdk/protocol
+ *               ../shell/use-media-query, ../../../widget-sdk/protocol
  * Notes: Messages are accepted only from this frame's window with origin "null", and only answered: nothing is
  *        posted to the frame unprompted. A theme or language change remounts the frame (key), which restarts it.
  */
@@ -19,9 +21,15 @@ import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
 import { WidgetLinkContext } from "./widget-links.js";
 import { OwnSourcesDialog } from "./OwnSourcesDialog.js";
 import { SignInDialog } from "./SignInDialog.js";
+import { NARROW_QUERY, useMediaQuery } from "../shell/use-media-query.js";
 
 const START_TIMEOUT_MS = 10_000;
-const MAX_HEIGHT = 2000;
+/** The tallest a frame grows (the manifest's and admin's caps go no higher). */
+const MAX_HEIGHT = 4000;
+/** On a phone, a capped widget folds at most this tall until "Show more". */
+const PHONE_FOLD = 480;
+/** Space below each card on the packed board (its 1px rows have no gap of their own). */
+const BOARD_GAP = 16;
 
 type Start = Omit<WidgetInit, "locale" | "theme">;
 
@@ -40,6 +48,20 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
   /** "Your sources" is open; when it changed anything, the widget restarts to see its new services. */
   const [sources, setSources] = useState(false);
   const [signIn, setSignIn] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const card = useRef<HTMLElement>(null);
+  const [rows, setRows] = useState<number | undefined>(undefined);
+  // The packed board places cards on 1px rows: each takes as many as it is tall, plus the gap below it.
+  useEffect(() => {
+    const element = card.current;
+    if (element === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => { setRows(Math.ceil(element.getBoundingClientRect().height) + BOARD_GAP); });
+    observer.observe(element);
+    return (): void => { observer.disconnect(); };
+  }, []);
   const mode = view.effective.mode;
   const language = i18n.language;
 
@@ -98,8 +120,15 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     };
   }, [widget.id, widget.minHeight, mode, language, attempt]);
 
+  // Up to its maximum height: beyond it the frame scrolls, or on a phone folds (lower) behind "Show more".
+  const cap = widget.maxHeight === null ? null : narrow ? Math.min(widget.maxHeight, PHONE_FOLD) : widget.maxHeight;
+  const foldable = narrow && cap !== null && height > cap;
+  // A phone gets the frame at full height, clipped by its wrapper while folded: nothing in it scrolls.
+  const frameHeight = narrow || cap === null ? height : Math.min(height, cap);
+  const folded = foldable && !expanded;
   return (
-    <section className={`widget card${widget.wide ? " wide" : ""}`} aria-label={widget.title}>
+    <section ref={card} className={`widget card width-${widget.width}`} aria-label={widget.title}
+      style={rows === undefined ? undefined : { ["--widget-rows" as string]: String(rows) }}>
       <div className="widget-head">
         <h2 className="widget-title">{widget.title}</h2>
         {widget.signIn ? (
@@ -121,6 +150,7 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
           <button type="button" className="secondary" onClick={() => { setAttempt(attempt + 1); }}>{t("widgets.tryAgain")}</button>
         </div>
       ) : (
+        <div className={`widget-frame-box${folded ? " folded" : ""}`} style={folded ? { height: `${String(cap)}px` } : undefined}>
         <iframe
           key={`${mode}|${language}|${String(attempt)}`}
           ref={frame}
@@ -130,9 +160,15 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           loading="lazy"
-          style={{ height: `${String(height)}px` }}
+          style={{ height: `${String(frameHeight)}px` }}
         />
+        </div>
       )}
+      {foldable && state !== "failed" ? (
+        <button type="button" className="secondary small widget-more" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); }}>
+          <i className={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"}`} aria-hidden="true" /> {t(expanded ? "widgets.showLess" : "widgets.showMore")}
+        </button>
+      ) : null}
     </section>
   );
 }

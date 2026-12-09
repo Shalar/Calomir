@@ -15,7 +15,7 @@ export function HomePage(props: { readonly me: Me; readonly widgets: readonly Wi
   const preview = props.me.preview;
   const name = preview !== null ? (preview.kind === "user" ? preview.name : "") : props.me.principal.kind === "user" ? props.me.principal.displayName : "";
   return (
-    <section className="page">
+    <section className="page home">
       <h1>{name === "" ? t("home.welcomeAnyone") : t("home.welcome", { name })}</h1>
       {props.widgets.length === 0 ? <p className="muted">{t("home.hint")}</p> : <WidgetBoard widgets={props.widgets} emptyHint={false} />}
     </section>

@@ -43,6 +43,10 @@ A package is a widget's code: a `manifest.json` that declares everything the wid
 Each widget on Home has:
 The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title, settings and services), **Access** (who sees it, and who may change data) and **Data filters** (what each group sees inside it). Switching tabs keeps unsaved changes; one **Save** stores all three. A new widget reopens on Data filters after its first save.
 - **Title and order.** In Settings → Widgets → Configuration, drag a widget by its handle (⠿) to move it; with a keyboard, focus the handle, press Space, use the arrow keys and press Space again.
+- **On Home** (in Setup): how much room it takes.
+  - **Width:** *Automatic* (what the widget asks for with its settings, shown in brackets), *One column*, *Two columns* or *Full width*. Home fits as many columns as the screen allows, up to 2400px wide: about five on a large monitor, two or three on a tablet, one on a phone. A width is a maximum, so *Full width* on a phone is still one column, and *Two columns* is one column until two fit.
+  - **Maximum height** (pixels, optional): where the widget stops growing. Taller content scrolls inside the widget on desktops and tablets; on a phone it folds behind **Show more** instead (at most 480px until then), so the page never has a scroll area inside it. Empty: the widget's own maximum, if it has one.
+  - Widgets are packed: on a screen with several columns, a short widget moves up into the space under its neighbours, so the order on screen can differ a little from the list. On a phone, Home keeps the list's order.
 - **Services:** for the calendar, one entry per Sonarr, Radarr, Lidarr, calendar feed (ICS) or Home Assistant calendar.
   - **Home Assistant calendars:** in Home Assistant, open your profile → Security and create a long-lived access token. Add a "Home Assistant calendar" service, enter that token as a new API key (or choose a saved one), and give the calendar's full address, with its entity: `https://ha.example.com:8123/api/calendars/calendar.family` (the entity is in Home Assistant under Settings → Entities). The token goes only to that origin, as `Authorization: Bearer <token>`, and never reaches the browser. Add one entry per calendar; they can share the token. There's no **Test** for this kind, since a calendar is only read for a date range; the widget shows a problem line if the address or token is wrong.
   - **Calendar feeds** cover Nextcloud and other CalDAV share links, Grocy chores, Vikunja tasks, public holiday calendars, and shared Google or Outlook calendars. Their address usually carries a private token, so it is the secret: add a "Calendar feed (ICS)" service and enter the feed's full address as a new private address (or choose a saved one). Events show in the calendar's accent colour.
@@ -178,7 +182,7 @@ A widget whose manifest declares `sharedStorage` keeps data for everyone who see
     },
     { "name": "tags", "service": "sonarr", "method": "GET", "path": "/api/v3/tag", "fields": ["id", "label"], "cacheSeconds": 60 }
   ],
-  "ui": { "entry": "index.html", "minHeight": 220, "wide": true }
+  "ui": { "entry": "index.html", "minHeight": 220, "width": "full", "widthBy": { "setting": "view", "widths": { "list": "normal" } } }
 }
 ```
 
@@ -259,7 +263,12 @@ A widget whose manifest declares `sharedStorage` keeps data for everyone who see
     - `accounts` (optional): `{ "action": "users", "items": "response.data", "id": "user_id", "label": "friendly_name" }`, a read action of the same service, without filters or people, that lists its accounts for admins to link. Viewers can't call it: it would show everyone's names. With `"email": "email"` (the field holding each account's email), admins can also **Link by email**.
 
     Every path (`items` + the field) must be in `fields`. Calomir applies data filters first, on the real values, then the people view. A row whose `id` can't be read is treated as someone else's; anything at `items` that isn't a row or list is emptied. Fields not named here stay as they are, so check that the kept `fields` don't name people elsewhere: the package review lists each action's people fields.
-- **`ui`:** the entry page, the minimum height, and `wide` (optional, default `false`): a wide widget takes the whole width of the Home board instead of one column, for layouts such as a month grid.
+- **`ui`:** the widget's frame on Home.
+  - `entry`: the page it loads. `minHeight` (default 160): the height it starts at, before it reports its own.
+  - `width` (optional, default `"normal"`): the room it would like: `"normal"` (one column), `"wide"` (two) or `"full"` (the whole row, for a month grid or a row of posters). Home caps it at the columns that fit, so a phone always has one. `"wide": true` is the older spelling of `"width": "full"` and still works (give one or the other).
+  - `widthBy` (optional): the width per option of one choice (`enum`) setting, such as a calendar that's full width in month view and one column as a list: `{ "setting": "view", "widths": { "month": "full", "list": "normal" } }`. Options it doesn't list use `width`.
+  - `maxHeight` (optional, 120–4000, at least `minHeight`): where it stops growing; beyond it the frame scrolls (desktops, tablets) or folds behind **Show more** (phones). Keep reporting the full height with `autoResize()`.
+  - The admin can override the width and maximum height per widget (**On Home** in its Setup tab). Lay out for the room you actually get with the SDK's `host.onSize()`.
 
 ### The SDK (`@diademwom/calomir-widget-sdk`)
 The SDK is published on npm as [`@diademwom/calomir-widget-sdk`](https://www.npmjs.com/package/@diademwom/calomir-widget-sdk), under the MIT licence, so widgets can use any licence. Its source is `widget-sdk/` in this repository. The quickest start is the [widget template](https://github.com/Shalar/calomir-widget-template), which builds the zip Calomir installs.
@@ -275,6 +284,7 @@ const episodes = await host.call("episodes", services[0].id, { query: { start: n
 
 - **Theme:** `connect()` applies the viewer's theme as CSS custom properties (`--color-surface`, `--color-text-primary`, and so on, as in [themes.md](themes.md)) plus `data-mode`.
 - **Language:** the `locale` is the viewer's language (`en`, `de`, …).
+- **Room:** `host.onSize(({ width, height, band }) => …)` reports the frame's size now and whenever it changes; `band` is `"narrow"` (one column, and always on a phone), `"medium"` (from 560px) or `"wide"` (from 960px). Switch layouts by it: a list when narrow, a grid when wide.
 - **Content Security Policy:** under the widget CSP, inline `<script>` doesn't run. With Vite, set `build.modulePreload.polyfill: false`, as in `vite.widgets.config.ts`.
 
 The protocol (`calomir-widget/1`, in `widget-sdk/protocol.ts`) is plain `postMessage`:

@@ -9,6 +9,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle, type Em } from "../../db/database-handle.js";
 import { Widget, WidgetGroup, WidgetUser } from "../../db/entities/index.js";
 import { NotFoundError } from "../../errors/app-errors.js";
+import { WIDGET_WIDTHS, type WidgetWidth } from "./widget-layout.js";
 
 export interface WidgetRecord {
   readonly id: string;
@@ -34,6 +35,9 @@ export interface WidgetRecord {
   /** Own sources per person (null: the manifest's maximum), and internal origins they may use. */
   readonly personalMax: number | null;
   readonly personalOrigins: readonly string[];
+  /** The admin's width and height cap on Home (null: what the manifest asks for). */
+  readonly width: WidgetWidth | null;
+  readonly maxHeight: number | null;
 }
 
 @Injectable()
@@ -68,6 +72,7 @@ export class WidgetStore {
       sourceGroups: rules.filter((rule) => rule.sources).map((rule) => rule.group),
       sourceUsers: userRules.filter((rule) => rule.sources).map((rule) => rule.user),
       personalMax: widget.personalMax ?? null, personalOrigins: widget.personalOrigins ?? [],
+      width: WIDGET_WIDTHS.find((width) => width === widget.width) ?? null, maxHeight: widget.maxHeight ?? null,
     };
   }
 }

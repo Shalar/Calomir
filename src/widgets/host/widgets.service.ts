@@ -24,6 +24,7 @@ import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
 import { personalOf, serviceEntriesOf, type SecretSpec, type WidgetManifest } from "./widget-manifest.js";
 import { UserSignInsService } from "./user-sign-ins.service.js";
+import { placementLayout, type WidgetWidth } from "./widget-layout.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
 import { canAddSources, canWrite, isWidgetVisible } from "./widget-visibility.js";
@@ -35,8 +36,10 @@ export interface WidgetSummary {
   /** Where the sandboxed UI loads from. */
   readonly ui: string;
   readonly minHeight: number;
-  /** Takes the board's full width (the manifest asks for it, e.g. a calendar's month grid). */
-  readonly wide: boolean;
+  /** How wide it would like to be (the admin's choice, else the manifest's); the board caps it at the columns that fit. */
+  readonly width: WidgetWidth;
+  /** Where its frame stops growing (px): it scrolls inside (desktop) or folds behind "Show more" (phone). Null: full height. */
+  readonly maxHeight: number | null;
   /** Whether to offer "Your sources": the viewer may add their own here, or has some (or an admin's removal notice). */
   readonly ownSources: boolean;
   /** Whether to offer "Sign in": the widget has services each person signs in to themselves (signed-in viewers only). */
@@ -87,7 +90,8 @@ export class WidgetsService {
       const manifest = await this.approved(widget);
       if (manifest !== undefined) {
         result.push({
-          id: widget.id, title: widget.title, package: manifest.id, minHeight: manifest.ui.minHeight, wide: manifest.ui.wide,
+          id: widget.id, title: widget.title, package: manifest.id, minHeight: manifest.ui.minHeight,
+          ...placementLayout(manifest.ui, OutboundCallService.settingsOf(manifest, widget), widget),
           ui: `/api/widget-ui/${encodeURIComponent(manifest.id)}/${encodeURIComponent(manifest.version)}/${manifest.ui.entry}`,
           ownSources: owned.has(widget.id) || (personalOf(manifest) !== undefined && canAddSources(widget, groups, principal.kind === "guest")),
           signIn: principal.kind === "user" && serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).some((entry) => manifest.services[entry.kind]?.userSignIn === true),
