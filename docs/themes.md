@@ -2,6 +2,8 @@
 
 Calomir's look comes from **themes**. Each user picks their own theme and mode; administrators set the instance's name, logo and defaults, and install extra themes. A user's theme is the only thing users customize for themselves; everything else is set for the whole instance.
 
+To see the themes in the Rawn repository before installing any, open the [theme gallery](https://diademwom.github.io/Rawn/themes/): each one in Calomir, in dark and light, on a desktop and a phone.
+
 ## Choosing your theme
 
 Open the menu under your name (top right) → **Account** → **Appearance**:

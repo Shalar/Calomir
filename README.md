@@ -14,7 +14,7 @@ A self-hosted home page for your apps and services. Put them in one menu, add wi
 - **Permissions:** groups that inherit from each other, with an access check that explains who gets what.
 - **The menu:** apps open inside Calomir or in a new tab, shown per group and updated live in every open session.
 - **Widgets on Home:** sandboxed widget packages that never see API keys, a secret store whose keys only go to the addresses they allow, per-group data rules enforced by the server, and read-only visitors. Widgets are installed from third-party sources or the included Rawn repository (disabled until an admin enables it).
-- **Look and language:** themes with light and dark modes, branding, and English and German.
+- **Look and language:** themes with light and dark modes (see them in the [theme gallery](https://diademwom.github.io/Rawn/themes/)), branding, and English and German.
 
 ## Documentation
 

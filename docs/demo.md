@@ -27,7 +27,7 @@ To try Calomir without building anything, run the public demo image:
 docker run --rm -p 8080:8080 -p 18490:18490 ghcr.io/shalar/calomir:demo
 ```
 
-Then open http://localhost:8080 and sign in as **admin / password** (dana, olly and kim use `password` too; there are no password rules beyond 8 characters). It's the same sample data as `npm run demo`, on SQLite, with every widget and theme Rawn offers installed from Rawn at start and a calendar of fake releases covering the current month and the week after. Port 18490 serves the sample apps the menu opens; leave it out and those items won't load. Everything resets when the container restarts. It follows the newest stable release, or the newest release while there's no stable one. It's built from `Dockerfile.demo`, which runs `scripts/demo.mjs --image`.
+Then open http://localhost:8080 and sign in as **admin / password** (dana, olly and kim use `password` too; there are no password rules beyond 8 characters). It's the same sample data as `npm run demo`, on SQLite, with every widget and theme Rawn offers installed from Rawn at start and a calendar of fake releases covering the current month and the week after. Port 18490 serves the sample apps the menu opens; leave it out and those items won't load. Everything resets when the container restarts. It follows the newest stable release, or the newest release while there's no stable one; each build is also tagged with its version (`ghcr.io/shalar/calomir:1.2.3-demo`, from the release after 1.1.0-alpha.14), which stays put. It's built from `Dockerfile.demo`, which runs `scripts/demo.mjs --image`.
 
 ## Trying the setup wizard
 

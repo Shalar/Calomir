@@ -1,5 +1,6 @@
 # Purpose: Publishes a release: the Docker image on ghcr.io (linux/amd64 and linux/arm64) and a GitHub release, and the
-#          public demo image (Dockerfile.demo) as "demo".
+#          public demo image (Dockerfile.demo) as "demo" and "<version>-demo" (a fixed tag, which diademwom/themes pins
+#          to take its gallery screenshots in).
 # Runs on a version tag (v1.2.3, v1.1.0-beta.1, v1.1.0-alpha.1) or by hand for an existing tag. Image tags: the version, plus
 # "beta" for beta releases and "latest" for full releases. The tag must match package.json's version. "demo" follows the
 # newest stable release, or the newest release of any kind while there's no stable one, so a later alpha never
@@ -87,6 +88,7 @@ jobs:
           echo "Newest for the demo: ${newest}; this release: ${TAG}"
           if [ "${TAG}" = "${newest}" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; fi
           echo "image=ghcr.io/$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')/calomir" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - if: steps.pick.outputs.build == 'true'
         uses: docker/setup-qemu-action@v3
       - if: steps.pick.outputs.build == 'true'
@@ -104,7 +106,9 @@ jobs:
           file: Dockerfile.demo
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.pick.outputs.image }}:demo
+          tags: |
+            ${{ steps.pick.outputs.image }}:demo
+            ${{ steps.pick.outputs.image }}:${{ steps.pick.outputs.version }}-demo
           labels: org.opencontainers.image.version=${{ env.TAG }}-demo
           cache-from: type=gha
           cache-to: type=gha,mode=max
