@@ -111,6 +111,18 @@ describe(`OIDC sign-in on ${testDialect}`, () => {
     expect(await withAppDatabase(database.url, async (handle) => handle.fork().count(User, { username: { $like: "alice%" } }))).toBe(1);
   });
 
+  it("trusts a single sign-on user's email only while the provider vouches for it", async () => {
+    const dana = { sub: "sub-dana", preferredUsername: "dana", groups: [] };
+    const stored = async (): Promise<User | null> => withAppDatabase(database.url, async (handle) => handle.fork().findOne(User, { username: "dana" }));
+    await signIn(idp.addUser({ ...dana, email: "dana@example.test", emailVerified: true }));
+    expect((await stored())?.emailVerifiedAt).not.toBeNull();
+    // The address changes at the provider, unverified: Calomir takes it but no longer trusts it (Link by email skips it).
+    await signIn(idp.addUser({ ...dana, email: "someone-else@example.test", emailVerified: false }));
+    expect(await stored()).toMatchObject({ email: "someone-else@example.test", emailVerifiedAt: null });
+    await signIn(idp.addUser({ ...dana, email: "someone-else@example.test", emailVerified: true }));
+    expect((await stored())?.emailVerifiedAt).not.toBeNull();
+  });
+
   it("applies group changes at the IdP on revalidation, and ends the session when the IdP refuses", async () => {
     const { client } = await signIn(alice);
     expect((await client.get("/api/admin/audit")).status).toBe(200);

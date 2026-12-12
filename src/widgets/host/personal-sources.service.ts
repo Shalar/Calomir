@@ -5,7 +5,7 @@
  *                   sources as service entries and their credentials; for admins: list sources (pseudonyms, never names
  *                   or credentials) and remove one, leaving a notice for its owner.
  * Public APIs: PersonalSourcesService, OwnSource, AdminSourceView, NewOwnSource, PersonalEntry
- * Dependencies: @nestjs/common, @diademwom/icon-resolver/server (HostPolicy), ../../db, ../../errors/app-errors,
+ * Dependencies: @nestjs/common, ./public-fetch (isPublicAddress), ../../db, ../../errors/app-errors,
  *               ../../secrets/secret-vault, ../../secrets/credential-codec, ./pseudonyms, ./service-credentials, ./widget-manifest
  * Notes: Credentials are encrypted with the vault (context "personal:<id>") as credential-codec stores them; a
  *        template's list fields take one value here. Owners and their ids come from the
@@ -13,7 +13,6 @@
  *        connection (public-fetch), so a name that later resolves to a private address still can't be reached.
  */
 import { randomUUID } from "node:crypto";
-import { HostPolicy } from "@diademwom/icon-resolver/server";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle } from "../../db/database-handle.js";
 import { User, Widget, WidgetPersonalSource } from "../../db/entities/index.js";
@@ -22,6 +21,7 @@ import { assertNoList, decodeCredential, encodeCredential } from "../../secrets/
 import type { CredentialInput } from "../../secrets/secret-schemas.js";
 import { SecretVault } from "../../secrets/secret-vault.js";
 import { numberRepeats, pseudonymFromHash } from "./pseudonyms.js";
+import { isPublicAddress } from "./public-fetch.js";
 import type { Credential } from "./service-credentials.js";
 import type { SecretSpec, ServiceEntry } from "./widget-manifest.js";
 
@@ -70,7 +70,6 @@ const TOUCH_EVERY_MS = 60 * 60 * 1000;
 
 @Injectable()
 export class PersonalSourcesService {
-  private readonly policy = new HostPolicy({ blockPrivate: true });
 
   public constructor(
     @Inject(DatabaseHandle) private readonly database: DatabaseHandle,
@@ -98,7 +97,7 @@ export class PersonalSourcesService {
     const encoded = encodeCredential(input.credential);
     const url = encoded.origin ?? PersonalSourcesService.address(input.url);
     const publicOnly = !widget.personalOrigins.includes(new URL(url).origin);
-    if (publicOnly && (await this.policy.check(new URL(url))) !== null) {
+    if (publicOnly && !(await isPublicAddress(new URL(url)))) {
       throw new InvalidInputError("Only public addresses can be added here. An admin can allow an internal address for this widget.", [], [{ path: input.credential.type === "template" ? "credential.address" : "url", code: "invalid" }]);
     }
     return { url, credential: decodeCredential(input.credential.type, encoded.plain, null, undefined, input.name), publicOnly };

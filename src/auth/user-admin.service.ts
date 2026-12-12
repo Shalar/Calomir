@@ -4,19 +4,26 @@
  *                   mode); edit, disable, delete; reset passwords and MFA; link or unlink IdP identities.
  * Public APIs: UserAdminService, UserView, NewLocalUser
  * Dependencies: ../db, ./password-hasher, ./password-policy, ./session-service, ./identity-mode, ../permissions/authz-version
- * Notes: Disabling or deleting ends the user's sessions. Admins can't disable or delete themselves.
+ * Notes: Disabling or deleting ends the user's sessions. Admins can't disable or delete themselves. Every change to a
+ *        user needs every permission that user holds (permission-delegation.ts), and disabling or deleting can't
+ *        leave the instance without an enabled Full administrator (last-admin.ts).
  *        Local users' emails are unique; an IdP user's name and email come from the IdP and can't be edited here.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { DatabaseHandle } from "../db/database-handle.js";
-import { GroupMember, OidcProvider, Preference, User, UserIdentity, UserMfa } from "../db/entities/index.js";
+import type { Em } from "../db/database-handle.js";
+import { GroupEdge, GroupMember, GroupPermission, OidcProvider, Preference, User, UserIdentity, UserMfa } from "../db/entities/index.js";
 import { ConflictError, InvalidInputError, NotFoundError, VerificationFailedError } from "../errors/app-errors.js";
 import { AuthzVersion } from "../permissions/authz-version.js";
 import { IdentityModeStore } from "./identity-mode.js";
 import { sameEmail } from "./email-address.js";
 import { PasswordHasher } from "./password-hasher.js";
+import { EffectivePermissions } from "../permissions/effective-permissions.js";
+import { GroupGraph } from "../permissions/group-graph.js";
+import { assertAdministratorRemains } from "../permissions/last-admin.js";
+import { assertMayManageUser, missingPermissions } from "../permissions/permission-delegation.js";
 import { PermissionResolver } from "../permissions/permission-resolver.js";
 import { PasswordPolicyService, type EffectivePasswordPolicy, type PasswordOwner } from "./password-policy.js";
 import { SessionService } from "./session-service.js";
@@ -33,10 +40,21 @@ export interface UserView {
   readonly groups: readonly { readonly groupId: string; readonly source: string }[];
   readonly identities: readonly { readonly id: string; readonly providerId: string; readonly subject: string }[];
   /**
+   * Permissions this user holds that the viewer doesn't. Not empty: the viewer can't change this user (edit, disable,
+   * delete, reset, link, merge), so the Users page locks those actions; the server refuses them anyway.
+   */
+  readonly locked: readonly string[];
+  /**
    * For a single sign-on user: the one local user with the same email address, if any. Their first sign-in made a
    * new account instead of linking (see IdpAccountSync); an admin can merge it into this local user.
    */
   readonly sameEmailAs: { readonly id: string; readonly username: string } | null;
+}
+
+/** The admin making a change: who they are (from their session) and what they hold. */
+export interface AdminActor {
+  readonly userId: string;
+  readonly permissions: EffectivePermissions;
 }
 
 export interface NewLocalUser {
@@ -59,14 +77,24 @@ export class UserAdminService {
     @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
   ) {}
 
-  public async list(): Promise<UserView[]> {
+  /** Every user, with what `viewer` lacks to change each one (see UserView.locked). */
+  public async list(viewer: EffectivePermissions): Promise<UserView[]> {
     const em = this.database.fork();
-    const [users, members, identities, factors] = await Promise.all([
+    const [users, members, identities, factors, edges, grants] = await Promise.all([
       em.find(User, {}, { orderBy: { username: "asc" }, populate: ["passwordHash"] }),
       em.find(GroupMember, {}),
       em.find(UserIdentity, {}),
       em.find(UserMfa, { confirmedAt: { $ne: null } }),
+      em.find(GroupEdge, {}),
+      em.find(GroupPermission, {}),
     ]);
+    // The same rule as assertMayManageUser, worked out in memory for every user at once.
+    const graph = new GroupGraph(edges);
+    const lockedFor = (userId: string): string[] => {
+      const groups = graph.inheritedBy(members.filter((member) => member.user === userId).map((member) => member.group));
+      const held = new EffectivePermissions(grants.filter((grant) => groups.has(grant.group)).map((grant) => grant.permission));
+      return missingPermissions(viewer, held.list());
+    };
     const locals = users.filter((user) => user.source === "local" && user.email != null);
     const localWithEmail = (email: string | null | undefined): { id: string; username: string } | null => {
       const matches = locals.filter((local) => sameEmail(local.email, email));
@@ -83,6 +111,7 @@ export class UserAdminService {
       mfaEnabled: factors.some((factor) => factor.user === user.id),
       groups: members.filter((member) => member.user === user.id).map((member) => ({ groupId: member.group, source: member.source })),
       identities: identities.filter((identity) => identity.user === user.id).map((identity) => ({ id: identity.id, providerId: identity.provider, subject: identity.subject })),
+      locked: lockedFor(user.id),
       sameEmailAs: user.source === "oidc" ? localWithEmail(user.email) : null,
     }));
   }
@@ -110,30 +139,42 @@ export class UserAdminService {
     return id;
   }
 
-  public async update(userId: string, changes: { readonly displayName?: string | undefined; readonly email?: string | null | undefined; readonly disabled?: boolean | undefined }, actorId: string): Promise<void> {
-    const user = await this.requireUser(userId);
-    if (changes.disabled === true && userId === actorId) {
+  public async update(userId: string, changes: { readonly displayName?: string | undefined; readonly email?: string | null | undefined; readonly disabled?: boolean | undefined }, actor: AdminActor): Promise<void> {
+    if (changes.disabled === true && userId === actor.userId) {
       throw new ConflictError("You can't disable your own account.");
     }
-    if (user.source !== "local" && (changes.displayName !== undefined || changes.email !== undefined)) {
-      throw new ConflictError("This user's name and email come from their identity provider.");
-    }
-    if (changes.email != null) {
-      await this.assertEmailFree(changes.email, userId);
-    }
-    await this.database.fork().nativeUpdate(User, { id: userId }, {
-      ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
-      // An address an admin enters is unverified until its owner confirms it (a link sent to it).
-      ...(changes.email === undefined || sameEmail(changes.email, user.email) ? {} : { email: changes.email, emailVerifiedAt: null }),
-      ...(changes.disabled === undefined ? {} : { disabled: changes.disabled }),
-      updatedAt: new Date(),
+    await this.asActor(actor, [userId], async (em) => {
+      const user = await this.requireUser(userId, em);
+      if (user.source !== "local" && (changes.displayName !== undefined || changes.email !== undefined)) {
+        throw new ConflictError("This user's name and email come from their identity provider.");
+      }
+      if (changes.email != null) {
+        await this.assertEmailFree(changes.email, userId, em);
+      }
+      await em.nativeUpdate(User, { id: userId }, {
+        ...(changes.displayName === undefined ? {} : { displayName: changes.displayName }),
+        // An address an admin enters is unverified until its owner confirms it (a link sent to it).
+        ...(changes.email === undefined || sameEmail(changes.email, user.email) ? {} : { email: changes.email, emailVerifiedAt: null }),
+        ...(changes.disabled === undefined ? {} : { disabled: changes.disabled }),
+        updatedAt: new Date(),
+      });
+      if (changes.disabled === true) {
+        await assertAdministratorRemains(em);
+      }
     });
     if (changes.disabled === true) {
       await this.sessions.revokeAllFor(userId);
     }
   }
 
-  public async setPassword(userId: string, password: string): Promise<void> {
+  /** An admin setting someone's password. */
+  public async setPassword(userId: string, password: string, actor: AdminActor): Promise<void> {
+    await assertMayManageUser(this.database.fork(), actor.permissions, [userId]);
+    await this.resetForgottenPassword(userId, password);
+  }
+
+  /** Sets a password its owner chose through a reset link (the caller checked the link). */
+  public async resetForgottenPassword(userId: string, password: string): Promise<void> {
     const user = await this.requireUser(userId);
     if (user.source !== "local") {
       throw new ConflictError("Passwords for identity-provider accounts are managed by the provider.");
@@ -166,31 +207,34 @@ export class UserAdminService {
     return this.policies.effective(this.database.fork(), groups);
   }
 
-  public async delete(userId: string, actorId: string): Promise<void> {
-    if (userId === actorId) {
+  public async delete(userId: string, actor: AdminActor): Promise<void> {
+    if (userId === actor.userId) {
       throw new ConflictError("You can't delete your own account.");
     }
-    await this.requireUser(userId);
-    await this.database.fork().transactional(async (em) => {
-      await this.version.bumpLocked(em);
+    await this.asActor(actor, [userId], async (em) => {
+      await this.requireUser(userId, em);
       await em.nativeDelete(Preference, { owner: userId });
       await em.nativeDelete(User, { id: userId });
+      await assertAdministratorRemains(em);
     });
   }
 
-  public async resetMfa(userId: string): Promise<void> {
-    await this.database.fork().nativeDelete(UserMfa, { user: userId });
+  public async resetMfa(userId: string, actor: AdminActor): Promise<void> {
+    await this.asActor(actor, [userId], async (em) => {
+      await em.nativeDelete(UserMfa, { user: userId });
+    });
   }
 
   /** Links an existing user to an IdP account, so signing in with it reaches this user. */
-  public async linkIdentity(userId: string, providerId: string, subject: string): Promise<void> {
-    await this.requireUser(userId);
-    const em = this.database.fork();
-    if ((await em.count(OidcProvider, { id: providerId })) === 0) {
-      throw new NotFoundError("Unknown provider.");
-    }
+  public async linkIdentity(userId: string, providerId: string, subject: string, actor: AdminActor): Promise<void> {
     try {
-      await em.insert(UserIdentity, { id: randomUUID(), user: userId, provider: providerId, subject, lastLoginAt: null });
+      await this.asActor(actor, [userId], async (em) => {
+        await this.requireUser(userId, em);
+        if ((await em.count(OidcProvider, { id: providerId })) === 0) {
+          throw new NotFoundError("Unknown provider.");
+        }
+        await em.insert(UserIdentity, { id: randomUUID(), user: userId, provider: providerId, subject, lastLoginAt: null });
+      });
     } catch (error: unknown) {
       if (error instanceof UniqueConstraintViolationException) {
         throw new ConflictError("That IdP account is already linked to a user.");
@@ -199,8 +243,10 @@ export class UserAdminService {
     }
   }
 
-  public async unlinkIdentity(userId: string, identityId: string): Promise<void> {
-    await this.database.fork().nativeDelete(UserIdentity, { id: identityId, user: userId });
+  public async unlinkIdentity(userId: string, identityId: string, actor: AdminActor): Promise<void> {
+    await this.asActor(actor, [userId], async (em) => {
+      await em.nativeDelete(UserIdentity, { id: identityId, user: userId });
+    });
   }
 
   /**
@@ -230,18 +276,30 @@ export class UserAdminService {
     await this.database.fork().nativeUpdate(User, { id: userId }, { email, emailVerifiedAt: new Date(), updatedAt: new Date() });
   }
 
-  public async assertEmailFree(email: string | undefined, exceptUserId: string | undefined): Promise<void> {
+  public async assertEmailFree(email: string | undefined, exceptUserId: string | undefined, em: Em = this.database.fork()): Promise<void> {
     if (email === undefined) {
       return;
     }
-    const locals = await this.database.fork().find(User, { source: "local", email: { $ne: null } });
+    const locals = await em.find(User, { source: "local", email: { $ne: null } });
     if (locals.some((user) => user.id !== exceptUserId && sameEmail(user.email, email))) {
       throw new ConflictError("Another local user already has that email address.", [{ path: "email", code: "duplicate" }]);
     }
   }
 
-  private async requireUser(userId: string): Promise<User> {
-    const user = await this.database.fork().findOne(User, { id: userId });
+  /**
+   * Runs a change to users in one transaction after the authz lock, once the actor is found to hold every permission
+   * those users hold (checked against the groups as they are now, so a concurrent grant can't slip in between).
+   */
+  private async asActor(actor: AdminActor, userIds: readonly string[], work: (em: Em) => Promise<void>): Promise<void> {
+    await this.database.fork().transactional(async (em) => {
+      await this.version.bumpLocked(em);
+      await assertMayManageUser(em, actor.permissions, userIds);
+      await work(em);
+    });
+  }
+
+  private async requireUser(userId: string, em: Em = this.database.fork()): Promise<User> {
+    const user = await em.findOne(User, { id: userId });
     if (user === null) {
       throw new NotFoundError("User not found.");
     }

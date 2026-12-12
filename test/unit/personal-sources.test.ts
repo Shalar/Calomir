@@ -34,7 +34,7 @@ describe("pseudonyms", () => {
 
 describe("publicFetch", () => {
   it("refuses private IP addresses and names that resolve to them, before connecting", async () => {
-    for (const url of ["http://127.0.0.1:8999/", "http://[::1]:8999/", "http://10.0.0.1:8999/", "http://localhost:8999/"]) {
+    for (const url of ["http://127.0.0.1:8999/", "http://[::1]:8999/", "http://10.0.0.1:8999/", "http://localhost:8999/", "http://[::ffff:127.0.0.1]:8999/", "http://[64:ff9b::a9fe:a9fe]/"]) {
       const failure = await publicFetch(url, { signal: AbortSignal.timeout(5000) }).then(() => undefined, (error: unknown) => error);
       expect(isPrivateConnectionError(failure), url).toBe(true);
     }

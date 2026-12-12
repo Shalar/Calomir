@@ -90,6 +90,19 @@ describe(`MFA, recovery and identity modes on ${testDialect}`, () => {
       expect((await again.post("/api/auth/login/mfa").send({ challenge: second.challenge, code: next })).status).toBe(401);
     });
 
+    it("counts simultaneous wrong codes against the challenge's limit of five", async () => {
+      const client = instance.agent();
+      const { challenge } = (await client.post("/api/auth/login").send(SECOND)).body as { challenge: string };
+      const answers = await Promise.all(Array.from({ length: 12 }, async () => client.post("/api/auth/login/mfa").send({ challenge, code: "000000" })));
+      const messages = answers.map((answer) => (answer.body as { error: { message: string } }).error.message);
+      expect(answers.every((answer) => answer.status === 401)).toBe(true);
+      expect(messages.filter((message) => message.includes("isn't right"))).toHaveLength(5);
+      // Out of attempts: even a right code is refused now (and isn't used up).
+      const right = await client.post("/api/auth/login/mfa").send({ challenge, code: recoveryCodes[7] ?? "" });
+      expect(right.status).toBe(401);
+      expect((right.body as { error: { message: string } }).error.message).toContain("expired");
+    });
+
     it("accepts each recovery code once", async () => {
       const code = recoveryCodes[0] ?? "";
       const signIn = async (): Promise<number> => {

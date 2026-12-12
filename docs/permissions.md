@@ -7,7 +7,7 @@ Calomir decides what people can do with **groups**. A group holds **permissions*
 | Permission | Shown as | What it allows |
 |---|---|---|
 | `system.admin` | Full administrator | Everything below, and any permission added later. The built-in **Administrators** group has it. |
-| `users.manage` | Manage users | List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts. Also needed to add members to a group from the Groups screen. |
+| `users.manage` | Manage users | List users; create local accounts; change local users' names and emails; disable or delete users; link and unlink single sign-on accounts; merge a single sign-on user into a local one. Changing a user is limited to users whose permissions the person holds (see below). Also needed to add members to a group from the Groups screen. |
 | `users.manage.passwords` | Reset passwords and two-factor sign-in | Set a new password for another user, or turn off their two-factor sign-in. A refinement of Manage users (see below): it comes with it by default and can be removed. |
 | `groups.manage` | Manage groups | Create, rename and delete groups; set what they inherit from; grant and revoke permissions; add and remove local members; check why a user has a permission. Limited to permissions the person holds (see below). |
 | `settings.manage` | Manage system settings | Choose the identity mode (local accounts, single sign-on, or both); add, edit and remove sign-in providers and their group mappings; set the default and per-group password policies; schedule, switch off and run background jobs (Settings → System → Jobs); set up email (Settings → System → Email); add and remove package repositories (Settings → System → Repositories), which decides whose widgets and themes can be installed from them. |
@@ -25,16 +25,20 @@ Everything a signed-in user does for their own account (changing their password,
 
 ## You can only give what you hold
 
-Below Full administrator, people can only hand out permissions they hold themselves. With Manage groups (and Manage system settings, for provider mappings), they can't:
+Below Full administrator, people can only hand out (or take away) permissions they hold themselves. With Manage groups (and Manage system settings, for provider mappings), they can't:
 
 - **grant or revoke** a permission they don't hold;
-- **add a member** to a group, or **make a group inherit** from another, when that group carries a permission they don't hold (counting what it inherits);
+- **add or remove a member** of a group, or **add or remove inheritance** from another group, when that group carries a permission they don't hold (counting what it inherits);
 - **delete** a group carrying a permission they don't hold;
 - **map a sign-in provider's group** to such a group, or remove such a mapping.
 
-Taking access away by removing a member or an inheritance link is always allowed. Full administrators hold every permission, so none of this limits them. The Groups screen locks the choices you can't make, and the server refuses them anyway.
+With Manage users, they can only change users who hold nothing they don't hold themselves: editing someone's name or email, disabling or deleting them, setting their password or turning off their two-factor sign-in, linking or unlinking a single sign-on account, and merging two users (both count) are all refused for anyone holding more. Otherwise helpdesk staff could link their own sign-in provider account to a Full administrator, or send the administrator's password reset to themselves.
 
-For example, someone in a group with Manage groups and Manage users can create a "Helpdesk" group with Manage users and add people to it, but can't give anyone Read the audit log, add anyone to Administrators, or make Helpdesk inherit from Administrators.
+Full administrators hold every permission, so none of this limits them. The Groups screen locks the choices you can't make, and the Users page locks the actions on users who hold more than you (with a note naming what you'd need); the server refuses them anyway.
+
+For example, someone in a group with Manage groups and Manage users can create a "Helpdesk" group with Manage users and add people to it, but can't give anyone Read the audit log, add anyone to or remove anyone from Administrators, make Helpdesk inherit from Administrators, or change, disable or delete a Full administrator.
+
+**There's always a Full administrator.** No change may leave the instance without an enabled user holding Full administrator: removing the last one from Administrators (or the group that makes them one), revoking Full administrator, deleting that group, or disabling or deleting the last such user is refused. Make someone else a Full administrator first. Memberships that come from a sign-in provider change at the provider, so this can't stop the provider from taking them away: keep a local Full administrator too.
 
 ## How groups combine
 

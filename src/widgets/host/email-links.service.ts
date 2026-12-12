@@ -7,8 +7,9 @@
  * Public APIs: EmailLinksService, EmailLinkResult
  * Dependencies: @nestjs/common, ../../db, ../../errors/app-errors, ../../permissions/principal, ./outbound-call.service,
  *               ./linked-account-store, ./data-filters, ./widget-packages.service, ./widget-store, ./widget-manifest
- * Notes: An email counts when Calomir confirmed it (a link sent to it) or it comes from the sign-in provider the
- *        person's account belongs to (they can't change it in Calomir). Never replaces a link (from a person's own
+ * Notes: An email counts when Calomir confirmed it (a link sent to it) or the sign-in provider the person's account
+ *        belongs to vouched for it at their last sign-in (marked it verified, or is trusted for emails): both set
+ *        emailVerifiedAt. An unverified provider address doesn't count, since people may set it to anyone's. Never replaces a link (from a person's own
  *        sign-in or an admin): it only fills gaps. Matching is case-insensitive and exact; nothing is guessed.
  */
 import { Inject, Injectable } from "@nestjs/common";
@@ -68,7 +69,7 @@ export class EmailLinksService {
     // Calomir's people whose email it trusts, each email one person's.
     const users = await this.database.fork().find(User, { disabled: false, email: { $ne: null } });
     const people = new Map<string, string | null>();
-    for (const user of users.filter((candidate) => candidate.emailVerifiedAt != null || candidate.source === "oidc")) {
+    for (const user of users.filter((candidate) => candidate.emailVerifiedAt != null)) {
       const key = (user.email ?? "").trim().toLowerCase();
       people.set(key, people.has(key) ? null : user.id);
     }

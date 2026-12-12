@@ -5,7 +5,7 @@
  * Dependencies: @nestjs/common, zod, ../config/experiments, ./group-admin.service, ./group-graph.service, ./permission-resolver, ../audit
  * Notes: All routes need groups.manage. The Graph view is experimental (CALOMIR_EXPERIMENTAL_GROUP_GRAPH): the
  *        group-graph route only tells the page whether to offer it; the graph is drawn from the groups list.
- *        Below Full administrator, users can only grant, revoke and pass on
+ *        Below Full administrator, users can only grant, revoke, pass on and take away
  *        (through members and inheritance) permissions they hold themselves.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from "@nestjs/common";
@@ -98,7 +98,7 @@ export class GroupsController {
   @Delete("groups/:id/parents/:parentId")
   @HttpCode(204)
   public async removeParent(@Param("id") child: string, @Param("parentId") parent: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.graph.removeEdge(parseInput(id, child), parseInput(id, parent));
+    await this.graph.removeEdge(parseInput(id, child), parseInput(id, parent), await this.actor(request));
     await this.record(request, "groups.inherit.remove", child, { parent });
   }
 
@@ -126,7 +126,7 @@ export class GroupsController {
   @Delete("groups/:id/members/:userId")
   @HttpCode(204)
   public async removeMember(@Param("id") groupId: string, @Param("userId") userId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.groups.removeMember(parseInput(id, groupId), parseInput(id, userId));
+    await this.groups.removeMember(parseInput(id, groupId), parseInput(id, userId), await this.actor(request));
     await this.record(request, "groups.member.remove", groupId, { userId });
   }
 

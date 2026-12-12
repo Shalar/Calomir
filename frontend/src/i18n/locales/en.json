@@ -334,6 +334,7 @@
       "passwordRequired": "Enter a password.",
       "displayNameRequired": "Enter a display name.",
       "sameEmailAs": "Created at a first single sign-on, but the local user {{name}} has the same email.",
+      "locked": "You can't change this user: they hold permissions you don't ({{permissions}}).",
       "mergeInto": "Merge into {{name}}",
       "merge": "Merge",
       "mergeTitle": "Merge {{from}} into {{into}}?",

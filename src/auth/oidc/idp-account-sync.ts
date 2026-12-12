@@ -10,7 +10,8 @@
  *        user confirmed that address in Calomir), and only to exactly one enabled local user
  *        with no account at that provider yet. Linking hands the account to the IdP: the local password and
  *        local two-factor sign-in are removed and existing sessions end, so the IdP decides who gets in.
- *        Admins can also link explicitly (UserAdminService.linkIdentity).
+ *        Admins can also link explicitly (UserAdminService.linkIdentity). Merging needs every permission both
+ *        users hold.
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -18,6 +19,9 @@ import { DatabaseHandle, type Em } from "../../db/database-handle.js";
 import { GroupMember, IdpGroupMapping, LoginChallenge, Session, User, UserIdentity, UserMfa, type OidcProvider } from "../../db/entities/index.js";
 import { ConflictError, ForbiddenError } from "../../errors/app-errors.js";
 import { AuthzVersion } from "../../permissions/authz-version.js";
+import type { EffectivePermissions } from "../../permissions/effective-permissions.js";
+import { assertAdministratorRemains } from "../../permissions/last-admin.js";
+import { assertMayManageUser } from "../../permissions/permission-delegation.js";
 import { sameEmail } from "../email-address.js";
 import type { IdentityClaims } from "./oidc-claims.js";
 
@@ -50,7 +54,7 @@ export class IdpAccountSync {
       if (identity === null) {
         const match = provider.linkByVerifiedEmail ? await this.localUserWithEmail(em, provider, claims) : undefined;
         if (match === undefined) {
-          userId = await this.createUser(em, claims);
+          userId = await this.createUser(em, provider, claims);
           created = true;
           skipped = await this.whyNotLinked(em, provider, claims);
         } else {
@@ -58,14 +62,15 @@ export class IdpAccountSync {
             throw new ForbiddenError("This account is disabled.");
           }
           userId = match.id;
-          await this.handOverToIdp(em, userId, claims);
+          // The address is the provider's verified one, or one the local user confirmed in Calomir.
+          await this.handOverToIdp(em, userId, claims, new Date());
           linkedByEmail = true;
         }
         await em.insert(UserIdentity, { id: randomUUID(), user: userId, provider: provider.id, subject: claims.subject, lastLoginAt: new Date() });
       } else {
         userId = identity.user;
         await em.nativeUpdate(UserIdentity, { id: identity.id }, { lastLoginAt: new Date() });
-        await em.nativeUpdate(User, { id: userId }, { displayName: claims.displayName, email: claims.email ?? null, updatedAt: new Date() });
+        await em.nativeUpdate(User, { id: userId }, { displayName: claims.displayName, email: claims.email ?? null, emailVerifiedAt: IdpAccountSync.vouchedAt(provider, claims), updatedAt: new Date() });
       }
       const user = await em.findOneOrFail(User, { id: userId });
       if (user.disabled) {
@@ -165,7 +170,7 @@ export class IdpAccountSync {
         || (await em.count(UserIdentity, { provider: provider.id, subject: claims.subject })) > 0) {
         throw new ConflictError("This account can't be linked any more. Sign in again.");
       }
-      await this.handOverToIdp(em, user.id, { displayName: claims.displayName, email: claims.email });
+      await this.handOverToIdp(em, user.id, { displayName: claims.displayName, email: claims.email }, new Date());
       await em.insert(UserIdentity, { id: randomUUID(), user: user.id, provider: provider.id, subject: claims.subject, lastLoginAt: new Date() });
       await this.replaceIdpMemberships(em, provider.id, user.id, claims.groups);
       return em.findOneOrFail(User, { id: user.id });
@@ -197,9 +202,11 @@ export class IdpAccountSync {
    * sign-in, sessions ended, name and email from the provider) and keeps their groups and settings, gaining the
    * provider's group memberships; the other user is deleted.
    */
-  public async merge(sourceId: string, targetId: string): Promise<void> {
+  public async merge(sourceId: string, targetId: string, actor: EffectivePermissions): Promise<void> {
     await this.database.fork().transactional(async (em) => {
       await this.version.bumpLocked(em);
+      // The actor takes over both accounts' sign-ins, so they need everything either one holds.
+      await assertMayManageUser(em, actor, [sourceId, targetId]);
       const source = await em.findOne(User, { id: sourceId });
       const target = await em.findOne(User, { id: targetId });
       if (source?.source !== "oidc") {
@@ -212,7 +219,7 @@ export class IdpAccountSync {
       if (providers.length > 0 && (await em.count(UserIdentity, { user: targetId, provider: { $in: providers } })) > 0) {
         throw new ConflictError("The local user already has an account at that provider.");
       }
-      await this.handOverToIdp(em, targetId, { displayName: source.displayName, email: source.email ?? undefined });
+      await this.handOverToIdp(em, targetId, { displayName: source.displayName, email: source.email ?? undefined }, source.emailVerifiedAt ?? null);
       await em.nativeUpdate(UserIdentity, { user: sourceId }, { user: targetId });
       for (const member of await em.find(GroupMember, { user: sourceId, source: "idp" })) {
         if ((await em.count(GroupMember, { user: targetId, group: member.group })) === 0) {
@@ -221,17 +228,28 @@ export class IdpAccountSync {
       }
       await em.nativeDelete(Session, { user: sourceId });
       await em.nativeDelete(User, { id: sourceId });
+      await assertAdministratorRemains(em);
     });
   }
 
+  /**
+   * For a single sign-on user, emailVerifiedAt is when the provider last vouched for their address: it marked it
+   * verified, or it's trusted for emails (its admin controls every address). Null otherwise, so a changed or
+   * unverified address isn't trusted (people views' Link by email relies on this).
+   */
+  private static vouchedAt(provider: OidcProvider, claims: IdentityClaims): Date | null {
+    return claims.email !== undefined && (claims.emailVerified || provider.trustEmails) ? new Date() : null;
+  }
+
   /** Makes a local user an IdP account: no local password or two-factor, sessions ended, details from the IdP. */
-  private async handOverToIdp(em: Em, userId: string, claims: Pick<IdentityClaims, "displayName" | "email">): Promise<void> {
+  private async handOverToIdp(em: Em, userId: string, claims: Pick<IdentityClaims, "displayName" | "email">, emailVerifiedAt: Date | null): Promise<void> {
     await em.nativeUpdate(User, { id: userId }, {
       source: "oidc",
       passwordHash: null,
       passwordChangeRequired: false,
       displayName: claims.displayName,
       email: claims.email ?? null,
+      emailVerifiedAt: claims.email === undefined ? null : emailVerifiedAt,
       updatedAt: new Date(),
     });
     await em.nativeDelete(UserMfa, { user: userId });
@@ -239,7 +257,7 @@ export class IdpAccountSync {
     await em.nativeDelete(Session, { user: userId });
   }
 
-  private async createUser(em: Em, claims: IdentityClaims): Promise<string> {
+  private async createUser(em: Em, provider: OidcProvider, claims: IdentityClaims): Promise<string> {
     const id = randomUUID();
     const now = new Date();
     await em.insert(User, {
@@ -247,6 +265,7 @@ export class IdpAccountSync {
       username: await IdpAccountSync.freeUsername(em, claims.username),
       displayName: claims.displayName,
       email: claims.email ?? null,
+      emailVerifiedAt: IdpAccountSync.vouchedAt(provider, claims),
       passwordHash: null,
       source: "oidc",
       disabled: false,

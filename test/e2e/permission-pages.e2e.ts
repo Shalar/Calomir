@@ -3,7 +3,8 @@
  * Responsibilities: One user per permission (Manage users without Reset passwords, to prove removing it counts); for
  *                   each, the Settings link shows only when they have a page; every page their permission is for
  *                   opens and loads its data with no error shown (and Set password only with Reset passwords); every
- *                   other page sends them elsewhere, or, with no page at all, says they have no access.
+ *                   other page sends them elsewhere, or, with no page at all, says they have no access. On Users, a
+ *                   helper finds the changing actions locked for users holding more than they do, and open for the rest.
  * Dependencies: @playwright/test, ./server-process, ./pinned-navigation
  * Notes: The pages per permission mirror frontend/src/admin/AdminArea.tsx; the server side of each permission is
  *        test/integration/permission-matrix.test.ts.
@@ -108,3 +109,26 @@ for (const [index, holder] of HOLDERS.entries()) {
     }
   });
 }
+
+test("Users locks the changing actions on users who hold more than the helper", async ({ browser }) => {
+  // holder1 holds Manage users and Reset passwords; holder0 holds less, admin and holder3 (Read the audit log) more.
+  const page = await signIn(browser, userFor(1));
+  await page.goto(`${server.baseUrl}/settings/people/users`);
+  const rowOf = (username: string): ReturnType<Page["locator"]> => page.locator("tbody tr").filter({ has: page.getByText(username, { exact: true }) });
+  for (const [username, missing] of [["admin", "Full administrator"], ["holder3", "Read the audit log"]] as const) {
+    const row = rowOf(username);
+    await expect(row.getByText(`You can't change this user: they hold permissions you don't (${missing}).`)).toBeVisible();
+    await expect(row.getByRole("button", { name: `Edit ${username}` })).toBeDisabled();
+    await expect(row.getByRole("button", { name: `Set password for ${username}` })).toBeDisabled();
+    await expect(row.getByRole("button", { name: `See Calomir as ${username}` })).toBeDisabled();
+    await row.getByRole("button", { name: `More for ${username}` }).click();
+    const menu = page.getByRole("menu", { name: `More for ${username}` });
+    await expect(menu.getByRole("menuitem")).toHaveText(["Widget sources"]);
+    await page.keyboard.press("Escape");
+  }
+  const open = rowOf("holder0");
+  await expect(open.getByText("You can't change this user", { exact: false })).toHaveCount(0);
+  await expect(open.getByRole("button", { name: "Edit holder0" })).toBeEnabled();
+  await open.getByRole("button", { name: "More for holder0" }).click();
+  await expect(page.getByRole("menu", { name: "More for holder0" }).getByRole("menuitem")).toHaveText(["Disable", "Widget sources", "Delete"]);
+});

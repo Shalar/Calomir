@@ -31,7 +31,7 @@ Calomir is a self-hosted dashboard, licensed under the AGPL-3.0-or-later (see `L
 | `src/app/` | Normal-mode root module |
 | `src/auth/` | Sessions, cookies, local sign-in, TOTP, password policy, identity modes, single-user mode, recovery, user admin, principal resolution |
 | `src/auth/oidc/` | OIDC providers, sign-in flow with browser binding, account sync, session revalidation, back-channel logout, openid-client adapter |
-| `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain. Guest applies only to signed-out visitors and takes no part in inheritance |
+| `src/permissions/` | Permission catalog, route decorators, global guard, group DAG and authz version, effective-permission resolver with explain, "you can only give what you hold" (`permission-delegation.ts`: also covers changing a user, which needs every permission they hold) and the last-administrator guard (`last-admin.ts`). Guest applies only to signed-out visitors and takes no part in inheritance |
 | `src/menu/` | Menu entities' service (fractional positions, per-entry versions), visibility filter, framing check, user and admin routes |
 | `src/events/` | Change feed (polls version counters) and the per-connection SSE hub shared by menu and, later, widgets |
 | `src/cli.ts`, `src/cli/` | Host-side CLI (`node dist/server/cli.js recover`) |

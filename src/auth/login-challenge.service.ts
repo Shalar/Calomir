@@ -1,12 +1,15 @@
 /**
  * Purpose: Short-lived, single-use tokens that stand for "this user is part-way through signing in".
  * Responsibilities: Issue a challenge (MFA step after a correct password, or a host-issued recovery link),
- *                   look it up, count failed attempts, and consume it.
+ *                   look it up, take one of its limited attempts, and consume it.
  * Public APIs: LoginChallengeService, CHALLENGE_LIMITS
- * Dependencies: node:crypto, ../db
- * Notes: Only the SHA-256 of a challenge token is stored.
+ * Dependencies: node:crypto, @mikro-orm/core (raw), ../db
+ * Notes: Only the SHA-256 of a challenge token is stored. An attempt is taken with one conditional UPDATE
+ *        (attempts = attempts + 1 WHERE attempts < max) before the code is checked, so parallel guesses can't
+ *        get past the limit by all reading the same count.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { raw } from "@mikro-orm/core";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseHandle } from "../db/database-handle.js";
 import { LoginChallenge, type ChallengeKind } from "../db/entities/login-challenge.entity.js";
@@ -38,13 +41,22 @@ export class LoginChallengeService {
     return challenge.user;
   }
 
-  public async recordFailure(token: string): Promise<void> {
+  /**
+   * Takes one attempt at a live challenge, before its code is checked: the user it belongs to, or undefined if it's
+   * unknown, expired or out of attempts. A right code then consumes the challenge; a wrong one has already been counted.
+   */
+  public async takeAttempt(kind: ChallengeKind, token: string): Promise<string | undefined> {
     const em = this.database.fork();
     const id = LoginChallengeService.hash(token);
-    const challenge = await em.findOne(LoginChallenge, { id });
-    if (challenge !== null) {
-      await em.nativeUpdate(LoginChallenge, { id }, { attempts: challenge.attempts + 1 });
+    const taken = await em.nativeUpdate(
+      LoginChallenge,
+      { id, kind, attempts: { $lt: CHALLENGE_LIMITS.maxAttempts }, expiresAt: { $gt: new Date() } },
+      { attempts: raw<number>("attempts + 1") },
+    );
+    if (taken !== 1) {
+      return undefined;
     }
+    return (await em.findOne(LoginChallenge, { id }))?.user;
   }
 
   /** Deletes the challenge; returns false if another request consumed it first. */

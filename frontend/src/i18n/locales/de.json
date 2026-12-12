@@ -334,6 +334,7 @@
       "passwordRequired": "Gib ein Passwort ein.",
       "displayNameRequired": "Gib einen Anzeigenamen ein.",
       "sameEmailAs": "Beim ersten Single Sign-on angelegt, aber der lokale Benutzer {{name}} hat dieselbe E-Mail-Adresse.",
+      "locked": "Du kannst diesen Benutzer nicht ändern: Er hat Berechtigungen, die du nicht hast ({{permissions}}).",
       "mergeInto": "Mit {{name}} zusammenführen",
       "merge": "Zusammenführen",
       "mergeTitle": "{{from}} mit {{into}} zusammenführen?",

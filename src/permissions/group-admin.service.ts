@@ -5,8 +5,9 @@
  * Public APIs: GroupAdminService, GroupSummary
  * Dependencies: @nestjs/common, @mikro-orm/core, ../db, ./authz-version, ./permission-catalog
  * Notes: Granting system.admin is allowed only to groups an admin chooses; it is never implied by
- *        membership in a built-in group other than administrators. Granting, revoking, adding members and
- *        deleting are limited to permissions the acting user holds (see permission-delegation.ts).
+ *        membership in a built-in group other than administrators. Granting, revoking, adding and removing
+ *        members and deleting are limited to permissions the acting user holds (see permission-delegation.ts), and
+ *        no change may leave the instance without an enabled Full administrator (see last-admin.ts).
  */
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
@@ -17,6 +18,7 @@ import { ConflictError, InvalidInputError, NotFoundError } from "../errors/app-e
 import { AuthzVersion } from "./authz-version.js";
 import type { EffectivePermissions } from "./effective-permissions.js";
 import { grantedWith, isKnownPermission, parentOf, refinementsOf } from "./permission-catalog.js";
+import { assertAdministratorRemains } from "./last-admin.js";
 import { assertActorHolds, permissionsCarriedBy } from "./permission-delegation.js";
 
 export interface GroupSummary {
@@ -86,6 +88,7 @@ export class GroupAdminService {
       }
       assertActorHolds(actor, await permissionsCarriedBy(em, groupId), "delete groups carrying");
       await em.nativeDelete(Group, { id: groupId });
+      await assertAdministratorRemains(em);
     });
   }
 
@@ -115,6 +118,7 @@ export class GroupAdminService {
     await this.inTransaction(async (em) => {
       // Refinements mean nothing without the permission they refine, so they go with it.
       await em.nativeDelete(GroupPermission, { group: groupId, permission: { $in: [permission, ...refinementsOf(permission)] } });
+      await assertAdministratorRemains(em);
     });
   }
 
@@ -134,10 +138,16 @@ export class GroupAdminService {
     });
   }
 
-  /** Removes a local membership. IdP-owned memberships change only at the IdP. */
-  public async removeMember(groupId: string, userId: string): Promise<void> {
+  /**
+   * Removes a local membership. IdP-owned memberships change only at the IdP. Like adding, it needs everything the
+   * group carries, so "Manage groups" can't take members out of a group above the actor (Administrators).
+   */
+  public async removeMember(groupId: string, userId: string, actor: EffectivePermissions): Promise<void> {
     await this.inTransaction(async (em) => {
+      await this.requireGroup(em, groupId);
+      assertActorHolds(actor, await permissionsCarriedBy(em, groupId), "remove members from groups carrying");
       await em.nativeDelete(GroupMember, { group: groupId, user: userId, source: "local" });
+      await assertAdministratorRemains(em);
     });
   }
 

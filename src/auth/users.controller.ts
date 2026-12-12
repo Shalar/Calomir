@@ -4,7 +4,9 @@
  * Public APIs: UsersController (under /api/admin/users)
  * Dependencies: @nestjs/common, zod, ./user-admin.service, ../audit
  * Notes: Resetting someone's password or two-factor sign-in also needs users.manage.passwords.
- *        All routes need users.manage. Passwords are never returned or logged.
+ *        All routes need users.manage. Changing a user (anything but listing and creating) also needs every
+ *        permission that user holds, so a helper can't take over or lock out a Full administrator.
+ *        Passwords are never returned or logged.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put } from "@nestjs/common";
 import type { Request } from "express";
@@ -12,13 +14,13 @@ import { z } from "zod";
 import { AuditLog } from "../audit/audit-log.js";
 import { CurrentRequest } from "../permissions/current-request.js";
 import { Permissions } from "../permissions/permission-catalog.js";
-import type { UserPrincipal } from "../permissions/principal.js";
+import { PermissionResolver } from "../permissions/permission-resolver.js";
 import { RequirePermission } from "../permissions/route-access.js";
 import { parseInput } from "../validation/parse-input.js";
 import { PrincipalResolver } from "./principal-resolver.js";
 import { IdpAccountSync } from "./oidc/idp-account-sync.js";
 import { SessionService } from "./session-service.js";
-import { UserAdminService, type UserView } from "./user-admin.service.js";
+import { UserAdminService, type AdminActor, type UserView } from "./user-admin.service.js";
 import { emailAddressSchema } from "./email-address.js";
 
 const id = z.uuid();
@@ -46,6 +48,7 @@ export class UsersController {
     @Inject(AuditLog) private readonly audit: AuditLog,
     @Inject(IdpAccountSync) private readonly accounts: IdpAccountSync,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(PermissionResolver) private readonly permissions: PermissionResolver,
   ) {}
 
   /**
@@ -57,14 +60,15 @@ export class UsersController {
   public async merge(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const source = parseInput(id, userId);
     const input = parseInput(mergeSchema, body);
-    await this.accounts.merge(source, input.intoUserId);
+    await this.accounts.merge(source, input.intoUserId, (await this.actor(request)).permissions);
     await this.sessions.revokeAllFor(input.intoUserId);
     await this.record(request, "users.merge", input.intoUserId, { mergedUser: source });
   }
 
+  /** Every user; `locked` lists what the viewer lacks to change each one. */
   @Get()
-  public async list(): Promise<UserView[]> {
-    return this.users.list();
+  public async list(@CurrentRequest() request: Request): Promise<UserView[]> {
+    return this.users.list((await this.actor(request)).permissions);
   }
 
   @Post()
@@ -80,7 +84,7 @@ export class UsersController {
   public async update(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(updateSchema, body);
     const actor = await this.actor(request);
-    await this.users.update(parseInput(id, userId), input, actor.userId);
+    await this.users.update(parseInput(id, userId), input, actor);
     await this.record(request, "users.update", userId, { ...input });
   }
 
@@ -88,14 +92,14 @@ export class UsersController {
   @RequirePermission(Permissions.usersManagePasswords)
   @HttpCode(204)
   public async setPassword(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
-    await this.users.setPassword(parseInput(id, userId), parseInput(passwordSchema, body).password);
+    await this.users.setPassword(parseInput(id, userId), parseInput(passwordSchema, body).password, await this.actor(request));
     await this.record(request, "users.password.reset", userId);
   }
 
   @Delete(":id")
   @HttpCode(204)
   public async remove(@Param("id") userId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.users.delete(parseInput(id, userId), (await this.actor(request)).userId);
+    await this.users.delete(parseInput(id, userId), await this.actor(request));
     await this.record(request, "users.delete", userId);
   }
 
@@ -103,7 +107,7 @@ export class UsersController {
   @RequirePermission(Permissions.usersManagePasswords)
   @HttpCode(204)
   public async resetMfa(@Param("id") userId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.users.resetMfa(parseInput(id, userId));
+    await this.users.resetMfa(parseInput(id, userId), await this.actor(request));
     await this.record(request, "users.mfa.reset", userId);
   }
 
@@ -111,23 +115,24 @@ export class UsersController {
   @HttpCode(204)
   public async link(@Param("id") userId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
     const input = parseInput(linkSchema, body);
-    await this.users.linkIdentity(parseInput(id, userId), input.providerId, input.subject);
+    await this.users.linkIdentity(parseInput(id, userId), input.providerId, input.subject, await this.actor(request));
     await this.record(request, "users.identity.link", userId, { providerId: input.providerId });
   }
 
   @Delete(":id/identities/:identityId")
   @HttpCode(204)
   public async unlink(@Param("id") userId: string, @Param("identityId") identityId: string, @CurrentRequest() request: Request): Promise<void> {
-    await this.users.unlinkIdentity(parseInput(id, userId), parseInput(id, identityId));
+    await this.users.unlinkIdentity(parseInput(id, userId), parseInput(id, identityId), await this.actor(request));
     await this.record(request, "users.identity.unlink", userId);
   }
 
-  private async actor(request: Request): Promise<UserPrincipal> {
+  /** The acting admin, from their session, with what they hold. */
+  private async actor(request: Request): Promise<AdminActor> {
     const principal = await this.principals.resolve(request);
     if (principal.kind !== "user") {
       throw new Error("Guard let a guest through to a users.manage route.");
     }
-    return principal;
+    return { userId: principal.userId, permissions: await this.permissions.effectiveFor(principal) };
   }
 
   private async record(request: Request, action: string, target: string, details?: Record<string, unknown>): Promise<void> {

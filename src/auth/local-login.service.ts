@@ -67,14 +67,14 @@ export class LocalLoginService {
   }
 
   public async completeMfa(challenge: string, code: string, client: SessionClientInfo): Promise<{ token: string; user: User; breakGlass: boolean }> {
-    const userId = await this.challenges.peek("mfa", challenge);
+    // Taking the attempt first (one atomic update) keeps parallel guesses within the limit.
+    const userId = await this.challenges.takeAttempt("mfa", challenge);
     if (userId === undefined) {
       throw new UnauthenticatedError("The sign-in attempt expired. Start again.");
     }
     const user = await this.database.fork().findOneOrFail(User, { id: userId });
     this.throttle.assertAllowed(user.username, client.ipAddress);
     if (!(await this.mfa.verifyForSignIn(userId, code))) {
-      await this.challenges.recordFailure(challenge);
       this.throttle.recordFailure(user.username, client.ipAddress);
       throw new UnauthenticatedError("That code isn't right.");
     }

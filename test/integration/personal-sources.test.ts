@@ -147,6 +147,31 @@ describe(`own sources in widgets on ${testDialect}`, () => {
     version += 1;
   });
 
+  it("refuses loopback and metadata addresses written inside IPv6, when saving and when connecting", async () => {
+    // The URL parser turns [::ffff:127.0.0.1] into [::ffff:7f00:1]; both must count as 127.0.0.1.
+    const port = new URL(origin).port;
+    const mapped = `http://[::ffff:7f00:1]:${port}`;
+    // Room for one more source, so only the address check stands between Alice and the server on 127.0.0.1.
+    expect((await admin.put(`/api/admin/widgets/${widget}`).send({ version, personalMax: 3 })).status).toBe(204);
+    version += 1;
+    for (const host of ["[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "[::127.0.0.1]", "[64:ff9b::7f00:1]", "[2002:7f00:1::]", "[::ffff:169.254.169.254]", "198.18.0.1"]) {
+      const saved = await add(alice, { name: "Sneaky", kind: "mine", url: `http://${host}:${port}/`, credential: { type: "key", value: "k" } });
+      expect(saved.status, `${host}: ${JSON.stringify(saved.body)}`).toBe(400);
+    }
+    // A source saved while the admin allowed the address can't be reached once they take it back.
+    expect((await admin.put(`/api/admin/widgets/${widget}`).send({ version, personalOrigins: [origin, mapped] })).status).toBe(204);
+    version += 1;
+    const sneaky = await add(alice, { name: "Mapped", kind: "mine", url: `${mapped}/`, credential: { type: "key", value: "k" } });
+    expect(sneaky.status, JSON.stringify(sneaky.body)).toBe(201);
+    const sneakyId = (sneaky.body as { id: string }).id;
+    expect((await admin.put(`/api/admin/widgets/${widget}`).send({ version, personalOrigins: [origin], personalMax: 2 })).status).toBe(204);
+    version += 1;
+    const refused = await alice.post(`/api/widgets/${widget}/actions/myItems`).send({ service: sneakyId });
+    expect(refused.status).toBe(502);
+    expect(JSON.stringify(refused.body)).toContain("isn't on a public address");
+    expect((await alice.delete(`/api/widgets/${widget}/sources/${sneakyId}`).send({})).status).toBe(204);
+  });
+
   it("shows admins pseudonyms, never names, paths or credentials, and lets them stop a source", async () => {
     const own = (await alice.get(`/api/widgets/${widget}/sources`)).body as { sources: { id: string; name: string; pseudonym: string }[] };
     const listed = (await admin.get("/api/admin/secrets/personal")).body as { id: string; pseudonym: string; userName: string; origin: string }[];

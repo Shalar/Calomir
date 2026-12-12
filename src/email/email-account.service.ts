@@ -117,7 +117,7 @@ export class EmailAccountService {
   public async reset(token: string, password: string): Promise<string> {
     const { userId } = await this.tokens.redeem(token, "reset");
     try {
-      await this.users.setPassword(userId, password);
+      await this.users.resetForgottenPassword(userId, password);
     } catch (error: unknown) {
       // A password the policy refuses leaves the link usable for another try.
       await this.database.fork().nativeUpdate(EmailToken, { user: userId, purpose: "reset" }, { usedAt: null });
