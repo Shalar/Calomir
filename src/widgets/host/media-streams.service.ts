@@ -53,7 +53,8 @@ export class MediaStreamsService implements OnModuleDestroy {
       const now = Date.now();
       allowance = Math.min(2, allowance + (now - last) / gap);
       last = now;
-      if (allowance >= 1) {
+      // Over the relay budget, a camera skips frames rather than falling behind.
+      if (allowance >= 1 && this.sessions.spend(frame.length)) {
         allowance -= 1;
         send(frame);
       }

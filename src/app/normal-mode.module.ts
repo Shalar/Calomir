@@ -96,6 +96,7 @@ import { PersonalSourcesController } from "../widgets/host/personal-sources.cont
 import { MenuController, MenuTopic } from "../menu/menu.controller.js";
 import { SecretVault } from "../secrets/secret-vault.js";
 import { EXPERIMENTS, NO_EXPERIMENTS, type Experiments } from "../config/experiments.js";
+import { DEFAULT_MEDIA_LIMITS, MEDIA_LIMITS, type MediaLimits } from "../config/media-limits.js";
 import { SESSION_LIFETIME, type SessionLifetime } from "../config/session-lifetime.js";
 import { AppearanceAdminController } from "../themes/appearance-admin.controller.js";
 import { AppearanceController } from "../themes/appearance.controller.js";
@@ -142,6 +143,8 @@ export interface NormalModeOptions {
   readonly sessionLifetime: SessionLifetime;
   /** Experimental features switched on in the environment. Default: none. */
   readonly experiments?: Experiments;
+  /** Limits on widgets' cameras and videos, from the environment or the defaults. */
+  readonly mediaLimits?: MediaLimits;
   /** The theme catalog shared with the page renderer; installed themes are loaded into it at startup. */
   readonly themes: ThemeCatalog;
   /** How often the job scheduler looks for due jobs; tests shorten it. Default one minute. */
@@ -182,6 +185,7 @@ export class NormalModeModule {
         { provide: ICON_FETCHER, useValue: options.iconFetcher },
         { provide: SESSION_LIFETIME, useValue: options.sessionLifetime },
         { provide: EXPERIMENTS, useValue: options.experiments ?? NO_EXPERIMENTS },
+        { provide: MEDIA_LIMITS, useValue: options.mediaLimits ?? DEFAULT_MEDIA_LIMITS },
         { provide: ThemeCatalog, useValue: options.themes },
         { provide: ServiceHttp, useValue: new ServiceHttp() },
         { provide: ResponseCache, useValue: new ResponseCache() },

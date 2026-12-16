@@ -39,6 +39,16 @@ The session cookie (`calomir_session`) holds a random 32-byte token, and nothing
 
 Single sign-on sessions are also checked with the provider every 5 minutes; those intervals aren't configurable (see the README).
 
+## Widget media
+
+Limits on the cameras and videos widgets show, which Calomir relays from their services. A viewer is a signed-in person (all their devices together) or, signed out, an address.
+
+| Variable | Default | Accepted values | What it controls |
+|---|---|---|---|
+| `MEDIA_STREAMS_PER_VIEWER` | `4` | Whole number, 1–1000 | How many cameras and videos one viewer may watch at once. Another is refused until one closes. |
+| `MEDIA_STREAMS_PER_WIDGET` | `20` | Whole number, 1–100000 | How many cameras and videos one widget may be showing at once, to everyone together. |
+| `MEDIA_MAX_MBPS` | unset (no cap) | A number of megabits a second above 0 | A cap on everything Calomir relays for widgets' media together. Over it, cameras skip frames and videos slow down; nothing is refused. |
+
 ## Experiments
 
 Features that aren't finished. They're off unless switched on, and they may change or disappear in any release. They only change what the interface offers: every permission check stays the same. A value other than `true`, `false` or empty stops startup, like any other invalid variable.

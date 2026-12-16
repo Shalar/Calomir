@@ -23,6 +23,7 @@ import { inspect } from "node:util";
 import type { LoggerService } from "@nestjs/common";
 import { DataPaths } from "../../src/config/data-paths.js";
 import { NO_EXPERIMENTS, type Experiments } from "../../src/config/experiments.js";
+import { DEFAULT_MEDIA_LIMITS, type MediaLimits } from "../../src/config/media-limits.js";
 import type { RuntimeSettings } from "../../src/config/runtime-settings.js";
 import { DEFAULT_SESSION_LIFETIME, type SessionLifetime } from "../../src/config/session-lifetime.js";
 import { Boot, type RunningServer } from "../../src/kernel/boot.js";
@@ -46,6 +47,8 @@ export interface TestInstanceOptions {
   readonly sessionLifetime?: SessionLifetime;
   /** Experimental features, as CALOMIR_EXPERIMENTAL_* environment variables would set them. Default: none. */
   readonly experiments?: Experiments;
+  /** Limits on widgets' cameras and videos (default: DEFAULT_MEDIA_LIMITS). */
+  readonly mediaLimits?: MediaLimits;
   /** A directory with an index.html, to test the rendered page (no frontend is served otherwise). */
   readonly webRoot?: string;
   /** Receives every server log line (the key-leak test greps them). */
@@ -81,6 +84,7 @@ export class TestInstance {
       migrationsDir: "migrations",
       sessionLifetime: options.sessionLifetime ?? DEFAULT_SESSION_LIFETIME,
       experiments: options.experiments ?? NO_EXPERIMENTS,
+      mediaLimits: options.mediaLimits ?? DEFAULT_MEDIA_LIMITS,
     };
     if (options.config !== undefined) {
       const paths = new DataPaths(dataDir);

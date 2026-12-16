@@ -5,8 +5,8 @@
  * Dependencies: @nestjs/common, express, ./widget-packages.service
  * Notes: The CSP's "sandbox allow-scripts" keeps the files in an opaque origin even if someone opens one directly in
  *        a tab, so widget code never runs as Calomir (no cookies, no API access). No network access (connect-src
- *        'none'): widgets get data only through the host page. CORS is open because module scripts loaded from an
- *        opaque origin need it, and these files are only package code.
+ *        'none', and webrtc 'block' where browsers support it): widgets get data only through the host page. CORS is
+ *        open because module scripts loaded from an opaque origin need it, and these files are only package code.
  */
 import { Controller, Get, Inject, Param, Res } from "@nestjs/common";
 import type { Response } from "express";
@@ -22,6 +22,9 @@ export const WIDGET_UI_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'none'",
+  // WebRTC isn't covered by connect-src: a widget could otherwise open a peer connection to a server of its own.
+  // Browsers that don't know this directive ignore it (see docs/widgets.md, "What this doesn't stop").
+  "webrtc 'block'",
   "form-action 'none'",
   "base-uri 'none'",
   "frame-ancestors 'self'",

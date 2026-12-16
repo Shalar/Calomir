@@ -5,7 +5,8 @@
  *                   can't be read, made up or changed); open it again on each request, checking that the viewer is
  *                   still signed in (by their session, never a cookie: the widget's frame can't send one), still sees
  *                   the widget, and still may have that item (the action's `scope`); and work out the upstream
- *                   request with the entry's secret, as a call would.
+ *                   request with the entry's secret, as a call would; and keep to the limits (MediaLimits): streams at
+ *                   once per viewer and per widget, and the optional cap on all media relayed together.
  * Public APIs: MediaSessionsService, MediaSession, MEDIA_PATH, MEDIA_SESSION_MS
  * Dependencies: @nestjs/common, ../../auth/principal-resolver, ../../permissions, ../../secrets, ./service-target,
  *               ./service-sessions, ./service-http, ./widget-manifest, ./widget-packages.service, ./widget-store,
@@ -17,7 +18,8 @@
  */
 import { Inject, Injectable } from "@nestjs/common";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
-import { NotFoundError } from "../../errors/app-errors.js";
+import { MEDIA_LIMITS, type MediaLimits } from "../../config/media-limits.js";
+import { NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { SecretStoreService } from "../../secrets/secret-store.service.js";
@@ -64,7 +66,13 @@ export interface MediaSession {
 
 @Injectable()
 export class MediaSessionsService {
+  /** Streams running now, by "viewer:<who>" and "widget:<id>". */
+  private readonly running = new Map<string, number>();
+  /** The relay budget (MEDIA_MAX_MBPS): bytes that may go out now, refilled as time passes, up to a second's worth. */
+  private budget = { bytes: 0, at: Date.now() };
+
   public constructor(
+    @Inject(MEDIA_LIMITS) private readonly limits: MediaLimits,
     @Inject(SecretVault) private readonly vault: SecretVault,
     @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
     @Inject(ServiceSessions) private readonly sessions: ServiceSessions,
@@ -108,6 +116,62 @@ export class MediaSessionsService {
     }
     const key = [entry.url, entry.secretId ?? "", entry.choice ?? "", grant.path, grant.query].join("|");
     return { key, viewer: grant.viewer, widget, manifest, entry, action, path: grant.path, query: grant.query, stillAllowed };
+  }
+
+  /**
+   * Counts a stream starting for this session (`address` is the viewer's network address, for visitors), refusing it
+   * when its viewer or widget already has as many as the limits allow. Returns how to count it ended (once).
+   */
+  public admit(session: MediaSession, address: string | undefined): () => void {
+    const viewer = `viewer:${session.viewer.kind === "user" ? session.viewer.userId : `guest:${address ?? ""}`}`;
+    const widget = `widget:${session.widget.id}`;
+    if ((this.running.get(viewer) ?? 0) >= this.limits.streamsPerViewer) {
+      throw new TooManyRequestsError(`You're watching ${String(this.limits.streamsPerViewer)} cameras or videos already: close one first.`);
+    }
+    if ((this.running.get(widget) ?? 0) >= this.limits.streamsPerWidget) {
+      throw new TooManyRequestsError("This widget is showing as many cameras and videos as it may: try again later.");
+    }
+    const change = (key: string, by: number): void => {
+      const next = (this.running.get(key) ?? 0) + by;
+      if (next <= 0) {
+        this.running.delete(key);
+      } else {
+        this.running.set(key, next);
+      }
+    };
+    change(viewer, 1);
+    change(widget, 1);
+    let ended = false;
+    return (): void => {
+      if (!ended) {
+        ended = true;
+        change(viewer, -1);
+        change(widget, -1);
+      }
+    };
+  }
+
+  /** Whether `bytes` may go out now under the relay budget (always, without one); takes them from it if so. */
+  public spend(bytes: number): boolean {
+    const cap = this.limits.maxBytesPerSecond;
+    if (cap === undefined) {
+      return true;
+    }
+    const now = Date.now();
+    this.budget = { bytes: Math.min(cap, this.budget.bytes + ((now - this.budget.at) / 1000) * cap), at: now };
+    if (this.budget.bytes < bytes && this.budget.bytes < cap) {
+      return false;
+    }
+    // A chunk larger than a whole second's budget still goes once the budget is full, leaving it in debt.
+    this.budget = { bytes: this.budget.bytes - bytes, at: now };
+    return true;
+  }
+
+  /** Waits until `bytes` may go out under the relay budget (at once, without one). */
+  public async wait(bytes: number): Promise<void> {
+    while (!this.spend(bytes)) {
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
   }
 
   /** The upstream request for a session's media (or `path` instead of its own, for a playlist's parts): address and headers. */

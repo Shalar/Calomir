@@ -50,7 +50,9 @@ export class WidgetMediaController {
       }
     };
     const session = await this.sessions.open(token);
+    const release = this.sessions.admit(session, request.ip);
     const watch = this.cameras.watch(session, send, () => {
+      release();
       if (!started) {
         response.status(204);
       }
