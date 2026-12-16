@@ -605,6 +605,8 @@ document.title = "done: " + allowed.join(",");`;
     const frame = kid.frames().find((candidate) => candidate.url().includes("/api/widget-ui/looker/"));
     // Every hint and srcdoc was refused; only the plain link went in.
     await expect.poll(async () => frame?.title()).toBe("done: anchor");
+    // Removed now, not after the wait below: an API connection left idle that long is closed by the server.
+    expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 
     const control = await kid.context().newPage();
     await control.route("http://dns-control.test/", (route) => route.fulfill({ contentType: "text/html", body: `<link rel="preconnect" href="https://control-hint${marker}/"><link rel="dns-prefetch" href="//control-prefetch${marker}">` }));
@@ -616,8 +618,6 @@ document.title = "done: " + allowed.join(",");`;
   const log = readdirSync(logs).map((name) => readFileSync(join(logs, name), "latin1")).join("\n");
   const looked = [...new Set(log.match(/[a-z-]+\.calomir-dns-check\.example\.net/g) ?? [])].sort();
   expect(looked).toEqual([`control-hint${marker}`, `control-prefetch${marker}`]);
-
-  expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 });
 
 test("a widget keeps each person's data, within limits an admin sees and can clear", async ({ browser }) => {
