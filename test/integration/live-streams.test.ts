@@ -302,6 +302,13 @@ describe(`live streams on ${testDialect}`, () => {
     expect((await strangerAgent.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).status).toBe(404);
   });
 
+  it("tells those who review packages this instance's media limits, and nobody else", async () => {
+    const limits = await admin.get("/api/admin/widget-packages/media-limits");
+    expect(limits.status).toBe(200);
+    expect(limits.body).toEqual({ streamsPerViewer: 4, streamsPerWidget: 20, maxMbps: null });
+    expect((await kid.get("/api/admin/widget-packages/media-limits")).status).toBe(403);
+  });
+
   it("shows an item-scoped image only for items the viewer's own listing holds", async () => {
     const art = (id: string): supertest.Test => kid.post(`/api/widgets/${widget}/actions/art`).send({ service: ENTRY, path: { id } });
     expect((await art("1")).status).toBe(200);

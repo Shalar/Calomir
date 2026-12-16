@@ -2,7 +2,7 @@
  * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
  * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth),
  *                   and the small pair helpers that match the server's (a secret's service and type).
- * Public APIs: Manifest, ManifestAction, SettingField, CallPermission, ChosenValue, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
+ * Public APIs: Manifest, ManifestAction, SettingField, CallPermission, MediaLimitsView, ChosenValue, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
  *              SecretSpec, ServiceKind, LoginSession, TemplateField, SecretKind, WidgetWidth, WidgetUi, serviceSlugOf, urlTypeOf, fitsKind,
  *              secretKindOf, widgetWidthOf
  * Dependencies: none
@@ -165,6 +165,16 @@ export interface CallPermission {
   readonly svg: boolean;
   readonly scopedBy?: string;
   readonly media?: "camera" | "video" | "audio" | "hls" | "live";
+  /** For a camera: the most frames a second it asks for. */
+  readonly maxFps?: number;
+}
+
+/** How much media Calomir relays for widgets (GET /api/admin/widget-packages/media-limits). */
+export interface MediaLimitsView {
+  readonly streamsPerViewer: number;
+  readonly streamsPerWidget: number;
+  /** null: no cap. */
+  readonly maxMbps: number | null;
 }
 
 /** A live stream Calomir keeps open for a widget (widget-permissions.ts). */

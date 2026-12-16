@@ -5,7 +5,7 @@
  *                   dialog, and enable (approve), disable or remove it there (removing asks first).
  * Public APIs: WidgetPackagesPage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ./widget-admin-types, ../../ui (Dialog,
- *               ConfirmDialog, Field), ../repositories/RepositoryPackages
+ *               ConfirmDialog, Field), ../repositories/RepositoryPackages, ./WidgetReview
  * Notes: Enabling approves the shown version; an updated package needs approving again before its widgets run.
  *        Needs widgets.manage. Packages from repositories are listed below the installed ones (RepositoryPackages).
  */
@@ -17,8 +17,8 @@ import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
-import { PackageCalls, PackageStreams } from "./PackageCalls.js";
-import type { LoginSession, PackageView } from "./widget-admin-types.js";
+import type { PackageView } from "./widget-admin-types.js";
+import { WidgetReview } from "./WidgetReview.js";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -29,22 +29,6 @@ async function base64Of(file: File): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   }
   return btoa(binary);
-}
-
-/** How a login service signs in, for the review. */
-function LoginLine(props: { readonly service: string; readonly session: LoginSession | undefined; readonly digest?: boolean | undefined }): JSX.Element {
-  const { t } = useTranslation();
-  const session = props.session;
-  if (props.digest === true) {
-    return <>{t("settings.packages.serviceDigestLine", { service: props.service })}</>;
-  }
-  if (session === undefined) {
-    return <>{t("settings.packages.serviceLoginLine", { service: props.service })}</>;
-  }
-  const keep = [session.keep, ...(session.alsoKeep ?? [])].map((one) => (one.from === "cookie" ? one.names.join(", ") : one.from === "header" ? one.name : one.sendAs)).join(", ");
-  return session.signIn === undefined
-    ? <>{t("settings.packages.serviceHandshakeLine", { service: props.service, status: session.handshakeStatus ?? 0 })} <code>{keep}</code></>
-    : <>{t("settings.packages.serviceSessionLine", { service: props.service })} <code>POST {session.signIn.path}</code> {t("settings.packages.serviceSessionKeeps")} <code>{keep}</code></>;
 }
 
 export function WidgetPackagesPage(): JSX.Element {
@@ -136,36 +120,7 @@ export function WidgetPackagesPage(): JSX.Element {
               <button type="button" className="secondary" onClick={closeReview}>{t("settings.packages.close")}</button>
             </>
           )}>
-          <p>{reviewed.manifest.description}</p>
-          {reviewed.sha256 === null ? null : <p className="muted">SHA-256 <code>{reviewed.sha256}</code></p>}
-          {reviewed.manifest.requires?.["calomir"] === undefined ? null : <p className="muted">{t("settings.packages.requiresCalomir", { version: reviewed.manifest.requires["calomir"] })}</p>}
-          <h3>{t("settings.packages.services")}</h3>
-          <ul>{Object.entries(reviewed.manifest.services).map(([kind, service]) => (
-            <li key={kind}>
-              {service.secret.type === "template" ? t("settings.packages.serviceTemplateLine", { service: service.label, count: service.secret.fields.length })
-                : service.secret.type === "login" ? <LoginLine service={service.label} session={service.secret.session} digest={service.secret.digest} />
-                  : service.secret.session !== undefined ? <LoginLine service={service.label} session={service.secret.session} />
-                  : service.secret.query !== undefined
-                    ? <>{t("settings.packages.serviceQueryLine", { service: service.label })} <code>?{service.secret.query}={service.secret.format ?? "{secret}"}</code></>
-                    : <>{t("settings.packages.serviceLine", { service: service.label })} <code>{service.secret.header}: {service.secret.format ?? "{secret}"}</code></>}
-              {service.userSignIn === true ? <> {t("settings.packages.userSignIn")}</> : null}
-              {service.oauth === undefined ? null : (
-                <> {t("settings.packages.oauthLine", { host: new URL(service.oauth.authorizeUrl ?? service.oauth.deviceUrl ?? service.oauth.tokenUrl).host })} <code>{service.oauth.scopes.length === 0 ? "-" : service.oauth.scopes.join(" ")}</code></>
-              )}
-            </li>
-          ))}</ul>
-          {reviewed.manifest.storage === undefined ? null : <p className="muted">{t("settings.packages.storage", { purpose: reviewed.manifest.storage.purpose, size: Math.round(reviewed.manifest.storage.perUser / 1024) })}</p>}
-          {reviewed.manifest.sharedStorage === undefined ? null : <p className="muted">{t("settings.packages.sharedStorage", { purpose: reviewed.manifest.sharedStorage.purpose, size: Math.round(reviewed.manifest.sharedStorage.size / 1024) })}</p>}
-          <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
-          <h3>{t("settings.packages.calls")}</h3>
-          <PackageCalls calls={reviewed.calls} />
-          {reviewed.streams.length === 0 ? null : (
-            <>
-              <h3>{t("settings.packages.streams")}</h3>
-              <p className="muted">{t("settings.packages.streamsIntro")}</p>
-              <PackageStreams streams={reviewed.streams} />
-            </>
-          )}
+          <WidgetReview pkg={reviewed} />
         </Dialog>
       )}
       <RepositoryPackages kind="widgets" onInstalled={packages.reload} />

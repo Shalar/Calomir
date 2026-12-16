@@ -2,14 +2,16 @@
  * Purpose: The widget editor's draft: what the dialog edits, and the checks it makes before saving.
  * Responsibilities: Build a draft from a widget and its package (settings with defaults, services, access, storage and
  *                   own-source limits, width and height on Home); list the groups that see a widget (inheritance); say which tab shows a field;
- *                   find required fields left empty, as the server would report them.
- * Public APIs: Draft, draftFor, perUserOf, groupsThatSee, EditorTab, tabOf, missingFields
+ *                   find required fields left empty, as the server would report them; and build the access and limits
+ *                   a save sends (the same for adding a widget and for editing one).
+ * Public APIs: Draft, draftFor, perUserOf, groupsThatSee, EditorTab, tabOf, missingFields, canChangeData, hasDataFilters,
+ *              accessInput, limitsInput
  * Dependencies: ../../api/field-issues, ../../app/types, ./LayoutSettings, ./OwnSourceSettings, ./StorageSettings, ./widget-admin-types
  * Notes: Pure helpers for WidgetEditor; the server stays the authority on every check.
  */
 import type { FieldIssue } from "../../api/field-issues.js";
 import type { GroupName } from "../../app/types.js";
-import type { LayoutChoice } from "./LayoutSettings.js";
+import { layoutInput, type LayoutChoice } from "./LayoutSettings.js";
 import type { OwnSourceLimits } from "./OwnSourceSettings.js";
 import type { StorageLimits } from "./StorageSettings.js";
 import type { AdminWidget, Manifest, PackageView, ServiceEntry, SettingField } from "./widget-admin-types.js";
@@ -119,3 +121,36 @@ export function missingFields(draft: Draft, servicesKey: string | undefined, man
   return issues;
 }
 
+
+/** Whether a widget can change data: write actions, or writing its shared storage. */
+export function canChangeData(manifest: Manifest | undefined): boolean {
+  return (manifest?.actions.some((action) => action.access === "write") ?? false) || manifest?.sharedStorage !== undefined;
+}
+
+/** Whether a widget has data filters or people views (what each group sees). */
+export function hasDataFilters(manifest: Manifest | undefined): boolean {
+  return manifest?.actions.some((action) => (action.filters?.length ?? 0) > 0 || action.people !== undefined) ?? false;
+}
+
+/**
+ * Who sees the widget and who may change data, as a save sends it: changing data only for those who see it, never
+ * Guest, and only if the widget can change anything; own sources only when the widget takes them.
+ */
+export function accessInput(draft: Draft, groups: readonly GroupName[], writes: boolean): Record<string, readonly string[]> {
+  const notGuest = (id: string): boolean => groups.find((group) => group.id === id)?.key !== "guest";
+  return {
+    allowGroups: draft.allowGroups, allowUsers: draft.allowUsers,
+    writeGroups: writes ? draft.writeGroups.filter((id) => draft.allowGroups.includes(id) && notGuest(id)) : [],
+    writeUsers: writes ? draft.writeUsers.filter((id) => draft.allowUsers.includes(id)) : [],
+    ...(draft.ownSources === undefined ? {} : { sourceGroups: draft.sourceGroups.filter(notGuest), sourceUsers: draft.sourceUsers }),
+  };
+}
+
+/** Its room on Home, storage limits and own-source limits, as a save sends them. */
+export function limitsInput(draft: Draft): Record<string, string | number | null | readonly string[]> {
+  return {
+    ...layoutInput(draft.layout),
+    ...(draft.storage === undefined ? {} : { storagePerUser: draft.storage.perUser, storageTotal: draft.storage.total }),
+    ...(draft.ownSources === undefined ? {} : { personalMax: draft.ownSources.max, personalOrigins: draft.ownSources.origins.split(/\s+/).filter((origin) => origin !== "") }),
+  };
+}

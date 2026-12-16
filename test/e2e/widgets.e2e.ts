@@ -96,73 +96,73 @@ test.afterAll(async () => {
   await sonarr.stop();
 });
 
-test("an admin approves the calendar and sets it up in Settings → Widgets", async ({ browser }) => {
+test("an admin approves the calendar and adds it in steps, in Settings → Widgets", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
-  await page.goto(`${server.baseUrl}/settings/widgets/installation`);
-  await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.10.0" });
-  await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
-  await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.10.0.")).toBeVisible();
-  await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
-
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
-  const editor = page.getByRole("dialog", { name: "Add a widget" });
-  await editor.getByRole("button", { name: "Add a service" }).click();
-  // Saving with the service left empty points at each missing field, in plain words, and focuses the first.
-  await editor.getByRole("button", { name: "Save" }).click();
-  await expect(editor.getByText("Enter a name for this service.")).toBeVisible();
-  await expect(editor.getByText("Enter the service's address.")).toBeVisible();
-  await expect(editor.getByText("Choose the secret to use with this service.")).toBeVisible();
-  await expect(editor.getByLabel("Name")).toBeFocused();
-  await expect(editor.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
-  await editor.getByLabel("Name").fill("Sonarr");
-  // Sonarr takes an API key: its field is named for that, and offers the saved keys.
-  await editor.getByLabel("API key").selectOption({ label: "Sonarr key" });
-  // The address is chosen from the secret's base addresses; it allows one, so choosing it fills the address in.
-  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
-  expect(await editor.getByLabel("Address", { exact: true }).evaluate((element) => element.tagName)).toBe("SELECT");
-  await editor.getByRole("button", { name: "Test" }).click();
-  await expect(editor.getByText("It works.")).toBeVisible();
-  // Opening on the list keeps the checks below independent of where today falls in the month grid.
-  await editor.getByLabel("Opens on (month, week, day or list)").selectOption("list");
-  await expect(editor.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
-  await editor.getByRole("tab", { name: "Access" }).click();
-  await editor.getByLabel("Family sees it").check();
-  await editor.getByLabel("Grown-ups sees it").check();
-  await expect(editor.getByLabel("Family can change data")).toHaveCount(0);
-  await editor.getByRole("tab", { name: "Data filters" }).click();
-  await expect(editor.getByText("Save the widget first")).toBeVisible();
-  // Switching tabs keeps what was typed.
-  await editor.getByRole("tab", { name: "Setup" }).click();
-  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
-  await editor.getByRole("button", { name: "Save" }).click();
+  const wizard = page.getByRole("dialog", { name: "Add a widget" });
+
+  // The calendar is installed but waits for approval: its review is shown, and approving is its own click.
+  await wizard.getByRole("button", { name: "Calendar: Needs approval" }).click();
+  await expect(wizard.getByText("GET /api/v3/calendar")).toHaveCount(2);
+  await wizard.getByRole("button", { name: "Approve and continue" }).click();
+
+  // Connect: the Sonarr it needs is there, named; Next points at what's missing, in plain words.
+  await expect(wizard.getByRole("heading", { name: "Step 2 of 6: Connect" })).toBeVisible();
+  await expect(wizard.getByLabel("Name")).toHaveValue("Sonarr");
+  await wizard.getByLabel("Name").fill("");
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await expect(wizard.getByText("Enter a name for this service.")).toBeVisible();
+  await expect(wizard.getByText("Enter the service's address.")).toBeVisible();
+  await expect(wizard.getByLabel("Name")).toBeFocused();
+  await wizard.getByLabel("Name").fill("Sonarr");
+  // The address first; the saved key for it is found by itself.
+  await wizard.getByLabel("Sonarr address").fill(`${sonarr.url}/`);
+  await expect(wizard.getByText("Uses your saved API key “Sonarr key”.")).toBeVisible();
+  // Next tests it, and moves on only when it works.
+  await wizard.getByRole("button", { name: "Next" }).click();
+
+  // Options: the title is the widget's; opening on the list keeps the checks below independent of today's date.
+  await expect(wizard.getByRole("heading", { name: "Step 3 of 6: Options" })).toBeVisible();
+  await expect(wizard.getByLabel("Title")).toHaveValue("Calendar");
+  await wizard.getByLabel("Opens on (month, week, day or list)").selectOption("list");
+  // Back keeps what was entered.
+  await wizard.getByRole("button", { name: "Back" }).click();
+  await expect(wizard.getByLabel("Sonarr address")).toHaveValue(`${sonarr.url}/`);
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await expect(wizard.getByLabel("Opens on (month, week, day or list)")).toHaveValue("list");
+  await wizard.getByRole("button", { name: "Next" }).click();
+
+  // Who sees it: Administrators to start with; reading only, as the calendar changes nothing.
+  await expect(wizard.getByLabel("Administrators sees it")).toBeChecked();
+  await wizard.getByLabel("Family sees it").check();
+  await wizard.getByLabel("Grown-ups sees it").check();
+  await expect(wizard.getByLabel("Family can change data")).toHaveCount(0);
+  await wizard.getByRole("button", { name: "Add to Home" }).click();
+
+  // What each sees: the widget exists now, so its Sonarr's tags are listed.
+  await expect(wizard.getByText("No group sees anything from Sonarr yet.")).toBeVisible();
+  await wizard.getByLabel("Add a group to Sonarr").selectOption({ label: "Family" });
+  await wizard.getByLabel("Family sees family (Sonarr)").check();
+  await wizard.getByLabel("Add a group to Sonarr").selectOption({ label: "Grown-ups" });
+  await wizard.getByLabel("Grown-ups sees grown-ups (Sonarr)").check();
+  // Teens already sees the widget through Family.
+  await wizard.getByLabel("Add a group to Sonarr").selectOption({ label: "Teens" });
+  await expect(wizard.getByLabel("Teens sees family (Sonarr)")).toBeVisible();
+  await wizard.getByRole("button", { name: "Remove Teens from Sonarr" }).click();
+  await wizard.getByRole("button", { name: "Finish" }).click();
+  await expect(wizard.getByText("Calendar is on Home for", { exact: false })).toContainText("Family");
+  await wizard.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("listitem", { name: "Widget Calendar" })).toBeVisible();
 
-  // The new widget reopens as a dialog with each service as a filter: add groups and tick the tags they see.
+  // Editing keeps its tabs, and shows what was set.
+  await page.getByRole("button", { name: "Edit Calendar" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Calendar" });
-  await expect(edit.getByRole("tab", { name: "Data filters" })).toHaveAttribute("aria-selected", "true");
-  await expect(edit.getByText("No group sees anything from Sonarr yet.")).toBeVisible();
-  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Family" });
-  await edit.getByLabel("Family sees family (Sonarr)").check();
-  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Grown-ups" });
-  await edit.getByLabel("Grown-ups sees grown-ups (Sonarr)").check();
-  // Teens already sees the widget through Family, so adding it doesn't tick it directly.
-  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Teens" });
-  await expect(edit.getByLabel("Teens sees family (Sonarr)")).toBeVisible();
+  await edit.getByRole("tab", { name: "Data filters" }).click();
+  await expect(edit.getByLabel("Family sees family (Sonarr)")).toBeChecked();
   await edit.getByRole("tab", { name: "Access" }).click();
   await expect(edit.getByLabel("Teens sees it")).not.toBeChecked();
-  await edit.getByRole("tab", { name: "Data filters" }).click();
-  await edit.getByRole("button", { name: "Remove Teens from Sonarr" }).click();
-  await expect(edit.getByLabel("Teens sees family (Sonarr)")).toHaveCount(0);
-  // Adding a group that can't see the widget yet lets it see it.
-  await edit.getByLabel("Add a group to Sonarr").selectOption({ label: "Guest" });
-  await edit.getByRole("button", { name: "Remove Guest from Sonarr" }).click();
-  await edit.getByRole("tab", { name: "Access" }).click();
-  await expect(edit.getByLabel("Guest sees it")).toBeChecked();
-  await edit.getByLabel("Guest sees it").uncheck();
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Saved\.$/ })).toBeVisible();
+  await edit.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("each group sees only its releases, inside a sandboxed frame", async ({ browser }) => {
@@ -215,20 +215,28 @@ test("a guest allowed a widget gets a Home page, and can still sign in", async (
   await expect(page.getByLabel("Username")).toBeVisible();
 });
 
-test("widgets that can change data get a write column; visitors can't be given it", async ({ browser }) => {
+test("widgets that can change data get a write column; visitors can't be given it; cancelling adds nothing", async ({ browser }) => {
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(writerManifest()) } })).status()).toBe(201);
   expect((await admin.put("/api/admin/widget-packages/writer", { data: { enabled: true } })).status()).toBe(204);
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
-  const editor = page.getByRole("dialog", { name: "Add a widget" });
-  await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Writer" });
-  await editor.getByRole("tab", { name: "Access" }).click();
-  await expect(editor.getByLabel("Guest can change data")).toBeDisabled();
-  await editor.getByLabel("Family can change data").check();
-  await expect(editor.getByLabel("Family sees it")).toBeChecked();
-  await editor.getByLabel("Family sees it").uncheck();
-  await expect(editor.getByLabel("Family can change data")).not.toBeChecked();
+  const wizard = page.getByRole("dialog", { name: "Add a widget" });
+  await wizard.getByRole("button", { name: "Writer: Ready" }).click();
+  await wizard.getByLabel("Sonarr address").fill(sonarr.url);
+  await expect(wizard.getByText("Uses your saved API key “Sonarr key”.")).toBeVisible();
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await expect(wizard.getByLabel("Guest can change data")).toBeDisabled();
+  await wizard.getByLabel("Family can change data").check();
+  await expect(wizard.getByLabel("Family sees it")).toBeChecked();
+  await wizard.getByLabel("Family sees it").uncheck();
+  await expect(wizard.getByLabel("Family can change data")).not.toBeChecked();
+  // Nothing is added before "Add to Home".
+  await wizard.getByRole("button", { name: "Cancel" }).click();
+  await expect(wizard).toBeHidden();
+  const widgets = (await (await admin.get("/api/admin/widgets")).json()) as { type: string }[];
+  expect(widgets.some((widget) => widget.type === "writer")).toBe(false);
 });
 
 test("the calendar has month, week, day and list views, coloured by status", async ({ browser }) => {
@@ -292,56 +300,43 @@ test("on a phone the calendar offers the day and the list, not grids that don't 
 });
 
 
-test("a service's new API key is made in the New secret dialog, tested before it's saved, and chosen for the service", async ({ browser }) => {
+test("a service's new API key is entered under it, tested before it's saved, and used for it", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
-  const editor = page.getByRole("dialog", { name: "Add a widget" });
-  await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Calendar" });
-  await editor.getByLabel("Title").fill("Typed key");
-  await editor.getByRole("button", { name: "Add a service" }).click();
-  await editor.getByLabel("Name").fill("Second Sonarr");
-  // Until a secret is chosen there's no address to pick from.
-  await expect(editor.getByLabel("Address", { exact: true })).toBeDisabled();
-  await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-
-  // The New secret dialog opens over the editor, for this service's pair, named after the entry.
-  const dialog = page.getByRole("dialog", { name: "New secret" });
-  await expect(dialog.getByText("Sonarr — API key")).toBeVisible();
-  await expect(dialog.getByLabel("Name")).toHaveValue("Second Sonarr API key");
-  await dialog.getByLabel("Sonarr's address").fill(`${sonarr.url}/`);
-  await dialog.getByLabel("API key").fill("not-the-key");
-  const save = dialog.getByRole("button", { name: "Save" });
+  const wizard = page.getByRole("dialog", { name: "Add a widget" });
+  await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
+  await wizard.getByLabel("Name").fill("Second Sonarr");
+  // An address no saved key is for (the same Sonarr, by another name): its key is asked for right there.
+  const other = sonarr.url.replace("127.0.0.1", "localhost");
+  await wizard.getByLabel("Sonarr address").fill(other);
+  await expect(wizard.getByText("No saved API key is for this address.", { exact: false })).toBeVisible();
+  const key = wizard.getByRole("group", { name: "New API key" });
+  await expect(key.getByText("Sonarr — API key")).toBeVisible();
+  await expect(key.getByLabel("Name")).toHaveValue("Second Sonarr API key");
   // Saved only once a test passes: a wrong key is refused.
-  await expect(save).toBeDisabled();
-  await dialog.getByRole("button", { name: "Test" }).click();
-  await expect(dialog.getByText("refused this credential", { exact: false })).toBeVisible();
-  await expect(save).toBeDisabled();
-  await dialog.getByLabel("API key").fill("e2e-sonarr-key");
-  await dialog.getByRole("button", { name: "Test" }).click();
-  await expect(dialog.getByText("The test passed.")).toBeVisible();
-  await expect(save).toBeEnabled();
-  // Any change needs a new test.
-  await dialog.getByLabel("API key").fill("e2e-sonarr-key ");
-  await expect(save).toBeDisabled();
-  await dialog.getByLabel("API key").fill("e2e-sonarr-key");
-  await dialog.getByRole("button", { name: "Test" }).click();
-  await save.click();
-  await expect(dialog).toBeHidden();
-
-  // Back in the editor it's chosen, with the address it was tested at.
-  await expect(editor.getByLabel("API key")).toHaveValue(/.+/);
-  await expect(editor.getByLabel("Address", { exact: true })).toHaveValue(sonarr.url);
-  await editor.getByRole("button", { name: "Test" }).click();
-  await expect(editor.getByText("It works.")).toBeVisible();
-  await editor.getByRole("button", { name: "Save" }).click();
-  await expect(editor).toBeHidden();
+  await key.getByLabel("API key").fill("not-the-key");
+  await key.getByRole("button", { name: "Test and save" }).click();
+  await expect(key.getByText("refused this credential", { exact: false })).toBeVisible();
+  // Next can't go on without a secret.
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await expect(wizard.getByText("Enter the address, then choose or save the secret for it.")).toBeVisible();
+  await key.getByLabel("API key").fill("e2e-sonarr-key");
+  await key.getByRole("button", { name: "Test and save" }).click();
+  await expect(wizard.getByText("Uses your saved API key “Second Sonarr API key”.")).toBeVisible();
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await wizard.getByLabel("Title").fill("Typed key");
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await wizard.getByRole("button", { name: "Add to Home" }).click();
+  await wizard.getByRole("button", { name: "Skip" }).click();
+  await expect(wizard.getByText("Typed key is on Home for Administrators.")).toBeVisible();
+  await wizard.getByRole("button", { name: "Close" }).click();
 
   // It's a saved secret: for Sonarr, allowed only to that address, used by the widget.
   await page.goto(`${server.baseUrl}/settings/widgets/secrets`);
   const row = page.getByRole("row").filter({ hasText: "Second Sonarr API key" });
   await expect(row).toContainText("Sonarr");
-  await expect(row).toContainText(new URL(sonarr.url).origin);
+  await expect(row).toContainText(new URL(other).origin);
   await expect(row).toContainText("Typed key");
 
   const widgets = (await (await admin.get("/api/admin/widgets")).json()) as { id: string; title: string }[];
@@ -434,30 +429,23 @@ for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)
   expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
 });
 
-test("the widget editor warns when a secret would go unencrypted beyond the network, and notes secrets in addresses", async ({ browser }) => {
+test("adding a widget warns when a secret would go unencrypted beyond the network, and notes secrets in addresses", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
-  const editor = page.getByRole("dialog", { name: "Add a widget" });
-  await editor.getByLabel("Widget", { exact: true }).selectOption({ label: "Calendar" });
-  await editor.getByRole("button", { name: "Add a service" }).click();
-  const warning = editor.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
-  await editor.getByLabel("API key").selectOption({ label: "Enter a new one…" });
-  const dialog = page.getByRole("dialog", { name: "New secret" });
-  const dialogWarning = dialog.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
-  await dialog.getByLabel("Sonarr's address").fill("http://sonarr.example.com:8989");
-  await expect(dialogWarning).toBeVisible();
-  await dialog.getByLabel("Sonarr's address").fill("https://sonarr.example.com");
-  await expect(dialogWarning).toBeHidden();
-  await dialog.getByLabel("Sonarr's address").fill("http://sonarr:8989");
-  await expect(dialogWarning).toBeHidden();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
+  const wizard = page.getByRole("dialog", { name: "Add a widget" });
+  await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
+  const warning = wizard.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
+  await wizard.getByLabel("Sonarr address").fill("http://sonarr.example.com:8989");
+  await expect(warning).toBeVisible();
+  await wizard.getByLabel("Sonarr address").fill("https://sonarr.example.com");
+  await expect(warning).toBeHidden();
+  await wizard.getByLabel("Sonarr address").fill("http://sonarr:8989");
   await expect(warning).toBeHidden();
   // A calendar feed's secret is its address.
-  await editor.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });
-  await expect(editor.getByText("This secret travels in the address", { exact: false })).toBeVisible();
-  await editor.getByRole("button", { name: "Cancel" }).click();
+  await wizard.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });
+  await expect(wizard.getByText("This secret travels in the address", { exact: false })).toBeVisible();
+  await wizard.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("a widget gets no WebRTC, and one that leaves its page is stopped and audited", async ({ browser }) => {

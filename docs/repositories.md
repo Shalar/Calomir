@@ -19,7 +19,7 @@ Repositories use the gemstone repository format of [@diademwom/repo-client](http
    - **Replace**: something with the same name came from elsewhere. Calomir asks first.
 
    The built-in theme can't be replaced. A gemstone that needs a newer Calomir shows **Needs Calomir x.y.z or later** and can't be installed.
-3. A widget from a repository is installed like an upload: it stays off until you review and approve it, and every new version needs approving again before its widgets can call anything. A theme goes through the same theme checks as an upload.
+3. A widget from a repository is installed like an upload: it stays off until you review and approve it, and every new version needs approving again before its widgets can call anything. **Add a widget** (Settings → Widgets → Configuration) offers repository widgets too, and installs, reviews and approves them in place, each only on its own click (see [widgets](widgets.md#widgets-on-home)). A theme goes through the same theme checks as an upload.
 
 The **Refresh package repositories** job (daily by default, under Settings → System → Jobs) fetches every enabled repository's index again so new versions show. It never installs or updates anything by itself. **Refresh** on a repository does the same at once. **Disable** stops Calomir from contacting a repository and hides what it offers, without forgetting it; enabling it again fetches and checks its index first. Removing a repository leaves what was installed from it installed, but no longer offers updates for it.
 

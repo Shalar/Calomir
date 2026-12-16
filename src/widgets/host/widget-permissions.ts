@@ -47,6 +47,8 @@ export interface CallPermission {
   readonly svg: boolean;
   /** For media: what it is. */
   readonly media?: NonNullable<WidgetAction["media"]>;
+  /** For a camera: the most frames a second it asks for. */
+  readonly maxFps?: number;
   /** An image or media call limited to items the viewer's answer of this action lists. */
   readonly scopedBy?: string;
 }
@@ -85,6 +87,7 @@ export function callPermissions(manifest: WidgetManifest): CallPermission[] {
       svg: action.format === "image" && action.accept?.includes("svg") === true,
       ...(action.scope === undefined ? {} : { scopedBy: action.scope.action }),
       ...(action.format === "media" ? { media: action.media ?? "camera" } : {}),
+      ...(action.maxFps === undefined ? {} : { maxFps: action.maxFps }),
     };
   });
 }

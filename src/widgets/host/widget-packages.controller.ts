@@ -1,16 +1,19 @@
 /**
  * Purpose: Admin routes for widget packages.
- * Responsibilities: GET /api/admin/widget-packages (installed packages and what each asks for), POST (upload a zip,
+ * Responsibilities: GET /api/admin/widget-packages (installed packages and what each asks for), GET /media-limits (this
+ *                   instance's limits on relayed cameras, video and music, for the review), POST (upload a zip,
  *                   base64 in JSON), PUT /:id (enable, approving the current version, or disable), DELETE /:id.
  *                   Audited.
  * Public APIs: WidgetPackagesController
- * Dependencies: @nestjs/common, ../../audit, ../../auth/principal-resolver, ./widget-packages.service, ./widget-schemas
+ * Dependencies: @nestjs/common, ../../audit, ../../auth/principal-resolver, ../../config/media-limits,
+ *               ./widget-packages.service, ./widget-schemas
  * Notes: Needs widgets.manage. The upload route has a larger JSON body limit (nest-app-factory). Package contents
  *        are untrusted and never logged; only ids and versions are audited.
  */
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from "@nestjs/common";
 import type { Request } from "express";
 import { AuditLog } from "../../audit/audit-log.js";
+import { MEDIA_LIMITS, type MediaLimits } from "../../config/media-limits.js";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import { CurrentRequest } from "../../permissions/current-request.js";
 import { Permissions } from "../../permissions/permission-catalog.js";
@@ -28,11 +31,19 @@ export class WidgetPackagesController {
     @Inject(WidgetPackagesService) private readonly packages: WidgetPackagesService,
     @Inject(PrincipalResolver) private readonly principals: PrincipalResolver,
     @Inject(AuditLog) private readonly audit: AuditLog,
+    @Inject(MEDIA_LIMITS) private readonly mediaLimits: MediaLimits,
   ) {}
 
   @Get()
   public async list(): Promise<PackageView[]> {
     return this.packages.list();
+  }
+
+  /** How much media Calomir relays for widgets: streams per viewer and per widget, and the bandwidth cap (Mbps), if any. */
+  @Get("media-limits")
+  public limits(): { readonly streamsPerViewer: number; readonly streamsPerWidget: number; readonly maxMbps: number | null } {
+    const { streamsPerViewer, streamsPerWidget, maxBytesPerSecond } = this.mediaLimits;
+    return { streamsPerViewer, streamsPerWidget, maxMbps: maxBytesPerSecond === undefined ? null : Math.round((maxBytesPerSecond * 8) / 1_000_000) };
   }
 
   @Post()

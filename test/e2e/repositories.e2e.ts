@@ -30,7 +30,20 @@ let server: ServerProcess;
 
 test.describe.configure({ mode: "serial" });
 
-function publish(widgetVersion: string, updatedAt: string): void {
+/** A camera widget whose snapshots are limited to listed cameras, for the review shown before approving. */
+function camerasManifest(): Record<string, unknown> {
+  return {
+    sdk: 1, id: "cameras", version: "1.0.0", title: "Cameras", description: "Snapshots of your cameras.", ui: { entry: "index.html" },
+    services: { nvr: { label: "NVR", secret: { type: "key", header: "X-Api-Key" }, url: "base" } },
+    settings: [{ type: "services", key: "services", label: "NVR", kinds: ["nvr"], min: 0, max: 1 }],
+    actions: [
+      { name: "list", service: "nvr", method: "GET", path: "/api/cameras", fields: ["id", "name"] },
+      { name: "snap", service: "nvr", method: "GET", path: "/api/cameras/{id}/snapshot", pathParams: { id: { type: "id" } }, fields: [], format: "media", maxFps: 2, scope: { action: "list", id: "id" } },
+    ],
+  };
+}
+
+function publish(widgetVersion: string, updatedAt: string, cameras = false): void {
   const widget = Buffer.from(zipPackage({ ...writerManifest(), version: widgetVersion, title: "Writer" }));
   const theme = Buffer.from(zipSync({ "theme.json": new Uint8Array(readFileSync("examples/themes/harbor.theme.json")) }));
   const entry = (bucket: string, id: string, version: string, title: string, bytes: Buffer): Record<string, unknown> => {
@@ -41,7 +54,7 @@ function publish(widgetVersion: string, updatedAt: string): void {
   const index = Buffer.from(strToU8(JSON.stringify({
     schemaVersion: 1,
     repository: { id: "test", name: "Test packages", maintainer: "Tests", updatedAt, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() },
-    gemstones: { widgets: [entry("widgets", "writer", widgetVersion, "Writer", widget)], themes: [entry("themes", "harbor", "1.0.0", "Harbor", theme)] },
+    gemstones: { widgets: [entry("widgets", "writer", widgetVersion, "Writer", widget), ...(cameras ? [entry("widgets", "cameras", "1.0.0", "Cameras", Buffer.from(zipPackage(camerasManifest())))] : [])], themes: [entry("themes", "harbor", "1.0.0", "Harbor", theme)] },
   })));
   files.set("/repo/index.json", index);
   files.set("/repo/index.json.sig", Buffer.from(sign(null, index, pair.privateKey).toString("base64")));
@@ -125,4 +138,54 @@ test("an admin adds a repository, installs a widget and a theme from it, and upd
   await page.locator(".repository-packages").getByRole("button", { name: "Update Writer" }).click();
   await expect(page.locator(".repository-packages").getByText("Writer 1.1.0 is installed.", { exact: false })).toBeVisible();
   await page.screenshot({ path: "test-results/repositories.png", fullPage: true });
+});
+
+test("adding a widget installs and approves one only when asked, after showing everything it may do", async ({ browser }) => {
+  publish("1.1.0", "2026-08-01T00:00:00Z", true);
+  const page = await signIn(browser);
+  await page.goto(`${server.baseUrl}/settings/system/repositories`);
+  await page.getByRole("button", { name: "Refresh Test packages" }).click();
+  await expect(page.getByText("Test packages is up to date.")).toBeVisible();
+  const installed = async (): Promise<{ id: string; enabled: boolean }[]> => ((await (await page.request.get(`${server.baseUrl}/api/admin/widget-packages`)).json()) as { manifest: { id: string }; enabled: boolean }[])
+    .map((pkg) => ({ id: pkg.manifest.id, enabled: pkg.enabled }));
+
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Add a widget" }).click();
+  const wizard = page.getByRole("dialog", { name: "Add a widget" });
+  // Writer (installed by the test above, never approved) waits for approval; Cameras is offered.
+  await expect(wizard.getByRole("button", { name: "Writer: Needs approval" })).toBeVisible();
+  await wizard.getByRole("button", { name: "Cameras: Available to install" }).click();
+  // Choosing it installs nothing, and there's nothing to approve yet.
+  await expect(wizard.getByRole("button", { name: "Install" })).toBeVisible();
+  await expect(wizard.getByRole("button", { name: "Approve and continue" })).toHaveCount(0);
+  expect((await installed()).some((pkg) => pkg.id === "cameras")).toBe(false);
+  await wizard.getByRole("button", { name: "Install" }).click();
+
+  // Installed, not approved, and the whole review is shown before anything else.
+  await expect(wizard.getByText("Review everything Cameras 1.0.0 may do.", { exact: false })).toBeVisible();
+  expect((await installed()).find((pkg) => pkg.id === "cameras")?.enabled).toBe(false);
+  await expect(wizard.getByText("It reaches only the addresses you give its services", { exact: false })).toBeVisible();
+  await expect(wizard.getByText("GET /api/cameras/{id}/snapshot")).toBeVisible();
+  await expect(wizard.getByText("Only items the viewer's own answer of “list” lists")).toBeVisible();
+  await expect(wizard.getByText("At most 2 frames a second for each viewer")).toBeVisible();
+  await expect(wizard.getByText("at most 4 streams at once for each viewer and 20 for each widget", { exact: false })).toBeVisible();
+  // Going back leaves it installed and unapproved.
+  await wizard.getByRole("button", { name: "Choose another widget" }).click();
+  await expect(wizard.getByRole("button", { name: "Cameras: Needs approval" })).toBeVisible();
+  expect((await installed()).find((pkg) => pkg.id === "cameras")?.enabled).toBe(false);
+
+  // Approving is its own click, and then the widget is set up.
+  await wizard.getByRole("button", { name: "Cameras: Needs approval" }).click();
+  await wizard.getByRole("button", { name: "Approve and continue" }).click();
+  await expect(wizard.getByRole("heading", { name: "Step 2 of 5: Connect" })).toBeVisible();
+  expect((await installed()).find((pkg) => pkg.id === "cameras")?.enabled).toBe(true);
+  // Its NVR is optional: removed, and on.
+  await wizard.getByRole("button", { name: "Remove" }).click();
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await expect(wizard.getByLabel("Title")).toHaveValue("Cameras");
+  await wizard.getByRole("button", { name: "Next" }).click();
+  await wizard.getByRole("button", { name: "Add to Home" }).click();
+  await expect(wizard.getByText("Cameras is on Home for Administrators.")).toBeVisible();
+  await wizard.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("listitem", { name: "Widget Cameras" })).toBeVisible();
 });

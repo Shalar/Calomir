@@ -1,11 +1,12 @@
 /**
  * Purpose: Settings → Widgets → Configuration: the widgets on Home.
  * Responsibilities: List Home's widgets in order, reordered by dragging a handle (pointer or keyboard, like the menu
- *                   editor); show or hide a widget with its row's switch (saved at once); open the editor dialog (setup, who sees it, what each group sees), reopening a new
- *                   widget after its first save so its tags can be assigned; delete after a confirmation.
+ *                   editor); show or hide a widget with its row's switch (saved at once); add one in steps
+ *                   (AddWidgetWizard); open the editor dialog (setup, who sees it, what each group sees); delete after a
+ *                   confirmation.
  * Public APIs: WidgetsAdminPage
  * Dependencies: react, react-i18next, @dnd-kit (core, sortable, utilities), ../../api/http, ../use-resource,
- *               ./WidgetEditor, ../../ui/ConfirmDialog, ../../ui/Switch
+ *               ./AddWidgetWizard, ./WidgetEditor, ../../ui/ConfirmDialog, ../../ui/Switch
  * Notes: Needs widgets.manage. Secret values are never loaded here, only names. While dragging, the order is local;
  *        the drop saves it (POST /move with the widget it now follows) and the server's order is reloaded.
  */
@@ -20,6 +21,7 @@ import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { Switch } from "../../ui/Switch.js";
 import { useResource } from "../use-resource.js";
 import type { AdminWidget, PackageView, SecretChoice } from "./widget-admin-types.js";
+import { AddWidgetWizard } from "./AddWidgetWizard.js";
 import { WidgetEditor } from "./WidgetEditor.js";
 
 interface Data {
@@ -64,7 +66,7 @@ function WidgetRow(props: RowProps): JSX.Element {
   );
 }
 
-export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }): JSX.Element {
+export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean; readonly canInstall: boolean }): JSX.Element {
   const { t } = useTranslation();
   const data = useResource(useCallback(async (): Promise<Data> => {
     const [packages, widgets, groups, secrets, people] = await Promise.all([
@@ -74,8 +76,8 @@ export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }):
     ]);
     return { packages, widgets, groups, secrets, people };
   }, []));
-  const [editing, setEditing] = useState<string | undefined>(undefined); // a widget id, or "new"
-  const [reopened, setReopened] = useState(false); // a just-created widget, opened on its data filters
+  const [editing, setEditing] = useState<string | undefined>(undefined); // a widget id
+  const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [deleting, setDeleting] = useState<AdminWidget | undefined>(undefined);
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
@@ -129,7 +131,7 @@ export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }):
       {data.error === undefined ? null : <p className="error" role="alert">{data.error}</p>}
       {data.data === undefined ? <p aria-busy="true">{t("common.loading")}</p> : (
         <>
-          <div className="row"><button type="button" onClick={() => { setEditing("new"); setReopened(false); setNotice(undefined); }}>{t("settings.widgets.add")}</button></div>
+          <div className="row"><button type="button" onClick={() => { setAdding(true); setNotice(undefined); }}>{t("settings.widgets.add")}</button></div>
           {notice === undefined ? null : <p className="muted" role="status">{notice}</p>}
           {toggleError === undefined ? null : <p className="error" role="alert">{toggleError}</p>}
           {ordered.length === 0 ? <p className="muted">{t("settings.widgets.none")}</p> : (
@@ -140,7 +142,7 @@ export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }):
                   <ol className="menu-tree" aria-label={t("settings.widgets.listLabel")}>
                     {ordered.map((widget) => (
                       <WidgetRow key={widget.id} widget={widget} typeTitle={title(widget.type)} groupNames={groupNames}
-                        onEdit={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}
+                        onEdit={() => { setEditing(widget.id); setNotice(undefined); }}
                         onDelete={() => { setDeleting(widget); setDeleteError(undefined); }}
                         toggling={toggling === widget.id} onToggle={(enabled) => { toggle(widget, enabled); }} />
                     ))}
@@ -149,16 +151,21 @@ export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }):
               </SortableContext>
             </DndContext>
           )}
-          {editing === undefined ? null : (
-            <WidgetEditor key={editing} initialTab={reopened ? "filters" : "setup"} widget={widgets.find((widget) => widget.id === editing)} packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets} canCreateSecrets={props.canCreateSecrets}
-              onSaved={async (id, created) => {
-                await data.reload();
-                // A new widget reopens so its services' tags can be given to groups straight away.
-                setEditing(created ? id : undefined);
-                setReopened(created);
-                setNotice(created ? t("settings.widgets.savedNew") : t("common.saved"));
-              }} onCancel={() => { setEditing(undefined); }} />
-          )}
+          {adding ? (
+            <AddWidgetWizard packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets}
+              canCreateSecrets={props.canCreateSecrets} canInstall={props.canInstall} onChanged={data.reload} onClose={() => { setAdding(false); }} />
+          ) : null}
+          {((): JSX.Element | null => {
+            const edited = widgets.find((widget) => widget.id === editing);
+            return edited === undefined ? null : (
+              <WidgetEditor key={edited.id} widget={edited} packages={data.data.packages} groups={data.data.groups} people={data.data.people} secrets={data.data.secrets} canCreateSecrets={props.canCreateSecrets}
+                onSaved={async () => {
+                  await data.reload();
+                  setEditing(undefined);
+                  setNotice(t("common.saved"));
+                }} onCancel={() => { setEditing(undefined); }} />
+            );
+          })()}
           {deleting === undefined ? null : (
             <ConfirmDialog title={t("settings.widgets.deleteTitle", { name: deleting.title })} message={t("settings.widgets.deleteText")} confirmLabel={t("common.delete")}
               error={deleteError} onCancel={() => { setDeleting(undefined); }}

@@ -4,7 +4,7 @@
  * Responsibilities: List each offered package (title, version, repository, description, what's installed), install
  *                   or update one (asking first when it would replace a package from somewhere else), and report the
  *                   outcome; tell admins who can add repositories where to do that when there are none.
- * Public APIs: RepositoryPackages
+ * Public APIs: RepositoryPackages, AvailablePackage
  * Dependencies: react, react-i18next, ../../api/http, ../use-resource, ../../ui/ConfirmDialog
  * Notes: The server checks the download against the repository's signed index and then like an upload; a widget
  *        installed or updated this way still needs approving before it can call anything.
@@ -15,7 +15,7 @@ import { errorText, getJson, postJson } from "../../api/http.js";
 import { ConfirmDialog } from "../../ui/ConfirmDialog.js";
 import { useResource } from "../use-resource.js";
 
-interface AvailablePackage {
+export interface AvailablePackage {
   readonly repository: { readonly id: string; readonly name: string };
   readonly id: string;
   readonly version: string;

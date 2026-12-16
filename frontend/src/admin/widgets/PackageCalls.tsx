@@ -61,6 +61,7 @@ function Call(props: { readonly call: CallPermission }): JSX.Element {
       {call.sends === "" ? null : <span className="detail-line muted">{t(call.bodyFormat === "form" ? "settings.packages.sendsForm" : "settings.packages.sends")} <code>{call.sends}</code></span>}
       {answer === null ? null : <span className="detail-line muted">{answer}</span>}
       {call.scopedBy === undefined ? null : <span className="detail-line muted">{t("settings.packages.scopedBy", { action: call.scopedBy })}</span>}
+      {call.maxFps === undefined ? null : <span className="detail-line muted">{t("settings.packages.maxFps", { fps: call.maxFps })}</span>}
     </li>
   );
 }

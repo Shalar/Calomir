@@ -184,6 +184,32 @@ for (const screen of SCREENS) {
         console.log(`${screen.name} ${path} checked`);
       }
 
+      // Adding a widget, every step of it.
+      await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+      await settle(page);
+      await page.locator("main").getByRole("button", { name: "Add a widget" }).click();
+      const wizard = page.getByRole("dialog", { name: "Add a widget" });
+      await settle(page);
+      await check("Add a widget → Widget");
+      await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
+      await wizard.getByLabel("Sonarr address").fill(sonarr.url);
+      await expect(wizard.getByText("Uses your saved", { exact: false })).toBeVisible();
+      await check("Add a widget → Connect");
+      await wizard.getByRole("button", { name: "Next" }).click();
+      await expect(wizard.getByLabel("Title")).toBeVisible();
+      await wizard.getByText("More options").click();
+      await check("Add a widget → Options");
+      await wizard.getByRole("button", { name: "Next" }).click();
+      await expect(wizard.getByLabel("Administrators sees it")).toBeVisible();
+      await check("Add a widget → Who sees it");
+      await wizard.getByRole("button", { name: "Add to Home" }).click();
+      await expect(wizard.getByRole("button", { name: "Finish" })).toBeVisible();
+      await settle(page);
+      await check("Add a widget → What each sees");
+      await wizard.getByRole("button", { name: "Skip" }).click();
+      await check("Add a widget → Done");
+      await wizard.getByRole("button", { name: "Close" }).click();
+
       // Settings links to no page this test skips.
       await page.goto(`${server.baseUrl}/settings/people/users`);
       const sections = await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link").evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname));
