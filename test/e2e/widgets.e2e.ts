@@ -670,7 +670,9 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
   await expect.poll(() => kid.frames().some(isCounter)).toBe(true);
   let frame = kid.frames().find(isCounter);
   await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("0");
+  // Each click adds one to the count shown, once the last one is saved: a second click before then would read 0 too.
   await frame?.getByRole("button", { name: "Add one" }).click();
+  await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("1");
   await frame?.getByRole("button", { name: "Add one" }).click();
   await expect(frame?.locator("#count") ?? kid.locator("none")).toHaveText("2");
   // It's kept: after a reload the widget reads it back.
