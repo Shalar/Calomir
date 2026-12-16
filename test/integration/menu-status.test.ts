@@ -3,7 +3,8 @@
  * Responsibilities: A ping address is saved and reaches the browser as its origin only; app status needs
  *                   menu.status and reports up (answered) or down, only for apps the viewer has that have a ping
  *                   address; the badges' preference is saved; a widget's link on an app's ping address is rewritten onto its public
- *                   address and names the app's frame.
+ *                   address and names the app's frame; Calomir's frame page frames only an app the viewer has (or a
+ *                   page under it), only for Calomir's own page.
  * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages, ../support/secrets
  */
 import { createServer, type Server } from "node:http";
@@ -121,5 +122,27 @@ describe(`menu apps' ping addresses and status on ${testDialect}`, () => {
     expect(redirect.headers["location"]).toBe("https://up.example/series/7");
     // An app the viewer doesn't have is never used, even on the same origin.
     expect((await viewer.post(`/api/widgets/${widget}/link`).send({ url: `${origin}/other` })).body).toEqual({ url: `${origin}/other`, itemId: null });
+  });
+
+  it("frames an app the viewer has in Calomir's frame page, only for Calomir's own page", async () => {
+    const own = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "iframe" };
+    const page = await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}`).set(own);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["content-security-policy"]).toContain("frame-src http: https:");
+    expect(page.headers["content-security-policy"]).toContain("default-src 'none'");
+    expect(page.text).toContain('<iframe src="https://up.example/" title="Up" sandbox="allow-same-origin allow-scripts');
+    // A widget's link: a page under the app, escaped into the page.
+    const deep = await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}?to=${encodeURIComponent('https://up.example/series/7?a=1&b="x"')}`).set(own);
+    expect(deep.text).toContain('src="https://up.example/series/7?a=1&amp;b=%22x%22"');
+    // Not under the app, not http(s), an app the viewer doesn't have, or a page that isn't Calomir's: nothing.
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}?to=${encodeURIComponent("https://attacker.example/?leak=1")}`).set(own)).status).toBe(404);
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}?to=${encodeURIComponent("javascript:alert(1)")}`).set(own)).status).toBe(404);
+    expect((await viewer.get(`/api/menu/frame/${items["Hidden"] ?? ""}`).set(own)).status).toBe(404);
+    // A widget's frame (opaque origin) navigating itself here is cross-site; on plain http, a widget page sends no Referer.
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}`).set({ "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "iframe" })).status).toBe(403);
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}`)).status).toBe(403);
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}`).set("Referer", "https://attacker.example/")).status).toBe(403);
+    expect((await viewer.get(`/api/menu/frame/${items["Up"] ?? ""}`).set({ Host: "calomir.test", Referer: `http://calomir.test/app/${items["Up"] ?? ""}` })).status).toBe(200);
   });
 });

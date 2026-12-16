@@ -3,7 +3,7 @@
  * Responsibilities: Find the visible item whose address or ping address the link is under (same origin, whole path
  *                   segments, longest first); rewrite a link on a ping address onto the item's public address; say
  *                   whether the item opens in a frame (so the link can open there).
- * Public APIs: menuLinkFor, MenuLinkTarget
+ * Public APIs: menuLinkFor, MenuLinkTarget, prefixOf
  * Dependencies: ./menu-types
  * Notes: Pure, unit tested. The caller passes only the items the viewer can see, and checks first that the widget may
  *        open the link at all; a rewritten link stays under the public address the admin set for the item.
@@ -18,7 +18,7 @@ export interface MenuLinkTarget {
 }
 
 /** The path of `base` the link is under ("" for the whole origin), or undefined. */
-function prefixOf(base: string, link: URL): string | undefined {
+export function prefixOf(base: string, link: URL): string | undefined {
   let parsed: URL;
   try {
     parsed = new URL(base);

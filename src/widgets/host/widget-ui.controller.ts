@@ -45,7 +45,8 @@ export const WIDGET_UI_CSP = [
 
 /** Where the bootstrap is served, and the tag that loads it first in every widget page. */
 const BOOTSTRAP_PATH = "/api/widget-ui/calomir-bootstrap.js";
-const BOOTSTRAP_TAG = `<script src="${BOOTSTRAP_PATH}"></script>`;
+// DNS prefetching off in the page too (as X-DNS-Prefetch-Control does): once off, a page can't turn it back on.
+const BOOTSTRAP_TAG = `<meta http-equiv="x-dns-prefetch-control" content="off"><script src="${BOOTSTRAP_PATH}"></script>`;
 
 /**
  * Calomir's script, run before any widget code (a classic script, first in <head>; widgets' module scripts run
@@ -78,6 +79,8 @@ function uiHeaders(response: Response, type: string): void {
   response.setHeader("Content-Type", type);
   response.setHeader("Content-Security-Policy", WIDGET_UI_CSP);
   response.setHeader("Referrer-Policy", "no-referrer");
+  // No DNS lookups for addresses in the page (a <link rel="dns-prefetch">): a lookup's name can carry data.
+  response.setHeader("X-DNS-Prefetch-Control", "off");
   response.setHeader("Access-Control-Allow-Origin", "*");
   response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
   // A package can be replaced at the same version, so browsers check back (the files are small).

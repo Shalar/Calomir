@@ -5,14 +5,21 @@
  *                   site refuses to be framed.
  * Public APIs: FrameCanvas
  * Dependencies: react, ../app/types
- * Notes: The sandbox keeps a framed app from navigating the dashboard itself; scripts, forms, popups and
- *        same-origin storage stay allowed so apps work normally.
+ * Notes: An app is framed inside Calomir's frame page (/api/menu/frame/:id, which checks the app is the viewer's
+ *        and a widget's page is under it): Calomir's own pages may only frame Calomir, so a widget can't navigate its
+ *        frame elsewhere. The sandbox (here and on the app's frame in that page) keeps an app from navigating the
+ *        dashboard itself; scripts, forms, popups and same-origin storage stay allowed so apps work normally.
  */
 import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
 import type { MenuItemView } from "../app/types.js";
 
 const SANDBOX = "allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
+
+/** Calomir's page that frames an app: at its address, or at a page under it (a widget's link). */
+function frameSource(itemId: string, target: string | undefined): string {
+  return `/api/menu/frame/${encodeURIComponent(itemId)}${target === undefined ? "" : `?to=${encodeURIComponent(target)}`}`;
+}
 
 interface FrameCanvasProps {
   readonly frames: readonly MenuItemView[];
@@ -40,7 +47,7 @@ export function FrameCanvas(props: FrameCanvasProps): JSX.Element {
         }
         return (
           <iframe key={`${item.id}:${String(props.reloads[item.id] ?? 0)}`} className="frame" hidden={!active}
-            title={item.label} src={props.targets[item.id] ?? item.url} sandbox={SANDBOX} referrerPolicy="no-referrer-when-downgrade" />
+            title={item.label} src={frameSource(item.id, props.targets[item.id])} sandbox={SANDBOX} referrerPolicy="same-origin" />
         );
       })}
     </div>

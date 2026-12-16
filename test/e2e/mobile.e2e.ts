@@ -80,7 +80,7 @@ test("a phone user signs in, uses the navigation drawer and their Account", asyn
   await page.getByRole("button", { name: "Open navigation" }).tap();
   await nav.getByRole("link", { name: "Wiki" }).tap();
   await expect(page).toHaveURL(/\/app\//);
-  await expect(page.frameLocator("iframe").getByRole("heading", { name: "Wiki" })).toBeVisible();
+  await expect(page.frameLocator("iframe").frameLocator("iframe").getByRole("heading", { name: "Wiki" })).toBeVisible();
   await expect(nav).not.toBeInViewport();
   await expect(page.getByRole("button", { name: "Close Wiki" })).toBeVisible();
   await page.getByRole("button", { name: "Close Wiki" }).tap();

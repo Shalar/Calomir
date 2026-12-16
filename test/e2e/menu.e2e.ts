@@ -194,7 +194,8 @@ test("frames stay mounted until closed, and blocked sites get a new-tab message"
   const viewer = await signIn(browser, VIEWER);
   const nav = viewer.getByRole("navigation", { name: "Navigation" });
   await nav.getByRole("link", { name: "Wiki" }).click();
-  const wiki = viewer.frameLocator('iframe[title="Wiki"]');
+  // Each app sits in Calomir's frame page, which frames it.
+  const wiki = viewer.frameLocator('iframe[title="Wiki"]').frameLocator("iframe");
   await wiki.getByRole("button").click();
   await wiki.getByRole("button").click();
   await expect(wiki.getByRole("button")).toHaveText("2");
@@ -208,7 +209,7 @@ test("frames stay mounted until closed, and blocked sites get a new-tab message"
     await tools.click();
   }
   await nav.getByRole("link", { name: "Other" }).click();
-  await expect(viewer.frameLocator('iframe[title="Other"]').getByRole("heading", { name: "Other" })).toBeVisible();
+  await expect(viewer.frameLocator('iframe[title="Other"]').frameLocator("iframe").getByRole("heading", { name: "Other" })).toBeVisible();
   await expect(viewer.locator('iframe[title="Wiki"]')).toBeHidden();
   await nav.getByRole("link", { name: "Wiki" }).click();
   await expect(wiki.getByRole("button")).toHaveText("2");

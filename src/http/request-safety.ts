@@ -10,8 +10,9 @@
  *        an authenticated write: browsers can't send application/json cross-origin without CORS approval.
  *        The CSP allows only Calomir's own scripts and connections: icons are served through /api/icons and Font
  *        Awesome is bundled, so the browser never needs another site. Inline styles are allowed (the themed <style>
- *        from the page renderer, React style attributes). Frames may be any http(s) address, because menu items
- *        frame sites the admin chose. Routes that set their own CSP (icons, widget UI files) replace this one.
+ *        from the page renderer, React style attributes). Frames may only be Calomir's own pages: a frame's
+ *        navigations are checked against this, so a widget can't navigate its frame to another site. Menu apps (any
+ *        site the admin chose) are framed inside a page of their own, /api/menu/frame/:id (src/menu/menu-frame.ts). Routes that set their own CSP (icons, widget UI files) replace this one.
  *        HSTS leaves out includeSubDomains: homelab domains often have plain-http neighbours.
  */
 import type { NextFunction, Request, Response } from "express";
@@ -27,7 +28,7 @@ export const APP_CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  "frame-src 'self' http: https:",
+  "frame-src 'self'",
   "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

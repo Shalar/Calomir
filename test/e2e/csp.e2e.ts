@@ -97,7 +97,8 @@ test("no screen is blocked by the Content-Security-Policy", async ({ browser }) 
   await expect(calendar?.getByRole("button", { name: "Month", exact: true }) ?? page.locator("missing")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Wiki" }).click();
-  await expect(page.frameLocator('iframe[title="Wiki"]').getByRole("heading", { name: "Wiki" })).toBeVisible();
+  // In Calomir's frame page, which frames the app.
+  await expect(page.frameLocator('iframe[title="Wiki"]').frameLocator('iframe[title="Wiki"]').getByRole("heading", { name: "Wiki" })).toBeVisible();
 
   for (const path of SETTINGS_PAGES) {
     await page.goto(`${server.baseUrl}/settings/${path}`);

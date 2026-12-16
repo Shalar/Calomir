@@ -31,6 +31,8 @@ describe("security headers", () => {
     expect(directives.get("connect-src")).toEqual(["'self'"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
     expect(directives.get("frame-ancestors")).toEqual(["'self'"]);
+    // A frame's navigations are checked against this: a widget can't navigate its frame off Calomir.
+    expect(directives.get("frame-src")).toEqual(["'self'"]);
     expect(APP_CSP).not.toContain("unsafe-eval");
   });
 
