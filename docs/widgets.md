@@ -323,6 +323,7 @@ const episodes = await host.call("episodes", services[0].id, { query: { start: n
 - **Theme:** `connect()` applies the viewer's theme as CSS custom properties (`--color-surface`, `--color-text-primary`, and so on, as in [themes.md](themes.md)) plus `data-mode`.
 - **Language:** the `locale` is the viewer's language (`en`, `de`, …).
 - **Live updates:** `const stop = await host.live("printer", service.id, () => refresh())` calls `refresh` each time the stream says its actions changed (SDK 1.4.0). It fails with `CallFailed` if the stream can't be watched. Keep a slow poll too, as a fallback: a refused or dropped stream just stays quiet.
+- **Media:** a `format: "media"` call answers with an address; `const stop = await host.play(element, address)` plays it in an `<audio>` or `<video>` (SDK 1.5.0; a camera's address goes in an `<img src>` instead). For HLS, add `{ hls: true, loadHls: () => import("hls.js") }`: native playback where the browser has it, hls.js (from the widget's own chunk) elsewhere. An address works while its viewer may watch, up to 12 hours.
 - **Room:** `host.onSize(({ width, height, band }) => …)` reports the frame's size now and whenever it changes; `band` is `"narrow"` (one column, and always on a phone), `"medium"` (from 560px) or `"wide"` (from 960px). Switch layouts by it: a list when narrow, a grid when wide.
 - **Content Security Policy:** under the widget CSP, inline `<script>` doesn't run. With Vite, set `build.modulePreload.polyfill: false`, as in `vite.widgets.config.ts`.
 
