@@ -136,14 +136,16 @@ export function WidgetsAdminPage(props: { readonly canCreateSecrets: boolean }):
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}
               accessibility={{ announcements, screenReaderInstructions: { draggable: t("settings.widgets.dragHelp") } }}>
               <SortableContext items={[...order]} strategy={verticalListSortingStrategy}>
-                <ol className="menu-tree" aria-label={t("settings.widgets.listLabel")}>
-                  {ordered.map((widget) => (
-                    <WidgetRow key={widget.id} widget={widget} typeTitle={title(widget.type)} groupNames={groupNames}
-                      onEdit={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}
-                      onDelete={() => { setDeleting(widget); setDeleteError(undefined); }}
-                      toggling={toggling === widget.id} onToggle={(enabled) => { toggle(widget, enabled); }} />
-                  ))}
-                </ol>
+                <div className="card wide">
+                  <ol className="menu-tree" aria-label={t("settings.widgets.listLabel")}>
+                    {ordered.map((widget) => (
+                      <WidgetRow key={widget.id} widget={widget} typeTitle={title(widget.type)} groupNames={groupNames}
+                        onEdit={() => { setEditing(widget.id); setReopened(false); setNotice(undefined); }}
+                        onDelete={() => { setDeleting(widget); setDeleteError(undefined); }}
+                        toggling={toggling === widget.id} onToggle={(enabled) => { toggle(widget, enabled); }} />
+                    ))}
+                  </ol>
+                </div>
               </SortableContext>
             </DndContext>
           )}

@@ -236,18 +236,21 @@ export function MenuEditor(): JSX.Element {
       <DndContext sensors={sensors} collisionDetection={collisions} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={(event) => { setDragging(String(event.active.id)); }} onDragMove={onDragMove} accessibility={{ announcements, screenReaderInstructions: { draggable: t("settings.menu.dragHelp") } }} onDragEnd={onDragEnd} onDragCancel={() => { setHint(undefined); setDragging(undefined); }}>
         <SortableContext items={[...topIds]} strategy={STAY_PUT}>
-          <ul className="menu-tree" aria-label={t("settings.menu.entries")}>
-            {topIds.map((id) => {
-              const entry = byId.get(id);
-              if (entry === undefined) {
-                return null;
-              }
-              return entry.kind === "folder"
-                ? <FolderBlock key={id} folder={entry} childIds={layout.containers[id] ?? []} byId={byId} actions={actions} hint={hint} />
-                : <EntryRow key={id} entry={entry} actions={actions} nested={false} hint={hint} />;
-            })}
-            {topIds.length === 0 && tree !== undefined ? <li className="muted">{t("settings.menu.empty")}</li> : null}
-          </ul>
+          {/* The list is one glass card; the row being dragged floats outside it (a frosted card would hold it). */}
+          <div className="card wide">
+            <ul className="menu-tree" aria-label={t("settings.menu.entries")}>
+              {topIds.map((id) => {
+                const entry = byId.get(id);
+                if (entry === undefined) {
+                  return null;
+                }
+                return entry.kind === "folder"
+                  ? <FolderBlock key={id} folder={entry} childIds={layout.containers[id] ?? []} byId={byId} actions={actions} hint={hint} />
+                  : <EntryRow key={id} entry={entry} actions={actions} nested={false} hint={hint} />;
+              })}
+              {topIds.length === 0 && tree !== undefined ? <li className="muted">{t("settings.menu.empty")}</li> : null}
+            </ul>
+          </div>
         </SortableContext>
         <DragOverlay>
           {dragging === undefined ? null : <div className="menu-row drag-preview">{byId.get(dragging)?.label}</div>}

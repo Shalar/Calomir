@@ -174,7 +174,8 @@ test("an admin installs a theme bundle and its tiled backdrop shows behind the p
   expect((await page.request.put(`${server.baseUrl}/api/me/appearance`, { data: { theme: "tiles", mode: "dark" } })).status()).toBe(200);
   await page.goto(`${server.baseUrl}/`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "tiles");
-  const style = await page.evaluate(() => { const css = getComputedStyle(document.documentElement); return { image: css.backgroundImage, repeat: css.backgroundRepeat }; });
+  // The backdrop is a fixed layer of its own, under everything (styles.css, body::before).
+  const style = await page.evaluate(() => { const css = getComputedStyle(document.body, "::before"); return { image: css.backgroundImage, repeat: css.backgroundRepeat }; });
   expect(style.image).toContain("/api/themes/images/theme-tiles-backdrop");
   expect(style.repeat).toContain("repeat");
   expect((await page.request.get(`${server.baseUrl}/api/themes/images/theme-tiles-backdrop`)).status()).toBe(200);

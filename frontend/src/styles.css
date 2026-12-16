@@ -5,12 +5,6 @@
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--color-text-primary, #e5e5e5);
   background-color: var(--color-background, #1e1b3a);
-  /* The theme's backdrop: its image (if any) over its gradient (by default a flat background colour). */
-  background-image: var(--backdrop-layers, none);
-  background-repeat: var(--backdrop-repeat, no-repeat);
-  background-size: var(--backdrop-size, auto);
-  background-position: var(--backdrop-position, 0 0);
-  background-attachment: fixed;
   min-height: 100%;
   /* No browser tap flash (a blue box on Android, whatever the theme); controls show their own pressed and selected look. */
   -webkit-tap-highlight-color: transparent;
@@ -46,18 +40,33 @@
 :root[data-card-opacity="95"] { --card-user-opacity: 0.95; }
 :root[data-card-opacity="100"] { --card-user-opacity: 1; }
 body { margin: 0; }
+/* The theme's backdrop (its image, if any, over its gradient) on a layer of its own that stays put: painted once and
+   kept as a texture, rather than repainted behind everything (a root background-attachment: fixed). Frosted cards
+   blur what's under them many times a second, and a stable layer to sample keeps phones' GPUs from falling behind,
+   which showed as blocks of magenta where the backdrop should be. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
+  background-image: var(--backdrop-layers, none);
+  background-repeat: var(--backdrop-repeat, no-repeat);
+  background-size: var(--backdrop-size, auto);
+  background-position: var(--backdrop-position, 0 0);
+}
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .center { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
 .card { background: color-mix(in srgb, var(--color-surface) calc(var(--card-opacity, 1) * 100%), transparent); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); padding: 24px; width: min(520px, 100%); box-sizing: border-box; }
 /* Glass is for outer page cards only (widgets, settings): a dialog sits over page text, and nested cards keep solid
-   fills, as do the rows, pills and inputs inside a card. Only the outer card gets the backdrop filter. */
+   fills, as do the pills and inputs inside a card. Only the outer card gets the backdrop filter. Lists that fill a
+   card (the drag-and-drop rows) use --card-layer: the surface at the card's own opacity, so they read as part of the
+   glass, and text on them is over at least as much fill as the card's own. */
 .card:not(.dialog):not(.card .card) { -webkit-backdrop-filter: var(--card-filter, none); backdrop-filter: var(--card-filter, none); box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(var(--card-frost, 0) * 0.08)), var(--shadow-raised); }
 .card.dialog, .card .card { background: var(--color-surface); }
+:root { --card-layer: color-mix(in srgb, var(--color-surface) calc(var(--card-opacity, 1) * 100%), transparent); --card-layer-raised: color-mix(in srgb, var(--color-surface-raised) calc(var(--card-opacity, 1) * 100%), transparent); }
 /* A card's padding is its top space: its first element (and a field's label) adds none. */
 .card > :first-child, .card > :first-child > label:first-child { margin-top: 0; }
 @media (prefers-reduced-transparency: reduce) {
   .card:not(.dialog):not(.card .card) { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow-raised); }
+  :root { --card-layer: var(--color-surface); --card-layer-raised: var(--color-surface-raised); }
 }
 .card h1 { margin-top: 0; font-size: 1.4rem; }
 label { display: block; margin: 12px 0 4px; font-weight: 600; color: var(--color-text-secondary); }
@@ -249,10 +258,11 @@ td code { overflow-wrap: break-word; }
 }
 /* ---- Menu editor ---- */
 .menu-tree, .menu-children { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.card > .menu-tree:only-child { margin: 0; }
 .menu-children { margin: 6px 0 4px 32px; min-height: 40px; padding: 4px; border-radius: var(--radius-control); border: 1px dashed transparent; }
 .menu-children.over { border-color: var(--color-accent); }
-.menu-row { background: var(--color-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: 8px 10px; }
-.menu-row.folder { background: var(--color-surface-raised); }
+.menu-row { background: var(--card-layer); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: 8px 10px; }
+.menu-row.folder { background: var(--card-layer-raised); }
 .menu-row.dragging { opacity: 0.6; z-index: 5; position: relative; }
 .menu-row-body { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .menu-row-body .row button { margin: 0; }
@@ -270,7 +280,8 @@ fieldset.choice, fieldset.group-picker { border: 1px solid var(--color-border-su
 .group-picker-list { max-height: 12rem; overflow-y: auto; display: grid; margin-top: 8px; }
 .menu-row.drop-before { box-shadow: 0 -3px 0 0 var(--color-accent); }
 .menu-row.drop-after { box-shadow: 0 3px 0 0 var(--color-accent); }
-.drag-preview { box-shadow: var(--shadow-raised); font-weight: 600; cursor: grabbing; }
+/* The row being dragged floats over the page, outside any card: it stays solid. */
+.drag-preview { background: var(--color-surface-raised); box-shadow: var(--shadow-raised); font-weight: 600; cursor: grabbing; }
 
 /* Password field with a show/hide button inside it. */
 .password-field { position: relative; display: block; }
