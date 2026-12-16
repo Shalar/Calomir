@@ -21,6 +21,8 @@ describe("item scope", () => {
     expect(issues([{ ...art, scope: { action: "refresh", id: "id" } }])).toContain("must be a read");
     expect(issues([{ ...art, scope: { action: "nothing", id: "id" } }])).toContain("must be a read");
     expect(issues([{ ...art, scope: { action: "tags", id: "other" } }])).toContain("keep in its fields");
+    expect(issues([{ ...art, scope: { action: "tags", id: ["id", "label"] } }])).toBe("");
+    expect(issues([{ ...art, scope: { action: "tags", id: ["id", "other"] } }])).toContain("\"other\"");
     expect(issues([{ ...art, format: "json" }])).toContain("only images and media");
     expect(issues([{ ...art, path: "/art", pathParams: {}, query: { id: { type: "id" } } }])).toContain("no value that names the item");
     expect(issues([{ ...art, path: "/art", pathParams: {}, query: { id: { type: "id" } }, scope: { action: "tags", id: "id", value: "id" } }])).toBe("");
