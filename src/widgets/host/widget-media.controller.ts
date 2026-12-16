@@ -2,10 +2,11 @@
  * Purpose: Serves cameras and videos to widgets' <img> and <video> elements.
  * Responsibilities: GET /api/widget-media/:token: what a widget was given an address for: a camera as an MJPEG stream
  *                   of checked frames (multipart/x-mixed-replace), until the viewer leaves or may no longer watch; or
- *                   a video file, a range at a time (media-video.ts).
+ *                   a video file, a range at a time (media-video.ts); an HLS playlist or one of its parts
+ *                   (media-hls.ts); or a live fragmented MP4 stream (media-live.ts).
  * Public APIs: WidgetMediaController
  * Dependencies: @nestjs/common, express, ./media-sessions.service, ./media-streams.service, ./media-frames,
- *               ./media-video
+ *               ./media-video, ./media-hls, ./media-live
  * Notes: The widget's sandboxed frame can't send the viewer's cookies, so the address itself is the permission
  *        (media-sessions.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
  *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
@@ -20,6 +21,7 @@ import { MediaSessionsService } from "./media-sessions.service.js";
 import { MediaStreamsService } from "./media-streams.service.js";
 import { relayVideo, VideoTypes } from "./media-video.js";
 import { relayHls } from "./media-hls.js";
+import { relayLive } from "./media-live.js";
 
 @Controller("api/widget-media")
 @Public()
@@ -65,6 +67,10 @@ export class WidgetMediaController {
     const release = this.sessions.admit(session, request.ip);
     if (session.action.media === "video") {
       await relayVideo(this.sessions, session, this.videoTypes, request, response, release);
+      return;
+    }
+    if (session.action.media === "live") {
+      await relayLive(this.sessions, session, request, response, release);
       return;
     }
     const watch = this.cameras.watch(session, send, () => {

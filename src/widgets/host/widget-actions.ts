@@ -64,8 +64,11 @@ export const actionSchema = z.object({
   lists: z.array(fieldPath).max(100).optional(),
   /** Images and media: the item named in the request must be in the viewer's own answer of a listing action. */
   scope: scopeSchema.optional(),
-  /** "media" only: what it is: a "camera" (MJPEG or single images; the default), a "video" file (MP4 or WebM) or "hls". */
-  media: z.enum(["camera", "video", "hls"]).optional(),
+  /**
+   * "media" only: what it is: a "camera" (MJPEG or single images; the default), a "video" file (MP4 or WebM), "hls",
+   * or "live" fragmented MP4 (go2rtc's or Frigate's stream.mp4).
+   */
+  media: z.enum(["camera", "video", "hls", "live"]).optional(),
   /** "media" only (cameras): at most this many frames a second reach watchers (default 10). */
   maxFps: z.number().min(0.1).max(30).optional(),
   /** "metrics" only: the metric names kept, or prefixes ending in "*". */

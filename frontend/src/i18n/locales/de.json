@@ -976,7 +976,8 @@
       "media": {
         "camera": "Kamerastream: nur Bilder werden weitergegeben, an Betrachter mit seiner Adresse",
         "video": "Videodateien (MP4, WebM): nur Dateien, die als Video beginnen, werden weitergegeben, an Betrachter mit ihrer Adresse",
-        "hls": "HLS-Stream: Playlists werden so umgeschrieben, dass jede Adresse eine von Calomir ist, und nur Mediensegmente werden weitergegeben, an Betrachter mit seiner Adresse"
+        "hls": "HLS-Stream: Playlists werden so umgeschrieben, dass jede Adresse eine von Calomir ist, und nur Mediensegmente werden weitergegeben, an Betrachter mit seiner Adresse",
+        "live": "Live-Video (fragmentiertes MP4): nur weitergegeben, solange es aus MP4-Boxen vernünftiger Größe besteht, an Betrachter mit seiner Adresse"
       },
       "scopedBy": "Nur Einträge, die die eigene Antwort von „{{action}}“ des Betrachters auflistet"
     },

@@ -60,6 +60,18 @@ class FakeLive {
           const end = range[1] !== "" && range[2] !== "" ? Math.min(Number(range[2]), file.length - 1) : file.length - 1;
           response.writeHead(206, { "Content-Type": "text/html", "Content-Range": `bytes ${String(start)}-${String(end)}/${String(file.length)}`, "Content-Length": String(end - start + 1) }).end(file.subarray(start, end + 1));
         }
+      } else if (request.url === "/live.mp4" || request.url === "/sneaky.mp4") {
+        // A go2rtc-style live stream: ftyp and moov, then a moof and mdat every 20 ms (the sneaky one slips in HTML).
+        const box = (type: string, body: Buffer): Buffer => { const header = Buffer.alloc(8); header.writeUInt32BE(8 + body.length, 0); header.write(type, 4, "latin1"); return Buffer.concat([header, body]); };
+        response.writeHead(200, { "Content-Type": "video/mp4" });
+        response.write(Buffer.concat([box("ftyp", Buffer.from("isom\0\0\0\0")), box("moov", Buffer.alloc(64, 1))]));
+        let count = 0;
+        const sneaky = request.url === "/sneaky.mp4";
+        const timer = setInterval(() => {
+          count += 1;
+          response.write(sneaky && count === 3 ? Buffer.from("<!doctype html><script>alert(1)</script>") : Buffer.concat([box("moof", Buffer.alloc(32, 2)), box("mdat", Buffer.alloc(256, count))]));
+        }, 20);
+        response.on("close", () => { clearInterval(timer); });
       } else if (request.url?.startsWith("/hls/") === true) {
         // An HLS stream: a master playlist, a variant with a key, a TS segment, an HTML "segment", and a variant elsewhere.
         const ts = Buffer.alloc(376, 1);
@@ -193,6 +205,8 @@ describe(`live streams on ${testDialect}`, () => {
         { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 },
         { name: "video", service: "sonarr", method: "GET", path: "/video.mp4", fields: [], format: "media", media: "video" },
         { name: "page", service: "sonarr", method: "GET", path: "/page.mp4", fields: [], format: "media", media: "video" },
+        { name: "live", service: "sonarr", method: "GET", path: "/live.mp4", fields: [], format: "media", media: "live" },
+        { name: "sneaky", service: "sonarr", method: "GET", path: "/sneaky.mp4", fields: [], format: "media", media: "live" },
         { name: "hls", service: "sonarr", method: "GET", path: "/hls/master.m3u8", fields: [], format: "media", media: "hls" },
         { name: "art", service: "sonarr", method: "GET", path: "/art/{id}", pathParams: { id: { type: "id" } }, fields: [], format: "image", scope: { action: "tags", id: "id" } }],
       streams: [{ name: "feed", service: "sonarr", protocol: "events", path: "/events", changes: { field: "event", values: ["changed"] }, refresh: ["tags"], minSeconds: 0.25 }],
@@ -336,6 +350,33 @@ describe(`live streams on ${testDialect}`, () => {
     const preflight = await fetch(`${base}${good ?? ""}`, { method: "OPTIONS" });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-headers")).toBe("Range");
+  });
+
+  it("relays live fragmented MP4 while it's MP4 boxes, and ends it at the first thing that isn't", async () => {
+    const read = async (action: string): Promise<{ status: number; type: string | null; bytes: Buffer }> => {
+      const address = ((await kid.post(`/api/widgets/${widget}/actions/${action}`).send({ service: ENTRY })).body as { data: string }).data;
+      const aborter = new AbortController();
+      const answer = await fetch(`${base}${address}`, { signal: aborter.signal });
+      const chunks: Buffer[] = [];
+      const stop = setTimeout(() => { aborter.abort(); }, 400);
+      try {
+        for await (const chunk of answer.body ?? []) {
+          chunks.push(Buffer.from(chunk));
+        }
+      } catch {
+        // Stopped.
+      }
+      clearTimeout(stop);
+      return { status: answer.status, type: answer.headers.get("content-type"), bytes: Buffer.concat(chunks) };
+    };
+    const live = await read("live");
+    expect(live.status).toBe(200);
+    expect(live.type).toBe("video/mp4");
+    expect(live.bytes.toString("latin1", 4, 8)).toBe("ftyp");
+    expect(live.bytes.length).toBeGreaterThan(8 + 8 + 64 + 3 * (40 + 264));
+    const sneaky = await read("sneaky");
+    expect(sneaky.bytes.toString("latin1")).not.toContain("<script>");
+    expect(sneaky.bytes.length).toBeLessThan(8 + 8 + 8 + 64 + 3 * (40 + 264));
   });
 
   it("lets a widget's frame fetch Calomir's media addresses, and nothing else", async () => {
