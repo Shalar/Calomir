@@ -1,10 +1,10 @@
 /**
- * Purpose: Integration tests for widgets' live streams on every database: a fake service pushing server-sent events,
- *          through Calomir, to the people who may see the widget.
+ * Purpose: Integration tests for widgets' live streams and cameras on every database: a fake service pushing
+ *          server-sent events and an MJPEG camera, through Calomir, to the people who may see the widget.
  * Responsibilities: Check that Calomir connects with the entry's secret, tells watchers only of changes (not other
  *                   messages), that a call made after a change isn't answered from the cache filled before it, and
  *                   that someone who can't see the widget is told the stream is unavailable and hears nothing.
- * Dependencies: node:http, supertest (types), ../support/test-instance, ../support/test-databases, ../support/secrets,
+ * Dependencies: node:http, supertest (types), ../../src/widgets/host/media-frames, ../support/test-instance, ../support/test-databases, ../support/secrets,
  *               ../support/widget-packages
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -15,6 +15,7 @@ import { testedSecret } from "../support/secrets.js";
 import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
 import { packageBase64, writerManifest } from "../support/widget-packages.js";
+import { FrameReader } from "../../src/widgets/host/media-frames.js";
 
 const ADMIN = { username: "admin", password: "correct horse battery" };
 const KID = { username: "kid", password: "staple kettle orbit" };
@@ -26,6 +27,7 @@ const ENTRY = "44444444-4444-4444-8444-444444444444";
 class FakeLive {
   public version = 0;
   public readonly streams: ServerResponse[] = [];
+  public readonly cameras: ServerResponse[] = [];
   private constructor(private readonly server: Server, public readonly url: string) {}
 
   public static async start(): Promise<FakeLive> {
@@ -35,6 +37,20 @@ class FakeLive {
         response.writeHead(401).end();
       } else if (request.url === "/api/v3/tag") {
         response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify([{ id: 1, label: `t${String(made.fake?.version ?? 0)}` }]));
+      } else if (request.url === "/cam") {
+        // An MJPEG camera that also slips in a part that isn't an image.
+        response.writeHead(200, { "Content-Type": "multipart/x-mixed-replace;boundary=camframe" });
+        let count = 0;
+        const timer = setInterval(() => {
+          count += 1;
+          const html = count % 2 === 0;
+          const body = html ? Buffer.from("<script>alert(1)</script>") : Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, count)]);
+          response.write(Buffer.concat([Buffer.from(`--camframe\r\nContent-Type: ${html ? "text/html" : "image/jpeg"}\r\nContent-Length: ${String(body.length)}\r\n\r\n`), body, Buffer.from("\r\n")]));
+        }, 30);
+        made.fake?.cameras.push(response);
+        response.on("close", () => { clearInterval(timer); });
+      } else if (request.url === "/snap") {
+        response.writeHead(200, { "Content-Type": "image/jpeg" }).end(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16, 9)]));
       } else if (request.url === "/events") {
         response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
         response.write(": hello\n\n");
@@ -135,8 +151,10 @@ describe(`live streams on ${testDialect}`, () => {
     const writer = writerManifest() as { actions: Record<string, unknown>[] };
     const manifest = {
       ...writer,
-      // Cached for a minute: only a change from the stream should make a fresh answer.
-      actions: writer.actions.map((action) => (action["name"] === "tags" ? { ...action, cacheSeconds: 60 } : action)),
+      // Tags are cached for a minute: only a change from the stream should make a fresh answer.
+      actions: [...writer.actions.map((action) => (action["name"] === "tags" ? { ...action, cacheSeconds: 60 } : action)),
+        { name: "cam", service: "sonarr", method: "GET", path: "/cam", fields: [], format: "media", maxFps: 25 },
+        { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 }],
       streams: [{ name: "feed", service: "sonarr", protocol: "events", path: "/events", changes: { field: "event", values: ["changed"] }, refresh: ["tags"], minSeconds: 0.25 }],
     };
     const installed = await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) });
@@ -175,6 +193,51 @@ describe(`live streams on ${testDialect}`, () => {
     expect(watching.events).toEqual([`changed ${JSON.stringify({ widget, stream: "feed", service: ENTRY })}`]);
     expect(await tags()).toBe("t1");
     watching.stop();
+  });
+
+  it("shows a camera to whoever has its address: only image frames, from one connection however many watch", async () => {
+    const address = ((await kid.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).body as { data: string }).data;
+    expect(address).toMatch(/^\/api\/widget-media\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    const watch = async (path: string): Promise<{ frames: Uint8Array[]; type: string | null; stop(): void }> => {
+      const aborter = new AbortController();
+      // No cookie: the widget's frame can't send one, so the address is all it takes.
+      const response = await fetch(`${base}${path}`, { signal: aborter.signal });
+      const frames: Uint8Array[] = [];
+      const reader = new FrameReader("calomirframe");
+      void (async (): Promise<void> => {
+        try {
+          for await (const chunk of response.body ?? []) {
+            frames.push(...reader.push(chunk));
+          }
+        } catch {
+          // Stopped.
+        }
+      })();
+      return { frames, type: response.headers.get("content-type"), stop: (): void => { aborter.abort(); } };
+    };
+    const first = await watch(address);
+    const second = await watch(address);
+    expect(first.type).toBe("multipart/x-mixed-replace; boundary=calomirframe");
+    await until(() => first.frames.length >= 3 && second.frames.length >= 3, "frames");
+    expect(first.frames.every((frame) => frame[0] === 0xff && frame[1] === 0xd8)).toBe(true);
+    expect(fake.cameras.filter((camera) => !camera.writableEnded && !camera.destroyed)).toHaveLength(1);
+    first.stop();
+    second.stop();
+
+    // A camera that gives single images is asked again and again.
+    const snapshots = await watch(((await kid.post(`/api/widgets/${widget}/actions/snap`).send({ service: ENTRY })).body as { data: string }).data);
+    await until(() => snapshots.frames.length >= 2, "snapshots");
+    snapshots.stop();
+
+    // A changed address, or one asked for by someone who can't see the widget, shows nothing.
+    const [payload = "", signature = ""] = address.slice("/api/widget-media/".length).split(".");
+    const changed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    const forged = `/api/widget-media/${Buffer.from(JSON.stringify({ ...changed, path: "/api/v3/tag" })).toString("base64url")}.${signature}`;
+    expect((await fetch(`${base}${forged}`)).status).toBe(404);
+    expect((await fetch(`${base}/api/widget-media/nonsense`)).status).toBe(404);
+    const strangerAgent = instance.agent();
+    expect((await strangerAgent.post("/api/auth/login").send(STRANGER)).status).toBe(200);
+    expect((await strangerAgent.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).status).toBe(404);
   });
 
   it("shares one connection, and tells someone who can't see the widget only that it's unavailable", async () => {

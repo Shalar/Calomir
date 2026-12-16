@@ -155,7 +155,7 @@ export interface CallPermission {
   readonly access: "read" | "write";
   readonly method: string;
   readonly path: string;
-  readonly format: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "status";
+  readonly format: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "media" | "status";
   readonly chosen: readonly ChosenValue[];
   readonly sends: string;
   readonly bodyFormat: "json" | "form" | "xml";

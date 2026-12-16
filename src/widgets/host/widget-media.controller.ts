@@ -1,0 +1,56 @@
+/**
+ * Purpose: Serves camera streams to widgets' <img> elements.
+ * Responsibilities: GET /api/widget-media/:token: the camera a widget was given an address for, as an MJPEG stream of
+ *                   checked frames (multipart/x-mixed-replace), until the viewer leaves or the watch runs out.
+ * Public APIs: WidgetMediaController
+ * Dependencies: @nestjs/common, express, ./media-streams.service, ./media-frames
+ * Notes: The widget's sandboxed frame can't send the viewer's cookies, so the address itself is the permission
+ *        (media-streams.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
+ *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
+ *        queueing them.
+ */
+import { Controller, Get, Inject, Param, Res } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { CurrentRequest } from "../../permissions/current-request.js";
+import { Public } from "../../permissions/route-access.js";
+import { framePart, MEDIA_BOUNDARY } from "./media-frames.js";
+import { MediaStreamsService } from "./media-streams.service.js";
+
+@Controller("api/widget-media")
+@Public()
+export class WidgetMediaController {
+  public constructor(@Inject(MediaStreamsService) private readonly media: MediaStreamsService) {}
+
+  @Get(":token")
+  public async watch(@Param("token") token: string, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
+    let started = false;
+    let waiting = false;
+    const send = (frame: Uint8Array): void => {
+      if (!started) {
+        started = true;
+        response.status(200);
+        response.setHeader("Content-Type", `multipart/x-mixed-replace; boundary=${MEDIA_BOUNDARY}`);
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+        response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        // Tells nginx-style reverse proxies not to buffer the stream, so frames arrive as they come.
+        response.setHeader("X-Accel-Buffering", "no");
+      }
+      if (waiting) {
+        return;
+      }
+      if (!response.write(framePart(frame))) {
+        waiting = true;
+        response.once("drain", () => { waiting = false; });
+      }
+    };
+    const watch = await this.media.watch(token, send, () => {
+      if (!started) {
+        response.status(204);
+      }
+      response.end();
+    });
+    request.on("close", () => { watch.stop(); });
+  }
+}

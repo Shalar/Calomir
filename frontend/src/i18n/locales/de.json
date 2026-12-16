@@ -972,7 +972,8 @@
         "websocket": "WebSocket",
         "events": "Server-Sent Events",
         "refreshes": "Eine Änderung aktualisiert: {{actions}}"
-      }
+      },
+      "media": "Kamerastream: nur Bilder werden weitergegeben, an Betrachter mit seiner Adresse"
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",

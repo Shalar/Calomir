@@ -119,6 +119,8 @@ import { WidgetPackagesController } from "../widgets/host/widget-packages.contro
 import { WidgetPackagesService } from "../widgets/host/widget-packages.service.js";
 import { WidgetStore } from "../widgets/host/widget-store.js";
 import { WidgetUiController } from "../widgets/host/widget-ui.controller.js";
+import { WidgetMediaController } from "../widgets/host/widget-media.controller.js";
+import { MediaStreamsService } from "../widgets/host/media-streams.service.js";
 import { WidgetsAdminController } from "../widgets/host/widgets-admin.controller.js";
 import { SecretTestController } from "../widgets/host/secret-test.controller.js";
 import { ServiceTester } from "../widgets/host/service-tester.js";
@@ -166,7 +168,7 @@ export class NormalModeModule {
         HealthController, AuthController, AccountController, OidcController, AutoSignInController, SignInOrderController, MfaController, PasswordPolicyController,
         AuditController, GroupsController, UsersController, IdentityAdminController, MenuController,
         MenuAdminController, IconsController, AppearanceController, AppearanceAdminController, ThemeImagesController, ProfileController,
-        WidgetsController, WidgetUiController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, WidgetLinkedAccountsController, OAuthController, OAuthClientsController, PersonalSourcesController,
+        WidgetsController, WidgetUiController, WidgetMediaController, WidgetsAdminController, WidgetPackagesController, SecretsController, SecretTestController, LinkedAccountsController, WidgetLinkedAccountsController, OAuthController, OAuthClientsController, PersonalSourcesController,
         JobsController, UpdatesController, PreviewController, EmailController, OidcLinkController, CustomIconsController, RepositoriesController,
       ],
       providers: [
@@ -199,7 +201,7 @@ export class NormalModeModule {
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
         AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore, RepositoryService, RepositoryRefreshJob,
-        LinkedAccountStore, LiveStreamsService, OutboundCallService, ScopeRuleStore, SecretStoreService, SecretTestTokens, ServiceTester, WidgetAdminService, WidgetPackagesService, WidgetStore,
+        LinkedAccountStore, LiveStreamsService, MediaStreamsService, OutboundCallService, ScopeRuleStore, SecretStoreService, SecretTestTokens, ServiceTester, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,

@@ -972,7 +972,8 @@
         "websocket": "WebSocket",
         "events": "Server-sent events",
         "refreshes": "A change refreshes: {{actions}}"
-      }
+      },
+      "media": "Camera stream: only image frames are passed on, to viewers given its address"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

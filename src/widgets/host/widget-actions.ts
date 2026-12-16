@@ -54,12 +54,15 @@ export const actionSchema = z.object({
   people: z.array(peopleSchema).min(1).max(8).optional(),
   /**
    * How the answer is read: JSON; an iCalendar feed ("ics") or RSS/Atom feed ("feed") parsed into items; XML turned
-   * into JSON; Prometheus "metrics"; an "image" checked by its bytes; or only whether the service answered ("status").
+   * into JSON; Prometheus "metrics"; an "image" checked by its bytes; a camera ("media": an MJPEG stream, or single
+   * images asked for again and again) the widget gets an address for; or only whether the service answered ("status").
    */
-  format: z.enum(["json", "ics", "feed", "xml", "metrics", "image", "status"]).default("json"),
+  format: z.enum(["json", "ics", "feed", "xml", "metrics", "image", "media", "status"]).default("json"),
   accept: z.array(z.enum(IMAGE_TYPES)).min(1).max(IMAGE_TYPES.length).optional(),
   /** "xml" only: paths that are always lists, even with one element. */
   lists: z.array(fieldPath).max(100).optional(),
+  /** "media" only: at most this many frames a second reach watchers (default 10). */
+  maxFps: z.number().min(0.1).max(30).optional(),
   /** "metrics" only: the metric names kept, or prefixes ending in "*". */
   metrics: z.array(z.string().regex(/^[a-zA-Z_:][a-zA-Z0-9_:]*\*?$/, "Metric names look like node_load1, or node_filesystem_* for a prefix.")).min(1).max(200).optional(),
 }).strict();
@@ -69,7 +72,7 @@ export type WidgetAction = z.infer<typeof actionSchema>;
 /** A read Calomir can call on its own (to test a secret): no values to make up, and an answer it can check. */
 export function isRunnableAction(action: WidgetAction): boolean {
   const bodyFixed = Object.values(action.body ?? {}).every((spec) => spec.type === "fixed" || spec.type === "json") && Object.keys(action.inputs).length === 0;
-  return action.access === "read" && Object.keys(action.pathParams).length === 0 && bodyFixed && action.format !== "image" && action.format !== "status";
+  return action.access === "read" && Object.keys(action.pathParams).length === 0 && bodyFixed && action.format !== "image" && action.format !== "media" && action.format !== "status";
 }
 
 /** Where a request's values sit, as an issue names them. */
@@ -154,8 +157,11 @@ export function actionIssues(action: WidgetAction, credentialHeaders: readonly s
   if ((action.format === "ics" || action.format === "feed" || action.format === "metrics") && (action.access !== "read" || action.method !== "GET")) {
     issue("reads a feed or page, so it must be a GET read.");
   }
-  if ((action.format === "image" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined || action.people !== undefined)) {
-    issue(`returns ${action.format === "image" ? "an image" : "a status"}, so it must be a GET read with no fields, data filters or people.`);
+  if ((action.format === "image" || action.format === "media" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined || action.people !== undefined)) {
+    issue(`returns ${action.format === "image" ? "an image" : action.format === "media" ? "a camera" : "a status"}, so it must be a GET read with no fields, data filters or people.`);
+  }
+  if (action.maxFps !== undefined && action.format !== "media") {
+    issue("sets maxFps, but it isn't a camera (format \"media\").");
   }
   if (action.accept !== undefined && action.format !== "image") {
     issue("lists image types, but it doesn't return an image.");

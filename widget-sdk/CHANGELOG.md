@@ -4,6 +4,7 @@
 
 - `host.live(stream, service, listener)`: live updates. For manifests that declare `streams` (Calomir 1.1.0-alpha.16), Calomir keeps a WebSocket or server-sent event connection to the service and calls `listener` whenever the stream says its actions changed; the widget then calls them again. Resolves with a function that stops watching.
 - Protocol: the widget sends `live` (answered like a call) and `liveStop`; Calomir posts `changed` for a stream the widget watches.
+- Cameras: an action with `format: "media"` (Calomir 1.1.0-alpha.16) resolves to an address for an `<img src>` that shows the camera live (an MJPEG stream, or a camera that gives single images). Ask for a new address every 10 minutes or so: a watch lasts at most 15. No SDK change is needed for this.
 
 ## 1.3.0
 
