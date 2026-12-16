@@ -976,8 +976,9 @@
       "media": {
         "camera": "Camera stream: only image frames are passed on, to viewers given its address",
         "video": "Video files (MP4, WebM): only files that start as video are passed on, to viewers given their address",
-        "hls": "HLS stream: playlists are rewritten so every address is Calomir's, and only media segments are passed on, to viewers given its address",
-        "live": "Live video (fragmented MP4): passed on only while it's made of MP4 boxes of sane sizes, to viewers given its address"
+        "hls": "HLS stream (video or audio): playlists are rewritten so every address is Calomir's, and only media segments are passed on, to viewers given its address",
+        "live": "Live video (fragmented MP4): passed on only while it's made of MP4 boxes of sane sizes, to viewers given its address",
+        "audio": "Music and audio files (MP3, AAC, M4A, FLAC, Ogg, WAV, WebM): only files that start as audio are passed on, to viewers given their address"
       },
       "scopedBy": "Only items the viewer's own answer of “{{action}}” lists"
     },

@@ -7,7 +7,7 @@
  *                   first bytes, at most MAX_SEGMENT_BYTES; a key is 16 bytes), and send it on with Calomir's own
  *                   Content-Type, within the relay budget. Byte ranges (EXT-X-BYTERANGE) are forwarded.
  * Public APIs: relayHls, mediaHeaders
- * Dependencies: express types, ./hls-playlist, ./media-sessions.service, ./media-video (rangeOf)
+ * Dependencies: express types, ./hls-playlist, ./media-sessions.service, ./media-files (rangeOf)
  * Notes: Answers carry Access-Control-Allow-Origin "*" (never credentials), since a player in the widget's opaque
  *        origin fetches them; the address is the permission. Nothing passes unchecked: a playlist is text Calomir
  *        wrote, and a segment's first bytes decide its type.
@@ -15,7 +15,7 @@
 import type { Request, Response } from "express";
 import { isPlaylist, MAX_PLAYLIST_BYTES, MAX_SEGMENT_BYTES, rewritePlaylist, segmentType, type PartKind } from "./hls-playlist.js";
 import type { MediaSession, MediaSessionsService } from "./media-sessions.service.js";
-import { rangeOf } from "./media-video.js";
+import { rangeOf } from "./media-files.js";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 /** Bytes read before a segment's kind is decided (an MPEG-TS packet and the next sync byte). */

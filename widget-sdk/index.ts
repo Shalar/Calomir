@@ -78,23 +78,25 @@ export interface WidgetHost {
    */
   live(stream: string, service: string, listener: () => void): Promise<() => void>;
   /**
-   * Plays a media address (what a `format: "media"` call answers) in a <video>. For HLS (`hls: true`): natively where
-   * the browser can, else through hls.js, which only `loadHls` brings in, e.g. `loadHls: () => import("hls.js")`, so a
-   * widget's bundler puts it in a chunk of its own that only loads where it's needed. Resolves with a function that
-   * stops playback. Since 1.5.0.
+   * Plays a media address (what a `format: "media"` call answers) in an <audio> or <video>: a song, a video, a live
+   * stream. For HLS (`hls: true`): natively where the browser can, else through hls.js, which only `loadHls` brings in,
+   * e.g. `loadHls: () => import("hls.js")`, so a widget's bundler puts it in a chunk of its own that only loads where
+   * it's needed. Resolves with a function that stops playback. Since 1.5.0.
    */
-  video(element: HTMLVideoElement, address: string, options?: VideoOptions): Promise<() => void>;
+  play(element: HTMLMediaElement, address: string, options?: PlayOptions): Promise<() => void>;
+  /** host.play() for a <video>, by the name it had first. Since 1.5.0. */
+  video(element: HTMLMediaElement, address: string, options?: PlayOptions): Promise<() => void>;
 }
 
-/** How host.video() plays an address. */
-export interface VideoOptions {
+/** How host.play() plays an address. */
+export interface PlayOptions {
   /** The address is an HLS playlist (an action with `"media": "hls"`). */
   readonly hls?: boolean;
   /** Loads hls.js (its module, whose default export is the Hls class), for browsers without native HLS. */
   readonly loadHls?: () => Promise<{ readonly default: HlsClass }>;
 }
 
-/** What host.video() needs of hls.js. */
+/** What host.play() needs of hls.js. */
 export interface HlsClass {
   new (config: { readonly enableWorker: boolean }): { loadSource(url: string): void; attachMedia(media: HTMLMediaElement): void; destroy(): void };
   isSupported(): boolean;
@@ -144,6 +146,28 @@ function applyTheme(init: WidgetInit): void {
   root.dataset["mode"] = init.theme.mode;
   root.style.colorScheme = init.theme.mode;
   root.lang = init.locale;
+}
+
+/** Plays a media address in an <audio> or <video>, through hls.js for HLS where the browser can't (host.play()). */
+async function play(element: HTMLMediaElement, address: string, options: PlayOptions): Promise<() => void> {
+  const stop = (): void => {
+    element.removeAttribute("src");
+    element.load();
+  };
+  if (options.hls !== true || element.canPlayType("application/vnd.apple.mpegurl") !== "" || options.loadHls === undefined) {
+    element.src = address;
+    return stop;
+  }
+  const Hls = (await options.loadHls()).default;
+  if (!Hls.isSupported()) {
+    element.src = address;
+    return stop;
+  }
+  // No worker: the widget's sandbox doesn't allow them, and a player's work here is small.
+  const player = new Hls({ enableWorker: false });
+  player.loadSource(address);
+  player.attachMedia(element);
+  return (): void => { player.destroy(); };
 }
 
 /** Waits for the host's start-up data. Call once, as early as possible. */
@@ -230,26 +254,8 @@ export function connect(): Promise<WidgetHost> {
       openLink: (url: string): void => {
         post({ protocol: PROTOCOL, type: "openLink", url });
       },
-      video: async (element: HTMLVideoElement, address: string, options: VideoOptions = {}): Promise<() => void> => {
-        const stop = (): void => {
-          element.removeAttribute("src");
-          element.load();
-        };
-        if (options.hls !== true || element.canPlayType("application/vnd.apple.mpegurl") !== "" || options.loadHls === undefined) {
-          element.src = address;
-          return stop;
-        }
-        const Hls = (await options.loadHls()).default;
-        if (!Hls.isSupported()) {
-          element.src = address;
-          return stop;
-        }
-        // No worker: the widget's sandbox doesn't allow them, and a player's work here is small.
-        const player = new Hls({ enableWorker: false });
-        player.loadSource(address);
-        player.attachMedia(element);
-        return (): void => { player.destroy(); };
-      },
+      play: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options),
+      video: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options),
       live: async (stream: string, service: string, listener: () => void): Promise<() => void> => {
         const key = `${stream}\u0000${service}`;
         let listeners = watchers.get(key);

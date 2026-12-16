@@ -1,12 +1,12 @@
 /**
- * Purpose: Serves cameras and videos to widgets' <img> and <video> elements.
+ * Purpose: Serves cameras, videos and music to widgets' <img>, <video> and <audio> elements.
  * Responsibilities: GET /api/widget-media/:token: what a widget was given an address for: a camera as an MJPEG stream
  *                   of checked frames (multipart/x-mixed-replace), until the viewer leaves or may no longer watch; or
- *                   a video file, a range at a time (media-video.ts); an HLS playlist or one of its parts
+ *                   a video or audio file, a range at a time (media-files.ts); an HLS playlist or one of its parts
  *                   (media-hls.ts); or a live fragmented MP4 stream (media-live.ts).
  * Public APIs: WidgetMediaController
  * Dependencies: @nestjs/common, express, ./media-sessions.service, ./media-streams.service, ./media-frames,
- *               ./media-video, ./media-hls, ./media-live
+ *               ./media-files, ./media-hls, ./media-live
  * Notes: The widget's sandboxed frame can't send the viewer's cookies, so the address itself is the permission
  *        (media-sessions.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
  *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
@@ -19,7 +19,7 @@ import { Public } from "../../permissions/route-access.js";
 import { framePart, MEDIA_BOUNDARY } from "./media-frames.js";
 import { MediaSessionsService } from "./media-sessions.service.js";
 import { MediaStreamsService } from "./media-streams.service.js";
-import { relayVideo, VideoTypes } from "./media-video.js";
+import { relayFile, FileTypes } from "./media-files.js";
 import { relayHls } from "./media-hls.js";
 import { relayLive } from "./media-live.js";
 
@@ -27,7 +27,7 @@ import { relayLive } from "./media-live.js";
 @Public()
 export class WidgetMediaController {
   /** The checked types of video files, so a seek needn't read a file's start again. */
-  private readonly videoTypes = new VideoTypes();
+  private readonly fileTypes = new FileTypes();
 
   public constructor(
     @Inject(MediaSessionsService) private readonly sessions: MediaSessionsService,
@@ -65,8 +65,8 @@ export class WidgetMediaController {
       return;
     }
     const release = this.sessions.admit(session, request.ip);
-    if (session.action.media === "video") {
-      await relayVideo(this.sessions, session, this.videoTypes, request, response, release);
+    if (session.action.media === "video" || session.action.media === "audio") {
+      await relayFile(this.sessions, session, session.action.media, this.fileTypes, request, response, release);
       return;
     }
     if (session.action.media === "live") {

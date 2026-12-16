@@ -49,9 +49,11 @@ class FakeLive {
         }, 30);
         made.fake?.cameras.push(response);
         response.on("close", () => { clearInterval(timer); });
-      } else if (request.url === "/video.mp4" || request.url === "/page.mp4") {
-        // A 1000-byte "MP4" (or an HTML page called one), with byte ranges.
-        const file = request.url === "/video.mp4" ? Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from("ftypisom"), Buffer.alloc(988, 7)]) : Buffer.from("<!doctype html><script>alert(1)</script>".padEnd(1000, " "));
+      } else if (["/video.mp4", "/page.mp4", "/song.mp3", "/page.mp3"].includes(request.url ?? "")) {
+        // 1000-byte media files (an MP4, an MP3), or HTML pages called them, with byte ranges.
+        const file = request.url === "/video.mp4" ? Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from("ftypisom"), Buffer.alloc(988, 7)])
+          : request.url === "/song.mp3" ? Buffer.concat([Buffer.from("ID3\u0004\u0000\u0000"), Buffer.alloc(994, 9)])
+            : Buffer.from("<!doctype html><script>alert(1)</script>".padEnd(1000, " "));
         const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
         if (range === null) {
           response.writeHead(200, { "Content-Type": "text/html", "Content-Length": String(file.length) }).end(file);
@@ -205,6 +207,8 @@ describe(`live streams on ${testDialect}`, () => {
         { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 },
         { name: "video", service: "sonarr", method: "GET", path: "/video.mp4", fields: [], format: "media", media: "video" },
         { name: "page", service: "sonarr", method: "GET", path: "/page.mp4", fields: [], format: "media", media: "video" },
+        { name: "song", service: "sonarr", method: "GET", path: "/song.mp3", fields: [], format: "media", media: "audio" },
+        { name: "pageSong", service: "sonarr", method: "GET", path: "/page.mp3", fields: [], format: "media", media: "audio" },
         { name: "live", service: "sonarr", method: "GET", path: "/live.mp4", fields: [], format: "media", media: "live" },
         { name: "sneaky", service: "sonarr", method: "GET", path: "/sneaky.mp4", fields: [], format: "media", media: "live" },
         { name: "hls", service: "sonarr", method: "GET", path: "/hls/master.m3u8", fields: [], format: "media", media: "hls" },
@@ -319,6 +323,19 @@ describe(`live streams on ${testDialect}`, () => {
     expect((await whole.arrayBuffer()).byteLength).toBe(1000);
     const page = ((await kid.post(`/api/widgets/${widget}/actions/page`).send({ service: ENTRY })).body as { data: string }).data;
     const refused = await fetch(`${base}${page}`, { headers: { Range: "bytes=0-" } });
+    expect(refused.status).toBe(502);
+    expect(await refused.text()).not.toContain("<script>");
+  });
+
+  it("plays music a range at a time, as audio only, and refuses what isn't", async () => {
+    const address = ((await kid.post(`/api/widgets/${widget}/actions/song`).send({ service: ENTRY })).body as { data: string }).data;
+    const middle = await fetch(`${base}${address}`, { headers: { Range: "bytes=900-999" } });
+    expect(middle.status).toBe(206);
+    expect(middle.headers.get("content-type")).toBe("audio/mpeg");
+    expect(middle.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await middle.arrayBuffer()).equals(Buffer.alloc(100, 9))).toBe(true);
+    const page = ((await kid.post(`/api/widgets/${widget}/actions/pageSong`).send({ service: ENTRY })).body as { data: string }).data;
+    const refused = await fetch(`${base}${page}`);
     expect(refused.status).toBe(502);
     expect(await refused.text()).not.toContain("<script>");
   });

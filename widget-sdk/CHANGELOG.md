@@ -2,8 +2,8 @@
 
 ## 1.5.0
 
-- `host.video(element, address, { hls, loadHls })`: plays a media address in a <video>. HLS plays natively where the browser can, else through hls.js, which only the widget's `loadHls` (`() => import("hls.js")`) brings in, so widgets that never need it carry none of it. Needs Calomir 1.1.0-alpha.17, whose widget frames may fetch Calomir's own media addresses (and nothing else) for such players.
-- Calomir 1.1.0-alpha.17 media actions say what they are (`"media": "camera"`, `"video"` or `"hls"`): video files play in a <video> with seeking, and HLS playlists are rewritten so every address is Calomir's.
+- `host.play(element, address, { hls, loadHls })` (also as `host.video`): plays a media address in an <audio> or <video>: a song, a video, a live stream. HLS plays natively where the browser can, else through hls.js, which only the widget's `loadHls` (`() => import("hls.js")`) brings in, so widgets that never need it carry none of it. Needs Calomir 1.1.0-alpha.17, whose widget frames may fetch Calomir's own media addresses (and nothing else) for such players.
+- Calomir 1.1.0-alpha.17 media actions say what they are (`"media": "camera"`, `"video"`, `"audio"`, `"hls"` or `"live"`): video and music files play with seeking, HLS playlists are rewritten so every address is Calomir's, and live fragmented MP4 is checked box by box.
 
 ## 1.4.0
 
