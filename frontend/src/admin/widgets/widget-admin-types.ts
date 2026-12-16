@@ -165,12 +165,23 @@ export interface CallPermission {
   readonly svg: boolean;
 }
 
+/** A live stream Calomir keeps open for a widget (widget-permissions.ts). */
+export interface StreamPermission {
+  readonly name: string;
+  readonly service: string;
+  readonly protocol: "websocket" | "events";
+  readonly path: string;
+  readonly sends: readonly string[];
+  readonly refresh: readonly string[];
+}
+
 export interface PackageView {
   readonly manifest: Manifest;
   readonly enabled: boolean;
   readonly approvedVersion: string | null;
   readonly needsApproval: boolean;
   readonly calls: readonly CallPermission[];
+  readonly streams: readonly StreamPermission[];
   readonly installedAt: string;
   readonly sha256: string | null;
   readonly sourceRepo: string | null;

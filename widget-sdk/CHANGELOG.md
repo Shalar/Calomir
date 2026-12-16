@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- `host.live(stream, service, listener)`: live updates. For manifests that declare `streams` (Calomir 1.1.0-alpha.16), Calomir keeps a WebSocket or server-sent event connection to the service and calls `listener` whenever the stream says its actions changed; the widget then calls them again. Resolves with a function that stops watching.
+- Protocol: the widget sends `live` (answered like a call) and `liveStop`; Calomir posts `changed` for a stream the widget watches.
+
 ## 1.3.0
 
 - `host.onSize(listener)`: the frame's width, height and band (`"narrow"`, `"medium"` or `"wide"`, from `sizeBand(width)` and `SIZE_BANDS`) now and whenever it changes, so a widget lays out for the room it has. A phone is always narrow.

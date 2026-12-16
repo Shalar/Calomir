@@ -2,9 +2,11 @@
  * Purpose: What a widget package may do, worked out by Calomir from its manifest rather than taken from its author:
  *          for the admin's review, and to tell whether a new version asks for more than the approved one.
  * Responsibilities: Each call's permission (the request it can make, what the widget chooses in it and how far that
- *                   reaches, what comes back and who it's filtered for); and the set of permission keys a manifest
+ *                   reaches, what comes back and who it's filtered for); each live stream's (where Calomir connects,
+ *                   what it sends there, which calls it refreshes); and the set of permission keys a manifest
  *                   holds, so a version whose keys are all among the approved version's keeps its approval.
- * Public APIs: CallPermission, ChosenValue, callPermissions, permissionKeys, newPermissions
+ * Public APIs: CallPermission, ChosenValue, StreamPermission, callPermissions, streamPermissions, permissionKeys,
+ *              newPermissions
  * Dependencies: ./call-params, ./widget-manifest (types)
  * Notes: Keys leave out what only changes how things are worded (labels, help, purposes) and what can only narrow a
  *        widget's reach (fewer kept fields), and keep everything else exactly: any other change is new, and needs an
@@ -81,6 +83,29 @@ export function callPermissions(manifest: WidgetManifest): CallPermission[] {
   });
 }
 
+/** A live stream Calomir keeps open for the widget. */
+export interface StreamPermission {
+  readonly name: string;
+  readonly service: string;
+  readonly protocol: "websocket" | "events";
+  readonly path: string;
+  /** What it sends once connected, as JSON ("{secret}" where the key goes). */
+  readonly sends: readonly string[];
+  readonly refresh: readonly string[];
+}
+
+/** What each of the manifest's live streams does. */
+export function streamPermissions(manifest: WidgetManifest): StreamPermission[] {
+  return manifest.streams.map((stream) => ({
+    name: stream.name,
+    service: manifest.services[stream.service]?.label ?? stream.service,
+    protocol: stream.protocol,
+    path: stream.path,
+    sends: stream.send.map((message) => JSON.stringify(message)),
+    refresh: stream.refresh,
+  }));
+}
+
 /** Wording only: never part of what a widget may do. */
 const WORDING = new Set(["label", "help", "purpose", "description"]);
 
@@ -99,7 +124,7 @@ function canonical(value: unknown): string {
   return value === undefined ? "null" : JSON.stringify(value);
 }
 
-/** Everything the manifest lets its widgets do, as keys: one per service, call, kept field, link and storage. */
+/** Everything the manifest lets its widgets do, as keys: one per service, call, kept field, stream, link and storage. */
 export function permissionKeys(manifest: WidgetManifest): Set<string> {
   const keys = new Set<string>();
   for (const [kind, service] of Object.entries(manifest.services)) {
@@ -111,6 +136,8 @@ export function permissionKeys(manifest: WidgetManifest): Set<string> {
     keys.add(`call ${id}`);
     action.fields.forEach((field) => keys.add(`keep ${id} ${field}`));
   }
+  // A stream is a connection Calomir opens with the secret: any change to one is new.
+  manifest.streams.forEach((stream) => keys.add(`stream ${canonical(stream)}`));
   manifest.links.forEach((link) => keys.add(`link ${link}`));
   if (manifest.storage !== undefined) {
     keys.add(`storage ${String(manifest.storage.perUser)}`);

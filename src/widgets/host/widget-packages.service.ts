@@ -20,7 +20,7 @@ import { Widget, WidgetFile, WidgetPackage } from "../../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
 import { widgetManifestSchema, type WidgetManifest } from "./widget-manifest.js";
 import { contentTypeOf, readWidgetPackage, type PackageFile } from "./widget-package-reader.js";
-import { callPermissions, newPermissions, type CallPermission } from "./widget-permissions.js";
+import { callPermissions, newPermissions, streamPermissions, type CallPermission, type StreamPermission } from "./widget-permissions.js";
 
 export interface PackageView {
   readonly manifest: WidgetManifest;
@@ -30,6 +30,8 @@ export interface PackageView {
   readonly needsApproval: boolean;
   /** What each of its calls lets the widget do, as Calomir works it out from the manifest. */
   readonly calls: readonly CallPermission[];
+  /** The live streams Calomir keeps open for it. */
+  readonly streams: readonly StreamPermission[];
   readonly installedAt: string;
   readonly sha256: string | null;
   readonly sourceRepo: string | null;
@@ -73,7 +75,7 @@ export class WidgetPackagesService implements OnModuleInit {
       }
       return [{
         manifest, enabled: row.enabled, approvedVersion: row.approvedVersion ?? null,
-        needsApproval: row.enabled && row.approvedVersion !== manifest.version, calls: callPermissions(manifest),
+        needsApproval: row.enabled && row.approvedVersion !== manifest.version, calls: callPermissions(manifest), streams: streamPermissions(manifest),
         installedAt: row.installedAt.toISOString(), sha256: row.sha256 ?? null, sourceRepo: row.sourceRepo ?? null,
         widgets: widgets.filter((widget) => widget.type === manifest.id).length,
       }];

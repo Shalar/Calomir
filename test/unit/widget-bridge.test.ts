@@ -38,6 +38,16 @@ describe("widget bridge", () => {
     expect([...THEME_VARIABLES].sort()).toEqual(tokens.sort());
   });
 
+  it("accepts watching a live stream only with a stream name, a service and (to start) a request id", () => {
+    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", ...fields });
+    expect(message({ type: "live", requestId: "r1", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/1", type: "live", requestId: "r1", stream: "printer", service: "abc" });
+    expect(message({ type: "liveStop", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/1", type: "liveStop", stream: "printer", service: "abc" });
+    for (const bad of [{ type: "live", stream: "printer", service: "abc" }, { type: "live", requestId: "r1", stream: "../x", service: "abc" }, { type: "live", requestId: "r1", stream: "printer", service: "" },
+      { type: "liveStop", stream: "printer", service: "x".repeat(65) }, { type: "live", requestId: "r".repeat(65), stream: "printer", service: "abc" }]) {
+      expect(message(bad), JSON.stringify(bad)).toBeUndefined();
+    }
+  });
+
   it("accepts openLink only for http(s) links of a sane length", () => {
     const message = (url: unknown): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "openLink", url });
     expect(message("https://www.imdb.com/title/tt0111161/")).toEqual({ protocol: "calomir-widget/1", type: "openLink", url: "https://www.imdb.com/title/tt0111161/" });

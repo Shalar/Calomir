@@ -82,6 +82,17 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
       }
       return op === "set" && jsonSized(value) ? { protocol: PROTOCOL, type: "storage", requestId, op, key, value, ...scope } : undefined;
     }
+    case "live":
+    case "liveStop": {
+      const { requestId, stream, service } = data;
+      if (typeof stream !== "string" || !NAME.test(stream) || typeof service !== "string" || service.length === 0 || service.length > 64) {
+        return undefined;
+      }
+      if (data["type"] === "liveStop") {
+        return { protocol: PROTOCOL, type: "liveStop", stream, service };
+      }
+      return typeof requestId === "string" && requestId.length > 0 && requestId.length <= MAX_REQUEST_ID ? { protocol: PROTOCOL, type: "live", requestId, stream, service } : undefined;
+    }
     case "openLink": {
       const url = data["url"];
       return typeof url === "string" && url.length <= 2000 && /^https?:\/\//i.test(url) ? { protocol: PROTOCOL, type: "openLink", url } : undefined;

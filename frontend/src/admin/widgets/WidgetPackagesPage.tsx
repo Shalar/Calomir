@@ -17,7 +17,7 @@ import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
-import { PackageCalls } from "./PackageCalls.js";
+import { PackageCalls, PackageStreams } from "./PackageCalls.js";
 import type { LoginSession, PackageView } from "./widget-admin-types.js";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -159,6 +159,13 @@ export function WidgetPackagesPage(): JSX.Element {
           <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
           <h3>{t("settings.packages.calls")}</h3>
           <PackageCalls calls={reviewed.calls} />
+          {reviewed.streams.length === 0 ? null : (
+            <>
+              <h3>{t("settings.packages.streams")}</h3>
+              <p className="muted">{t("settings.packages.streamsIntro")}</p>
+              <PackageStreams streams={reviewed.streams} />
+            </>
+          )}
         </Dialog>
       )}
       <RepositoryPackages kind="widgets" onInstalled={packages.reload} />

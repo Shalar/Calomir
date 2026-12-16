@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { buildQuery } from "../../src/widgets/host/call-params.js";
 import { valueAt } from "../../src/widgets/host/data-filters.js";
 import { projectFields } from "../../src/widgets/host/field-projection.js";
-import { isReservedHeader } from "../../src/widgets/host/manifest-names.js";
+import { fieldSegments, isReservedHeader } from "../../src/widgets/host/manifest-names.js";
 import { widgetManifestSchema, type WidgetAction } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
@@ -94,5 +94,17 @@ describe("test and sign-in paths", () => {
     expect(issues(withActions([], { testPath: "/v1/me:get" }))).toBe("");
     expect(issues(withActions([], { testPath: "/a/../b" }))).not.toBe("");
     expect(issues(withActions([], { testPath: "/a/{x}" }))).not.toBe("");
+  });
+});
+
+describe("keys with a dot in them", () => {
+  it("are named with \\. and walked as one key, in projection, filters and people views alike", () => {
+    expect(fieldSegments("labels.app\\.kubernetes\\.io/name")).toEqual(["labels", "app.kubernetes.io/name"]);
+    expect(fieldSegments("a\\\\.b")).toEqual(["a\\", "b"]);
+    expect(issues(withActions([{ ...status, fields: ["labels.app\\.kubernetes\\.io/name", "a\\\\.b"] }]))).toBe("");
+    expect(issues(withActions([{ ...status, fields: ["a\\b"] }]))).not.toBe("");
+    const answer = { items: [{ labels: { "app.kubernetes.io/name": "calomir", app: { kubernetes: { io: "no" } } } }] };
+    expect(projectFields(answer, ["items.labels.app\\.kubernetes\\.io/name"])).toEqual({ items: [{ labels: { "app.kubernetes.io/name": "calomir" } }] });
+    expect(valueAt({ "a.b": { c: 1 } }, "a\\.b.c")).toBe(1);
   });
 });

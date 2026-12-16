@@ -109,6 +109,7 @@ import { SecretStoreService } from "../secrets/secret-store.service.js";
 import { LinkedAccountStore } from "../widgets/host/linked-account-store.js";
 import { LinkedAccountsController, WidgetLinkedAccountsController } from "../widgets/host/linked-accounts.controller.js";
 import { OutboundCallService } from "../widgets/host/outbound-call.service.js";
+import { LiveStreamsService } from "../widgets/host/live-streams.service.js";
 import { ResponseCache } from "../widgets/host/response-cache.js";
 import { ScopeRuleStore } from "../widgets/host/scope-rule-store.js";
 import { ServiceHttp } from "../widgets/host/service-http.js";
@@ -198,7 +199,7 @@ export class NormalModeModule {
         { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AppErrorFilter },
         AppearanceService, AuditLog, PreferenceService, IconRefreshJob, JobScheduler, UpdateCheckJob, UpdateCheckService, EmailSettingsStore, EmailService, EmailTokenService, EmailAccountService, OidcEmailLinkService, CustomIconsService, ThemeImageStore, RepositoryService, RepositoryRefreshJob,
-        LinkedAccountStore, OutboundCallService, ScopeRuleStore, SecretStoreService, SecretTestTokens, ServiceTester, WidgetAdminService, WidgetPackagesService, WidgetStore,
+        LinkedAccountStore, LiveStreamsService, OutboundCallService, ScopeRuleStore, SecretStoreService, SecretTestTokens, ServiceTester, WidgetAdminService, WidgetPackagesService, WidgetStore,
         WidgetsService, WidgetsTopic, BackchannelLogoutService, ChangeFeed, IconCache, EventHub, MenuAdminService, MenuStore, MenuTopic, GroupAdminService, GroupGraphService, IdentitySettingsService,
         IdpAccountSync, LocalLoginService, LoginChallengeService, LoginThrottle, MfaService, OidcLoginService, AutoSignInFlow, SignInOrderService,
         OidcProviderService, PasswordHasher, PermissionResolver, PrincipalResolver, RecoveryService, RequiredActionsService,

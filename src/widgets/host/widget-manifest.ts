@@ -1,16 +1,16 @@
 /**
  * Purpose: The widget manifest: everything an (untrusted) widget package may do, declared up front for an admin to
  *          review and Calomir to enforce.
- * Responsibilities: The schema for manifest.json (services, settings, actions, storage, links, the frame on Home) and
- *                   its cross-checks; the schema for one widget's settings built from its manifest; and reading a
- *                   widget's service entries and own-source rules from its settings.
+ * Responsibilities: The schema for manifest.json (services, settings, actions, live streams, storage, links, the frame
+ *                   on Home) and its cross-checks; the schema for one widget's settings built from its manifest; and
+ *                   reading a widget's service entries and own-source rules from its settings.
  * Public APIs: widgetManifestSchema, WidgetManifest, SettingField, ServiceEntry, WidgetSettings, settingsSchemaFor,
  *              serviceEntriesOf, personalOf, personalMaxOf, hasListField; and, from where they're defined, WidgetAction,
  *              isRunnableAction, IMAGE_TYPES, ImageType (./widget-actions) and ServiceKind, UrlType, urlTypeOf,
  *              serviceSlugOf, SecretSpec, SecretType, StoredSecretType, TemplateSpec, SECRET_TYPES, secretSpecSchema
  *              (./service-kinds)
- * Dependencies: zod, @diademwom/repo-client (isVersion), ./widget-actions, ./service-kinds, ./data-filters,
- *               ./people-views, ./widget-layout
+ * Dependencies: zod, @diademwom/repo-client (isVersion), ./widget-actions, ./widget-streams, ./service-kinds,
+ *               ./data-filters, ./people-views, ./widget-layout
  * Notes: Validated at upload and at every start. The manifest says what a widget may do; it never limits how a
  *        service spells things (manifest-names.ts). What Calomir always keeps to itself: secrets (added to requests by
  *        the host, never shown to the widget), where requests go (the admin's addresses), what comes back (the fields
@@ -24,6 +24,7 @@ import { peopleIssues } from "./people-views.js";
 import { serviceKindSchema, urlTypeOf, userSignInIssues } from "./service-kinds.js";
 import { actionIssues, actionSchema, isRunnableAction } from "./widget-actions.js";
 import { checkWidgetUi, widgetUiSchema } from "./widget-layout.js";
+import { streamIssues, streamSchema } from "./widget-streams.js";
 
 export { IMAGE_TYPES, isRunnableAction, type ImageType, type WidgetAction } from "./widget-actions.js";
 export { SECRET_TYPES, secretSpecSchema, serviceSlugOf, urlTypeOf, type SecretSpec, type SecretType, type ServiceKind, type StoredSecretType, type TemplateSpec, type UrlType } from "./service-kinds.js";
@@ -68,6 +69,8 @@ export const widgetManifestSchema = z.object({
   services: z.record(key, serviceKindSchema),
   settings: z.array(settingFieldSchema).max(50),
   actions: z.array(actionSchema).max(100),
+  /** Live streams: connections Calomir keeps to a service so the widget hears of changes at once (widget-streams.ts). */
+  streams: z.array(streamSchema).max(10).default([]),
   /** Storage for each person who sees the widget. */
   storage: z.object({ perUser: z.number().int().min(1024).max(1024 * 1024), purpose: z.string().trim().min(1).max(200) }).strict().optional(),
   /** Storage shared by everyone who sees the widget; only those who may change data write it. */
@@ -132,6 +135,7 @@ export const widgetManifestSchema = z.object({
     ];
     actionIssues(action, credentialHeaders, secret?.type === "key" ? secret.query : undefined).forEach(issue);
   }
+  streamIssues(manifest.streams, manifest.services, manifest.actions).forEach(issue);
   filterIssues(manifest.actions).forEach(issue);
   peopleIssues(manifest.actions).forEach(issue);
   userSignInIssues(manifest.services, manifest.actions.map((action) => ({ ...action, runnable: isRunnableAction(action) })), manifest.settings).forEach(issue);

@@ -2,8 +2,9 @@
  * Purpose: The widgets a viewer sees, and running their actions.
  * Responsibilities: List the widgets visible to a principal (enabled, allowed by their groups, package approved);
  *                   build a widget's start-up payload (non-secret settings, service entries without addresses or
- *                   secrets, read-only for guests); run an action for the viewer through OutboundCallService; the
- *                   viewer's own sources (tried first). The Sign in dialog's work is in ./sign-ins.service.
+ *                   secrets, read-only for guests); run an action for the viewer through OutboundCallService; check a
+ *                   live stream the viewer asks to watch; the viewer's own sources (tried first). The Sign in dialog's
+ *                   work is in ./sign-ins.service.
  * Public APIs: WidgetsService, WidgetSummary, WidgetStart, OwnSourcesView
  * Dependencies: @nestjs/common, ../../permissions, ./widget-store, ./widget-packages.service, ./outbound-call.service,
  *               ./widget-manifest, ./widget-visibility, ./service-tester (own sources are tried before saving),
@@ -22,7 +23,8 @@ import { isItemVisible } from "../../menu/menu-filter.js";
 import { menuLinkFor, type MenuLinkTarget } from "../../menu/menu-links.js";
 import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
-import { personalOf, serviceEntriesOf, type SecretSpec, type WidgetManifest } from "./widget-manifest.js";
+import { personalOf, serviceEntriesOf, type SecretSpec, type ServiceEntry, type WidgetManifest } from "./widget-manifest.js";
+import type { WidgetStream } from "./widget-streams.js";
 import { UserSignInsService } from "./user-sign-ins.service.js";
 import { placementLayout, type WidgetWidth } from "./widget-layout.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
@@ -132,6 +134,20 @@ export class WidgetsService {
   public async run(principal: Principal, id: string, action: string, service: string, input: CallInput): Promise<unknown> {
     const { widget } = await this.require(principal, id);
     return this.outbound.call("view", principal, widget, action, service, input);
+  }
+
+  /**
+   * A live stream of a widget the viewer sees, on one of its admin's service entries (people's own sources and
+   * services they sign in to themselves have none): what the stream's watcher may hear about.
+   */
+  public async liveStream(principal: Principal, id: string, streamName: string, entryId: string): Promise<{ readonly widget: WidgetRecord; readonly manifest: WidgetManifest; readonly stream: WidgetStream; readonly entry: ServiceEntry }> {
+    const { widget, manifest } = await this.require(principal, id);
+    const stream = manifest.streams.find((candidate) => candidate.name === streamName);
+    const entry = serviceEntriesOf(manifest, OutboundCallService.settingsOf(manifest, widget)).find((candidate) => candidate.id === entryId);
+    if (stream === undefined || entry?.kind !== stream.service) {
+      throw new NotFoundError("That live stream isn't one of this widget's.");
+    }
+    return { widget, manifest, stream, entry };
   }
 
   /**

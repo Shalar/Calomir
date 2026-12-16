@@ -8,14 +8,17 @@
  *                   it), the widget's shared storage under /api/widgets/:id/shared-storage (everyone who sees it
  *                   reads; those who may change data write), the viewer's own sources under /api/widgets/:id/sources (list, add, remove), their own sign-ins to the
  *                   widget's services under /api/widgets/:id/sign-ins (list, sign in, sign out, and flows at the
- *                   service: start and follow), and the live
- *                   topic that keeps open boards' widget lists current.
+ *                   service: start and follow), GET /api/widgets/live?s=<widget>:<stream>:<entry> (an event stream
+ *                   saying when the widgets' live streams changed), and the live topic that keeps open boards' widget
+ *                   lists current.
  * Public APIs: WidgetsController, WidgetsTopic
- * Dependencies: @nestjs/common, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas
+ * Dependencies: @nestjs/common, rxjs, ../../auth/principal-resolver, ./widgets.service, ./widget-schemas,
+ *               ./live-streams.service
  * Notes: These are called by Calomir's own page on behalf of the sandboxed widget iframe, which can't reach the API
  *        itself (no cookies, opaque origin, and API writes need same-site JSON). Identity comes from the session.
  */
-import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Injectable, Param, Post, Put, Query, Res, Sse, type MessageEvent } from "@nestjs/common";
+import { Observable, type Subscription } from "rxjs";
 import type { Request, Response } from "express";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import type { LiveTopic } from "../../events/event-hub.js";
@@ -30,9 +33,15 @@ import { actionCallSchema, ownSourceSchema, signInSchema } from "./widget-schema
 import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSummary } from "./widgets.service.js";
 import { SignInsService, type FlowView, type SignInsView } from "./sign-ins.service.js";
 import { SharedStorageService, type SharedStorageUsage } from "./shared-storage.service.js";
+import { LiveStreamsService } from "./live-streams.service.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
+/** One live stream to watch: "<widget id>:<stream name>:<service entry id>". */
+const LIVE_WANTED = /^([0-9a-f-]{36}):([a-z][a-zA-Z0-9]{0,39}):([0-9a-f-]{36})$/;
+const MAX_LIVE = 50;
+const LIVE_RECHECK_MS = 60_000;
+const LIVE_PING_MS = 25_000;
 
 @Injectable()
 export class WidgetsTopic implements LiveTopic {
@@ -54,7 +63,65 @@ export class WidgetsController {
     @Inject(WidgetStorageService) private readonly storage: WidgetStorageService,
     @Inject(SignInsService) private readonly signInService: SignInsService,
     @Inject(SharedStorageService) private readonly shared: SharedStorageService,
+    @Inject(LiveStreamsService) private readonly live: LiveStreamsService,
   ) {}
+
+  /**
+   * The live streams this page's widgets watch, as one event stream: "changed" when a stream's actions changed,
+   * "unavailable" when the viewer may not (or no longer) watch one. Each is checked as the viewer, on connect and
+   * every minute; a change of who is signed in ends the stream (the page opens it again).
+   */
+  @Sse("live")
+  // Tells nginx-style reverse proxies not to buffer the stream, so changes arrive immediately.
+  @Header("X-Accel-Buffering", "no")
+  public liveStreams(@Query("s") wanted: unknown, @CurrentRequest() request: Request): Observable<MessageEvent> {
+    const list = (Array.isArray(wanted) ? wanted : [wanted]).filter((one): one is string => typeof one === "string").slice(0, MAX_LIVE);
+    return new Observable<MessageEvent>((subscriber) => {
+      const watching = new Map<string, Subscription>();
+      const refused = new Set<string>();
+      let identity: string | undefined;
+      const check = async (): Promise<void> => {
+        const principal = await this.principals.resolveFresh(request);
+        const who = principal.kind === "guest" ? "guest" : `${principal.userId}:${principal.sessionId}`;
+        if (identity !== undefined && identity !== who) {
+          subscriber.complete();
+          return;
+        }
+        identity = who;
+        for (const one of new Set(list)) {
+          const match = LIVE_WANTED.exec(one);
+          const said = { widget: match?.[1] ?? "", stream: match?.[2] ?? "", service: match?.[3] ?? "" };
+          try {
+            if (match === null) {
+              throw new Error("malformed");
+            }
+            const found = await this.widgets.liveStream(principal, said.widget, said.stream, said.service);
+            refused.delete(one);
+            if (!watching.has(one) && !subscriber.closed) {
+              watching.set(one, this.live.watch(found.widget, found.manifest, found.stream, found.entry).subscribe(() => {
+                subscriber.next({ type: "changed", data: JSON.stringify(said) });
+              }));
+            }
+          } catch {
+            watching.get(one)?.unsubscribe();
+            watching.delete(one);
+            if (!refused.has(one)) {
+              refused.add(one);
+              subscriber.next({ type: "unavailable", data: JSON.stringify(said) });
+            }
+          }
+        }
+      };
+      void check();
+      const recheck = setInterval(() => { void check(); }, LIVE_RECHECK_MS);
+      const ping = setInterval(() => { subscriber.next({ type: "ping", data: "" }); }, LIVE_PING_MS);
+      return (): void => {
+        clearInterval(recheck);
+        clearInterval(ping);
+        watching.forEach((subscription) => { subscription.unsubscribe(); });
+      };
+    });
+  }
 
   @Get()
   public async list(@CurrentRequest() request: Request): Promise<WidgetSummary[]> {

@@ -8,7 +8,7 @@
  *                   filter of the action allows it.
  * Public APIs: dataFilterSchema, DataFilter, filterIssues, valueScope, unsetScope, allScope, sectionOf, sectionKey,
  *              filterOptions, FilterOption, applyDataFilters, itemsIn, valuesOf, valueAt, MAX_VALUE_LENGTH
- * Dependencies: zod
+ * Dependencies: zod, ./manifest-names (fieldPath, fieldSegments)
  * Notes: Fails closed: an answer without its items, or an item whose value can't be read, shows nothing; a rule set
  *        with no choice in one of an action's filters sees nothing from it. Rules are per service entry and filter
  *        name ("<entry>:<filter>:<value>", "<entry>:<filter>~none", "<entry>:<filter>~all"), so actions of one service
@@ -16,7 +16,7 @@
  *        and another allowed state B don't add up to A-and-B for someone in both.
  */
 import { z } from "zod";
-import { fieldPath } from "./manifest-names.js";
+import { fieldPath, fieldSegments } from "./manifest-names.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
@@ -75,7 +75,7 @@ export function sectionOf(scope: string): string | undefined {
 
 export function valueAt(value: unknown, path: string): unknown {
   let current: unknown = value;
-  for (const segment of path.split(".")) {
+  for (const segment of fieldSegments(path)) {
     if (typeof current !== "object" || current === null || Array.isArray(current) || !Object.hasOwn(current, segment)) {
       return undefined;
     }
@@ -159,7 +159,7 @@ export function applyDataFilters(filters: readonly DataFilter[], data: unknown, 
   const located = itemsIn(data, first.items);
   const kept = located === undefined ? [] : located.kind === "list" ? located.items.filter(visible)
     : plainObject(located.entries.filter(([, item]) => visible(item)));
-  return first.items === undefined ? kept : replaced(data, first.items.split("."), kept);
+  return first.items === undefined ? kept : replaced(data, fieldSegments(first.items), kept);
 }
 
 /** A choice in Data filters: a value, or "all" / "none" (shown in the admin's language). */

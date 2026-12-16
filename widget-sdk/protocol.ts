@@ -5,9 +5,10 @@
  * Responsibilities: Declare every message and its fields. Shared by the host bridge and the widget SDK.
  * Public APIs: PROTOCOL, HostMessage, WidgetMessage, WidgetInit, WidgetTheme, WidgetServiceInfo, CallError
  * Dependencies: none (widgets bundle this file)
- * Notes: The host answers only messages that come from the widget's own frame, and never posts unprompted: init is
- *        the answer to "ready", results answer "call". A theme or language change reloads the widget. Messages are
- *        plain JSON; the host validates everything it receives.
+ * Notes: The host answers only messages that come from the widget's own frame, and only posts what the widget asked
+ *        for: init answers "ready", results answer "call" and "storage", and "changed" tells it about a live stream it
+ *        asked to watch ("live", until "liveStop"). A theme or language change reloads the widget. Messages are plain
+ *        JSON; the host validates everything it receives.
  */
 export const PROTOCOL = "calomir-widget/1";
 
@@ -84,7 +85,9 @@ export interface CallError {
 export type HostMessage =
   | ({ readonly protocol: typeof PROTOCOL; readonly type: "init" } & WidgetInit)
   | { readonly protocol: typeof PROTOCOL; readonly type: "result"; readonly requestId: string; readonly ok: true; readonly data: unknown }
-  | { readonly protocol: typeof PROTOCOL; readonly type: "result"; readonly requestId: string; readonly ok: false; readonly error: CallError };
+  | { readonly protocol: typeof PROTOCOL; readonly type: "result"; readonly requestId: string; readonly ok: false; readonly error: CallError }
+  /** A live stream the widget watches says its actions changed: call them again (since 1.4.0). */
+  | { readonly protocol: typeof PROTOCOL; readonly type: "changed"; readonly stream: string; readonly service: string };
 
 export type WidgetMessage =
   | { readonly protocol: typeof PROTOCOL; readonly type: "ready" }
@@ -103,4 +106,8 @@ export type WidgetMessage =
   /** A per-user storage operation (since 1.1.0); answered like a call. */
   | ({ readonly protocol: typeof PROTOCOL; readonly type: "storage"; readonly requestId: string } & StorageOperation)
   /** Asks Calomir to open a link in a new tab (since 1.1.0); Calomir opens it only if the widget may. */
-  | { readonly protocol: typeof PROTOCOL; readonly type: "openLink"; readonly url: string };
+  | { readonly protocol: typeof PROTOCOL; readonly type: "openLink"; readonly url: string }
+  /** Starts watching one of the manifest's live streams on one of the widget's services; answered like a call (since 1.4.0). */
+  | { readonly protocol: typeof PROTOCOL; readonly type: "live"; readonly requestId: string; readonly stream: string; readonly service: string }
+  /** Stops watching it (since 1.4.0). */
+  | { readonly protocol: typeof PROTOCOL; readonly type: "liveStop"; readonly stream: string; readonly service: string };

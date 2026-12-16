@@ -70,6 +70,13 @@ export interface WidgetHost {
   readonly storage: WidgetStorage;
   /** Storage shared by everyone who sees the widget, if it declares it (since 1.2.0). See SharedStorage. */
   readonly sharedStorage: SharedStorage;
+  /**
+   * Watches one of the manifest's live `streams` on one of the widget's services: `listener` runs each time the
+   * service says the stream's actions changed, so call them again then (Calomir never sends the data itself).
+   * Resolves once watching, with a function that stops; fails with CallFailed when the stream can't be watched
+   * here. Keep a slow poll as well: a stream can drop, and Calomir reconnects it on its own. Since 1.4.0.
+   */
+  live(stream: string, service: string, listener: () => void): Promise<() => void>;
 }
 
 /**
@@ -121,6 +128,8 @@ function applyTheme(init: WidgetInit): void {
 /** Waits for the host's start-up data. Call once, as early as possible. */
 export function connect(): Promise<WidgetHost> {
   const pending = new Map<string, { resolve: (data: unknown) => void; reject: (error: CallFailed) => void }>();
+  /** Live streams watched, by stream and service: their listeners. */
+  const watchers = new Map<string, Set<() => void>>();
   let counter = 0;
   return new Promise<WidgetHost>((resolveHost) => {
     window.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -134,6 +143,8 @@ export function connect(): Promise<WidgetHost> {
       if (message.type === "init") {
         applyTheme(message);
         resolveHost(createHost(message));
+      } else if (message.type === "changed") {
+        watchers.get(`${message.stream}\u0000${message.service}`)?.forEach((listener) => { listener(); });
       } else {
         const waiting = pending.get(message.requestId);
         pending.delete(message.requestId);
@@ -197,6 +208,29 @@ export function connect(): Promise<WidgetHost> {
       resize,
       openLink: (url: string): void => {
         post({ protocol: PROTOCOL, type: "openLink", url });
+      },
+      live: async (stream: string, service: string, listener: () => void): Promise<() => void> => {
+        const key = `${stream}\u0000${service}`;
+        let listeners = watchers.get(key);
+        if (listeners === undefined) {
+          await new Promise<unknown>((resolve, reject) => {
+            counter += 1;
+            const requestId = `r${String(counter)}`;
+            pending.set(requestId, { resolve, reject });
+            post({ protocol: PROTOCOL, type: "live", requestId, stream, service });
+          });
+          listeners = watchers.get(key) ?? new Set<() => void>();
+          watchers.set(key, listeners);
+        }
+        const own = listeners;
+        own.add(listener);
+        return (): void => {
+          own.delete(listener);
+          if (own.size === 0 && watchers.get(key) === own) {
+            watchers.delete(key);
+            post({ protocol: PROTOCOL, type: "liveStop", stream, service });
+          }
+        };
       },
       autoResize: (): void => {
         // Measure the content, not the document: the document is never shorter than the frame, so it couldn't shrink.

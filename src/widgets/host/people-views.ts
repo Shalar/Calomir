@@ -8,7 +8,7 @@
  *                   identifying fields null.
  * Public APIs: peopleSchema, PeopleSpec, PeopleView, PEOPLE_VIEWS, PEOPLE_SECTION, viewScope, peopleViewFor,
  *              applyPeopleView, peopleIssues
- * Dependencies: node:crypto, zod, ./data-filters (valueAt), ./pseudonyms
+ * Dependencies: node:crypto, zod, ./data-filters (valueAt), ./manifest-names (fieldPath, fieldSegments), ./pseudonyms
  * Notes: Fails closed: a group with no choice gets "anonymous", a viewer with no linked account on the service gets
  *        "anonymous" where their group may see "self", and a row whose id can't be read is someone else's. A
  *        viewer's view is the most open one any of their groups (or they) is given. Pseudonyms are fresh for every
@@ -17,7 +17,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { fieldPath } from "./manifest-names.js";
+import { fieldPath, fieldSegments } from "./manifest-names.js";
 import { valueAt } from "./data-filters.js";
 import { pseudonymFromHash } from "./pseudonyms.js";
 
@@ -125,12 +125,12 @@ export function applyPeopleView(specs: readonly PeopleSpec[], data: unknown, vie
         return value;
       }
       const name = pseudonyms.of(id);
-      let changed: unknown = changeAt(value, spec.id.split("."), () => name);
-      spec.names.forEach((path) => { changed = changeAt(changed, path.split("."), () => name); });
-      [...spec.images, ...spec.hidden].forEach((path) => { changed = changeAt(changed, path.split("."), () => null); });
+      let changed: unknown = changeAt(value, fieldSegments(spec.id), () => name);
+      spec.names.forEach((path) => { changed = changeAt(changed, fieldSegments(path), () => name); });
+      [...spec.images, ...spec.hidden].forEach((path) => { changed = changeAt(changed, fieldSegments(path), () => null); });
       return changed;
     };
-    result = spec.items === undefined ? (Array.isArray(result) ? result.map(row) : row(result)) : changeAt(result, spec.items.split("."), (rows) => (Array.isArray(rows) ? rows.map(row) : row(rows)));
+    result = spec.items === undefined ? (Array.isArray(result) ? result.map(row) : row(result)) : changeAt(result, fieldSegments(spec.items), (rows) => (Array.isArray(rows) ? rows.map(row) : row(rows)));
   }
   return result;
 }

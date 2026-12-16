@@ -2,15 +2,16 @@
  * Purpose: The calls in a widget package's review: what each lets the widget do, as the server works it out.
  * Responsibilities: For each call: the request (method, path, service), whether it reads or changes data, what the
  *                   widget chooses in it (marked when it can write anything it likes, or reach a whole folder), what it
- *                   always sends, what comes back (fields, metrics, an image, a status), and the per-group filters.
- * Public APIs: PackageCalls
+ *                   always sends, what comes back (fields, metrics, an image, a status), and the per-group filters; and
+ *                   the live streams Calomir keeps open for it.
+ * Public APIs: PackageCalls, PackageStreams
  * Dependencies: i18next (types), react-i18next, ./widget-admin-types
  * Notes: Read only; the server enforces all of it (widget-permissions.ts, outbound-call.service.ts).
  */
 import type { TFunction } from "i18next";
 import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
-import type { CallPermission, ChosenValue } from "./widget-admin-types.js";
+import type { CallPermission, ChosenValue, StreamPermission } from "./widget-admin-types.js";
 
 /** What a chosen value can be, in words: a relative path reaches a folder, open values are anything at all. */
 function chosenText(t: TFunction, value: ChosenValue): string {
@@ -65,4 +66,21 @@ function Call(props: { readonly call: CallPermission }): JSX.Element {
 
 export function PackageCalls(props: { readonly calls: readonly CallPermission[] }): JSX.Element {
   return <ul className="action-list">{props.calls.map((call) => <Call key={call.action} call={call} />)}</ul>;
+}
+
+/** The live streams: where Calomir keeps a connection open, what it sends there, and which calls a change refreshes. */
+export function PackageStreams(props: { readonly streams: readonly StreamPermission[] }): JSX.Element {
+  const { t } = useTranslation();
+  return (
+    <ul className="action-list">
+      {props.streams.map((stream) => (
+        <li key={stream.name}>
+          <code>{stream.path === "" ? "/" : stream.path}</code> {t("settings.packages.on", { service: stream.service })}
+          <span className="badge">{t(stream.protocol === "websocket" ? "settings.packages.stream.websocket" : "settings.packages.stream.events")}</span>
+          {stream.sends.length === 0 ? null : <span className="detail-line muted">{t("settings.packages.sends")} <code>{stream.sends.join(" ")}</code></span>}
+          <span className="detail-line muted">{t("settings.packages.stream.refreshes", { actions: stream.refresh.join(", ") })}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }

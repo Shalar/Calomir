@@ -965,6 +965,13 @@
         "feed": "RSS/Atom-Feed",
         "xml": "XML",
         "ics": "Kalender-Feed"
+      },
+      "streams": "Live-Aktualisierung",
+      "streamsIntro": "Calomir hält diese Verbindungen offen, solange jemand das Widget sieht, mit dem Secret des Dienstes, und sagt dem Widget nur, dass sich etwas geändert hat; das Widget ruft dann wie oben erneut ab.",
+      "stream": {
+        "websocket": "WebSocket",
+        "events": "Server-Sent Events",
+        "refreshes": "Eine Änderung aktualisiert: {{actions}}"
       }
     },
     "widgets": {

@@ -1,12 +1,14 @@
 /**
  * Purpose: Keeps only the response fields an action declares.
- * Responsibilities: Walk a JSON value along dot paths ("series.title"), through arrays and, where a segment is "*",
+ * Responsibilities: Walk a JSON value along dot paths ("series.title", "\." for a dot inside a key), through arrays and, where a segment is "*",
  *                   through every key of an object (maps keyed by id), and build a copy holding just those fields.
  * Public APIs: projectFields
- * Dependencies: none
+ * Dependencies: ./manifest-names (fieldSegments)
  * Notes: A kept field must end in a primitive or an array of primitives; a path ending on an object or an array of
  *        objects keeps nothing, so a declaration like "series" can't smuggle a whole subtree through. Pure function.
  */
+import { fieldSegments } from "./manifest-names.js";
+
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 interface PathTree {
@@ -18,7 +20,7 @@ function treeOf(paths: readonly string[]): PathTree {
   const root = Object.create(null) as PathTree;
   for (const path of paths) {
     let node = root;
-    for (const segment of path.split(".")) {
+    for (const segment of fieldSegments(path)) {
       const next = Object.hasOwn(node, segment) ? node[segment] : undefined;
       node = next ?? (node[segment] = Object.create(null) as PathTree);
     }

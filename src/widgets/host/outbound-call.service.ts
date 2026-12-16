@@ -17,11 +17,12 @@
  *                       person's own source, whose answers are cached under its own id and never shared);
  *                   (8) apply the action's people view: names of others hidden as the viewer's groups say, matched
  *                       through the viewer's linked account (people-views).
- *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit). Calls are rate-limited.
+ *                   Reads are shared from the cache (steps 4 and 5 skipped on a hit) until a live stream says they
+ *                   changed. Calls are rate-limited.
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-target,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
- *               ./widget-visibility, ./widget-manifest, ./data-filters, ./people-views, ./linked-account-store, ./call-params, ./widget-images, ./service-sessions
+ *               ./widget-visibility, ./widget-manifest, ./data-filters, ./people-views, ./linked-account-store, ./call-params, ./widget-images, ./service-sessions, ./live-streams.service
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
@@ -36,6 +37,7 @@ import { projectFields } from "./field-projection.js";
 import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
+import { LiveStreamsService } from "./live-streams.service.js";
 import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
 import { requestTarget } from "./service-sessions.js";
 import { OAuthTokensService } from "./oauth-tokens.service.js";
@@ -82,6 +84,7 @@ export class OutboundCallService {
     @Inject(LinkedAccountStore) private readonly links: LinkedAccountStore,
     @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
     @Inject(OAuthTokensService) private readonly oauthTokens: OAuthTokensService,
+    @Inject(LiveStreamsService) private readonly live: LiveStreamsService,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -140,7 +143,9 @@ export class OutboundCallService {
     // A person's own sign-in is keyed by them: their sessions and answers are never anyone else's.
     const source = personal !== undefined ? `${entry.url}#personal:${entry.id}` : signInUser !== undefined ? signInSource(entry.url, signInUser, entry.id)
       : `${entry.url}#${entry.secretId ?? ""}${entry.choice === undefined ? "" : `#${entry.choice}`}`;
-    const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}${xml === undefined ? "" : `#${xml.text}`}`, Object.fromEntries(query));
+    // A live stream's change means an answer cached before it is out of date: its count is part of the key.
+    const generation = personal === undefined && signInUser === undefined ? this.live.generation(entry.id, action.name) : 0;
+    const cacheKey = ResponseCache.keyOf(source, `${manifest.id}.${action.name}${generation === 0 ? "" : `@${String(generation)}`}${path}${body === undefined ? "" : `#${JSON.stringify(body)}`}${xml === undefined ? "" : `#${xml.text}`}`, Object.fromEntries(query));
     let full = action.access === "read" ? this.cache.get(cacheKey) : undefined;
     if (full === undefined) {
       // 4. The credential, only for an address it may go to and of the type the service takes; 5. the call;

@@ -4,7 +4,7 @@
  * Responsibilities: One definition of each, shared by the manifest, data filters, people views and service kinds, so
  *                   a service's own spelling (keys with spaces such as Moonraker's "temperature_sensor chamber",
  *                   "@odata.count", "filter[status]", "/v1/items:batchGet") never needs a change to Calomir.
- * Public APIs: fieldPath, keptFieldPath, paramName, headerName, isReservedHeader, fixedPath, fixedPathIssue
+ * Public APIs: fieldPath, keptFieldPath, fieldSegments, paramName, headerName, isReservedHeader, fixedPath, fixedPathIssue
  * Dependencies: zod
  * Notes: Only security limits are kept. Field paths are walked with own-property checks and copied with
  *        defineProperty (field-projection.ts, data-filters.ts, people-views.ts), so any key is only a name. Parameter
@@ -22,20 +22,45 @@ function hasControl(text: string): boolean {
   });
 }
 
-/** One key in a field path: any text without "." or control characters. */
-const SEGMENT = "[^.\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+";
+/**
+ * One key in a field path: any text without control characters, where "." and "\" are written "\." and "\\"
+ * ("app\.kubernetes\.io/name").
+ */
+const SEGMENT = "(?:[^.\\\\\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]|\\\\[.\\\\])+";
+const FIELD_PATH = new RegExp(`^${SEGMENT}(\\.${SEGMENT})*$`, "u");
+
+/** The keys of a field path, unescaped: "labels.app\.kubernetes\.io/name" → ["labels", "app.kubernetes.io/name"]. */
+export function fieldSegments(path: string): string[] {
+  const segments: string[] = [];
+  let current = "";
+  for (let index = 0; index < path.length; index += 1) {
+    const character = path[index] ?? "";
+    if (character === "\\") {
+      index += 1;
+      current += path[index] ?? "";
+    } else if (character === ".") {
+      segments.push(current);
+      current = "";
+    } else {
+      current += character;
+    }
+  }
+  segments.push(current);
+  return segments;
+}
 
 /**
- * A path to a value in an answer: keys joined by "." ("series.title", "result.status.temperature_sensor chamber.
- * temperature", "@odata.count"). A key that itself holds "." can't be named. "*" alone isn't a key here.
+ * A path to a value in an answer: keys joined by "." ("series.title", "@odata.count",
+ * "result.status.temperature_sensor chamber.temperature"), with "\." for a dot inside a key. A lone "*" isn't a key
+ * here.
  */
 export const fieldPath = z.string().max(300)
-  .regex(new RegExp(`^${SEGMENT}(\\.${SEGMENT})*$`, "u"), "Field paths are keys joined by \".\", like series.title.")
+  .regex(FIELD_PATH, "Field paths are keys joined by \".\", like series.title, with \\. for a dot inside a key.")
   .refine((path) => !path.split(".").includes("*"), "\"*\" only stands for every key in an action's kept fields.");
 
-/** A kept field: like a field path, where a "*" key stands for every key of an object (result.torrents.*.name). */
+/** A kept field: like a field path, where a lone "*" key stands for every key of an object (result.torrents.*.name). */
 export const keptFieldPath = z.string().max(300)
-  .regex(new RegExp(`^${SEGMENT}(\\.${SEGMENT})*$`, "u"), "Field paths are keys joined by \".\", like series.title, with * for every key of a map.");
+  .regex(FIELD_PATH, "Field paths are keys joined by \".\", like series.title, with \\. for a dot inside a key and * for every key of a map.");
 
 /** A query parameter's, form field's or JSON body field's name as the service spells it: any printable text. */
 export const paramName = z.string().min(1).max(200)

@@ -1,15 +1,16 @@
 /**
  * Purpose: One widget on Home: its sandboxed iframe and the bridge to Calomir's API.
  * Responsibilities: Load the widget's UI in <iframe sandbox="allow-scripts"> (opaque origin: no cookies, no API
- *                   access), answer its "ready" with its start-up data, run its calls through the API, size the
+ *                   access), answer its "ready" with its start-up data, run its calls through the API, pass on changes
+ *                   of the live streams it watches (widget-live), size the
  *                   frame to its content up to its maximum height (beyond it the frame scrolls; on a phone it folds
  *                   behind "Show more" instead, so the page never has a scroll area inside it), tell the board how
  *                   tall the card is (for packing), and show a fallback if it doesn't start or misbehaves.
  * Public APIs: WidgetFrame
- * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ./widget-links,
+ * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ./widget-links, ./widget-live,
  *               ../shell/use-media-query, ../../../widget-sdk/protocol
- * Notes: Messages are accepted only from this frame's window with origin "null", and only answered: nothing is
- *        posted to the frame unprompted. A theme or language change remounts the frame (key), which restarts it.
+ * Notes: Messages are accepted only from this frame's window with origin "null", and only answered, apart from
+ *        "changed" for live streams the widget asked to watch. A theme or language change remounts the frame (key), which restarts it.
  */
 import { useContext, useEffect, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,7 @@ import { useAppearance } from "../app/appearance.js";
 import type { WidgetSummary } from "../app/types.js";
 import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
 import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
+import { watchLive } from "./widget-live.js";
 import { WidgetLinkContext } from "./widget-links.js";
 import { OwnSourcesDialog } from "./OwnSourcesDialog.js";
 import { SignInDialog } from "./SignInDialog.js";
@@ -70,6 +72,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     let started = false;
     const timer = window.setTimeout(() => { if (!started) { setState("failed"); } }, START_TIMEOUT_MS);
     const reply = (target: Window, message: HostMessage): void => { target.postMessage(message, "*"); };
+    /** The live streams this widget watches, and how to stop each. */
+    const watching = new Map<string, () => void>();
     const onMessage = (event: MessageEvent<unknown>): void => {
       const target = frame.current?.contentWindow;
       if (target === null || target === undefined || event.source !== target || event.origin !== "null") {
@@ -87,6 +91,18 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         }, () => { setState("failed"); });
       } else if (message.type === "resize") {
         setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
+      } else if (message.type === "live") {
+        // The server checks the stream as the viewer; this only passes on that it changed.
+        const key = `${message.stream}:${message.service}`;
+        if (!watching.has(key)) {
+          const { stream, service } = message;
+          watching.set(key, watchLive(widget.id, stream, service, () => { reply(target, { protocol: PROTOCOL, type: "changed", stream, service }); }));
+        }
+        reply(target, { protocol: PROTOCOL, type: "result", requestId: message.requestId, ok: true, data: null });
+      } else if (message.type === "liveStop") {
+        const key = `${message.stream}:${message.service}`;
+        watching.get(key)?.();
+        watching.delete(key);
       } else if (message.type === "openLink") {
         // In a menu app's frame when the link belongs to one, else a new tab; the server checks it either way.
         openLink.current(widget.id, message.url);
@@ -117,6 +133,7 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     return (): void => {
       window.clearTimeout(timer);
       window.removeEventListener("message", onMessage);
+      watching.forEach((stop) => { stop(); });
     };
   }, [widget.id, widget.minHeight, mode, language, attempt]);
 
