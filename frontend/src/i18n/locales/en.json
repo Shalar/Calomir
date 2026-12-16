@@ -112,7 +112,8 @@
       "waiting": "Waiting for you to allow it…",
       "codeLabel": "Quick Connect code",
       "openService": "Open {{service}}"
-    }
+    },
+    "stopped": "This widget tried to leave its page, so it was stopped. Administrators can see this in the audit log."
   },
   "notices": {
     "singleUserAutoLogin": "Single-user mode is on: anyone who can reach this Calomir instance from an allowed network is signed in as the administrator. Set singleUser.acknowledgeRisk to true in config.json to stop showing this.",
@@ -775,21 +776,22 @@
         "users_update": "Changed a user",
         "widget_create": "Added a widget",
         "widget_delete": "Deleted a widget",
+        "widget_frameStopped": "Stopped a widget that tried to leave its page",
+        "widget_linkedAccount_byEmail": "Linked a widget's service accounts by email",
+        "widget_linkedAccount_remove": "Unlinked a service account from a widget's service",
+        "widget_linkedAccount_set": "Linked a service account to a widget's service",
         "widget_move": "Moved a widget",
+        "widget_oauthClient_remove": "Removed a widget service's OAuth app",
+        "widget_oauthClient_set": "Registered a widget service's OAuth app",
         "widget_package_approve": "Approved a widget package",
         "widget_package_disable": "Disabled a widget package",
         "widget_package_install": "Installed a widget package",
         "widget_package_remove": "Removed a widget package",
         "widget_package_replace": "Replaced a widget package",
         "widget_scopeRules": "Changed a widget's data filters",
-        "widget_storageClear": "Cleared a widget's stored data",
-        "widget_update": "Changed a widget",
-        "widget_linkedAccount_set": "Linked a service account to a widget's service",
-        "widget_linkedAccount_remove": "Unlinked a service account from a widget's service",
         "widget_sharedStorageClear": "Cleared a widget's shared storage",
-        "widget_linkedAccount_byEmail": "Linked a widget's service accounts by email",
-        "widget_oauthClient_set": "Registered a widget service's OAuth app",
-        "widget_oauthClient_remove": "Removed a widget service's OAuth app"
+        "widget_storageClear": "Cleared a widget's stored data",
+        "widget_update": "Changed a widget"
       }
     },
     "groups": {

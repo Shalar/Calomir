@@ -112,7 +112,8 @@
       "waiting": "Wartet auf deine Freigabe…",
       "codeLabel": "Quick-Connect-Code",
       "openService": "{{service}} öffnen"
-    }
+    },
+    "stopped": "Dieses Widget wollte seine Seite verlassen und wurde deshalb gestoppt. Administratoren sehen das im Prüfprotokoll."
   },
   "notices": {
     "singleUserAutoLogin": "Der Einzelbenutzermodus ist aktiv: Wer diese Calomir-Instanz aus einem erlaubten Netz erreicht, ist als Administrator angemeldet. Setze singleUser.acknowledgeRisk in config.json auf true, um diesen Hinweis auszublenden.",
@@ -775,21 +776,22 @@
         "users_update": "Benutzer geändert",
         "widget_create": "Widget hinzugefügt",
         "widget_delete": "Widget gelöscht",
+        "widget_frameStopped": "Ein Widget gestoppt, das seine Seite verlassen wollte",
+        "widget_linkedAccount_byEmail": "Dienstkonten eines Widgets per E-Mail verknüpft",
+        "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt",
+        "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
         "widget_move": "Widget verschoben",
+        "widget_oauthClient_remove": "Die OAuth-App eines Widget-Dienstes entfernt",
+        "widget_oauthClient_set": "Die OAuth-App eines Widget-Dienstes registriert",
         "widget_package_approve": "Widget-Paket freigegeben",
         "widget_package_disable": "Widget-Paket deaktiviert",
         "widget_package_install": "Widget-Paket installiert",
         "widget_package_remove": "Widget-Paket entfernt",
         "widget_package_replace": "Widget-Paket ersetzt",
         "widget_scopeRules": "Datenfilter eines Widgets geändert",
-        "widget_storageClear": "Gespeicherte Daten eines Widgets gelöscht",
-        "widget_update": "Widget geändert",
-        "widget_linkedAccount_set": "Ein Dienstkonto mit dem Dienst eines Widgets verknüpft",
-        "widget_linkedAccount_remove": "Eine Dienstkonto-Verknüpfung eines Widgets entfernt",
         "widget_sharedStorageClear": "Den gemeinsamen Speicher eines Widgets geleert",
-        "widget_linkedAccount_byEmail": "Dienstkonten eines Widgets per E-Mail verknüpft",
-        "widget_oauthClient_set": "Die OAuth-App eines Widget-Dienstes registriert",
-        "widget_oauthClient_remove": "Die OAuth-App eines Widget-Dienstes entfernt"
+        "widget_storageClear": "Gespeicherte Daten eines Widgets gelöscht",
+        "widget_update": "Widget geändert"
       }
     },
     "groups": {

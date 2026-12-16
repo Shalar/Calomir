@@ -136,6 +136,11 @@ export class WidgetsService {
     return this.outbound.call("view", principal, widget, action, service, input);
   }
 
+  /** A widget the viewer sees, to report something about (its frame stopped). */
+  public async reportable(principal: Principal, id: string): Promise<WidgetRecord> {
+    return (await this.require(principal, id)).widget;
+  }
+
   /**
    * A live stream of a widget the viewer sees, on one of its admin's service entries (people's own sources and
    * services they sign in to themselves have none): what the stream's watcher may hear about.

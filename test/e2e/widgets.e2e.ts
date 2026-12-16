@@ -455,6 +455,46 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
   await editor.getByRole("button", { name: "Cancel" }).click();
 });
 
+test("a widget gets no WebRTC, and one that leaves its page is stopped and audited", async ({ browser }) => {
+  const leaver = { sdk: 1, id: "leaver", version: "1.0.0", title: "Leaver", description: "Tries to leave.", ui: { entry: "index.html" }, actions: [], services: {}, settings: [] };
+  const script = `parent.postMessage({ protocol: "calomir-widget/1", type: "ready" }, "*");
+document.getElementById("leave").addEventListener("click", () => { location.href = "other.html"; });`;
+  const html = "<!doctype html><html><head><title>Leaver</title></head><body><button id=\"leave\">Leave</button><script type=\"module\" src=\"app.js\"></script></body></html>";
+  expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(leaver, { "ui/index.html": html, "ui/other.html": "<!doctype html><p>Elsewhere</p>", "ui/app.js": script }) } })).status()).toBe(201);
+  expect((await admin.put("/api/admin/widget-packages/leaver", { data: { enabled: true } })).status()).toBe(204);
+  const created = await admin.post("/api/admin/widgets", { data: { type: "leaver", title: "Leaver", allowGroups: [ids["family"]], settings: {} } });
+  expect(created.status()).toBe(201);
+  const widgetId = ((await created.json()) as { id: string }).id;
+
+  const kid = await signIn(browser, KID);
+  const card = kid.getByRole("region", { name: "Leaver" });
+  await kid.waitForLoadState("networkidle");
+  await card.scrollIntoViewIfNeeded();
+  const isLeaver = (candidate: Frame): boolean => candidate.url().includes("/api/widget-ui/leaver/");
+  await expect.poll(() => kid.frames().some(isLeaver)).toBe(true);
+  const frame = kid.frames().find(isLeaver);
+  if (frame === undefined) {
+    throw new Error("no leaver frame");
+  }
+  // Calomir's bootstrap ran first: WebRTC is gone for good, whatever the browser makes of the CSP's webrtc 'block'.
+  const webrtc = await frame.evaluate((): string[] => {
+    const before = [typeof RTCPeerConnection, typeof RTCDataChannel];
+    try {
+      (window as unknown as Record<string, unknown>)["RTCPeerConnection"] = (): void => undefined;
+    } catch {
+      // Frozen, as it should be.
+    }
+    return [...before, typeof RTCPeerConnection];
+  });
+  expect(webrtc).toEqual(["undefined", "undefined", "undefined"]);
+  await card.frameLocator("iframe").getByRole("button", { name: "Leave" }).click();
+  await expect(card.getByRole("alert")).toContainText("tried to leave its page");
+  await expect(card.locator("iframe")).toHaveCount(0);
+  await expect.poll(async () => JSON.stringify(await (await admin.get("/api/admin/audit")).json())).toContain("widget.frameStopped");
+
+  expect((await admin.delete(`/api/admin/widgets/${widgetId}`, { data: {} })).status()).toBe(204);
+});
+
 test("a widget keeps each person's data, within limits an admin sees and can clear", async ({ browser }) => {
   const counter = {
     sdk: 1, id: "counter", version: "1.0.0", title: "Counter", description: "Counts clicks per person.", ui: { entry: "index.html" },

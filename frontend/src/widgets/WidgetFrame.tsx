@@ -63,7 +63,7 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
   const openLink = useRef(opener);
   useEffect(() => { openLink.current = opener; }, [opener]);
   const [height, setHeight] = useState(widget.minHeight);
-  const [state, setState] = useState<"starting" | "running" | "failed">("starting");
+  const [state, setState] = useState<"starting" | "running" | "failed" | "stopped">("starting");
   const [attempt, setAttempt] = useState(0);
   /** "Your sources" is open; when it changed anything, the widget restarts to see its new services. */
   const [sources, setSources] = useState(false);
@@ -92,7 +92,37 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     const reply = (target: Window, message: HostMessage): void => { target.postMessage(message, "*"); };
     /** The live streams this widget watches, and how to stop each. */
     const watching = new Map<string, () => void>();
+    /**
+     * A widget's frame loads its page once and says "ready" once. Anything more means it left its page (a sandboxed
+     * frame stays sandboxed, so a page it navigated to could otherwise use this bridge, and send what it gets anywhere)
+     * or started over: the frame is stopped, its bridge shut, and the admin told (the audit log).
+     */
+    let stopped = false;
+    let readied = false;
+    let loads = 0;
+    const stop = (reason: "navigated" | "restarted"): void => {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      window.removeEventListener("message", onMessage);
+      watching.forEach((unwatch) => { unwatch(); });
+      watching.clear();
+      setState("stopped");
+      postJson(`/api/widgets/${widget.id}/stopped`, { reason }).catch(() => { /* the widget is stopped either way */ });
+    };
+    const element = frame.current;
+    const onLoad = (): void => {
+      loads += 1;
+      if (loads > 1) {
+        stop("navigated");
+      }
+    };
+    element?.addEventListener("load", onLoad);
     const onMessage = (event: MessageEvent<unknown>): void => {
+      if (stopped) {
+        return;
+      }
       const target = frame.current?.contentWindow;
       if (target === null || target === undefined || event.source !== target || event.origin !== "null") {
         return;
@@ -102,6 +132,11 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         return;
       }
       if (message.type === "ready") {
+        if (readied) {
+          stop("restarted");
+          return;
+        }
+        readied = true;
         getJson<Start>(`/api/widgets/${widget.id}/start`).then((start) => {
           started = true;
           setState("running");
@@ -159,7 +194,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     return (): void => {
       window.clearTimeout(timer);
       window.removeEventListener("message", onMessage);
-      watching.forEach((stop) => { stop(); });
+      element?.removeEventListener("load", onLoad);
+      watching.forEach((unwatch) => { unwatch(); });
     };
   }, [widget.id, widget.minHeight, mode, language, attempt]);
 
@@ -187,9 +223,9 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
       </div>
       {signIn ? <SignInDialog widgetId={widget.id} title={widget.title} onClose={(changed) => { setSignIn(false); if (changed) { setAttempt((current) => current + 1); } }} /> : null}
       {sources ? <OwnSourcesDialog widgetId={widget.id} title={widget.title} onClose={(changed) => { setSources(false); if (changed) { setAttempt((current) => current + 1); } }} /> : null}
-      {state === "failed" ? (
+      {state === "failed" || state === "stopped" ? (
         <div className="widget-fallback" role="alert">
-          <p>{t("widgets.didntStart")}</p>
+          <p>{t(state === "stopped" ? "widgets.stopped" : "widgets.didntStart")}</p>
           <button type="button" className="secondary" onClick={() => { setAttempt(attempt + 1); }}>{t("widgets.tryAgain")}</button>
         </div>
       ) : (
@@ -207,7 +243,7 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         />
         </div>
       )}
-      {foldable && state !== "failed" ? (
+      {foldable && state !== "failed" && state !== "stopped" ? (
         <button type="button" className="secondary small widget-more" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); }}>
           <i className={`fa-solid ${expanded ? "fa-chevron-up" : "fa-chevron-down"}`} aria-hidden="true" /> {t(expanded ? "widgets.showLess" : "widgets.showMore")}
         </button>

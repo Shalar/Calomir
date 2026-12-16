@@ -34,6 +34,7 @@ import { WidgetsService, type OwnSourcesView, type WidgetStart, type WidgetSumma
 import { SignInsService, type FlowView, type SignInsView } from "./sign-ins.service.js";
 import { SharedStorageService, type SharedStorageUsage } from "./shared-storage.service.js";
 import { LiveStreamsService } from "./live-streams.service.js";
+import { AuditLog } from "../../audit/audit-log.js";
 
 const id = z.uuid();
 const actionName = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
@@ -64,7 +65,33 @@ export class WidgetsController {
     @Inject(SignInsService) private readonly signInService: SignInsService,
     @Inject(SharedStorageService) private readonly shared: SharedStorageService,
     @Inject(LiveStreamsService) private readonly live: LiveStreamsService,
+    @Inject(AuditLog) private readonly audit: AuditLog,
   ) {}
+
+  /** When a widget was last reported stopped for leaving its page, by widget and viewer: one audit entry per while. */
+  private readonly stoppedReports = new Map<string, number>();
+
+  /**
+   * The page stopped a widget's frame for trying to leave its own page (navigating elsewhere, or starting over):
+   * recorded in the audit log, at most once per widget and viewer every ten minutes, for a widget the viewer sees.
+   */
+  @Post(":id/stopped")
+  @HttpCode(204)
+  public async stopped(@Param("id") widgetId: string, @Body() body: unknown, @CurrentRequest() request: Request): Promise<void> {
+    const input = parseInput(z.object({ reason: z.enum(["navigated", "restarted"]) }).strict(), body);
+    const principal = await this.principals.resolve(request);
+    const widget = await this.widgets.reportable(principal, parseInput(id, widgetId));
+    const key = `${widget.id}|${principal.kind === "user" ? principal.userId : `guest:${request.ip ?? ""}`}`;
+    const last = this.stoppedReports.get(key) ?? 0;
+    if (Date.now() - last < 10 * 60_000) {
+      return;
+    }
+    if (this.stoppedReports.size > 10_000) {
+      this.stoppedReports.clear();
+    }
+    this.stoppedReports.set(key, Date.now());
+    await this.audit.record({ actor: principal, action: "widget.frameStopped", target: widget.id, details: { widget: widget.title, package: widget.type, reason: input.reason } });
+  }
 
   /**
    * The live streams this page's widgets watch, as one event stream: "changed" when a stream's actions changed,
