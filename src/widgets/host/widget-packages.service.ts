@@ -5,10 +5,12 @@
  *                   manifests (approved ones for running), and serve its UI files.
  * Public APIs: WidgetPackagesService, PackageView
  * Dependencies: @nestjs/common, @diademwom/repo-client (version check), ../../config/app-version, ../../db,
- *               ./widget-package-reader, ./widget-manifest
- * Notes: A package whose manifest `requires` a newer Calomir is refused at install. Approving a version that adds
- *        storage (and every start) gives existing widgets without a storage limit the manifest's recommended one. A new version of a package keeps its enabled flag but needs approving again before its widgets can call
- *        anything. Calomir ships no widgets: they come from uploads or repositories.
+ *               ./widget-package-reader, ./widget-manifest, ./widget-permissions
+ * Notes: A package whose manifest `requires` a newer Calomir is refused at install. A new version keeps its enabled
+ *        flag; it keeps its approval too when it asks for nothing the approved version couldn't do
+ *        (widget-permissions.ts), and otherwise needs approving again before its widgets can call anything. Approving
+ *        a version that adds storage (and every start) gives existing widgets without a storage limit the manifest's
+ *        recommended one. Calomir ships no widgets: they come from uploads or repositories.
  */
 import { unmetRequirement } from "@diademwom/repo-client";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
@@ -18,6 +20,7 @@ import { Widget, WidgetFile, WidgetPackage } from "../../db/entities/index.js";
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from "../../errors/app-errors.js";
 import { widgetManifestSchema, type WidgetManifest } from "./widget-manifest.js";
 import { contentTypeOf, readWidgetPackage, type PackageFile } from "./widget-package-reader.js";
+import { callPermissions, newPermissions, type CallPermission } from "./widget-permissions.js";
 
 export interface PackageView {
   readonly manifest: WidgetManifest;
@@ -25,6 +28,8 @@ export interface PackageView {
   readonly approvedVersion: string | null;
   /** Enabled, but this version hasn't been approved: its widgets can't call anything yet. */
   readonly needsApproval: boolean;
+  /** What each of its calls lets the widget do, as Calomir works it out from the manifest. */
+  readonly calls: readonly CallPermission[];
   readonly installedAt: string;
   readonly sha256: string | null;
   readonly sourceRepo: string | null;
@@ -68,7 +73,7 @@ export class WidgetPackagesService implements OnModuleInit {
       }
       return [{
         manifest, enabled: row.enabled, approvedVersion: row.approvedVersion ?? null,
-        needsApproval: row.enabled && row.approvedVersion !== manifest.version,
+        needsApproval: row.enabled && row.approvedVersion !== manifest.version, calls: callPermissions(manifest),
         installedAt: row.installedAt.toISOString(), sha256: row.sha256 ?? null, sourceRepo: row.sourceRepo ?? null,
         widgets: widgets.filter((widget) => widget.type === manifest.id).length,
       }];
@@ -97,7 +102,13 @@ export class WidgetPackagesService implements OnModuleInit {
           installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo,
         });
       } else {
-        await em.nativeUpdate(WidgetPackage, { id: read.manifest.id }, { version: read.manifest.version, manifest: read.manifest, installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo });
+        // A version that asks for nothing the approved one couldn't do keeps its approval.
+        const approved = row.approvedVersion === row.version ? widgetManifestSchema.safeParse(row.manifest) : undefined;
+        const keeps = approved?.success === true && newPermissions(approved.data, read.manifest).length === 0;
+        await em.nativeUpdate(WidgetPackage, { id: read.manifest.id }, {
+          version: read.manifest.version, manifest: read.manifest, installedBy: actorId, installedAt: new Date(), sha256: read.sha256, sourceRepo,
+          ...(keeps ? { approvedVersion: read.manifest.version } : {}),
+        });
       }
       await em.nativeDelete(WidgetFile, { package: read.manifest.id });
       for (const [path, file] of read.files) {

@@ -26,11 +26,11 @@ const messages = (ui: Record<string, unknown>): string => {
 };
 
 describe("widget layout", () => {
-  it("asks for one column unless the manifest says otherwise, and reads the older wide flag as full width", () => {
+  it("asks for one column unless the manifest says otherwise", () => {
     expect(widgetWidthOf(parsed({}).ui, {})).toBe("normal");
-    expect(widgetWidthOf(parsed({ wide: true }).ui, {})).toBe("full");
-    expect(widgetWidthOf(parsed({ wide: false }).ui, {})).toBe("normal");
     expect(widgetWidthOf(parsed({ width: "wide" }).ui, {})).toBe("wide");
+    expect(widgetWidthOf(parsed({ width: "full" }).ui, {})).toBe("full");
+    expect(messages({ wide: true })).not.toBe("");
   });
 
   it("picks the width from a choice setting, falling back to width for options it doesn't list", () => {
@@ -40,8 +40,7 @@ describe("widget layout", () => {
     expect(widgetWidthOf(ui, {})).toBe("full");
   });
 
-  it("refuses a width given twice, a widthBy on a missing or non-choice setting or option, and a cap below the start height", () => {
-    expect(messages({ wide: true, width: "full" })).toContain("Give the widget's width once");
+  it("refuses a widthBy on a missing or non-choice setting or option, and a cap below the start height", () => {
     expect(messages({ widthBy: { setting: "nothing", widths: { a: "full" } } })).toContain("must be a choice (enum) setting");
     expect(messages({ widthBy: { setting: "days", widths: { a: "full" } } })).toContain("must be a choice (enum) setting");
     expect(messages({ widthBy: { setting: "view", widths: { year: "full" } } })).toContain("isn't one of setting \"view\"'s options");

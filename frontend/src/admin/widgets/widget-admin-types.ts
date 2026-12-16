@@ -2,7 +2,7 @@
  * Purpose: Shapes of the widget admin API, as Settings → Widgets reads them.
  * Responsibilities: Mirror the server's package, manifest, widget and scope types (the server is the source of truth),
  *                   and the small pair helpers that match the server's (a secret's service and type).
- * Public APIs: Manifest, ManifestAction, SettingField, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
+ * Public APIs: Manifest, ManifestAction, SettingField, CallPermission, ChosenValue, PackageView, AdminWidget, ServiceEntry, ScopeOption, ScopeSection, SecretChoice, SecretType,
  *              SecretSpec, ServiceKind, LoginSession, TemplateField, SecretKind, WidgetWidth, WidgetUi, serviceSlugOf, urlTypeOf, fitsKind,
  *              secretKindOf, widgetWidthOf
  * Dependencies: none
@@ -30,6 +30,8 @@ export interface ManifestAction {
   readonly metrics?: readonly string[];
   /** Body values: fixed ones are shown in the review. */
   readonly body?: Readonly<Record<string, { readonly type: string; readonly value?: unknown }>>;
+  /** Values the widget passes into the body's fixed JSON; "object" ones are JSON it builds itself. */
+  readonly inputs?: Readonly<Record<string, { readonly type: string }>>;
   readonly bodyFormat?: "json" | "form";
   /** Image actions: the image types they take ("svg" only when asked for). */
   readonly accept?: readonly string[];
@@ -124,7 +126,6 @@ export type WidgetWidth = "normal" | "wide" | "full";
 
 export interface WidgetUi {
   readonly minHeight: number;
-  readonly wide?: boolean;
   readonly width?: WidgetWidth;
   readonly widthBy?: { readonly setting: string; readonly widths: Readonly<Record<string, WidgetWidth>> };
   readonly maxHeight?: number;
@@ -134,7 +135,34 @@ export interface WidgetUi {
 export function widgetWidthOf(ui: WidgetUi | undefined, values: Readonly<Record<string, unknown>>): WidgetWidth {
   const chosen = ui?.widthBy === undefined ? undefined : values[ui.widthBy.setting];
   const picked = ui?.widthBy !== undefined && typeof chosen === "string" ? ui.widthBy.widths[chosen] : undefined;
-  return picked ?? ui?.width ?? (ui?.wide === true ? "full" : "normal");
+  return picked ?? ui?.width ?? "normal";
+}
+
+/** A value the widget chooses in a call (widget-permissions.ts). */
+export interface ChosenValue {
+  readonly name: string;
+  readonly where: "path" | "query" | "body";
+  readonly type: string;
+  readonly open: boolean;
+  readonly below?: string;
+  readonly choices?: readonly string[];
+}
+
+/** What one call lets the widget do, as the server works it out from the manifest (widget-permissions.ts). */
+export interface CallPermission {
+  readonly action: string;
+  readonly service: string;
+  readonly access: "read" | "write";
+  readonly method: string;
+  readonly path: string;
+  readonly format: "json" | "ics" | "feed" | "xml" | "metrics" | "image" | "status";
+  readonly chosen: readonly ChosenValue[];
+  readonly sends: string;
+  readonly bodyFormat: "json" | "form" | "xml";
+  readonly keeps: readonly string[];
+  readonly filters: readonly string[];
+  readonly people: readonly string[];
+  readonly svg: boolean;
 }
 
 export interface PackageView {
@@ -142,6 +170,7 @@ export interface PackageView {
   readonly enabled: boolean;
   readonly approvedVersion: string | null;
   readonly needsApproval: boolean;
+  readonly calls: readonly CallPermission[];
   readonly installedAt: string;
   readonly sha256: string | null;
   readonly sourceRepo: string | null;

@@ -17,11 +17,11 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { fieldPath } from "./manifest-names.js";
 import { valueAt } from "./data-filters.js";
 import { pseudonymFromHash } from "./pseudonyms.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
-const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like series.title.");
 
 export const peopleSchema = z.object({
   /** Where the rows are (lists on the way are walked: "response.data.rows" for Tautulli's home stats); the answer itself when absent. */

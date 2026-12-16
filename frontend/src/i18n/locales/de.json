@@ -931,15 +931,11 @@
       "serviceHandshakeLine": "{{service}}: Calomir sendet den gewählten Benutzernamen und das Passwort (HTTP Basic) und beantwortet seinen {{status}}-Handshake mit",
       "serviceSessionLine": "{{service}}: Calomir meldet sich mit dem gewählten Benutzernamen und Passwort an unter",
       "serviceSessionKeeps": "und behält",
-      "readsByPost": "Liest per POST: prüfe, was gesendet wird",
       "sends": "Sendet:",
       "sendsForm": "Sendet als Formular:",
       "linksServicesOnly": "Es kann Links nur zu den Adressen seiner Dienste öffnen.",
       "linksAlso": "Es kann Links zu den Adressen seiner Dienste öffnen, und zu:",
       "storage": "Es speichert Daten für jede angemeldete Person ({{size}} KB je empfohlen): {{purpose}}",
-      "feed": "RSS-/Atom-Feed",
-      "xml": "XML",
-      "metrics": "Metriken",
       "keepsMetrics": "Behält die Metriken: {{metrics}}",
       "serviceTemplateLine_zero": "{{service}}: liest eine Adresse, die ein Admin angibt, so wie sie ist oder mit angehängten Pfaden (eine private bleibt geheim).",
       "serviceTemplateLine_one": "{{service}}: liest eine Adresse, die ein Admin angibt, mit 1 eingesetzten Wert (geheim gehalten).",
@@ -948,7 +944,28 @@
       "sharedStorage": "Es speichert Daten für alle, die es sehen (bis zu {{size}} KB), die ändern darf, wer Daten ändern darf: {{purpose}}",
       "serviceDigestLine": "{{service}}: Benutzername und Passwort, per HTTP Digest beantwortet (das Passwort selbst wird nie gesendet).",
       "userSignIn": "Jede Person meldet sich selbst an; es gibt kein gemeinsames Geheimnis.",
-      "oauthLine": "Personen melden sich per OAuth bei {{host}} an und erlauben diese Bereiche:"
+      "oauthLine": "Personen melden sich per OAuth bei {{host}} an und erlauben diese Bereiche:",
+      "chooses": "Das Widget wählt:",
+      "chosen": {
+        "id": "eine ID",
+        "name": "einen Namen, an seinem Platz",
+        "path": "jeden Pfad unter {{below}}",
+        "datetime": "Datum und Uhrzeit",
+        "boolean": "ja oder nein",
+        "integer": "eine ganze Zahl",
+        "number": "eine Zahl",
+        "enum": "eins von: {{choices}}",
+        "ids": "eine Liste von IDs",
+        "text": "beliebigen Text",
+        "names": "beliebige Namen",
+        "keys": "beliebige Namen, als Schlüssel gesendet",
+        "object": "beliebiges JSON"
+      },
+      "format": {
+        "feed": "RSS/Atom-Feed",
+        "xml": "XML",
+        "ics": "Kalender-Feed"
+      }
     },
     "widgets": {
       "intro": "Die Widgets auf der Startseite in ihrer Reihenfolge. Zum Verschieben ein Widget am Griff ziehen.",

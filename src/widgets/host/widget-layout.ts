@@ -6,9 +6,8 @@
  * Public APIs: WIDGET_WIDTHS, WidgetWidth, widgetWidthSchema, MAX_HEIGHT_MIN, MAX_HEIGHT_MAX, widgetUiSchema,
  *              WidgetUi, checkWidgetUi, widgetWidthOf, placementLayout, PlacementLayout
  * Dependencies: zod
- * Notes: A width is a request: the board caps it at the columns that fit (one on a phone). `wide: true` is the
- *        older spelling of `width: "full"`, kept so published widgets keep working. The height cap is where a widget
- *        scrolls inside its card (desktop, tablet) or folds behind "Show more" (phone).
+ * Notes: A width is a request: the board caps it at the columns that fit (one on a phone). The height cap is where
+ *        a widget scrolls inside its card (desktop, tablet) or folds behind "Show more" (phone).
  */
 import { z } from "zod";
 
@@ -26,8 +25,6 @@ const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
 export const widgetUiSchema = z.object({
   entry: z.string().regex(/^[A-Za-z0-9_-]+\.html$/),
   minHeight: z.number().int().min(40).max(2000).default(160),
-  /** Older spelling of `width: "full"`. */
-  wide: z.boolean().optional(),
   width: widgetWidthSchema.optional(),
   /** The width per option of one choice setting (a calendar: month full, agenda normal); unlisted options use `width`. */
   widthBy: z.object({ setting: key, widths: z.record(z.string().min(1).max(40), widgetWidthSchema) }).strict().optional(),
@@ -37,9 +34,6 @@ export type WidgetUi = z.infer<typeof widgetUiSchema>;
 
 /** The `ui` block's checks against the manifest's settings. */
 export function checkWidgetUi(ui: WidgetUi, settings: readonly { readonly key: string; readonly type: string; readonly options?: readonly string[] }[], issue: (message: string) => void): void {
-  if (ui.wide !== undefined && ui.width !== undefined) {
-    issue("Give the widget's width once: \"width\" (\"wide\": true is its older spelling).");
-  }
   if (ui.maxHeight !== undefined && ui.maxHeight < ui.minHeight) {
     issue("The widget's maxHeight can't be below its minHeight.");
   }
@@ -56,11 +50,11 @@ export function checkWidgetUi(ui: WidgetUi, settings: readonly { readonly key: s
   }
 }
 
-/** The width a widget asks for with these settings: its widthBy choice, else its width ("wide": true means full). */
+/** The width a widget asks for with these settings: its widthBy choice, else its width. */
 export function widgetWidthOf(ui: WidgetUi, settings: Readonly<Record<string, unknown>>): WidgetWidth {
   const chosen = ui.widthBy === undefined ? undefined : settings[ui.widthBy.setting];
   const picked = ui.widthBy !== undefined && typeof chosen === "string" ? ui.widthBy.widths[chosen] : undefined;
-  return picked ?? ui.width ?? (ui.wide === true ? "full" : "normal");
+  return picked ?? ui.width ?? "normal";
 }
 
 export interface PlacementLayout {

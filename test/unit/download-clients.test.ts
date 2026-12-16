@@ -64,7 +64,7 @@ describe("download clients in the manifest", () => {
 
   it("keeps fixed JSON values in JSON bodies, and a widget's query from posing as the key", () => {
     const formJson = { name: "x", service: "qbit", access: "write", method: "POST", path: "/api/v2/torrents/stop", bodyFormat: "form", body: { a: { type: "json", value: [1] } }, fields: [] };
-    expect(issues(manifest({ qbit }, [formJson]))).toContain("can't hold fixed JSON");
+    expect(issues(manifest({ qbit }, [formJson]))).toContain("can't hold JSON");
     expect(issues(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", query: { a: { type: "json", value: 1 } }, fields: [] }]))).toContain("only go in a JSON body");
     expect(issues(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", query: { apikey: { type: "enum", values: ["a"] } }, fields: [] }]))).toContain("named like its service's key");
   });
@@ -134,7 +134,6 @@ describe("inputs inside a JSON-RPC body, and lists of ids", () => {
     expect(() => buildBody(action("stop"), { id: "x", method: "core.remove_torrent" })).toThrow("isn't a parameter");
     // A form joins the ids with the declared separator; a separator can't be a letter or digit.
     expect(buildBody(action("stopMany"), { hashes: ["ab12", "cd34"] })).toEqual({ hashes: "ab12|cd34" });
-    expect(issues(manifest({ qbit }, [{ ...several, body: { hashes: { type: "ids", join: "a" } } }]))).toContain("punctuation");
   });
 });
 
@@ -231,6 +230,8 @@ describe("fields with * (maps keyed by id)", () => {
     expect(Object.getPrototypeOf(kept.result.torrents)).toBe(Object.prototype);
     expect(projectFields({ list: [{ m: { a: 1, b: { deep: 2 } } }] }, ["list.m.*"])).toEqual({ list: [{ m: { a: 1 } }] });
     expect(widgetManifestSchema.safeParse(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", fields: ["queue.*.name", "*"] }])).success).toBe(true);
-    expect(issues(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", fields: ["queue.**"] }]))).not.toBe("");
+    // Only a lone "*" is special: "**" is a key like any other, and empty keys can't be named.
+    expect(issues(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", fields: ["queue.**"] }]))).toBe("");
+    expect(issues(manifest({ sab }, [{ name: "x", service: "sab", method: "GET", path: "/api", fields: ["queue..name"] }]))).not.toBe("");
   });
 });

@@ -143,6 +143,6 @@ describe("the manifest's checks for data filters", () => {
   it("refuses choices from the action's own items when it needs an id", () => {
     const filter = { name: "category", label: "Categories", value: "category", options: { fromItems: true } };
     const action = { name: "one", service: "sonarr", method: "GET", path: "/item/{id}", pathParams: { id: { type: "id" } }, fields: ["category"], filters: [filter] };
-    expect(messages(manifest([action, libraries(["x"])]))).toContain("needs no id");
+    expect(messages(manifest([action, libraries(["x"])]))).toContain("needs no values");
   });
 });

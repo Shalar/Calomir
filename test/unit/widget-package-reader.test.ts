@@ -11,7 +11,7 @@ import { InvalidInputError } from "../../src/errors/app-errors.js";
 import { readWidgetPackage } from "../../src/widgets/host/widget-package-reader.js";
 import { calendarManifest, zipPackage } from "../support/widget-packages.js";
 
-const manifest = { ...calendarManifest(), ui: { entry: "index.html", minHeight: 100, wide: false } };
+const manifest = { ...calendarManifest(), ui: { entry: "index.html", minHeight: 100 } };
 const good = (): Uint8Array => zipPackage(manifest, { "ui/index.html": "<!doctype html><title>w</title>" });
 
 function refusal(zip: Uint8Array): string {

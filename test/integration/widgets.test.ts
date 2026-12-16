@@ -237,8 +237,10 @@ describe(`widgets on ${testDialect}`, () => {
     expect(main.requests.filter((request) => request.method === "POST").map((request) => JSON.parse(request.body) as unknown)).toEqual([{ name: "RefreshSeries" }]);
   });
 
-  it("needs a new package version approved before its widgets run again", async () => {
-    const manifest = { ...calendarManifest(), version: "1.1.1" };
+  it("needs a new package version that asks for more approved before its widgets run again", async () => {
+    // One more field kept from Sonarr's episodes: more than the approved version may see.
+    const base = calendarManifest() as { actions: { name: string; fields: string[] }[] };
+    const manifest = { ...base, version: "1.1.1", actions: base.actions.map((action) => (action.name === "episodes" ? { ...action, fields: [...action.fields, "overview"] } : action)) };
     expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) })).status).toBe(201);
     expect((await run(kid, ids["calendar"] ?? "", "episodes", entries.main)).status).toBe(404);
     expect((await kid.get("/api/widgets")).body as unknown[]).toHaveLength(1);

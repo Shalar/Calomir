@@ -11,26 +11,24 @@
  *        headers can't carry credentials or change where or how the request goes: those headers are Calomir's.
  */
 import { z } from "zod";
+import { headerName, isReservedHeader } from "./manifest-names.js";
 
 /** "{name}" anywhere in an XML template: an input's value, escaped. */
 export const XML_PLACEHOLDER = /\{([a-zA-Z][a-zA-Z0-9]{0,39})\}/g;
 
 export const xmlBodySchema = z.object({
   /** The document sent, with "{name}" where each input goes. */
-  template: z.string().min(1).max(8000)
+  template: z.string().min(1).max(64_000)
     .refine((text) => !/<!DOCTYPE|<!ENTITY/i.test(text), "An XML body can't declare a DOCTYPE or entities."),
   contentType: z.enum(["text/xml", "application/xml", "application/soap+xml"]).default("text/xml"),
 }).strict();
 
 export type XmlBody = z.infer<typeof xmlBodySchema>;
 
-/** Headers an action may never set: credentials, and anything about where or how the request goes. */
-const RESERVED_HEADER = /^(authorization|proxy-.*|cookie|set-cookie|host|content-type|content-length|content-encoding|accept|accept-encoding|connection|keep-alive|transfer-encoding|te|trailer|upgrade|expect|forwarded|origin|referer|x-forwarded-.*|x-real-ip|x-api-key)$/i;
-
 export const fixedHeadersSchema = z.record(
-  z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/, "Header names are letters, digits and -."),
-  z.string().max(200).regex(/^[\x20-\x7E]*$/, "Use printable characters only."),
-).refine((headers) => Object.keys(headers).length <= 10, "At most 10 fixed headers.");
+  headerName,
+  z.string().max(2000).regex(/^[\x20-\x7E]*$/, "Use printable characters only."),
+).refine((headers) => Object.keys(headers).length <= 30, "At most 30 fixed headers.");
 
 /** The input names an XML template uses, each once. */
 export function xmlPlaceholders(template: string): string[] {
@@ -78,11 +76,12 @@ export function xmlRequestIssues(action: XmlAction, credentialHeaders: readonly 
       issues.push(`Action "${action.name}" declares input "${name}", which its XML body doesn't use.`);
     }
   }
-  for (const name of Object.keys(action.headers ?? {}).filter((one) => RESERVED_HEADER.test(one))) {
+  for (const name of Object.keys(action.headers ?? {}).filter((one) => isReservedHeader(one))) {
     issues.push(`Action "${action.name}" sets header "${name}": credentials and the request's own headers (Host, Content-Type, Accept…) can't be set by an action.`);
   }
-  const taken = new Set(credentialHeaders.map((name) => name.toLowerCase()));
-  for (const name of Object.keys(action.headers ?? {}).filter((one) => taken.has(one.toLowerCase()))) {
+  const plain = (name: string): string => name.toLowerCase().replaceAll("_", "-");
+  const taken = new Set(credentialHeaders.map(plain));
+  for (const name of Object.keys(action.headers ?? {}).filter((one) => taken.has(plain(one)))) {
     issues.push(`Action "${action.name}" sets header "${name}", which carries its service's credential.`);
   }
   return issues;

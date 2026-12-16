@@ -36,7 +36,7 @@ describe("XML bodies in the manifest", () => {
     expect(issues(manifest({ rtorrent }, [{ ...pause, inputs: { hash: { type: "id" }, other: { type: "id" } } }]))).toContain("declares input \"other\"");
     expect(issues(manifest({ rtorrent }, [{ ...pause, body: { a: { type: "fixed", value: "1" } } }]))).toContain("can't also have body fields");
     expect(issues(manifest({ rtorrent }, [{ ...pause, xml: { template: "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><x>&e;{hash}</x>" } }]))).toContain("DOCTYPE");
-    expect(issues(manifest({ rtorrent }, [{ ...pause, access: "read", method: "GET", inputs: {}, xml: { template: "<x/>" } }]))).toContain("can't have an XML body");
+    expect(issues(manifest({ rtorrent }, [{ ...pause, access: "read", method: "GET", inputs: {}, xml: { template: "<x/>" } }]))).toContain("can't have a body");
     expect(issues(manifest({ dav }, [{ name: "x", service: "dav", method: "PROPFIND", path: "/x", fields: [] }]))).toContain("read with an XML body");
   });
 

@@ -37,7 +37,7 @@ describe("widget manifest", () => {
 
   it("refuses unsafe or inconsistent declarations", () => {
     const base = calendarManifest();
-    expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", access: "read", method: "PUT", path: "/api", fields: [] }] })).toContain("must be a GET, or a POST");
+    expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", access: "read", method: "PUT", path: "/api", fields: [] }] })).toContain("must be a GET, a POST");
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", access: "write", method: "POST", path: "/api", fields: [], cacheSeconds: 10 }] })).toContain("can't be cached");
     expect(issues({ ...base, actions: [{ name: "x", service: "plex", method: "GET", path: "/api", fields: [] }] })).toContain("isn't declared in services");
     expect(issues({ ...base, actions: [{ name: "x", service: "sonarr", method: "GET", path: "/api?apikey=1", fields: [] }] })).toContain("Paths are fixed");

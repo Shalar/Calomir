@@ -17,7 +17,8 @@ import { Dialog } from "../../ui/Dialog.js";
 import { Field } from "../../ui/Field.js";
 import { RepositoryPackages } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
-import type { LoginSession, ManifestAction, PackageView } from "./widget-admin-types.js";
+import { PackageCalls } from "./PackageCalls.js";
+import type { LoginSession, PackageView } from "./widget-admin-types.js";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -28,12 +29,6 @@ async function base64Of(file: File): Promise<string> {
     binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   }
   return btoa(binary);
-}
-
-/** The fixed values an action always sends in its body (what a JSON-RPC read asks for), for the review. */
-function fixedBody(action: ManifestAction): string {
-  return Object.entries(action.body ?? {}).filter(([, spec]) => spec.type === "fixed" || spec.type === "json")
-    .map(([name, spec]) => `${name}=${typeof spec.value === "string" ? spec.value : JSON.stringify(spec.value)}`).join(" ").slice(0, 300);
 }
 
 /** How a login service signs in, for the review. */
@@ -163,26 +158,7 @@ export function WidgetPackagesPage(): JSX.Element {
           {reviewed.manifest.sharedStorage === undefined ? null : <p className="muted">{t("settings.packages.sharedStorage", { purpose: reviewed.manifest.sharedStorage.purpose, size: Math.round(reviewed.manifest.sharedStorage.size / 1024) })}</p>}
           <p className="muted">{(reviewed.manifest.links ?? []).length === 0 ? t("settings.packages.linksServicesOnly") : <>{t("settings.packages.linksAlso")} {(reviewed.manifest.links ?? []).map((link) => <code key={link} className="origin">{link}</code>)}</>}</p>
           <h3>{t("settings.packages.calls")}</h3>
-          <ul className="action-list">
-            {reviewed.manifest.actions.map((action) => (
-              <li key={action.name}>
-                <code>{action.method} {action.path}</code> {t("settings.packages.on", { service: reviewed.manifest.services[action.service]?.label ?? action.service })}
-                {action.access === "write" ? <span className="badge warn">{t("settings.packages.writes")}</span> : <span className="badge">{t("settings.packages.reads")}</span>}
-                {action.filters === undefined || action.filters.length === 0 ? null : <span className="badge">{t("settings.packages.filtered", { filters: action.filters.map((filter) => filter.label).join(", ") })}</span>}
-                {action.people === undefined ? null : <span className="badge">{t("settings.packages.people", { fields: action.people.flatMap((spec) => [spec.id, ...spec.names, ...spec.images, ...spec.hidden]).join(", ") })}</span>}
-                {action.format === "image" ? <span className="badge">{t("settings.packages.image")}</span> : null}
-                {action.format === "status" ? <span className="badge">{t("settings.packages.statusCheck")}</span> : null}
-                {action.format === "feed" ? <span className="badge">{t("settings.packages.feed")}</span> : null}
-                {action.format === "xml" ? <span className="badge">{t("settings.packages.xml")}</span> : null}
-                {action.format === "metrics" ? <span className="badge">{t("settings.packages.metrics")}</span> : null}
-                {action.access === "read" && action.method !== "GET" ? <span className="badge warn">{t("settings.packages.readsByPost")}</span> : null}
-                {action.format === "image" && action.accept?.includes("svg") === true ? <span className="badge warn">{t("settings.packages.acceptsSvg")}</span> : null}
-                {action.format === "metrics" ? <span className="detail-line muted">{t("settings.packages.keepsMetrics", { metrics: (action.metrics ?? []).join(", ") })}</span> : null}
-                {action.format === "image" || action.format === "status" || action.fields.length === 0 ? null : <span className="detail-line muted">{t("settings.packages.keeps", { fields: action.fields.join(", ") })}</span>}
-                {fixedBody(action) === "" ? null : <span className="detail-line muted">{t(action.bodyFormat === "form" ? "settings.packages.sendsForm" : "settings.packages.sends")} <code>{fixedBody(action)}</code></span>}
-              </li>
-            ))}
-          </ul>
+          <PackageCalls calls={reviewed.calls} />
         </Dialog>
       )}
       <RepositoryPackages kind="widgets" onInstalled={packages.reload} />

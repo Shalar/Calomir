@@ -11,21 +11,21 @@
  *        declares the same pair can use it. Every secret is bound to an address: there's no secret-less service.
  */
 import { z } from "zod";
+import { fieldPath, fixedPath, headerName, paramName } from "./manifest-names.js";
 import { oauthSchema } from "./oauth.js";
 
 const label = z.string().trim().min(1).max(80);
 const kindKey = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
-const kindField = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like user.id.");
+const kindField = fieldPath;
 
 /** Sign-ins Calomir can run so a person never types a password into it. */
 export const SIGN_IN_FLOWS = ["plex", "jellyfin", "oauth"] as const;
 export type SignInFlow = (typeof SIGN_IN_FLOWS)[number];
 const secretHelp = z.string().trim().min(1).max(200);
 /** A header name Calomir may put a credential in. */
-const headerName = z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/);
 /** A query parameter a credential may travel in (SABnzbd's "apikey"): it's then part of the address. */
-const queryName = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/);
-const servicePath = z.string().max(500).regex(/^\/[A-Za-z0-9/_.:-]*$/, "Give a fixed path such as /api/v2/auth/login.");
+const queryName = paramName;
+const servicePath = fixedPath.refine((path) => path.startsWith("/") && !path.includes("{"), "Give a fixed path such as /api/v2/auth/login.");
 /** Printable text around "{secret}", e.g. 'MediaBrowser Token="{secret}"'. */
 const secretFormat = z.string().max(200).regex(/^[\x20-\x7E]*$/, "Use printable characters only.")
   .refine((value) => value.split("{secret}").length === 2, "Put {secret} in the format exactly once.");
@@ -58,10 +58,10 @@ const signInJson: z.ZodType = z.lazy(() => z.union([z.string().max(500), z.numbe
  */
 /** One value a sign-in's answer gives, kept and sent back on each request. */
 const keepSchema = z.discriminatedUnion("from", [
-  z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/)).min(1).max(5) }).strict(),
+  z.object({ from: z.literal("cookie"), names: z.array(z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/, "Cookie names are HTTP tokens.")).min(1).max(10) }).strict(),
   z.object({ from: z.literal("header"), name: headerName, sendAs: headerName.optional(), format: secretFormat.optional() }).strict(),
   /** `format`: how the value is sent, e.g. "Bearer {secret}" for a JWT a sign-in answers with. */
-  z.object({ from: z.literal("json"), path: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/), sendAs: headerName, format: secretFormat.optional() }).strict(),
+  z.object({ from: z.literal("json"), path: fieldPath, sendAs: headerName, format: secretFormat.optional() }).strict(),
 ]);
 
 export type KeepSpec = z.infer<typeof keepSchema>;
@@ -70,7 +70,7 @@ const sessionSchema = z.object({
   signIn: z.object({
     method: z.literal("POST"),
     path: servicePath,
-    form: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/), signInValue).optional(),
+    form: z.record(paramName, signInValue).optional(),
     json: signInJson.optional(),
   }).strict().refine((request) => (request.form === undefined) !== (request.json === undefined), "A sign-in sends a form or a JSON body.").optional(),
   keep: keepSchema,
@@ -127,7 +127,7 @@ export const serviceKindSchema = z.object({
    */
   url: z.enum(["base", "full"]).optional(),
   /** A GET path that shows whether the secret works (only the outcome is shown). */
-  testPath: z.string().regex(/^\/[A-Za-z0-9/_.-]*$/).optional(),
+  testPath: fixedPath.refine((path) => path.startsWith("/") && !path.includes("{"), "Give a fixed path such as /api/v3/system/status.").optional(),
   /**
    * Each person signs in themselves (their own login or key, through Calomir's Sign in dialog), and their calls go
    * out as them: the admin gives only the address, with no shared secret. For services that act as the person

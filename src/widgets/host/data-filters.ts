@@ -16,10 +16,10 @@
  *        and another allowed state B don't add up to A-and-B for someone in both.
  */
 import { z } from "zod";
+import { fieldPath } from "./manifest-names.js";
 
 const key = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Use camelCase letters and digits, starting with a letter.");
 const label = z.string().trim().min(1).max(80);
-const fieldPath = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Field paths look like series.title.");
 
 /** The longest value a rule can name (rules are stored in 160 characters with the entry and filter names). */
 export const MAX_VALUE_LENGTH = 80;

@@ -340,6 +340,6 @@
   "ui": {
     "entry": "index.html",
     "minHeight": 220,
-    "wide": true
+    "width": "full"
   }
 }

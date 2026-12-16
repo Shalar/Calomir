@@ -931,15 +931,11 @@
       "serviceHandshakeLine": "{{service}}: Calomir sends the chosen username and password (HTTP Basic), and answers its {{status}} handshake with",
       "serviceSessionLine": "{{service}}: Calomir signs in with the chosen username and password at",
       "serviceSessionKeeps": "and keeps",
-      "readsByPost": "Reads with a POST: check what it sends",
       "sends": "Sends:",
       "sendsForm": "Sends as a form:",
       "linksServicesOnly": "It can open links only to its services' own addresses.",
       "linksAlso": "It can open links to its services' own addresses, and to:",
       "storage": "It keeps data for each signed-in viewer ({{size}} KB each recommended): {{purpose}}",
-      "feed": "RSS/Atom feed",
-      "xml": "XML",
-      "metrics": "Metrics",
       "keepsMetrics": "Keeps the metrics: {{metrics}}",
       "serviceTemplateLine_zero": "{{service}}: reads an address the admin gives, as it is or with paths added (a private one stays secret).",
       "serviceTemplateLine_one": "{{service}}: reads an address the admin gives, with 1 value filled into it (kept secret).",
@@ -948,7 +944,28 @@
       "sharedStorage": "It keeps data shared by everyone who sees it (up to {{size}} KB), which those who may change data can change: {{purpose}}",
       "serviceDigestLine": "{{service}}: a username and password, answered with HTTP Digest (the password itself is never sent).",
       "userSignIn": "Each person signs in themselves; there's no shared secret.",
-      "oauthLine": "People sign in with OAuth at {{host}}, allowing these scopes:"
+      "oauthLine": "People sign in with OAuth at {{host}}, allowing these scopes:",
+      "chooses": "The widget chooses:",
+      "chosen": {
+        "id": "an id",
+        "name": "a name, kept in its place",
+        "path": "any path under {{below}}",
+        "datetime": "a date and time",
+        "boolean": "yes or no",
+        "integer": "a whole number",
+        "number": "a number",
+        "enum": "one of: {{choices}}",
+        "ids": "a list of ids",
+        "text": "any text",
+        "names": "any names",
+        "keys": "any names, sent as keys",
+        "object": "any JSON"
+      },
+      "format": {
+        "feed": "RSS/Atom feed",
+        "xml": "XML",
+        "ics": "Calendar feed"
+      }
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

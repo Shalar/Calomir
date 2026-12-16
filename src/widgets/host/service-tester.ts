@@ -40,7 +40,7 @@ export function testServicePlan(manifest: WidgetManifest, kindName: string): Tes
   return action === undefined ? undefined : { kind: "action", action };
 }
 
-/** Safe values for an action's typed parameters: the next week for date-times, the first choice, the minimum, false. */
+/** Safe values for an action's typed parameters: the next week for date-times, the first choice, the minimum (whole or decimal), false. */
 export function safeDefaults(params: WidgetAction["query"]): Record<string, unknown> {
   const now = Date.now();
   let dates = 0;
@@ -51,7 +51,7 @@ export function safeDefaults(params: WidgetAction["query"]): Record<string, unkn
       dates += 1;
     } else if (spec.type === "enum") {
       values[name] = spec.values[0];
-    } else if (spec.type === "integer") {
+    } else if (spec.type === "integer" || spec.type === "number") {
       values[name] = spec.min;
     } else if (spec.type === "boolean") {
       values[name] = false;

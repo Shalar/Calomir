@@ -162,15 +162,24 @@ describe(`package repositories on ${testDialect}`, () => {
     expect((await admin.post("/api/admin/repositories/themes/install").send({ repository: "../etc", id: "harbor" })).status).toBe(400);
   });
 
-  it("offers and installs an update, which needs approving again", async () => {
+  it("offers and installs updates: one that asks for nothing new stays approved, one that asks for more needs approving", async () => {
     expect((await admin.put("/api/admin/widget-packages/writer").send({ enabled: true })).status).toBe(204);
-    const two = widget("1.1.0");
-    publish({ widgets: [entry("widgets", "writer", "1.1.0", two)], themes: [entry("themes", "harbor", "1.0.0", themeZip)] }, { "widgets/writer/writer-1.1.0.zip": two }, { updatedAt: "2026-02-01T00:00:00Z" });
-    expect((await admin.post(`/api/admin/repositories/${repositoryId}/refresh`).send({})).status).toBe(201);
-    expect(await available("widgets")).toMatchObject([{ version: "1.1.0", state: "update", installedVersion: "1.0.0" }]);
-    expect((await admin.post("/api/admin/repositories/widgets/install").send({ repository: repositoryId, id: "writer" })).body).toEqual({ version: "1.1.0" });
-    const packages = (await admin.get("/api/admin/widget-packages")).body as { manifest: { id: string; version: string }; needsApproval: boolean }[];
-    expect(packages.find((view) => view.manifest.id === "writer")).toMatchObject({ manifest: { version: "1.1.0" }, needsApproval: true });
+    const writer = async (): Promise<unknown> => ((await admin.get("/api/admin/widget-packages")).body as { manifest: { id: string } }[]).find((view) => view.manifest.id === "writer");
+    const update = async (version: string, zip: Uint8Array, month: string): Promise<void> => {
+      publish({ widgets: [entry("widgets", "writer", version, zip)], themes: [entry("themes", "harbor", "1.0.0", themeZip)] }, { [`widgets/writer/writer-${version}.zip`]: zip }, { updatedAt: `2026-${month}-01T00:00:00Z` });
+      expect((await admin.post(`/api/admin/repositories/${repositoryId}/refresh`).send({})).status).toBe(201);
+      expect(await available("widgets")).toMatchObject([{ version, state: "update" }]);
+      expect((await admin.post("/api/admin/repositories/widgets/install").send({ repository: repositoryId, id: "writer" })).body).toEqual({ version });
+    };
+
+    // New wording, the same calls: it keeps its approval.
+    await update("1.1.0", zipPackage({ ...writerManifest(), version: "1.1.0", description: "Reworded." }), "02");
+    expect(await writer()).toMatchObject({ manifest: { version: "1.1.0" }, needsApproval: false, approvedVersion: "1.1.0" });
+
+    // One more field kept from an answer: the admin approves it first.
+    const more = writerManifest() as { actions: Record<string, unknown>[] };
+    await update("1.1.1", zipPackage({ ...more, version: "1.1.1", actions: more.actions.map((action) => (action["name"] === "tags" ? { ...action, fields: ["id", "label", "name"] } : action)) }), "02");
+    expect(await writer()).toMatchObject({ manifest: { version: "1.1.1" }, needsApproval: true, approvedVersion: "1.1.0" });
   });
 
   it("refuses a zip that doesn't match the signed index, or holds another package than listed", async () => {

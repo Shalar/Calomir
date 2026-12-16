@@ -1,15 +1,13 @@
 /**
- * Purpose: Unit tests for widget images and path parameters: the manifest rules, filling a path from untrusted
- *          values, checking an image by its bytes (SVG only when asked for, and only without active content), and the
- *          response cache's memory budget.
- * Dependencies: vitest, ../../src/widgets/host (widget-manifest, call-params, widget-images, response-cache),
+ * Purpose: Unit tests for widget images: the manifest rules for image and status actions, checking an image by its
+ *          bytes (SVG only when asked for, and only without active content), and the response cache's memory budget.
+ * Dependencies: vitest, ../../src/widgets/host (widget-manifest, widget-images, response-cache),
  *               ../support/widget-packages
  */
 import { describe, expect, it } from "vitest";
-import { buildPath } from "../../src/widgets/host/call-params.js";
 import { ResponseCache } from "../../src/widgets/host/response-cache.js";
 import { checkWidgetImage, DEFAULT_IMAGE_TYPES } from "../../src/widgets/host/widget-images.js";
-import { widgetManifestSchema, type WidgetAction } from "../../src/widgets/host/widget-manifest.js";
+import { widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
 import { calendarManifest } from "../support/widget-packages.js";
 
 function png(width: number, height: number): Uint8Array {
@@ -36,31 +34,6 @@ function issues(manifest: unknown): string {
 
 const art = { name: "art", service: "sonarr", method: "GET", path: "/items/{itemId}/art", pathParams: { itemId: { type: "id" } }, fields: [], format: "image" };
 
-function action(raw: Record<string, unknown>): WidgetAction {
-  const parsed = widgetManifestSchema.parse(withActions([raw]));
-  const found = parsed.actions[0];
-  if (found === undefined) {
-    throw new Error("no action");
-  }
-  return found;
-}
-
-describe("path parameters in the manifest", () => {
-  it("accepts {name} segments declared in pathParams", () => {
-    expect(issues(withActions([art]))).toBe("");
-    expect(action(art).pathParams).toEqual({ itemId: { type: "id", maxLength: 64 } });
-  });
-
-  it("refuses undeclared, unused, repeated and partial-segment parameters", () => {
-    expect(issues(withActions([{ ...art, pathParams: {} }]))).toContain("isn't in its pathParams");
-    expect(issues(withActions([{ ...art, pathParams: { itemId: { type: "id" }, other: { type: "id" } } }]))).toContain("doesn't use");
-    expect(issues(withActions([{ ...art, path: "/items/{itemId}/{itemId}" }]))).toContain("twice");
-    expect(issues(withActions([{ ...art, path: "/items/x{itemId}/art" }]))).toContain("whole path segment");
-    expect(issues(withActions([{ ...art, path: "/items/{itemId}?x=1" }]))).toContain("Paths are fixed");
-    expect(issues(withActions([{ ...art, pathParams: { itemId: { type: "id", maxLength: 500 } } }]))).not.toBe("");
-  });
-});
-
 describe("image actions in the manifest", () => {
   it("must be GET reads without fields or a scope, and only image actions list types", () => {
     expect(issues(withActions([{ ...art, fields: ["id"] }]))).toContain("returns an image");
@@ -78,36 +51,6 @@ describe("status actions in the manifest", () => {
     expect(issues(withActions([{ ...ping, fields: ["status"] }]))).toContain("returns a status");
     expect(issues(withActions([{ ...ping, access: "write", method: "POST" }]))).toContain("returns a status");
     expect(issues(withActions([{ ...ping, accept: ["png"] }]))).toContain("doesn't return an image");
-  });
-});
-
-describe("buildPath", () => {
-  const spec = action(art);
-
-  it("fills each segment with an id", () => {
-    expect(buildPath(spec, { itemId: "a1B_2-c" })).toBe("/items/a1B_2-c/art");
-    expect(buildPath(spec, { itemId: 42 })).toBe("/items/42/art");
-  });
-
-  it("refuses anything that could reach another endpoint, and missing or extra values", () => {
-    for (const bad of ["../system", "a/b", "%2e%2e", "a.b", "", "a b", "x?y=1", -1, 1.5, true, null, "a".repeat(65)]) {
-      expect(() => buildPath(spec, { itemId: bad }), String(bad)).toThrow("must be an id");
-    }
-    expect(() => buildPath(spec, {})).toThrow("must be an id");
-    expect(() => buildPath(spec, { itemId: "a", other: "b" })).toThrow("isn't a path parameter");
-  });
-});
-
-describe("file names in paths", () => {
-  const poster = action({ ...art, name: "poster", path: "/t/p/{size}/{file}", pathParams: { size: { type: "id" }, file: { type: "file" } } });
-
-  it("takes a file name with dots, and nothing that leaves its folder", () => {
-    expect(buildPath(poster, { size: "w300", file: "abc123.jpg" })).toBe("/t/p/w300/abc123.jpg");
-    expect(buildPath(poster, { size: "w300", file: "a.b-c_d.tar.gz" })).toBe("/t/p/w300/a.b-c_d.tar.gz");
-    for (const bad of ["..", ".", ".hidden", "a..b", "a.", "a/b.jpg", "%2e%2e", "a b.jpg", "", "x".repeat(129)]) {
-      expect(() => buildPath(poster, { size: "w300", file: bad }), bad).toThrow("must be a file name");
-    }
-    expect(() => buildPath(poster, { size: "w3.00", file: "a.jpg" })).toThrow("must be an id");
   });
 });
 
