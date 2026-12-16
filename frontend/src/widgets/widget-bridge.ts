@@ -19,6 +19,9 @@ export const THEME_VARIABLES: readonly string[] = [
 ];
 
 const NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
+/** A media address Calomir gave a widget (a session, and maybe one of its parts). */
+const MEDIA_ADDRESS = /^\/api\/widget-media\/[A-Za-z0-9._-]{1,16000}(\/[A-Za-z0-9._-]{1,16000})?$/;
+const MEDIA_RANGE = /^bytes=\d{0,15}-\d{0,15}$/;
 const MAX_REQUEST_ID = 64;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -92,6 +95,15 @@ export function parseWidgetMessage(data: unknown): WidgetMessage | undefined {
         return { protocol: PROTOCOL, type: "liveStop", stream, service };
       }
       return typeof requestId === "string" && requestId.length > 0 && requestId.length <= MAX_REQUEST_ID ? { protocol: PROTOCOL, type: "live", requestId, stream, service } : undefined;
+    }
+    case "mediaFetch": {
+      // Only Calomir's own media addresses, as Calomir gave them; the page fetches them, never the widget.
+      const { requestId, address, range, as } = data;
+      if (typeof requestId !== "string" || requestId.length === 0 || requestId.length > MAX_REQUEST_ID || typeof address !== "string" || !MEDIA_ADDRESS.test(address)
+        || address.includes("..") || (range !== undefined && (typeof range !== "string" || !MEDIA_RANGE.test(range))) || (as !== "bytes" && as !== "text")) {
+        return undefined;
+      }
+      return { protocol: PROTOCOL, type: "mediaFetch", requestId, address, as, ...(range === undefined ? {} : { range }) };
     }
     case "openLink": {
       const url = data["url"];

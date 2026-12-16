@@ -344,7 +344,8 @@ describe(`live streams on ${testDialect}`, () => {
     const address = ((await kid.post(`/api/widgets/${widget}/actions/hls`).send({ service: ENTRY })).body as { data: string }).data;
     const master = await fetch(`${base}${address}`);
     expect(master.headers.get("content-type")).toBe("application/vnd.apple.mpegurl");
-    expect(master.headers.get("access-control-allow-origin")).toBe("*");
+    // Widget code never fetches these itself, so they open nothing to other origins.
+    expect(master.headers.get("access-control-allow-origin")).toBeNull();
     const variants = (await master.text()).split("\n").filter((line) => line !== "" && !line.startsWith("#"));
     expect(variants).toHaveLength(2);
     expect(variants.every((line) => line.startsWith(`${address}/`))).toBe(true);
@@ -364,9 +365,6 @@ describe(`live streams on ${testDialect}`, () => {
     expect(await refused.text()).not.toContain("<script>");
     // A part address made up, or moved to another session, is nothing.
     expect((await fetch(`${base}${address}/${Buffer.from(JSON.stringify(["segment", `${fake.url}/hls/v/seg0.ts`])).toString("base64url")}.x`)).status).toBe(404);
-    const preflight = await fetch(`${base}${good ?? ""}`, { method: "OPTIONS" });
-    expect(preflight.status).toBe(204);
-    expect(preflight.headers.get("access-control-allow-headers")).toBe("Range");
   });
 
   it("relays live fragmented MP4 while it's MP4 boxes, and ends it at the first thing that isn't", async () => {
@@ -396,12 +394,12 @@ describe(`live streams on ${testDialect}`, () => {
     expect(sneaky.bytes.length).toBeLessThan(8 + 8 + 8 + 64 + 3 * (40 + 264));
   });
 
-  it("lets a widget's frame fetch Calomir's media addresses, and nothing else", async () => {
+  it("gives a widget's frame no network at all: media only through its elements", async () => {
     const files = (await admin.get("/api/admin/widget-packages")).body as { manifest: { id: string; version: string } }[];
     const writer = files.find((one) => one.manifest.id === "writer");
     const page = await fetch(`${base}/api/widget-ui/writer/${writer?.manifest.version ?? ""}/index.html`);
     const csp = page.headers.get("content-security-policy") ?? "";
-    expect(csp).toContain(`connect-src ${new URL(base).host}/api/widget-media/`);
+    expect(csp).toContain("connect-src 'none'");
     expect(csp).toContain("webrtc 'block'");
     expect(csp).toContain("media-src 'self' blob:");
   });

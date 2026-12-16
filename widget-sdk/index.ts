@@ -10,7 +10,7 @@
  * Notes: Widgets never see API keys or service addresses and can't reach the network (CSP connect-src 'none'):
  *        everything goes through call(), which Calomir checks against the manifest and filters for the viewer.
  */
-import { PROTOCOL, type CallError, type HostMessage, type SharedStorageKeys, type StorageKeys, type StorageOperation, type WidgetInit, type WidgetMessage } from "./protocol.js";
+import { PROTOCOL, type CallError, type HostMessage, type MediaFetched, type SharedStorageKeys, type StorageKeys, type StorageOperation, type WidgetInit, type WidgetMessage } from "./protocol.js";
 
 export * from "./protocol.js";
 
@@ -98,8 +98,74 @@ export interface PlayOptions {
 
 /** What host.play() needs of hls.js. */
 export interface HlsClass {
-  new (config: { readonly enableWorker: boolean }): { loadSource(url: string): void; attachMedia(media: HTMLMediaElement): void; destroy(): void };
+  new (config: { readonly enableWorker: boolean; readonly loader: unknown }): { loadSource(url: string): void; attachMedia(media: HTMLMediaElement): void; destroy(): void };
   isSupported(): boolean;
+}
+
+/** Fetches a media address through Calomir's page (a widget can't fetch anything itself). */
+type MediaFetch = (address: string, range: string | undefined, as: "bytes" | "text") => Promise<MediaFetched>;
+
+/** The parts of hls.js's loader interface the bridge loader uses. */
+interface LoaderContext { readonly url: string; readonly responseType: string; readonly rangeStart?: number; readonly rangeEnd?: number }
+interface LoaderCallbacks {
+  onSuccess(response: { readonly url: string; readonly data: ArrayBuffer | string; readonly code: number }, stats: LoaderStats, context: LoaderContext, details: null): void;
+  onError(error: { readonly code: number; readonly text: string }, context: LoaderContext, details: null, stats: LoaderStats): void;
+}
+interface LoaderStats {
+  aborted: boolean; loaded: number; total: number; retry: number; chunkCount: number; bwEstimate: number;
+  loading: { start: number; first: number; end: number }; parsing: { start: number; end: number }; buffering: { start: number; first: number; end: number };
+}
+
+const newStats = (): LoaderStats => ({
+  aborted: false, loaded: 0, total: 0, retry: 0, chunkCount: 0, bwEstimate: 0,
+  loading: { start: 0, first: 0, end: 0 }, parsing: { start: 0, end: 0 }, buffering: { start: 0, first: 0, end: 0 },
+});
+
+/**
+ * A loader for hls.js that fetches through Calomir's page: playlists, segments and keys all come over the bridge, so
+ * the widget never touches the network (its frame allows none).
+ */
+function bridgeLoader(fetchMedia: MediaFetch): unknown {
+  return class BridgeLoader {
+    public stats: LoaderStats = newStats();
+    public context: LoaderContext | undefined;
+    private stopped = false;
+
+    public load(context: LoaderContext, _config: unknown, callbacks: LoaderCallbacks): void {
+      this.context = context;
+      this.stats = newStats();
+      this.stats.loading.start = performance.now();
+      // hls.js makes addresses absolute against the frame's; Calomir's page takes its own path.
+      const address = new URL(context.url, location.href).pathname;
+      const end = context.rangeEnd ?? 0;
+      const range = end > 0 ? `bytes=${String(context.rangeStart ?? 0)}-${String(end - 1)}` : (context.rangeStart ?? 0) > 0 ? `bytes=${String(context.rangeStart)}-` : undefined;
+      fetchMedia(address, range, context.responseType === "arraybuffer" ? "bytes" : "text").then((fetched) => {
+        if (this.stopped) {
+          return;
+        }
+        const size = typeof fetched.data === "string" ? fetched.data.length : fetched.data.byteLength;
+        const now = performance.now();
+        this.stats.loading.first = now;
+        this.stats.loading.end = now;
+        this.stats.loaded = size;
+        this.stats.total = size;
+        callbacks.onSuccess({ url: context.url, data: fetched.data, code: fetched.status }, this.stats, context, null);
+      }, (error: unknown) => {
+        if (!this.stopped) {
+          callbacks.onError({ code: 0, text: error instanceof Error ? error.message : "failed" }, context, null, this.stats);
+        }
+      });
+    }
+
+    public abort(): void {
+      this.stopped = true;
+      this.stats.aborted = true;
+    }
+
+    public destroy(): void {
+      this.stopped = true;
+    }
+  };
 }
 
 /**
@@ -149,7 +215,7 @@ function applyTheme(init: WidgetInit): void {
 }
 
 /** Plays a media address in an <audio> or <video>, through hls.js for HLS where the browser can't (host.play()). */
-async function play(element: HTMLMediaElement, address: string, options: PlayOptions): Promise<() => void> {
+async function play(element: HTMLMediaElement, address: string, options: PlayOptions, fetchMedia: MediaFetch): Promise<() => void> {
   const stop = (): void => {
     element.removeAttribute("src");
     element.load();
@@ -163,8 +229,9 @@ async function play(element: HTMLMediaElement, address: string, options: PlayOpt
     element.src = address;
     return stop;
   }
-  // No worker: the widget's sandbox doesn't allow them, and a player's work here is small.
-  const player = new Hls({ enableWorker: false });
+  // No worker: the widget's sandbox doesn't allow them, and a player's work here is small. Every request goes through
+  // Calomir's page.
+  const player = new Hls({ enableWorker: false, loader: bridgeLoader(fetchMedia) });
   player.loadSource(address);
   player.attachMedia(element);
   return (): void => { player.destroy(); };
@@ -219,6 +286,12 @@ export function connect(): Promise<WidgetHost> {
       pending.set(requestId, { resolve, reject });
       post({ protocol: PROTOCOL, type: "storage", requestId, ...operation });
     });
+    const fetchMedia: MediaFetch = (address, range, as) => new Promise<MediaFetched>((resolve, reject) => {
+      counter += 1;
+      const requestId = `r${String(counter)}`;
+      pending.set(requestId, { resolve: (data) => { resolve(data as MediaFetched); }, reject });
+      post({ protocol: PROTOCOL, type: "mediaFetch", requestId, address, as, ...(range === undefined ? {} : { range }) });
+    });
     const storage: WidgetStorage = {
       available: init.storage === true,
       get: async <T>(key: string): Promise<T | undefined> => {
@@ -254,8 +327,8 @@ export function connect(): Promise<WidgetHost> {
       openLink: (url: string): void => {
         post({ protocol: PROTOCOL, type: "openLink", url });
       },
-      play: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options),
-      video: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options),
+      play: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options, fetchMedia),
+      video: (element: HTMLMediaElement, address: string, options: PlayOptions = {}): Promise<() => void> => play(element, address, options, fetchMedia),
       live: async (stream: string, service: string, listener: () => void): Promise<() => void> => {
         const key = `${stream}\u0000${service}`;
         let listeners = watchers.get(key);

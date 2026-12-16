@@ -48,6 +48,16 @@ describe("widget bridge", () => {
     }
   });
 
+  it("accepts a media fetch only for Calomir's own media addresses, a plain range, and bytes or text", () => {
+    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "mediaFetch", requestId: "r1", as: "bytes", ...fields });
+    expect(message({ address: "/api/widget-media/v1.a.b.c/part.hash", range: "bytes=0-99" })).toEqual({ protocol: "calomir-widget/1", type: "mediaFetch", requestId: "r1", address: "/api/widget-media/v1.a.b.c/part.hash", as: "bytes", range: "bytes=0-99" });
+    expect(message({ address: "/api/widget-media/v1.a.b.c", as: "text" })).toMatchObject({ as: "text" });
+    for (const bad of [{ address: "https://evil.example/api/widget-media/x" }, { address: "/api/admin/secrets" }, { address: "/api/widget-media/../admin" }, { address: "/api/widget-media/a/b/c" },
+      { address: "/api/widget-media/x", range: "bytes=0-1,5-9" }, { address: "/api/widget-media/x", as: "json" }, { address: "//evil.example/api/widget-media/x" }]) {
+      expect(message(bad), JSON.stringify(bad)).toBeUndefined();
+    }
+  });
+
   it("accepts openLink only for http(s) links of a sane length", () => {
     const message = (url: unknown): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "openLink", url });
     expect(message("https://www.imdb.com/title/tt0111161/")).toEqual({ protocol: "calomir-widget/1", type: "openLink", url: "https://www.imdb.com/title/tt0111161/" });

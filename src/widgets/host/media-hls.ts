@@ -8,8 +8,8 @@
  *                   Content-Type, within the relay budget. Byte ranges (EXT-X-BYTERANGE) are forwarded.
  * Public APIs: relayHls, mediaHeaders
  * Dependencies: express types, ./hls-playlist, ./media-sessions.service, ./media-files (rangeOf)
- * Notes: Answers carry Access-Control-Allow-Origin "*" (never credentials), since a player in the widget's opaque
- *        origin fetches them; the address is the permission. Nothing passes unchecked: a playlist is text Calomir
+ * Notes: Widget code never fetches these itself: a <video> or <audio> loads them, or (hls.js, where the browser has
+ *        no HLS of its own) Calomir's page fetches them for the widget through the host bridge. Nothing passes unchecked: a playlist is text Calomir
  *        wrote, and a segment's first bytes decide its type.
  */
 import type { Request, Response } from "express";
@@ -21,15 +21,13 @@ const CONNECT_TIMEOUT_MS = 10_000;
 /** Bytes read before a segment's kind is decided (an MPEG-TS packet and the next sync byte). */
 const SNIFF_BYTES = 189;
 
-/** The headers every media answer carries: Calomir's type, no sniffing, sandboxed, readable by the widget's player. */
+/** The headers every media answer carries: Calomir's type, no sniffing, sandboxed, loadable by the widget's elements. */
 export function mediaHeaders(response: Response, type: string): void {
   response.setHeader("Content-Type", type);
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
   response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-  response.setHeader("Access-Control-Allow-Origin", "*");
-  response.setHeader("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges");
 }
 
 async function get(url: string, headers: Readonly<Record<string, string>>, range: string | undefined, signal: AbortSignal): Promise<globalThis.Response> {

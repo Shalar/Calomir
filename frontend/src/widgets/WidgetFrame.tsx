@@ -2,7 +2,8 @@
  * Purpose: One widget on Home: its sandboxed iframe and the bridge to Calomir's API.
  * Responsibilities: Load the widget's UI in <iframe sandbox="allow-scripts"> (opaque origin: no cookies, no API
  *                   access), answer its "ready" with its start-up data, run its calls through the API, pass on changes
- *                   of the live streams it watches (widget-live), size the
+ *                   of the live streams it watches (widget-live), fetch media addresses for its player (the widget
+ *                   can't fetch), size the
  *                   frame to its content up to its maximum height (beyond it the frame scrolls; on a phone it folds
  *                   behind "Show more" instead, so the page never has a scroll area inside it), tell the board how
  *                   tall the card is (for packing), and show a fallback if it doesn't start or misbehaves.
@@ -17,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, deleteJson, getJson, postJson, putJson } from "../api/http.js";
 import { useAppearance } from "../app/appearance.js";
 import type { WidgetSummary } from "../app/types.js";
-import { PROTOCOL, type HostMessage, type WidgetInit } from "../../../widget-sdk/protocol.js";
+import { PROTOCOL, type HostMessage, type MediaFetched, type WidgetInit } from "../../../widget-sdk/protocol.js";
 import { parseWidgetMessage, themeForWidget } from "./widget-bridge.js";
 import { watchLive } from "./widget-live.js";
 import { WidgetLinkContext } from "./widget-links.js";
@@ -34,6 +35,23 @@ const PHONE_FOLD = 480;
 const BOARD_GAP = 16;
 
 type Start = Omit<WidgetInit, "locale" | "theme">;
+
+/** The most a widget's player may ask the page for in one go (an HLS segment is far smaller). */
+const MAX_MEDIA_FETCH = 64 * 1024 * 1024;
+
+/** Fetches one of Calomir's media addresses for a widget's player: its status, range, and bytes or text. */
+async function fetchMedia(address: string, range: string | undefined, as: "bytes" | "text"): Promise<MediaFetched> {
+  const response = await fetch(address, { credentials: "omit", cache: "no-store", ...(range === undefined ? {} : { headers: { Range: range } }) });
+  if (!response.ok) {
+    throw new Error(`media ${String(response.status)}`);
+  }
+  if (Number(response.headers.get("content-length") ?? "0") > MAX_MEDIA_FETCH) {
+    throw new Error("media too large");
+  }
+  const contentRange = response.headers.get("content-range");
+  const data = as === "text" ? await response.text() : await response.arrayBuffer();
+  return { status: response.status, data, ...(contentRange === null ? {} : { contentRange }) };
+}
 
 export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Element {
   const { widget } = props;
@@ -99,6 +117,14 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
           watching.set(key, watchLive(widget.id, stream, service, () => { reply(target, { protocol: PROTOCOL, type: "changed", stream, service }); }));
         }
         reply(target, { protocol: PROTOCOL, type: "result", requestId: message.requestId, ok: true, data: null });
+      } else if (message.type === "mediaFetch") {
+        // A player in the widget (hls.js) needs a media address's bytes: the page fetches it (the widget can't fetch
+        // anything), without cookies (the address is its own permission), and hands the bytes over.
+        const { requestId, address, range, as } = message;
+        void fetchMedia(address, range, as).then(
+          (fetched) => { target.postMessage({ protocol: PROTOCOL, type: "result", requestId, ok: true, data: fetched } satisfies HostMessage, "*", typeof fetched.data === "string" ? [] : [fetched.data]); },
+          () => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error: { code: "failed", message: "The media couldn't be loaded." } }); },
+        );
       } else if (message.type === "liveStop") {
         const key = `${message.stream}:${message.service}`;
         watching.get(key)?.();

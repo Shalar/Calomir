@@ -3,11 +3,11 @@
 /**
  * Purpose: The messages between Calomir (the host page) and a widget in its sandboxed iframe: protocol "calomir-widget/1".
  * Responsibilities: Declare every message and its fields. Shared by the host bridge and the widget SDK.
- * Public APIs: PROTOCOL, HostMessage, WidgetMessage, WidgetInit, WidgetTheme, WidgetServiceInfo, CallError
+ * Public APIs: PROTOCOL, HostMessage, WidgetMessage, WidgetInit, WidgetTheme, WidgetServiceInfo, CallError, MediaFetched
  * Dependencies: none (widgets bundle this file)
  * Notes: The host answers only messages that come from the widget's own frame, and only posts what the widget asked
- *        for: init answers "ready", results answer "call" and "storage", and "changed" tells it about a live stream it
- *        asked to watch ("live", until "liveStop"). A theme or language change reloads the widget. Messages are plain
+ *        for: init answers "ready", results answer "call", "storage" and "mediaFetch", and "changed" tells it about a
+ *        live stream it asked to watch ("live", until "liveStop"). A theme or language change reloads the widget. Messages are plain
  *        JSON; the host validates everything it receives.
  */
 export const PROTOCOL = "calomir-widget/1";
@@ -110,4 +110,16 @@ export type WidgetMessage =
   /** Starts watching one of the manifest's live streams on one of the widget's services; answered like a call (since 1.4.0). */
   | { readonly protocol: typeof PROTOCOL; readonly type: "live"; readonly requestId: string; readonly stream: string; readonly service: string }
   /** Stops watching it (since 1.4.0). */
-  | { readonly protocol: typeof PROTOCOL; readonly type: "liveStop"; readonly stream: string; readonly service: string };
+  | { readonly protocol: typeof PROTOCOL; readonly type: "liveStop"; readonly stream: string; readonly service: string }
+  /**
+   * Asks Calomir's page to fetch one of the media addresses it gave the widget (a player such as hls.js, which needs
+   * the bytes; the widget can't fetch anything itself). Answered like a call, with a MediaFetched. Since 1.5.0.
+   */
+  | { readonly protocol: typeof PROTOCOL; readonly type: "mediaFetch"; readonly requestId: string; readonly address: string; readonly range?: string; readonly as: "bytes" | "text" };
+
+/** What a mediaFetch answers: the status, the range it holds (for a ranged request), and the bytes or text. */
+export interface MediaFetched {
+  readonly status: number;
+  readonly contentRange?: string;
+  readonly data: ArrayBuffer | string;
+}

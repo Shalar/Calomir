@@ -29,7 +29,9 @@ async function watchedPage(browser: Browser): Promise<{ page: Page; violations: 
   const page = await (await pinnedContext(browser, { viewport: { width: 1280, height: 900 } })).newPage();
   const violations: string[] = [];
   page.on("console", (message) => {
-    if (/Content[- ]Security[- ]Policy|Refused to (load|execute|apply|frame|connect)/i.test(message.text())) {
+    // The widget CSP's webrtc 'block' guards WebRTC where browsers enforce it; Chromium doesn't, and only says so.
+    const unenforced = message.text().includes('Unrecognized Content-Security-Policy directive \'webrtc\'');
+    if (!unenforced && /Content[- ]Security[- ]Policy|Refused to (load|execute|apply|frame|connect)/i.test(message.text())) {
       violations.push(`${page.url()}: ${message.text()}`);
     }
   });
