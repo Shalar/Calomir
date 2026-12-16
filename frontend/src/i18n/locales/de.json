@@ -973,7 +973,10 @@
         "events": "Server-Sent Events",
         "refreshes": "Eine Änderung aktualisiert: {{actions}}"
       },
-      "media": "Kamerastream: nur Bilder werden weitergegeben, an Betrachter mit seiner Adresse",
+      "media": {
+        "camera": "Kamerastream: nur Bilder werden weitergegeben, an Betrachter mit seiner Adresse",
+        "video": "Videodateien (MP4, WebM): nur Dateien, die als Video beginnen, werden weitergegeben, an Betrachter mit ihrer Adresse"
+      },
       "scopedBy": "Nur Einträge, die die eigene Antwort von „{{action}}“ des Betrachters auflistet"
     },
     "widgets": {

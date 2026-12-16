@@ -1,9 +1,11 @@
 /**
- * Purpose: Serves camera streams to widgets' <img> elements.
- * Responsibilities: GET /api/widget-media/:token: the camera a widget was given an address for, as an MJPEG stream of
- *                   checked frames (multipart/x-mixed-replace), until the viewer leaves or the watch runs out.
+ * Purpose: Serves cameras and videos to widgets' <img> and <video> elements.
+ * Responsibilities: GET /api/widget-media/:token: what a widget was given an address for: a camera as an MJPEG stream
+ *                   of checked frames (multipart/x-mixed-replace), until the viewer leaves or may no longer watch; or
+ *                   a video file, a range at a time (media-video.ts).
  * Public APIs: WidgetMediaController
- * Dependencies: @nestjs/common, express, ./media-sessions.service, ./media-streams.service, ./media-frames
+ * Dependencies: @nestjs/common, express, ./media-sessions.service, ./media-streams.service, ./media-frames,
+ *               ./media-video
  * Notes: The widget's sandboxed frame can't send the viewer's cookies, so the address itself is the permission
  *        (media-sessions.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
  *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
@@ -16,10 +18,14 @@ import { Public } from "../../permissions/route-access.js";
 import { framePart, MEDIA_BOUNDARY } from "./media-frames.js";
 import { MediaSessionsService } from "./media-sessions.service.js";
 import { MediaStreamsService } from "./media-streams.service.js";
+import { relayVideo, VideoTypes } from "./media-video.js";
 
 @Controller("api/widget-media")
 @Public()
 export class WidgetMediaController {
+  /** The checked types of video files, so a seek needn't read a file's start again. */
+  private readonly videoTypes = new VideoTypes();
+
   public constructor(
     @Inject(MediaSessionsService) private readonly sessions: MediaSessionsService,
     @Inject(MediaStreamsService) private readonly cameras: MediaStreamsService,
@@ -51,6 +57,10 @@ export class WidgetMediaController {
     };
     const session = await this.sessions.open(token);
     const release = this.sessions.admit(session, request.ip);
+    if (session.action.media === "video") {
+      await relayVideo(this.sessions, session, this.videoTypes, request, response, release);
+      return;
+    }
     const watch = this.cameras.watch(session, send, () => {
       release();
       if (!started) {

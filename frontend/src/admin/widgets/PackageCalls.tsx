@@ -42,7 +42,7 @@ function Chosen(props: { readonly value: ChosenValue }): JSX.Element {
 function Call(props: { readonly call: CallPermission }): JSX.Element {
   const { t } = useTranslation();
   const { call } = props;
-  const answer = call.format === "image" ? t("settings.packages.image") : call.format === "media" ? t("settings.packages.media") : call.format === "status" ? t("settings.packages.statusCheck")
+  const answer = call.format === "image" ? t("settings.packages.image") : call.format === "media" ? (call.media === "video" ? t("settings.packages.media.video") : t("settings.packages.media.camera")) : call.format === "status" ? t("settings.packages.statusCheck")
     : call.format === "metrics" ? t("settings.packages.keepsMetrics", { metrics: call.keeps.join(", ") })
       : call.keeps.length === 0 ? null : t("settings.packages.keeps", { fields: call.keeps.join(", ") });
   return (

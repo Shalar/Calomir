@@ -64,7 +64,9 @@ export const actionSchema = z.object({
   lists: z.array(fieldPath).max(100).optional(),
   /** Images and media: the item named in the request must be in the viewer's own answer of a listing action. */
   scope: scopeSchema.optional(),
-  /** "media" only: at most this many frames a second reach watchers (default 10). */
+  /** "media" only: what it is: a "camera" (MJPEG or single images; the default) or a "video" file (MP4 or WebM). */
+  media: z.enum(["camera", "video"]).optional(),
+  /** "media" only (cameras): at most this many frames a second reach watchers (default 10). */
   maxFps: z.number().min(0.1).max(30).optional(),
   /** "metrics" only: the metric names kept, or prefixes ending in "*". */
   metrics: z.array(z.string().regex(/^[a-zA-Z_:][a-zA-Z0-9_:]*\*?$/, "Metric names look like node_load1, or node_filesystem_* for a prefix.")).min(1).max(200).optional(),
@@ -163,8 +165,11 @@ export function actionIssues(action: WidgetAction, credentialHeaders: readonly s
   if ((action.format === "image" || action.format === "media" || action.format === "status") && (action.access !== "read" || action.method !== "GET" || action.fields.length > 0 || action.filters !== undefined || action.people !== undefined)) {
     issue(`returns ${action.format === "image" ? "an image" : action.format === "media" ? "a camera" : "a status"}, so it must be a GET read with no fields, data filters or people.`);
   }
-  if (action.maxFps !== undefined && action.format !== "media") {
+  if (action.maxFps !== undefined && (action.format !== "media" || (action.media ?? "camera") !== "camera")) {
     issue("sets maxFps, but it isn't a camera (format \"media\").");
+  }
+  if (action.media !== undefined && action.format !== "media") {
+    issue("says what media it is, but it isn't media (format \"media\").");
   }
   if (action.accept !== undefined && action.format !== "image") {
     issue("lists image types, but it doesn't return an image.");

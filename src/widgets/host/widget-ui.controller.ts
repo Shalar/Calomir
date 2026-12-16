@@ -20,6 +20,8 @@ export const WIDGET_UI_CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
+  // Cameras and videos come from Calomir's own media addresses (MSE players use blob: URLs).
+  "media-src 'self' blob:",
   "font-src 'self'",
   "connect-src 'none'",
   // WebRTC isn't covered by connect-src: a widget could otherwise open a peer connection to a server of its own.

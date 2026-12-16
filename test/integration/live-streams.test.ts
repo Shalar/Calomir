@@ -49,6 +49,17 @@ class FakeLive {
         }, 30);
         made.fake?.cameras.push(response);
         response.on("close", () => { clearInterval(timer); });
+      } else if (request.url === "/video.mp4" || request.url === "/page.mp4") {
+        // A 1000-byte "MP4" (or an HTML page called one), with byte ranges.
+        const file = request.url === "/video.mp4" ? Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from("ftypisom"), Buffer.alloc(988, 7)]) : Buffer.from("<!doctype html><script>alert(1)</script>".padEnd(1000, " "));
+        const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
+        if (range === null) {
+          response.writeHead(200, { "Content-Type": "text/html", "Content-Length": String(file.length) }).end(file);
+        } else {
+          const start = range[1] === "" ? file.length - Number(range[2]) : Number(range[1]);
+          const end = range[1] !== "" && range[2] !== "" ? Math.min(Number(range[2]), file.length - 1) : file.length - 1;
+          response.writeHead(206, { "Content-Type": "text/html", "Content-Range": `bytes ${String(start)}-${String(end)}/${String(file.length)}`, "Content-Length": String(end - start + 1) }).end(file.subarray(start, end + 1));
+        }
       } else if (request.url?.startsWith("/art/") === true) {
         // A PNG header with its size (1×1): enough for Calomir's image check.
         const png = Buffer.alloc(33);
@@ -162,6 +173,8 @@ describe(`live streams on ${testDialect}`, () => {
       actions: [...writer.actions.map((action) => (action["name"] === "tags" ? { ...action, cacheSeconds: 60 } : action)),
         { name: "cam", service: "sonarr", method: "GET", path: "/cam", fields: [], format: "media", maxFps: 25 },
         { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 },
+        { name: "video", service: "sonarr", method: "GET", path: "/video.mp4", fields: [], format: "media", media: "video" },
+        { name: "page", service: "sonarr", method: "GET", path: "/page.mp4", fields: [], format: "media", media: "video" },
         { name: "art", service: "sonarr", method: "GET", path: "/art/{id}", pathParams: { id: { type: "id" } }, fields: [], format: "image", scope: { action: "tags", id: "id" } }],
       streams: [{ name: "feed", service: "sonarr", protocol: "events", path: "/events", changes: { field: "event", values: ["changed"] }, refresh: ["tags"], minSeconds: 0.25 }],
     };
@@ -255,6 +268,24 @@ describe(`live streams on ${testDialect}`, () => {
     expect((await art("1")).status).toBe(200);
     expect(((await art("1")).body as { data: string }).data).toMatch(/^data:image\/png;base64,/);
     expect((await art("2")).status).toBe(404);
+  });
+
+  it("plays a video file a range at a time, as video only, and refuses what isn't one", async () => {
+    const address = ((await kid.post(`/api/widgets/${widget}/actions/video`).send({ service: ENTRY })).body as { data: string }).data;
+    // A seek into the middle first: Calomir checks the file's start itself.
+    const middle = await fetch(`${base}${address}`, { headers: { Range: "bytes=500-599" } });
+    expect(middle.status).toBe(206);
+    expect(middle.headers.get("content-type")).toBe("video/mp4");
+    expect(middle.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(middle.headers.get("content-range")).toBe("bytes 500-599/1000");
+    expect(Buffer.from(await middle.arrayBuffer()).equals(Buffer.alloc(100, 7))).toBe(true);
+    const whole = await fetch(`${base}${address}`);
+    expect(whole.status).toBe(200);
+    expect((await whole.arrayBuffer()).byteLength).toBe(1000);
+    const page = ((await kid.post(`/api/widgets/${widget}/actions/page`).send({ service: ENTRY })).body as { data: string }).data;
+    const refused = await fetch(`${base}${page}`, { headers: { Range: "bytes=0-" } });
+    expect(refused.status).toBe(502);
+    expect(await refused.text()).not.toContain("<script>");
   });
 
   it("stops working when its viewer signs out, though it was theirs", async () => {
