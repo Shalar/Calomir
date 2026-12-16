@@ -5,7 +5,7 @@
  *               ../../src/secrets/secret-schemas, ../../src/secrets/credential-codec, ../support/widget-packages
  */
 import { describe, expect, it } from "vitest";
-import { allowsAddress, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
+import { allowsAddress, allowsUnder, baseAddressOf, secretCreateSchema, secretUpdateSchema } from "../../src/secrets/secret-schemas.js";
 import { decodeCredential, encodeCredential } from "../../src/secrets/credential-codec.js";
 import { credentialPlacement } from "../../src/widgets/host/service-credentials.js";
 import { serviceSlugOf, urlTypeOf, widgetManifestSchema } from "../../src/widgets/host/widget-manifest.js";
@@ -185,5 +185,17 @@ describe("the address each service takes", () => {
       .toContain("can't have a testPath");
     expect(issues(manifest({ feed: { label: "Feed", secret: { type: "template" } } }, [{ ...action("feed", "feed", "/x"), format: "ics" }])))
       .toContain("reads its full address as it is");
+  });
+});
+
+describe("addresses a service hands out (allowsUnder)", () => {
+  it("are under one of the secret's addresses: same scheme and host, at or below its path", () => {
+    const bases = ["http://nvr.lan:5000/hls", "https://cdn.example"];
+    for (const ok of ["http://nvr.lan:5000/hls/cam1/index.m3u8", "http://nvr.lan:5000/hls", "https://cdn.example/a/b.ts"]) {
+      expect(allowsUnder(bases, ok), ok).toBe(true);
+    }
+    for (const no of ["http://nvr.lan:5000/hlsx/seg.ts", "http://nvr.lan:5000/other.ts", "https://nvr.lan:5000/hls/a.ts", "http://nvr.lan:5001/hls/a.ts", "http://user:pw@nvr.lan:5000/hls/a.ts", "https://cdn.example.evil.com/a.ts", "not a url"]) {
+      expect(allowsUnder(bases, no), no).toBe(false);
+    }
   });
 });

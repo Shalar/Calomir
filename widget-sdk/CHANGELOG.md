@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- `host.video(element, address, { hls, loadHls })`: plays a media address in a <video>. HLS plays natively where the browser can, else through hls.js, which only the widget's `loadHls` (`() => import("hls.js")`) brings in, so widgets that never need it carry none of it. Needs Calomir 1.1.0-alpha.17, whose widget frames may fetch Calomir's own media addresses (and nothing else) for such players.
+- Calomir 1.1.0-alpha.17 media actions say what they are (`"media": "camera"`, `"video"` or `"hls"`): video files play in a <video> with seeking, and HLS playlists are rewritten so every address is Calomir's.
+
 ## 1.4.0
 
 - `host.live(stream, service, listener)`: live updates. For manifests that declare `streams` (Calomir 1.1.0-alpha.16), Calomir keeps a WebSocket or server-sent event connection to the service and calls `listener` whenever the stream says its actions changed; the widget then calls them again. Resolves with a function that stops watching.

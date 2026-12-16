@@ -60,6 +60,24 @@ class FakeLive {
           const end = range[1] !== "" && range[2] !== "" ? Math.min(Number(range[2]), file.length - 1) : file.length - 1;
           response.writeHead(206, { "Content-Type": "text/html", "Content-Range": `bytes ${String(start)}-${String(end)}/${String(file.length)}`, "Content-Length": String(end - start + 1) }).end(file.subarray(start, end + 1));
         }
+      } else if (request.url?.startsWith("/hls/") === true) {
+        // An HLS stream: a master playlist, a variant with a key, a TS segment, an HTML "segment", and a variant elsewhere.
+        const ts = Buffer.alloc(376, 1);
+        ts[0] = 0x47;
+        ts[188] = 0x47;
+        const files: Record<string, [string, Buffer | string]> = {
+          "/hls/master.m3u8": ["application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2\nhttps://elsewhere.example/x.m3u8\n"],
+          "/hls/v/index.m3u8": ["application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:2,\nseg0.ts\n#EXTINF:2,\nbad.ts\n#EXT-X-ENDLIST\n"],
+          "/hls/v/key.bin": ["application/octet-stream", Buffer.alloc(16, 3)],
+          "/hls/v/seg0.ts": ["video/mp2t", ts],
+          "/hls/v/bad.ts": ["video/mp2t", "<!doctype html><script>alert(1)</script>".padEnd(400, " ")],
+        };
+        const file = files[request.url];
+        if (file === undefined) {
+          response.writeHead(404).end();
+        } else {
+          response.writeHead(200, { "Content-Type": file[0] }).end(file[1]);
+        }
       } else if (request.url?.startsWith("/art/") === true) {
         // A PNG header with its size (1×1): enough for Calomir's image check.
         const png = Buffer.alloc(33);
@@ -175,6 +193,7 @@ describe(`live streams on ${testDialect}`, () => {
         { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 },
         { name: "video", service: "sonarr", method: "GET", path: "/video.mp4", fields: [], format: "media", media: "video" },
         { name: "page", service: "sonarr", method: "GET", path: "/page.mp4", fields: [], format: "media", media: "video" },
+        { name: "hls", service: "sonarr", method: "GET", path: "/hls/master.m3u8", fields: [], format: "media", media: "hls" },
         { name: "art", service: "sonarr", method: "GET", path: "/art/{id}", pathParams: { id: { type: "id" } }, fields: [], format: "image", scope: { action: "tags", id: "id" } }],
       streams: [{ name: "feed", service: "sonarr", protocol: "events", path: "/events", changes: { field: "event", values: ["changed"] }, refresh: ["tags"], minSeconds: 0.25 }],
     };
@@ -252,9 +271,11 @@ describe(`live streams on ${testDialect}`, () => {
 
     // A changed address, or one asked for by someone who can't see the widget, shows nothing.
     // The address can't be read or changed: one flipped character, and it's nothing.
+    // (A character in the middle: the last one can hold padding bits that decoding ignores.)
     const parts = address.split(".");
-    const last = parts.at(-1) ?? "";
-    const forged = [...parts.slice(0, -1), `${last.slice(0, -1)}${last.endsWith("A") ? "B" : "A"}`].join(".");
+    const data = parts.at(-1) ?? "";
+    const middle = Math.floor(data.length / 2);
+    const forged = [...parts.slice(0, -1), `${data.slice(0, middle)}${data[middle] === "A" ? "B" : "A"}${data.slice(middle + 1)}`].join(".");
     expect(Buffer.from(address).toString("latin1")).not.toContain("sonarr");
     expect((await fetch(`${base}${forged}`)).status).toBe(404);
     expect((await fetch(`${base}/api/widget-media/nonsense`)).status).toBe(404);
@@ -286,6 +307,45 @@ describe(`live streams on ${testDialect}`, () => {
     const refused = await fetch(`${base}${page}`, { headers: { Range: "bytes=0-" } });
     expect(refused.status).toBe(502);
     expect(await refused.text()).not.toContain("<script>");
+  });
+
+  it("relays HLS: playlists rewritten to Calomir's addresses, parts checked, nothing from elsewhere", async () => {
+    const address = ((await kid.post(`/api/widgets/${widget}/actions/hls`).send({ service: ENTRY })).body as { data: string }).data;
+    const master = await fetch(`${base}${address}`);
+    expect(master.headers.get("content-type")).toBe("application/vnd.apple.mpegurl");
+    expect(master.headers.get("access-control-allow-origin")).toBe("*");
+    const variants = (await master.text()).split("\n").filter((line) => line !== "" && !line.startsWith("#"));
+    expect(variants).toHaveLength(2);
+    expect(variants.every((line) => line.startsWith(`${address}/`))).toBe(true);
+    // The variant on a site the secret doesn't allow is never fetched.
+    expect((await fetch(`${base}${variants[1] ?? ""}`)).status).toBe(502);
+    const media = await (await fetch(`${base}${variants[0] ?? ""}`)).text();
+    expect(media).toContain("#EXT-X-KEY:METHOD=AES-128,URI=\"/api/widget-media/");
+    const [key, good, bad] = [/URI="([^"]+)"/.exec(media)?.[1] ?? "", ...media.split("\n").filter((line) => line.startsWith("/api/"))];
+    const keyAnswer = await fetch(`${base}${key}`);
+    expect((await keyAnswer.arrayBuffer()).byteLength).toBe(16);
+    const segment = await fetch(`${base}${good ?? ""}`);
+    expect(segment.headers.get("content-type")).toBe("video/mp2t");
+    expect(segment.headers.get("x-content-type-options")).toBe("nosniff");
+    expect((await segment.arrayBuffer()).byteLength).toBe(376);
+    const refused = await fetch(`${base}${bad ?? ""}`);
+    expect(refused.status).toBe(502);
+    expect(await refused.text()).not.toContain("<script>");
+    // A part address made up, or moved to another session, is nothing.
+    expect((await fetch(`${base}${address}/${Buffer.from(JSON.stringify(["segment", `${fake.url}/hls/v/seg0.ts`])).toString("base64url")}.x`)).status).toBe(404);
+    const preflight = await fetch(`${base}${good ?? ""}`, { method: "OPTIONS" });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-headers")).toBe("Range");
+  });
+
+  it("lets a widget's frame fetch Calomir's media addresses, and nothing else", async () => {
+    const files = (await admin.get("/api/admin/widget-packages")).body as { manifest: { id: string; version: string } }[];
+    const writer = files.find((one) => one.manifest.id === "writer");
+    const page = await fetch(`${base}/api/widget-ui/writer/${writer?.manifest.version ?? ""}/index.html`);
+    const csp = page.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain(`connect-src ${new URL(base).host}/api/widget-media/`);
+    expect(csp).toContain("webrtc 'block'");
+    expect(csp).toContain("media-src 'self' blob:");
   });
 
   it("stops working when its viewer signs out, though it was theirs", async () => {

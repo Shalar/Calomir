@@ -11,7 +11,7 @@
  *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
  *        queueing them. Every request opens the address afresh, checking its viewer still may watch.
  */
-import { Controller, Get, Inject, Param, Res } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Options, Param, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { CurrentRequest } from "../../permissions/current-request.js";
 import { Public } from "../../permissions/route-access.js";
@@ -19,6 +19,7 @@ import { framePart, MEDIA_BOUNDARY } from "./media-frames.js";
 import { MediaSessionsService } from "./media-sessions.service.js";
 import { MediaStreamsService } from "./media-streams.service.js";
 import { relayVideo, VideoTypes } from "./media-video.js";
+import { relayHls } from "./media-hls.js";
 
 @Controller("api/widget-media")
 @Public()
@@ -56,6 +57,11 @@ export class WidgetMediaController {
       }
     };
     const session = await this.sessions.open(token);
+    if (session.action.media === "hls") {
+      this.sessions.touch(session, request.ip);
+      await relayHls(this.sessions, session, token, undefined, request, response);
+      return;
+    }
     const release = this.sessions.admit(session, request.ip);
     if (session.action.media === "video") {
       await relayVideo(this.sessions, session, this.videoTypes, request, response, release);
@@ -69,5 +75,27 @@ export class WidgetMediaController {
       response.end();
     });
     request.on("close", () => { watch.stop(); });
+  }
+
+  /** A part of an HLS stream (a variant playlist, a segment, a key), named by its address under the session's. */
+  @Get(":token/:part")
+  public async part(@Param("token") token: string, @Param("part") part: string, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
+    const session = await this.sessions.open(token);
+    if (session.action.media !== "hls") {
+      response.status(404).end();
+      return;
+    }
+    this.sessions.touch(session, request.ip);
+    await relayHls(this.sessions, session, token, part, request, response);
+  }
+
+  /** A player's preflight for a ranged request from the widget's opaque origin: allowed, with no credentials. */
+  @Options([":token", ":token/:part"])
+  @HttpCode(204)
+  public preflight(@Res({ passthrough: true }) response: Response): void {
+    response.setHeader("Access-Control-Allow-Origin", "*");
+    response.setHeader("Access-Control-Allow-Methods", "GET");
+    response.setHeader("Access-Control-Allow-Headers", "Range");
+    response.setHeader("Access-Control-Max-Age", "600");
   }
 }

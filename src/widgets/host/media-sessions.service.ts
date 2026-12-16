@@ -19,11 +19,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PrincipalResolver } from "../../auth/principal-resolver.js";
 import { MEDIA_LIMITS, type MediaLimits } from "../../config/media-limits.js";
-import { NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
+import { ForbiddenError, NotFoundError, TooManyRequestsError } from "../../errors/app-errors.js";
 import { PermissionResolver } from "../../permissions/permission-resolver.js";
 import type { Principal } from "../../permissions/principal.js";
 import { SecretStoreService } from "../../secrets/secret-store.service.js";
 import { SecretVault } from "../../secrets/secret-vault.js";
+import { timingSafeEqual } from "node:crypto";
+import type { PartKind } from "./hls-playlist.js";
+import { credentialPlacement } from "./service-credentials.js";
 import { joinUrl } from "./service-http.js";
 import { requestTarget, ServiceSessions } from "./service-sessions.js";
 import { serviceTarget } from "./service-target.js";
@@ -36,6 +39,8 @@ import { isWidgetVisible } from "./widget-visibility.js";
 export const MEDIA_PATH = "/api/widget-media/";
 /** The longest an address works, however long its viewer stays signed in: a widget then asks again. */
 export const MEDIA_SESSION_MS = 12 * 60 * 60_000;
+/** An HLS session counts as playing while it was used this recently. */
+const HLS_IDLE_MS = 30_000;
 const CONTEXT = "widget-media";
 
 /** What an address stands for. */
@@ -68,6 +73,8 @@ export interface MediaSession {
 export class MediaSessionsService {
   /** Streams running now, by "viewer:<who>" and "widget:<id>". */
   private readonly running = new Map<string, number>();
+  /** HLS sessions (many short requests, not one long one), by viewer and widget: when each was last used. */
+  private readonly playing = new Map<string, Map<string, number>>();
   /** The relay budget (MEDIA_MAX_MBPS): bytes that may go out now, refilled as time passes, up to a second's worth. */
   private budget = { bytes: 0, at: Date.now() };
 
@@ -123,12 +130,12 @@ export class MediaSessionsService {
    * when its viewer or widget already has as many as the limits allow. Returns how to count it ended (once).
    */
   public admit(session: MediaSession, address: string | undefined): () => void {
-    const viewer = `viewer:${session.viewer.kind === "user" ? session.viewer.userId : `guest:${address ?? ""}`}`;
+    const viewer = this.viewerKey(session, address);
     const widget = `widget:${session.widget.id}`;
-    if ((this.running.get(viewer) ?? 0) >= this.limits.streamsPerViewer) {
+    if (this.count(viewer) >= this.limits.streamsPerViewer) {
       throw new TooManyRequestsError(`You're watching ${String(this.limits.streamsPerViewer)} cameras or videos already: close one first.`);
     }
-    if ((this.running.get(widget) ?? 0) >= this.limits.streamsPerWidget) {
+    if (this.count(widget) >= this.limits.streamsPerWidget) {
       throw new TooManyRequestsError("This widget is showing as many cameras and videos as it may: try again later.");
     }
     const change = (key: string, by: number): void => {
@@ -149,6 +156,46 @@ export class MediaSessionsService {
         change(widget, -1);
       }
     };
+  }
+
+  /**
+   * Counts an HLS session as playing (each of its requests calls this): a session used in the last HLS_IDLE_MS counts
+   * toward the same limits as a running stream, and a new one is refused when they're reached.
+   */
+  public touch(session: MediaSession, address: string | undefined, now = Date.now()): void {
+    const keys = [this.viewerKey(session, address), `widget:${session.widget.id}`];
+    const fresh = keys.some((key) => (this.playing.get(key)?.get(session.key) ?? 0) > now - HLS_IDLE_MS);
+    if (!fresh) {
+      if (this.count(keys[0] ?? "", now) >= this.limits.streamsPerViewer) {
+        throw new TooManyRequestsError(`You're watching ${String(this.limits.streamsPerViewer)} cameras or videos already: close one first.`);
+      }
+      if (this.count(keys[1] ?? "", now) >= this.limits.streamsPerWidget) {
+        throw new TooManyRequestsError("This widget is showing as many cameras and videos as it may: try again later.");
+      }
+    }
+    for (const key of keys) {
+      const sessions = this.playing.get(key) ?? new Map<string, number>();
+      sessions.set(session.key, now);
+      this.playing.set(key, sessions);
+    }
+  }
+
+  private viewerKey(session: MediaSession, address: string | undefined): string {
+    return `viewer:${session.viewer.kind === "user" ? session.viewer.userId : `guest:${address ?? ""}`}`;
+  }
+
+  /** Streams running for a viewer or widget, and HLS sessions used lately (forgetting older ones). */
+  private count(key: string, now = Date.now()): number {
+    const sessions = this.playing.get(key);
+    for (const [id, at] of sessions ?? []) {
+      if (at <= now - HLS_IDLE_MS) {
+        sessions?.delete(id);
+      }
+    }
+    if (sessions?.size === 0) {
+      this.playing.delete(key);
+    }
+    return (this.running.get(key) ?? 0) + (sessions?.size ?? 0);
   }
 
   /** Whether `bytes` may go out now under the relay budget (always, without one); takes them from it if so. */
@@ -172,6 +219,56 @@ export class MediaSessionsService {
     while (!this.spend(bytes)) {
       await new Promise((resolve) => { setTimeout(resolve, 50); });
     }
+  }
+
+  /**
+   * An address for one part of a session's media (a playlist's segment, key or variant): the session's address and
+   * the part, tied to it by a keyed hash, so a part can't be named that the playlist didn't.
+   */
+  public partAddress(address: string, kind: PartKind, url: string): string {
+    const part = Buffer.from(JSON.stringify([kind, url])).toString("base64url");
+    return `${MEDIA_PATH}${address}/${part}.${this.partHash(address, part)}`;
+  }
+
+  /** The part an address names, if its hash fits the session's address; else refused (not found). */
+  public partOf(address: string, part: string): { readonly kind: PartKind; readonly url: string } {
+    const [payload = "", hash = ""] = part.split(".");
+    const expected = this.partHash(address, payload);
+    if (hash.length !== expected.length || !timingSafeEqual(Buffer.from(hash), Buffer.from(expected))) {
+      throw new NotFoundError("Not found.");
+    }
+    const [kind, url] = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as [PartKind, string];
+    return { kind, url };
+  }
+
+  /**
+   * The upstream request for a part at `url` (resolved from a playlist): only where the entry's secret may go (its
+   * listed addresses, or a template's own site), carrying the secret as the service takes it.
+   */
+  public async partUpstream(session: MediaSession, url: string): Promise<{ readonly url: string; readonly headers: Readonly<Record<string, string>> }> {
+    const { manifest, entry, action } = session;
+    const kind = manifest.services[action.service];
+    if (kind === undefined || entry.secretId === undefined) {
+      throw new Error("its service has no secret");
+    }
+    // Refused for an address the secret doesn't allow: a playlist can't send Calomir (or the secret) elsewhere.
+    if (!(await this.secrets.allowsUnder(entry.secretId, url))) {
+      throw new ForbiddenError(`${entry.name}'s secret may not be sent to ${new URL(url).origin}: add that address to the secret to play media from it.`);
+    }
+    const credential = await this.secrets.credentialFor(entry.secretId, entry.url, { type: kind.secret.type, service: serviceSlugOf(entry.kind, kind), ...(entry.choice === undefined ? {} : { choice: entry.choice }) });
+    if (credential.type === "template") {
+      return { url, headers: {} };
+    }
+    const placement = credentialPlacement(kind.secret, credential, entry.name);
+    const target = new URL(url);
+    Object.entries(placement.query).forEach(([name, value]) => { target.searchParams.set(name, value); });
+    const source = `${entry.url}#${entry.secretId}${entry.choice === undefined ? "" : `#${entry.choice}`}`;
+    const headers = await this.sessions.run(source, kind.secret, credential, entry.url, entry.name, (held) => Promise.resolve({ ...placement.headers, ...held }), false, requestTarget("GET", target.href));
+    return { url: target.href, headers };
+  }
+
+  private partHash(address: string, part: string): string {
+    return this.vault.keyedHash("widget-media-part", `${address}|${part}`).toString("base64url");
   }
 
   /** The upstream request for a session's media (or `path` instead of its own, for a playlist's parts): address and headers. */

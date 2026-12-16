@@ -21,7 +21,7 @@ import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from 
 import type { Credential } from "../widgets/host/service-credentials.js";
 import type { StoredSecretType as SecretType } from "../widgets/host/service-kinds.js";
 import { decodeCredential, encodeCredential } from "./credential-codec.js";
-import { allowsAddress, baseAddressOf, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
+import { allowsAddress, allowsUnder, baseAddressOf, originOf, type SecretCreate, type SecretUpdate } from "./secret-schemas.js";
 import { SecretVault } from "./secret-vault.js";
 
 export { allowsAddress, baseAddressOf, originOf, secretCreateSchema, secretUpdateSchema } from "./secret-schemas.js";
@@ -130,6 +130,18 @@ export class SecretStoreService {
   }
 
   /** For the outbound call path only: the credential, if `targetUrl` is on its allowed origins and it's the pair needed. */
+  /**
+   * Whether the secret may follow `url`, an address a service handed out (a playlist's segment): under one of its
+   * listed addresses, or for an address secret, on its own sites.
+   */
+  public async allowsUnder(id: string, url: string): Promise<boolean> {
+    const secret = await this.database.fork().findOne(Secret, { id });
+    if (secret === null) {
+      return false;
+    }
+    return typeOf(secret) === "template" ? secret.allowedOrigins.includes(originOf(url)) : allowsUnder(secret.allowedOrigins, url);
+  }
+
   public async credentialFor(id: string, targetUrl: string, need: SecretNeed): Promise<Credential> {
     const secret = await this.database.fork().findOne(Secret, { id }, { populate: ["valueCipher"] });
     if (secret === null) {

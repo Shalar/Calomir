@@ -53,6 +53,26 @@ export function allowsAddress(bases: readonly string[], url: string): boolean {
   }
 }
 
+/**
+ * Whether `url` is under one of `bases` (the same scheme and host, and the base's path or below it): for addresses a
+ * service hands out itself, such as a playlist's segments, that a key may follow.
+ */
+export function allowsUnder(bases: readonly string[], url: string): boolean {
+  try {
+    const target = new URL(url);
+    if (target.username !== "" || target.password !== "") {
+      return false;
+    }
+    return bases.some((base) => {
+      const allowed = new URL(base);
+      const path = allowed.pathname.replace(/\/+$/, "");
+      return target.origin === allowed.origin && (target.pathname === path || target.pathname.startsWith(`${path}/`) || path === "");
+    });
+  } catch {
+    return false;
+  }
+}
+
 const origin = z.string().trim().max(500)
   .refine((value) => { try { const url = new URL(value); return (url.protocol === "http:" || url.protocol === "https:") && url.username === "" && url.password === "" && url.search === "" && url.hash === ""; } catch { return false; } }, "Enter a service's base address like http://sonarr.lan:8989 or http://host/sonarr (no ? or #).")
   .transform((value) => baseAddressOf(value));

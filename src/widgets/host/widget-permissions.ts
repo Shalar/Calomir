@@ -46,7 +46,7 @@ export interface CallPermission {
   readonly people: readonly string[];
   readonly svg: boolean;
   /** For media: what it is. */
-  readonly media?: "camera" | "video";
+  readonly media?: NonNullable<WidgetAction["media"]>;
   /** An image or media call limited to items the viewer's answer of this action lists. */
   readonly scopedBy?: string;
 }
