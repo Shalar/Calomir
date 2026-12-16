@@ -13,7 +13,7 @@
  *                   (5) call the service;
  *                   (6) keep only the declared response fields (images: check them and hand them over as data: URLs;
  *                       status checks: only whether and how fast the service answered; cameras: not fetched here, but
- *                       an address to watch them at, from media-streams.service);
+ *                       an address to watch them at, from media-sessions.service);
  *                   (7) apply the action's data filters for this viewer, on every read (not to a
  *                       person's own source, whose answers are cached under its own id and never shared);
  *                   (8) apply the action's people view: names of others hidden as the viewer's groups say, matched
@@ -23,7 +23,7 @@
  * Public APIs: OutboundCallService, CallPurpose, CallInput
  * Dependencies: @nestjs/common, ../../permissions, ../../secrets/secret-store.service, ./service-http, ./service-target,
  *               ./response-cache, ./field-projection, ./widget-packages.service, ./scope-rule-store,
- *               ./widget-visibility, ./widget-manifest, ./data-filters, ./people-views, ./linked-account-store, ./call-params, ./widget-images, ./service-sessions, ./live-streams.service, ./media-streams.service
+ *               ./widget-visibility, ./widget-manifest, ./data-filters, ./people-views, ./linked-account-store, ./call-params, ./widget-images, ./service-sessions, ./live-streams.service, ./media-sessions.service
  * Notes: No widget code runs here: the filter comes from the manifest, and the widget's iframe only ever receives
  *        the result. The cache holds full (projected, unfiltered) responses in server memory only.
  */
@@ -39,7 +39,7 @@ import { ResponseCache } from "./response-cache.js";
 import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
 import { LiveStreamsService } from "./live-streams.service.js";
-import { MediaStreamsService } from "./media-streams.service.js";
+import { MediaSessionsService } from "./media-sessions.service.js";
 import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
 import { requestTarget } from "./service-sessions.js";
 import { OAuthTokensService } from "./oauth-tokens.service.js";
@@ -87,7 +87,7 @@ export class OutboundCallService {
     @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
     @Inject(OAuthTokensService) private readonly oauthTokens: OAuthTokensService,
     @Inject(LiveStreamsService) private readonly live: LiveStreamsService,
-    @Inject(MediaStreamsService) private readonly media: MediaStreamsService,
+    @Inject(MediaSessionsService) private readonly media: MediaSessionsService,
   ) {}
 
   public async call(purpose: CallPurpose, principal: Principal, widget: WidgetRecord, actionName: string, entryId: string, input: CallInput): Promise<unknown> {
@@ -147,7 +147,7 @@ export class OutboundCallService {
       if (personal !== undefined || signInUser !== undefined) {
         throw new ForbiddenError("A camera is shared by everyone who sees the widget, so it needs an admin's service entry.");
       }
-      return this.media.address(widget.id, entry.id, action.name, path, query).url;
+      return this.media.address(principal, widget.id, entry.id, action.name, path, query);
     }
     // A personal source's key is its own id: its answers are never shared with anyone else.
     // A person's own sign-in is keyed by them: their sessions and answers are never anyone else's.

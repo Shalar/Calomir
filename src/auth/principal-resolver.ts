@@ -2,7 +2,8 @@
  * Purpose: Works out which principal a request acts as.
  * Responsibilities: Turn the session cookie into a UserPrincipal (revalidating OIDC sessions with the IdP
  *                   when due), apply single-user auto-login when every condition holds, or fall back to
- *                   Guest. Memoized per request; resolveFresh re-checks for long-lived streams.
+ *                   Guest. Memoized per request; resolveFresh re-checks for long-lived streams; stillSignedIn
+ *                   re-checks a principal (by its session) for work that outlives its request.
  * Public APIs: PrincipalResolver
  * Dependencies: express types, ./session-cookie, ./session-service, ./oidc/session-revalidator,
  *               ./single-user-access, ../audit/audit-log
@@ -43,6 +44,28 @@ export class PrincipalResolver {
   /** Resolves again, ignoring the per-request memo: for long-lived requests such as event streams. */
   public async resolveFresh(request: Request): Promise<Principal> {
     return this.lookup(request);
+  }
+
+  /**
+   * The principal of a session (by id) or a single-user auto-login (by user, with no session id), if it's still
+   * signed in; else undefined. Not from a request, and never extending anything: for work a request started that
+   * outlives it (a camera a widget watches), to check its viewer still is who they were.
+   */
+  public async stillSignedIn(principal: Principal): Promise<Principal | undefined> {
+    if (principal.kind === "guest") {
+      return principal;
+    }
+    if (principal.sessionId === "") {
+      return principal.sessionMethod === "single-user" && (await this.sessions.isEnabledUser(principal.userId)) ? principal : undefined;
+    }
+    const active = await this.sessions.activeById(principal.sessionId);
+    if (active?.user.id !== principal.userId) {
+      return undefined;
+    }
+    return {
+      kind: "user", userId: active.user.id, username: active.user.username, displayName: active.user.displayName, sessionId: active.sessionId, sessionMethod: active.session.method,
+      ...(active.session.previewKind == null ? {} : { preview: { kind: active.session.previewKind, id: active.session.previewTarget ?? null } }),
+    };
   }
 
   private async lookup(request: Request): Promise<Principal> {

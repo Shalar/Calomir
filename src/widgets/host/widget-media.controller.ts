@@ -3,23 +3,27 @@
  * Responsibilities: GET /api/widget-media/:token: the camera a widget was given an address for, as an MJPEG stream of
  *                   checked frames (multipart/x-mixed-replace), until the viewer leaves or the watch runs out.
  * Public APIs: WidgetMediaController
- * Dependencies: @nestjs/common, express, ./media-streams.service, ./media-frames
+ * Dependencies: @nestjs/common, express, ./media-sessions.service, ./media-streams.service, ./media-frames
  * Notes: The widget's sandboxed frame can't send the viewer's cookies, so the address itself is the permission
- *        (media-streams.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
+ *        (media-sessions.service.ts). The answer can only be images: nosniff, a sandboxing CSP, and readable from the
  *        widget's opaque origin (Cross-Origin-Resource-Policy: cross-origin). A slow viewer skips frames rather than
- *        queueing them.
+ *        queueing them. Every request opens the address afresh, checking its viewer still may watch.
  */
 import { Controller, Get, Inject, Param, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { CurrentRequest } from "../../permissions/current-request.js";
 import { Public } from "../../permissions/route-access.js";
 import { framePart, MEDIA_BOUNDARY } from "./media-frames.js";
+import { MediaSessionsService } from "./media-sessions.service.js";
 import { MediaStreamsService } from "./media-streams.service.js";
 
 @Controller("api/widget-media")
 @Public()
 export class WidgetMediaController {
-  public constructor(@Inject(MediaStreamsService) private readonly media: MediaStreamsService) {}
+  public constructor(
+    @Inject(MediaSessionsService) private readonly sessions: MediaSessionsService,
+    @Inject(MediaStreamsService) private readonly cameras: MediaStreamsService,
+  ) {}
 
   @Get(":token")
   public async watch(@Param("token") token: string, @CurrentRequest() request: Request, @Res() response: Response): Promise<void> {
@@ -45,7 +49,8 @@ export class WidgetMediaController {
         response.once("drain", () => { waiting = false; });
       }
     };
-    const watch = await this.media.watch(token, send, () => {
+    const session = await this.sessions.open(token);
+    const watch = this.cameras.watch(session, send, () => {
       if (!started) {
         response.status(204);
       }

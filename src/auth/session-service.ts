@@ -120,6 +120,28 @@ export class SessionService {
     return { sessionId: id, user, session };
   }
 
+  /**
+   * The session with this id (its hashed token) if it's still live and its user enabled; nothing is extended. For
+   * long-lived work started by a request (a camera a widget watches), to check its viewer is still signed in.
+   */
+  public async activeById(sessionId: string): Promise<ActiveSession | undefined> {
+    const em = this.database.fork();
+    const session = await em.findOne(Session, { id: sessionId });
+    const now = Date.now();
+    const absoluteEnd = session === null ? 0 : session.createdAt.getTime() + (session.method === "recovery" ? this.lifetime.recoveryMs : this.lifetime.absoluteMs);
+    if (session === null || session.expiresAt.getTime() <= now || absoluteEnd <= now) {
+      return undefined;
+    }
+    const user = await em.findOne(User, { id: session.user });
+    return user === null || user.disabled ? undefined : { sessionId, user, session };
+  }
+
+  /** Whether the user exists and isn't disabled (single-user auto-login, which has no session row). */
+  public async isEnabledUser(userId: string): Promise<boolean> {
+    const user = await this.database.fork().findOne(User, { id: userId });
+    return user !== null && !user.disabled;
+  }
+
   public refreshTokenOf(session: Session): string | undefined {
     const ciphertext = session.refreshTokenCiphertext ?? null;
     return ciphertext === null ? undefined : this.vault.decrypt(ciphertext, SessionService.refreshTokenContext(session.id));

@@ -197,7 +197,7 @@ describe(`live streams on ${testDialect}`, () => {
 
   it("shows a camera to whoever has its address: only image frames, from one connection however many watch", async () => {
     const address = ((await kid.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).body as { data: string }).data;
-    expect(address).toMatch(/^\/api\/widget-media\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(address).toMatch(/^\/api\/widget-media\/v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     const watch = async (path: string): Promise<{ frames: Uint8Array[]; type: string | null; stop(): void }> => {
       const aborter = new AbortController();
       // No cookie: the widget's frame can't send one, so the address is all it takes.
@@ -230,14 +230,27 @@ describe(`live streams on ${testDialect}`, () => {
     snapshots.stop();
 
     // A changed address, or one asked for by someone who can't see the widget, shows nothing.
-    const [payload = "", signature = ""] = address.slice("/api/widget-media/".length).split(".");
-    const changed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
-    const forged = `/api/widget-media/${Buffer.from(JSON.stringify({ ...changed, path: "/api/v3/tag" })).toString("base64url")}.${signature}`;
+    // The address can't be read or changed: one flipped character, and it's nothing.
+    const parts = address.split(".");
+    const last = parts.at(-1) ?? "";
+    const forged = [...parts.slice(0, -1), `${last.slice(0, -1)}${last.endsWith("A") ? "B" : "A"}`].join(".");
+    expect(Buffer.from(address).toString("latin1")).not.toContain("sonarr");
     expect((await fetch(`${base}${forged}`)).status).toBe(404);
     expect((await fetch(`${base}/api/widget-media/nonsense`)).status).toBe(404);
     const strangerAgent = instance.agent();
     expect((await strangerAgent.post("/api/auth/login").send(STRANGER)).status).toBe(200);
     expect((await strangerAgent.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).status).toBe(404);
+  });
+
+  it("stops working when its viewer signs out, though it was theirs", async () => {
+    const viewer = instance.agent();
+    expect((await viewer.post("/api/auth/login").send(KID)).status).toBe(200);
+    const address = ((await viewer.post(`/api/widgets/${widget}/actions/snap`).send({ service: ENTRY })).body as { data: string }).data;
+    const before = await fetch(`${base}${address}`);
+    expect(before.status).toBe(200);
+    await before.body?.cancel();
+    expect((await viewer.post("/api/auth/logout").send({})).status).toBeLessThan(300);
+    expect((await fetch(`${base}${address}`)).status).toBe(404);
   });
 
   it("shares one connection, and tells someone who can't see the widget only that it's unavailable", async () => {
