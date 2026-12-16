@@ -79,4 +79,13 @@ describe("widget package reader", () => {
     expect(refusal(zipPackage(manifest, { "ui/index.html": "x", "ui/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>' }))).toContain("SVG can't be used");
     expect(refusal(zipPackage(manifest, { "ui/index.html": "x", "ui/logo.png": "<html>not a png</html>" }))).toContain("isn't a PNG");
   });
+
+  it("refuses files that would have the browser reach another site by itself", () => {
+    expect(refusal(zipPackage(manifest, { "ui/index.html": '<link rel="preconnect" href="https://x.example">' }))).toContain("ui/index.html: this file can't be used: it asks the browser to connect to another site (preconnect)");
+    expect(refusal(zipPackage(manifest, { "ui/index.html": "x", "ui/app.js": 'link.rel = "dns-pre\\x66etch";' }))).toContain("(dns-prefetch)");
+    expect(refusal(zipPackage(manifest, { "ui/index.html": "x", "ui/app.css": "/* preconnect */" }))).toContain("ui/app.css");
+    expect(refusal(zipPackage(manifest, { "ui/index.html": "<iframe srcdoc='<p>x</p>'></iframe>" }))).toContain("inline HTML (srcdoc)");
+    // A script that only names the attribute (a library's table of attributes) is fine.
+    expect(refusal(zipPackage(manifest, { "ui/index.html": "x", "ui/app.js": 'const names = ["srcDoc"];' }))).toBe("accepted");
+  });
 });

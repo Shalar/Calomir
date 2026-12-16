@@ -59,6 +59,7 @@ try {
 
 Calomir treats every widget as untrusted code:
 - It runs in an `<iframe sandbox="allow-scripts">`, with a Content Security Policy that allows no network access (`connect-src 'none'`) and no inline scripts.
+- It can't reach other sites any other way either: its frame can't navigate off Calomir, WebRTC is removed, and Calomir refuses connection hints (`<link rel="preconnect">`, `rel="dns-prefetch"`) and `<iframe srcdoc>` frames: a package that has them isn't installed, and a script that builds them gets an error (Calomir 1.1.0-alpha.18).
 - It never sees API keys, service addresses or the viewer's session.
 - It can only make the calls its manifest declares, and admins review those calls before enabling it.
 

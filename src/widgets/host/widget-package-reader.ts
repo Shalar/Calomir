@@ -4,16 +4,19 @@
  *                   manifest.json and files under ui/ with plain names and known types, each within its own size
  *                   limit (so nothing inflates past it), no links, encryption, hidden or prepended data, duplicates or
  *                   checksum mismatches. Check that images, SVGs and fonts are what their names say (SVGs must not run
- *                   code or load anything), validate the manifest, check its UI entry exists, and hash the zip.
- * Public APIs: readWidgetPackage, ReadPackage, PackageFile, contentTypeOf, MAX_PACKAGE_BYTES
+ *                   code or load anything), refuse files that would have the browser reach another site by itself
+ *                   (connection hints, srcdoc frames: ./connection-hints), validate the manifest, check its UI entry
+ *                   exists, and hash the zip.
+ * Public APIs: readWidgetPackage, ReadPackage, PackageFile, contentTypeOf, servedFileProblem, MAX_PACKAGE_BYTES
  * Dependencies: node:crypto, @diademwom/icon-resolver/server (sniffImageType, findSvgActiveContent),
- *               ../../errors/app-errors, ./safe-zip, ./widget-manifest
+ *               ../../errors/app-errors, ./safe-zip, ./widget-manifest, ./connection-hints
  * Notes: Pure apart from hashing. Problems come back in plain words for the admin's upload screen.
  */
 import { createHash } from "node:crypto";
 import { findSvgActiveContent, sniffImageType } from "@diademwom/icon-resolver/server";
 import { InvalidInputError } from "../../errors/app-errors.js";
 import { readZip, ZipError, type ZipEntry } from "./safe-zip.js";
+import { REFUSAL_REASONS, refusedWordIn } from "./connection-hints.js";
 import { widgetManifestSchema, type WidgetManifest } from "./widget-manifest.js";
 
 export const MAX_PACKAGE_BYTES = 2 * 1024 * 1024;
@@ -134,8 +137,24 @@ export function readWidgetPackage(zip: Uint8Array): ReadPackage {
   return { manifest: parsed.data, files, sha256: createHash("sha256").update(zip).digest("hex") };
 }
 
-/** Binary and SVG files must be what their names say, and SVGs must be inert, like icons. */
+/**
+ * What's wrong with a text file Calomir would serve to a widget's frame: a refused word (./connection-hints), as a
+ * sentence. Checked at install, and again when served (for packages installed before the check).
+ */
+export function servedFileProblem(contentType: string, content: Uint8Array): string | undefined {
+  if (!/^(text\/|image\/svg\+xml|application\/json)/.test(contentType)) {
+    return undefined;
+  }
+  const word = refusedWordIn(new TextDecoder("utf-8").decode(content), contentType.startsWith("text/html"));
+  return word === undefined ? undefined : `this file can't be used: ${REFUSAL_REASONS[word] ?? word}.`;
+}
+
+/** Binary and SVG files must be what their names say, and SVGs must be inert, like icons; text can't reach out. */
 function fileProblem(contentType: string, content: Uint8Array): string | undefined {
+    const reaching = servedFileProblem(contentType, content);
+    if (reaching !== undefined) {
+      return reaching;
+    }
     if (contentType === "image/png" && sniffImageType(content) !== "image/png") {
       return "this isn't a PNG image.";
     }
