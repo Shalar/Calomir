@@ -4,8 +4,8 @@
  * Responsibilities: Issue a short-lived signed address for one media action of one widget's service entry (after the
  *                   call path has checked the viewer may use it) and read it back; open the camera with the entry's
  *                   secret as a call would; read an MJPEG stream frame by frame, or poll a camera that only gives single
- *                   images; keep only JPEG and PNG frames, at most the action's frames per second; hand each watcher
- *                   the latest frame at once, then every new one; close a camera a few seconds after its last watcher
+ *                   images; keep only JPEG and PNG frames, and give each watcher at most its action's frames per second;
+ *                   hand each watcher the latest frame at once, then the new ones; close a camera a few seconds after its last watcher
  *                   leaves, and end each watch after MAX_WATCH_MS (the widget asks for a new address).
  * Public APIs: MediaStreamsService, MediaAddress, MEDIA_PATH
  * Dependencies: node:crypto, @nestjs/common, ../../secrets (vault, store), ./media-frames, ./service-target,
@@ -58,7 +58,6 @@ export interface MediaAddress {
 interface Camera {
   readonly watchers: Set<(frame: Uint8Array) => void>;
   latest: Uint8Array | undefined;
-  lastSent: number;
   stop: () => void;
   idle: ReturnType<typeof setTimeout> | undefined;
 }
@@ -101,7 +100,21 @@ export class MediaStreamsService implements OnModuleDestroy {
     const current = this.cameras.get(key) ?? this.open(key, manifest, entry, action, grant);
     clearTimeout(current.idle);
     current.idle = undefined;
-    current.watchers.add(send);
+    // Each watcher gets at most its action's frames a second. An allowance (refilled as time passes, holding up to
+    // two frames) rather than a strict gap, so a frame arriving a little early, as camera frames do, isn't dropped.
+    const gap = 1000 / (action.maxFps ?? 10);
+    let allowance = 1;
+    let last = Date.now();
+    const watcher = (frame: Uint8Array): void => {
+      const now = Date.now();
+      allowance = Math.min(2, allowance + (now - last) / gap);
+      last = now;
+      if (allowance >= 1) {
+        allowance -= 1;
+        send(frame);
+      }
+    };
+    current.watchers.add(watcher);
     if (current.latest !== undefined) {
       send(current.latest);
     }
@@ -112,7 +125,7 @@ export class MediaStreamsService implements OnModuleDestroy {
       }
       done = true;
       clearTimeout(limit);
-      current.watchers.delete(send);
+      current.watchers.delete(watcher);
       if (current.watchers.size === 0) {
         current.idle = setTimeout(() => { current.stop(); this.cameras.delete(key); }, IDLE_MS);
       }
@@ -149,19 +162,16 @@ export class MediaStreamsService implements OnModuleDestroy {
 
   /** Opens a camera and keeps it open (reconnecting) until stopped; frames go to its watchers. */
   private open(key: string, manifest: WidgetManifest, entry: ServiceEntry, action: WidgetAction, grant: MediaGrant): Camera {
+    // A camera giving single images is asked for as often as the action that opened it allows (twice a second at most).
     const gap = 1000 / (action.maxFps ?? 10);
-    const camera: Camera = { watchers: new Set(), latest: undefined, lastSent: 0, stop: () => undefined, idle: undefined };
+    const camera: Camera = { watchers: new Set(), latest: undefined, stop: () => undefined, idle: undefined };
     this.cameras.set(key, camera);
     const aborter = new AbortController();
     const state: { stopped: boolean; retry?: ReturnType<typeof setTimeout> } = { stopped: false };
     camera.stop = (): void => { state.stopped = true; clearTimeout(state.retry); aborter.abort(); };
     const frame = (image: Uint8Array): void => {
-      const now = Date.now();
       camera.latest = image;
-      if (now - camera.lastSent >= gap) {
-        camera.lastSent = now;
-        camera.watchers.forEach((watcher) => { watcher(image); });
-      }
+      camera.watchers.forEach((watcher) => { watcher(image); });
     };
     // Read through a function: the camera can be stopped while a read is under way.
     const stopped = (): boolean => state.stopped;
