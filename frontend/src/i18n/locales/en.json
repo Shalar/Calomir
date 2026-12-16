@@ -973,7 +973,8 @@
         "events": "Server-sent events",
         "refreshes": "A change refreshes: {{actions}}"
       },
-      "media": "Camera stream: only image frames are passed on, to viewers given its address"
+      "media": "Camera stream: only image frames are passed on, to viewers given its address",
+      "scopedBy": "Only items the viewer's own answer of “{{action}}” lists"
     },
     "widgets": {
       "intro": "The widgets on Home, in the order they appear. Drag a widget by its handle to move it.",

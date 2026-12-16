@@ -163,6 +163,7 @@ export interface CallPermission {
   readonly filters: readonly string[];
   readonly people: readonly string[];
   readonly svg: boolean;
+  readonly scopedBy?: string;
 }
 
 /** A live stream Calomir keeps open for a widget (widget-permissions.ts). */

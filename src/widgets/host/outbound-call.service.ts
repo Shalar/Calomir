@@ -40,6 +40,7 @@ import { applyDataFilters } from "./data-filters.js";
 import { LinkedAccountStore } from "./linked-account-store.js";
 import { LiveStreamsService } from "./live-streams.service.js";
 import { MediaSessionsService } from "./media-sessions.service.js";
+import { scopedValueName, valuesAtPath } from "./media-scope.js";
 import { signInSource, UserSignInsService } from "./user-sign-ins.service.js";
 import { requestTarget } from "./service-sessions.js";
 import { OAuthTokensService } from "./oauth-tokens.service.js";
@@ -142,6 +143,16 @@ export class OutboundCallService {
       throw new ForbiddenError("You can look at this widget, but not change data through it.");
     }
     this.limit(principal, widget.id);
+    // An item-scoped image or media action reaches only items the viewer's own (filtered) listing holds.
+    if (action.scope !== undefined) {
+      const name = scopedValueName(action) ?? "";
+      const given: unknown = Object.hasOwn(input.path ?? {}, name) ? input.path?.[name] : input.query?.[name];
+      const wanted = typeof given === "string" || typeof given === "number" ? String(given) : undefined;
+      const listed = valuesAtPath(await this.call(purpose, principal, widget, action.scope.action, entryId, {}), action.scope.id);
+      if (wanted === undefined || !listed.some((value) => (typeof value === "string" || typeof value === "number") && String(value) === wanted)) {
+        throw new NotFoundError("That item isn't one this widget shows you.");
+      }
+    }
     // A camera isn't fetched here: the widget gets an address to watch it at, for this entry and request only.
     if (action.format === "media") {
       if (personal !== undefined || signInUser !== undefined) {

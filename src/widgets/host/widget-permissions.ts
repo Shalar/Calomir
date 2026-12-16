@@ -45,6 +45,8 @@ export interface CallPermission {
   /** The fields people are named in, shown as each viewer's people view says. */
   readonly people: readonly string[];
   readonly svg: boolean;
+  /** An image or media call limited to items the viewer's answer of this action lists. */
+  readonly scopedBy?: string;
 }
 
 function chosenPath(action: WidgetAction, name: string, spec: PathParamSpec): ChosenValue {
@@ -79,6 +81,7 @@ export function callPermissions(manifest: WidgetManifest): CallPermission[] {
       filters: (action.filters ?? []).map((filter) => filter.label),
       people: (action.people ?? []).flatMap((spec) => [spec.id, ...spec.names, ...spec.images, ...spec.hidden]),
       svg: action.format === "image" && action.accept?.includes("svg") === true,
+      ...(action.scope === undefined ? {} : { scopedBy: action.scope.action }),
     };
   });
 }

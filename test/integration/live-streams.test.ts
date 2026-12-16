@@ -49,6 +49,13 @@ class FakeLive {
         }, 30);
         made.fake?.cameras.push(response);
         response.on("close", () => { clearInterval(timer); });
+      } else if (request.url?.startsWith("/art/") === true) {
+        // A PNG header with its size (1×1): enough for Calomir's image check.
+        const png = Buffer.alloc(33);
+        png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+        png.writeUInt32BE(1, 16);
+        png.writeUInt32BE(1, 20);
+        response.writeHead(200, { "Content-Type": "image/png" }).end(png);
       } else if (request.url === "/snap") {
         response.writeHead(200, { "Content-Type": "image/jpeg" }).end(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16, 9)]));
       } else if (request.url === "/events") {
@@ -154,7 +161,8 @@ describe(`live streams on ${testDialect}`, () => {
       // Tags are cached for a minute: only a change from the stream should make a fresh answer.
       actions: [...writer.actions.map((action) => (action["name"] === "tags" ? { ...action, cacheSeconds: 60 } : action)),
         { name: "cam", service: "sonarr", method: "GET", path: "/cam", fields: [], format: "media", maxFps: 25 },
-        { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 }],
+        { name: "snap", service: "sonarr", method: "GET", path: "/snap", fields: [], format: "media", maxFps: 4 },
+        { name: "art", service: "sonarr", method: "GET", path: "/art/{id}", pathParams: { id: { type: "id" } }, fields: [], format: "image", scope: { action: "tags", id: "id" } }],
       streams: [{ name: "feed", service: "sonarr", protocol: "events", path: "/events", changes: { field: "event", values: ["changed"] }, refresh: ["tags"], minSeconds: 0.25 }],
     };
     const installed = await admin.post("/api/admin/widget-packages").send({ data: packageBase64(manifest) });
@@ -240,6 +248,13 @@ describe(`live streams on ${testDialect}`, () => {
     const strangerAgent = instance.agent();
     expect((await strangerAgent.post("/api/auth/login").send(STRANGER)).status).toBe(200);
     expect((await strangerAgent.post(`/api/widgets/${widget}/actions/cam`).send({ service: ENTRY })).status).toBe(404);
+  });
+
+  it("shows an item-scoped image only for items the viewer's own listing holds", async () => {
+    const art = (id: string): supertest.Test => kid.post(`/api/widgets/${widget}/actions/art`).send({ service: ENTRY, path: { id } });
+    expect((await art("1")).status).toBe(200);
+    expect(((await art("1")).body as { data: string }).data).toMatch(/^data:image\/png;base64,/);
+    expect((await art("2")).status).toBe(404);
   });
 
   it("stops working when its viewer signs out, though it was theirs", async () => {

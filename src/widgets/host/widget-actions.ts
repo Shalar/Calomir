@@ -16,6 +16,7 @@ import { dataFilterSchema } from "./data-filters.js";
 import { fieldPath, fixedPath, keptFieldPath, paramName } from "./manifest-names.js";
 import { peopleSchema } from "./people-views.js";
 import { fixedHeadersSchema, xmlBodySchema, xmlRequestIssues } from "./xml-request.js";
+import { scopeSchema } from "./media-scope.js";
 
 /** The name of a path value or an input, as "{name}" placeholders spell it. */
 export const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
@@ -61,6 +62,8 @@ export const actionSchema = z.object({
   accept: z.array(z.enum(IMAGE_TYPES)).min(1).max(IMAGE_TYPES.length).optional(),
   /** "xml" only: paths that are always lists, even with one element. */
   lists: z.array(fieldPath).max(100).optional(),
+  /** Images and media: the item named in the request must be in the viewer's own answer of a listing action. */
+  scope: scopeSchema.optional(),
   /** "media" only: at most this many frames a second reach watchers (default 10). */
   maxFps: z.number().min(0.1).max(30).optional(),
   /** "metrics" only: the metric names kept, or prefixes ending in "*". */

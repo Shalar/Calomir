@@ -23,6 +23,7 @@ import { filterIssues } from "./data-filters.js";
 import { peopleIssues } from "./people-views.js";
 import { serviceKindSchema, urlTypeOf, userSignInIssues } from "./service-kinds.js";
 import { actionIssues, actionSchema, isRunnableAction } from "./widget-actions.js";
+import { scopeIssues } from "./media-scope.js";
 import { checkWidgetUi, widgetUiSchema } from "./widget-layout.js";
 import { streamIssues, streamSchema } from "./widget-streams.js";
 
@@ -134,6 +135,7 @@ export const widgetManifestSchema = z.object({
       ...[...(session === undefined ? [] : [session.keep]), ...(session?.alsoKeep ?? [])].flatMap((keep) => (keep.from === "header" ? [keep.name, ...(keep.sendAs === undefined ? [] : [keep.sendAs])] : keep.from === "json" ? [keep.sendAs] : [])),
     ];
     actionIssues(action, credentialHeaders, secret?.type === "key" ? secret.query : undefined).forEach(issue);
+    scopeIssues(action, manifest.actions).forEach(issue);
   }
   streamIssues(manifest.streams, manifest.services, manifest.actions).forEach(issue);
   filterIssues(manifest.actions).forEach(issue);
