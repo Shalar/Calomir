@@ -37,7 +37,7 @@ describe("OAuth", () => {
   it("goes with the sign-in flow oauth in a manifest, and only there", () => {
     const service = { label: "Tasks", url: "base", userSignIn: true, testPath: "/me", secret: { type: "key", header: "Authorization", format: "Bearer {secret}" } };
     const oauth = { deviceUrl: "https://a.example/d", tokenUrl: "https://a.example/t" };
-    const manifest = (tasks: Record<string, unknown>): unknown => ({ ...calendarManifest(), services: { tasks }, settings: [], actions: [] });
+    const manifest = (tasks: Record<string, unknown>): unknown => ({ ...calendarManifest(), services: { tasks }, settings: [], ui: { entry: "index.html" }, actions: [] });
     const issues = (value: unknown): string => widgetManifestSchema.safeParse(value).error?.issues.map((issue) => issue.message).join(" ") ?? "";
     expect(issues(manifest({ ...service, signInFlow: "oauth", oauth }))).toBe("");
     expect(issues(manifest({ ...service, signInFlow: "oauth" }))).toContain("exactly when");

@@ -12,7 +12,7 @@ import { settingsSchemaFor, widgetManifestSchema, type SecretSpec, type WidgetAc
 import { calendarManifest } from "../support/widget-packages.js";
 
 function manifest(services: Record<string, unknown>, actions: unknown[] = []): Record<string, unknown> {
-  return { ...calendarManifest(), services, settings: [], actions };
+  return { ...calendarManifest(), services, settings: [], ui: { entry: "index.html" }, actions };
 }
 
 function issues(raw: unknown): string {

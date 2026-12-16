@@ -1,6 +1,6 @@
 # @diademwom/calomir-widget-sdk
 
-The SDK a [Calomir](https://github.com/Shalar/Calomir) widget uses to talk to Calomir from inside its sandboxed iframe (protocol `calomir-widget/1`). It's tiny, has no dependencies, and runs in the browser.
+The SDK a [Calomir](https://github.com/Shalar/Calomir) widget uses to talk to Calomir from inside its sandboxed iframe (protocol `calomir-widget/2`). It's tiny, has no dependencies, and runs in the browser.
 
 The quickest start is the [widget template](https://github.com/Shalar/calomir-widget-template): it already uses this SDK and builds the zip Calomir installs.
 

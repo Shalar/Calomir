@@ -10,7 +10,9 @@
  * Public APIs: WidgetFrame
  * Dependencies: react, react-i18next, ../api/http, ../app/appearance, ./widget-bridge, ./widget-links, ./widget-live,
  *               ../shell/use-media-query, ../../../widget-sdk/protocol
- * Notes: Messages are accepted only from this frame's window with origin "null", and only answered, apart from
+ * Notes: Protocol calomir-widget/2: one "ready" from this frame's window (origin "null") is answered with init and a
+ *        private MessagePort; everything after goes over that port, so a page the frame navigated to can't use the
+ *        bridge. A second page load or "ready" stops the frame and is audited. Only answers go back, apart from
  *        "changed" for live streams the widget asked to watch. A theme or language change remounts the frame (key), which restarts it.
  */
 import { useContext, useEffect, useRef, useState, type JSX } from "react";
@@ -89,13 +91,19 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
     setState("starting");
     let started = false;
     const timer = window.setTimeout(() => { if (!started) { setState("failed"); } }, START_TIMEOUT_MS);
-    const reply = (target: Window, message: HostMessage): void => { target.postMessage(message, "*"); };
+    /**
+     * The private channel to the widget: made on its first "ready", its other end handed over with init. Everything
+     * after goes over it, so only the document that said "ready" can speak for the widget; a page the frame navigated
+     * to (still sandboxed, still origin "null") has no port.
+     */
+    let channel: MessagePort | undefined;
+    const reply = (message: HostMessage, transfer: Transferable[] = []): void => { channel?.postMessage(message, transfer); };
     /** The live streams this widget watches, and how to stop each. */
     const watching = new Map<string, () => void>();
     /**
-     * A widget's frame loads its page once and says "ready" once. Anything more means it left its page (a sandboxed
-     * frame stays sandboxed, so a page it navigated to could otherwise use this bridge, and send what it gets anywhere)
-     * or started over: the frame is stopped, its bridge shut, and the admin told (the audit log).
+     * A widget's frame loads its page once and says "ready" once. Anything more means it left its page or started
+     * over: the frame is stopped, its channel closed, and the admin told (the audit log). The board never moves a
+     * frame (which would reload it): a frame that changes place is a new one (WidgetBoard).
      */
     let stopped = false;
     let readied = false;
@@ -105,7 +113,8 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         return;
       }
       stopped = true;
-      window.removeEventListener("message", onMessage);
+      window.removeEventListener("message", onReady);
+      channel?.close();
       watching.forEach((unwatch) => { unwatch(); });
       watching.clear();
       setState("stopped");
@@ -119,46 +128,56 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
       }
     };
     element?.addEventListener("load", onLoad);
-    const onMessage = (event: MessageEvent<unknown>): void => {
-      if (stopped) {
-        return;
-      }
+    /** Only "ready" comes to the window, once; it's answered with init and the channel's port. */
+    const onReady = (event: MessageEvent<unknown>): void => {
       const target = frame.current?.contentWindow;
-      if (target === null || target === undefined || event.source !== target || event.origin !== "null") {
+      if (stopped || target === null || target === undefined || event.source !== target || event.origin !== "null") {
         return;
       }
-      const message = parseWidgetMessage(event.data);
-      if (message === undefined) {
+      if (parseWidgetMessage(event.data)?.type !== "ready") {
         return;
       }
-      if (message.type === "ready") {
-        if (readied) {
-          stop("restarted");
+      if (readied) {
+        stop("restarted");
+        return;
+      }
+      readied = true;
+      getJson<Start>(`/api/widgets/${widget.id}/start`).then((start) => {
+        if (stopped) {
           return;
         }
-        readied = true;
-        getJson<Start>(`/api/widgets/${widget.id}/start`).then((start) => {
-          started = true;
-          setState("running");
-          reply(target, { protocol: PROTOCOL, type: "init", ...start, locale: language, theme: themeForWidget(mode) });
-        }, () => { setState("failed"); });
-      } else if (message.type === "resize") {
+        started = true;
+        setState("running");
+        const { port1, port2 } = new MessageChannel();
+        channel = port1;
+        port1.onmessage = (incoming: MessageEvent<unknown>): void => { onMessage(incoming.data); };
+        const init: HostMessage = { protocol: PROTOCOL, type: "init", ...start, locale: language, theme: themeForWidget(mode) };
+        target.postMessage(init, "*", [port2]);
+      }, () => { setState("failed"); });
+    };
+    /** Everything else the widget says, over its channel. */
+    const onMessage = (data: unknown): void => {
+      const message = stopped ? undefined : parseWidgetMessage(data);
+      if (message === undefined || message.type === "ready") {
+        return;
+      }
+      if (message.type === "resize") {
         setHeight(Math.max(widget.minHeight, Math.min(MAX_HEIGHT, Math.ceil(message.height))));
       } else if (message.type === "live") {
         // The server checks the stream as the viewer; this only passes on that it changed.
         const key = `${message.stream}:${message.service}`;
         if (!watching.has(key)) {
           const { stream, service } = message;
-          watching.set(key, watchLive(widget.id, stream, service, () => { reply(target, { protocol: PROTOCOL, type: "changed", stream, service }); }));
+          watching.set(key, watchLive(widget.id, stream, service, () => { reply({ protocol: PROTOCOL, type: "changed", stream, service }); }));
         }
-        reply(target, { protocol: PROTOCOL, type: "result", requestId: message.requestId, ok: true, data: null });
+        reply({ protocol: PROTOCOL, type: "result", requestId: message.requestId, ok: true, data: null });
       } else if (message.type === "mediaFetch") {
         // A player in the widget (hls.js) needs a media address's bytes: the page fetches it (the widget can't fetch
         // anything), without cookies (the address is its own permission), and hands the bytes over.
         const { requestId, address, range, as } = message;
         void fetchMedia(address, range, as).then(
-          (fetched) => { target.postMessage({ protocol: PROTOCOL, type: "result", requestId, ok: true, data: fetched } satisfies HostMessage, "*", typeof fetched.data === "string" ? [] : [fetched.data]); },
-          () => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error: { code: "failed", message: "The media couldn't be loaded." } }); },
+          (fetched) => { reply({ protocol: PROTOCOL, type: "result", requestId, ok: true, data: fetched }, typeof fetched.data === "string" ? [] : [fetched.data]); },
+          () => { reply({ protocol: PROTOCOL, type: "result", requestId, ok: false, error: { code: "failed", message: "The media couldn't be loaded." } }); },
         );
       } else if (message.type === "liveStop") {
         const key = `${message.stream}:${message.service}`;
@@ -172,29 +191,30 @@ export function WidgetFrame(props: { readonly widget: WidgetSummary }): JSX.Elem
         // checks who may write and the limits.
         const base = `/api/widgets/${encodeURIComponent(widget.id)}/${message.scope === "shared" ? "shared-storage" : "storage"}`;
         const at = message.op === "keys" ? base : `${base}/${encodeURIComponent(message.key)}`;
-        answer(target, message.requestId, message.op === "keys" || message.op === "get" ? getJson<unknown>(at)
+        answer(message.requestId, message.op === "keys" || message.op === "get" ? getJson<unknown>(at)
           : message.op === "set" ? putJson(at, { value: message.value }).then(() => null)
             : deleteJson(at).then(() => null));
       } else {
         const { requestId, action, service, path, query, body } = message;
-        answer(target, requestId, postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then((result) => result.data));
+        answer(requestId, postJson<{ data: unknown }>(`/api/widgets/${widget.id}/actions/${action}`, { service, ...(path === undefined ? {} : { path }), ...(query === undefined ? {} : { query }), ...(body === undefined ? {} : { body }) }).then((result) => result.data));
       }
     };
     /** Answers a call or storage request with its data, or the server's refusal (code and message). */
-    function answer(target: Window, requestId: string, work: Promise<unknown>): void {
+    function answer(requestId: string, work: Promise<unknown>): void {
       work.then(
-        (data) => { reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: true, data }); },
+        (data) => { reply({ protocol: PROTOCOL, type: "result", requestId, ok: true, data }); },
         (caught: unknown) => {
           const error = caught instanceof ApiError ? { code: caught.code, message: caught.message } : { code: "failed", message: "The request failed." };
-          reply(target, { protocol: PROTOCOL, type: "result", requestId, ok: false, error });
+          reply({ protocol: PROTOCOL, type: "result", requestId, ok: false, error });
         },
       );
     }
-    window.addEventListener("message", onMessage);
+    window.addEventListener("message", onReady);
     return (): void => {
       window.clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
+      window.removeEventListener("message", onReady);
       element?.removeEventListener("load", onLoad);
+      channel?.close();
       watching.forEach((unwatch) => { unwatch(); });
     };
   }, [widget.id, widget.minHeight, mode, language, attempt]);

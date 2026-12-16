@@ -15,7 +15,7 @@ import { calendarManifest } from "../support/widget-packages.js";
 
 function withActions(actions: unknown[], service: Record<string, unknown> = {}): Record<string, unknown> {
   const sonarr = (calendarManifest()["services"] as Record<string, Record<string, unknown>>)["sonarr"];
-  return { ...calendarManifest(), services: { sonarr: { ...sonarr, testPath: "/system/status", ...service } }, settings: [], actions };
+  return { ...calendarManifest(), services: { sonarr: { ...sonarr, testPath: "/system/status", ...service } }, settings: [], ui: { entry: "index.html" }, actions };
 }
 
 function issues(manifest: unknown): string {

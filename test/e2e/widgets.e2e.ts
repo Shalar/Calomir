@@ -97,10 +97,10 @@ test("an admin approves the calendar and sets it up in Settings → Widgets", as
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
   await page.goto(`${server.baseUrl}/settings/widgets/installation`);
   await page.getByRole("button", { name: "Review Calendar" }).click();
-  const review = page.getByRole("dialog", { name: "Calendar 1.9.0" });
+  const review = page.getByRole("dialog", { name: "Calendar 1.10.0" });
   await expect(review.getByText("GET /api/v3/calendar")).toHaveCount(2);
   await review.getByRole("button", { name: "Approve and enable" }).click();
-  await expect(page.getByText("Enabled Calendar 1.9.0.")).toBeVisible();
+  await expect(page.getByText("Enabled Calendar 1.10.0.")).toBeVisible();
   await page.getByRole("navigation", { name: "Pages in this section" }).getByRole("link", { name: "Configuration" }).click();
 
   await page.getByRole("button", { name: "Add a widget" }).click();
@@ -276,20 +276,18 @@ test("widgets on Home are reordered with the drag handle, by keyboard too", asyn
   await expect(list.getByRole("listitem").first()).toHaveAccessibleName("Widget Broken");
 });
 
-test("on a phone the month shows dots, and tapping a day opens it", async ({ browser }) => {
+test("on a phone the calendar offers the day and the list, not grids that don't fit", async ({ browser }) => {
   const page = await signIn(browser, KID, { ...devices["Pixel 7"] });
   const frame = await calendarFrame(page);
-  // The calendar opens where this person left it (it keeps their last view), so pick the list first.
   await frame.getByRole("button", { name: "List", exact: true }).click();
   await expect(frame.getByText("Family Show", { exact: true })).toBeVisible();
-  // On a narrow widget the month shows coloured dots; tapping a day opens it.
-  await frame.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(frame.locator(".cell .entries").first()).toBeHidden();
-  const today = new Date();
-  await frame.locator(".cell.today .date").click();
+  await expect(frame.getByRole("button", { name: "Month", exact: true })).toHaveCount(0);
+  await expect(frame.getByRole("button", { name: "Week", exact: true })).toHaveCount(0);
+  await frame.getByRole("button", { name: "Day", exact: true }).click();
   await expect(frame.getByRole("button", { name: "Day", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(frame.getByRole("heading", { level: 2 })).toContainText(String(today.getDate()));
+  await expect(frame.getByRole("heading", { level: 2 })).toContainText(String(new Date().getDate()));
 });
+
 
 test("a service's new API key is made in the New secret dialog, tested before it's saved, and chosen for the service", async ({ browser }) => {
   const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
@@ -377,10 +375,12 @@ test("a widget opens an allowed link in a new tab, or in the menu app it belongs
     settings: [{ type: "services", key: "services", label: "Page", kinds: ["page"], min: 1, max: 1 }],
   };
   // No SDK bundling here: the page speaks the protocol directly, as the SDK would.
-  const script = `const P = "calomir-widget/1";
+  const script = `const P = "calomir-widget/2";
+let port;
+addEventListener("message", (event) => { if (event.data?.protocol === P && event.data.type === "init") { port = event.ports[0]; } });
 parent.postMessage({ protocol: P, type: "ready" }, "*");
 for (const [id, url] of [["allowed", ${JSON.stringify(`${origin}/series/linked`)}], ["refused", "https://evil.example/"]]) {
-  document.getElementById(id).addEventListener("click", () => { parent.postMessage({ protocol: P, type: "openLink", url }, "*"); });
+  document.getElementById(id).addEventListener("click", () => { port.postMessage({ protocol: P, type: "openLink", url }); });
 }`;
   const html = "<!doctype html><button id=\"allowed\">Allowed</button><button id=\"refused\">Refused</button><script type=\"module\" src=\"app.js\"></script>";
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(linker, { "ui/index.html": html, "ui/app.js": script }) } })).status()).toBe(201);
@@ -457,7 +457,7 @@ test("the widget editor warns when a secret would go unencrypted beyond the netw
 
 test("a widget gets no WebRTC, and one that leaves its page is stopped and audited", async ({ browser }) => {
   const leaver = { sdk: 1, id: "leaver", version: "1.0.0", title: "Leaver", description: "Tries to leave.", ui: { entry: "index.html" }, actions: [], services: {}, settings: [] };
-  const script = `parent.postMessage({ protocol: "calomir-widget/1", type: "ready" }, "*");
+  const script = `parent.postMessage({ protocol: "calomir-widget/2", type: "ready" }, "*");
 document.getElementById("leave").addEventListener("click", () => { location.href = "other.html"; });`;
   const html = "<!doctype html><html><head><title>Leaver</title></head><body><button id=\"leave\">Leave</button><script type=\"module\" src=\"app.js\"></script></body></html>";
   expect((await admin.post("/api/admin/widget-packages", { data: { data: packageBase64(leaver, { "ui/index.html": html, "ui/other.html": "<!doctype html><p>Elsewhere</p>", "ui/app.js": script }) } })).status()).toBe(201);
@@ -501,23 +501,27 @@ test("a widget keeps each person's data, within limits an admin sees and can cle
     services: {}, settings: [], actions: [], storage: { perUser: 2048, purpose: "Your click count" },
   };
   // Speaks the protocol directly, as the SDK would: reads the count, and adds one on each click.
-  const script = `const P = "calomir-widget/1";
+  const script = `const P = "calomir-widget/2";
 let next = 0;
+let port;
 const waiting = new Map();
-const ask = (operation) => new Promise((resolve, reject) => { next += 1; const id = "s" + next; waiting.set(id, { resolve, reject }); parent.postMessage({ protocol: P, type: "storage", requestId: id, ...operation }, "*"); });
+const ask = (operation) => new Promise((resolve, reject) => { next += 1; const id = "s" + next; waiting.set(id, { resolve, reject }); port.postMessage({ protocol: P, type: "storage", requestId: id, ...operation }); });
 const show = (text) => { document.getElementById("count").textContent = text; };
 addEventListener("message", async (event) => {
   const message = event.data;
-  if (message?.protocol !== P) return;
-  if (message.type === "init") {
-    if (!message.storage) { show("no storage"); return; }
-    const answer = await ask({ op: "get", key: "clicks" });
-    show(String(answer.found ? answer.value : 0));
-  } else if (message.type === "result") {
-    const entry = waiting.get(message.requestId);
-    waiting.delete(message.requestId);
-    if (message.ok) entry.resolve(message.data); else entry.reject(message.error);
-  }
+  if (message?.protocol !== P || message.type !== "init") return;
+  // Everything after init goes over the port it brought.
+  port = event.ports[0];
+  port.onmessage = (incoming) => {
+    const answer = incoming.data;
+    if (answer?.type !== "result") return;
+    const entry = waiting.get(answer.requestId);
+    waiting.delete(answer.requestId);
+    if (answer.ok) entry.resolve(answer.data); else entry.reject(answer.error);
+  };
+  if (!message.storage) { show("no storage"); return; }
+  const answer = await ask({ op: "get", key: "clicks" });
+  show(String(answer.found ? answer.value : 0));
 });
 document.getElementById("add").addEventListener("click", async () => {
   const current = Number(document.getElementById("count").textContent);
@@ -576,7 +580,7 @@ test("people add sources of their own where allowed, and admins see and stop the
     settings: [{ type: "services", key: "services", label: "Feeds", kinds: ["mine"], min: 0, max: 2, perUser: { kinds: ["mine"], max: 2 } }],
   };
   // Lists the services it was given, marking the viewer's own.
-  const script = `const P = "calomir-widget/1";
+  const script = `const P = "calomir-widget/2";
 addEventListener("message", (event) => {
   if (event.data?.protocol === P && event.data.type === "init") {
     document.getElementById("list").textContent = event.data.services.map((service) => service.name + (service.personal ? " (mine)" : "")).join(", ") || "none";

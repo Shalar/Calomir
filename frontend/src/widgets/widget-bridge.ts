@@ -28,7 +28,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The message, if it's a well-formed calomir-widget/1 message; otherwise undefined. */
+/** The message, if it's a well-formed calomir-widget/2 message; otherwise undefined. */
 const STORAGE_KEY = /^[A-Za-z0-9_.-]{1,64}$/;
 const MAX_STORED_JSON = 16 * 1024 * 1024;
 

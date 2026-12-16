@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Shalar. The widget SDK is MIT-licensed (see widget-sdk/LICENSE); the rest of Calomir is AGPL-3.0-or-later.
 /**
- * Purpose: The messages between Calomir (the host page) and a widget in its sandboxed iframe: protocol "calomir-widget/1".
+ * Purpose: The messages between Calomir (the host page) and a widget in its sandboxed iframe: protocol "calomir-widget/2".
  * Responsibilities: Declare every message and its fields. Shared by the host bridge and the widget SDK.
  * Public APIs: PROTOCOL, HostMessage, WidgetMessage, WidgetInit, WidgetTheme, WidgetServiceInfo, CallError, MediaFetched
  * Dependencies: none (widgets bundle this file)
- * Notes: The host answers only messages that come from the widget's own frame, and only posts what the widget asked
- *        for: init answers "ready", results answer "call", "storage" and "mediaFetch", and "changed" tells it about a
- *        live stream it asked to watch ("live", until "liveStop"). A theme or language change reloads the widget. Messages are plain
- *        JSON; the host validates everything it receives.
+ * Notes: Version 2. The widget says "ready" to the page around its frame; the page answers init, with a MessagePort
+ *        (a MessageChannel's) that carries everything after: calls, storage, live streams, media fetches, resizes and
+ *        links from the widget, and results and "changed" from the page. Only the document that got the port can use
+ *        it, so a page the frame navigated to (still sandboxed, still origin "null") can't speak for the widget; the
+ *        page answers one "ready" per frame and stops a frame that says it again. A theme or language change reloads
+ *        the widget. Messages are plain JSON (media bytes are transferred); the page validates everything it receives.
  */
-export const PROTOCOL = "calomir-widget/1";
+export const PROTOCOL = "calomir-widget/2";
 
 export interface WidgetServiceInfo {
   readonly id: string;

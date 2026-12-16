@@ -13,6 +13,7 @@ function manifest(extra: Record<string, unknown> = {}): Record<string, unknown> 
     ...calendarManifest(),
     services: { weather: { label: "Open-Meteo", url: "base", testPath: "/v1/forecast", secret: { type: "template", fields: [{ label: "Location", list: true }] } }, sonarr: { label: "Sonarr", url: "base", testPath: "/status", secret: { type: "key", header: "X-Api-Key" } } },
     settings: [{ type: "services", key: "services", label: "Services", kinds: ["weather", "sonarr"], min: 0, max: 5 }],
+    ui: { entry: "index.html" },
     actions: [],
     ...extra,
   };

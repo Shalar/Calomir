@@ -20,10 +20,12 @@ export function WidgetBoard(props: { readonly widgets: readonly WidgetSummary[];
   }
   return (
     <div className={`widget-board${previewing ? "" : " packed"}`} aria-label={t("widgets.board")}>
-      {props.widgets.map((widget) => (previewing
+      {/* Keyed by place too: a widget that moves gets a new frame rather than its frame being moved, which would reload
+          it, and a frame that loads twice is stopped (WidgetFrame). */}
+      {props.widgets.map((widget, index) => (previewing
         // A preview never runs widgets or calls their services: it only shows which widgets appear.
         ? <div key={widget.id} className="card widget-placeholder" aria-label={widget.title}><strong>{widget.title}</strong><p className="muted">{t("preview.widgetPlaceholder")}</p></div>
-        : <WidgetFrame key={widget.id} widget={widget} />))}
+        : <WidgetFrame key={`${widget.id}@${String(index)}`} widget={widget} />))}
     </div>
   );
 }

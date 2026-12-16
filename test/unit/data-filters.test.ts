@@ -113,7 +113,7 @@ describe("the manifest's checks for data filters", () => {
     ...calendarManifest(),
     // Only Sonarr: the calendar's other services would have no action left to test them with.
     services: { sonarr: (calendarManifest()["services"] as Record<string, unknown>)["sonarr"] },
-    settings: [],
+    settings: [], ui: { entry: "index.html" },
     actions,
   });
   const messages = (value: unknown): string => widgetManifestSchema.safeParse(value).error?.issues.map((issue) => issue.message).join(" ") ?? "";

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseWidgetMessage, THEME_VARIABLES } from "../../frontend/src/widgets/widget-bridge.js";
 
-const P = "calomir-widget/1";
+const P = "calomir-widget/2";
 
 describe("widget bridge", () => {
   it("accepts well-formed messages", () => {
@@ -39,9 +39,9 @@ describe("widget bridge", () => {
   });
 
   it("accepts watching a live stream only with a stream name, a service and (to start) a request id", () => {
-    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", ...fields });
-    expect(message({ type: "live", requestId: "r1", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/1", type: "live", requestId: "r1", stream: "printer", service: "abc" });
-    expect(message({ type: "liveStop", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/1", type: "liveStop", stream: "printer", service: "abc" });
+    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/2", ...fields });
+    expect(message({ type: "live", requestId: "r1", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/2", type: "live", requestId: "r1", stream: "printer", service: "abc" });
+    expect(message({ type: "liveStop", stream: "printer", service: "abc" })).toEqual({ protocol: "calomir-widget/2", type: "liveStop", stream: "printer", service: "abc" });
     for (const bad of [{ type: "live", stream: "printer", service: "abc" }, { type: "live", requestId: "r1", stream: "../x", service: "abc" }, { type: "live", requestId: "r1", stream: "printer", service: "" },
       { type: "liveStop", stream: "printer", service: "x".repeat(65) }, { type: "live", requestId: "r".repeat(65), stream: "printer", service: "abc" }]) {
       expect(message(bad), JSON.stringify(bad)).toBeUndefined();
@@ -49,8 +49,8 @@ describe("widget bridge", () => {
   });
 
   it("accepts a media fetch only for Calomir's own media addresses, a plain range, and bytes or text", () => {
-    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "mediaFetch", requestId: "r1", as: "bytes", ...fields });
-    expect(message({ address: "/api/widget-media/v1.a.b.c/part.hash", range: "bytes=0-99" })).toEqual({ protocol: "calomir-widget/1", type: "mediaFetch", requestId: "r1", address: "/api/widget-media/v1.a.b.c/part.hash", as: "bytes", range: "bytes=0-99" });
+    const message = (fields: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/2", type: "mediaFetch", requestId: "r1", as: "bytes", ...fields });
+    expect(message({ address: "/api/widget-media/v1.a.b.c/part.hash", range: "bytes=0-99" })).toEqual({ protocol: "calomir-widget/2", type: "mediaFetch", requestId: "r1", address: "/api/widget-media/v1.a.b.c/part.hash", as: "bytes", range: "bytes=0-99" });
     expect(message({ address: "/api/widget-media/v1.a.b.c", as: "text" })).toMatchObject({ as: "text" });
     for (const bad of [{ address: "https://evil.example/api/widget-media/x" }, { address: "/api/admin/secrets" }, { address: "/api/widget-media/../admin" }, { address: "/api/widget-media/a/b/c" },
       { address: "/api/widget-media/x", range: "bytes=0-1,5-9" }, { address: "/api/widget-media/x", as: "json" }, { address: "//evil.example/api/widget-media/x" }]) {
@@ -59,16 +59,16 @@ describe("widget bridge", () => {
   });
 
   it("accepts openLink only for http(s) links of a sane length", () => {
-    const message = (url: unknown): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "openLink", url });
-    expect(message("https://www.imdb.com/title/tt0111161/")).toEqual({ protocol: "calomir-widget/1", type: "openLink", url: "https://www.imdb.com/title/tt0111161/" });
+    const message = (url: unknown): unknown => parseWidgetMessage({ protocol: "calomir-widget/2", type: "openLink", url });
+    expect(message("https://www.imdb.com/title/tt0111161/")).toEqual({ protocol: "calomir-widget/2", type: "openLink", url: "https://www.imdb.com/title/tt0111161/" });
     for (const bad of ["javascript:alert(1)", "data:text/html,x", "//evil.example", "file:///etc/passwd", 42, `https://x/${"a".repeat(2000)}`]) {
       expect(message(bad), String(bad).slice(0, 40)).toBeUndefined();
     }
   });
 
   it("accepts storage operations only with a valid key and a JSON value", () => {
-    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", ...operation });
-    expect(message({ op: "keys" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "keys" });
+    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/2", type: "storage", requestId: "s1", ...operation });
+    expect(message({ op: "keys" })).toEqual({ protocol: "calomir-widget/2", type: "storage", requestId: "s1", op: "keys" });
     expect(message({ op: "get", key: "last.view" })).toMatchObject({ op: "get", key: "last.view" });
     expect(message({ op: "set", key: "notes", value: { a: [1, null] } })).toMatchObject({ op: "set", value: { a: [1, null] } });
     const cyclic: Record<string, unknown> = {};
@@ -79,9 +79,9 @@ describe("widget bridge", () => {
   });
 
   it("passes the shared scope on, and treats anything else as the viewer's own storage", () => {
-    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", ...operation });
-    expect(message({ op: "keys", scope: "shared" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "keys", scope: "shared" });
+    const message = (operation: Record<string, unknown>): unknown => parseWidgetMessage({ protocol: "calomir-widget/2", type: "storage", requestId: "s1", ...operation });
+    expect(message({ op: "keys", scope: "shared" })).toEqual({ protocol: "calomir-widget/2", type: "storage", requestId: "s1", op: "keys", scope: "shared" });
     expect(message({ op: "set", key: "list", value: [1], scope: "shared" })).toMatchObject({ op: "set", key: "list", scope: "shared" });
-    expect(message({ op: "get", key: "list", scope: "everyone" })).toEqual({ protocol: "calomir-widget/1", type: "storage", requestId: "s1", op: "get", key: "list" });
+    expect(message({ op: "get", key: "list", scope: "everyone" })).toEqual({ protocol: "calomir-widget/2", type: "storage", requestId: "s1", op: "get", key: "list" });
   });
 });

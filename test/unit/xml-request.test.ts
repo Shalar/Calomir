@@ -15,7 +15,7 @@ const XMLRPC = "<?xml version=\"1.0\"?><methodCall><methodName>d.pause</methodNa
 const pause = { name: "pause", service: "rtorrent", access: "write", method: "POST", path: "/RPC2", format: "xml", fields: [], inputs: { hash: { type: "id" } }, xml: { template: XMLRPC } };
 
 function manifest(services: Record<string, unknown>, actions: unknown[]): Record<string, unknown> {
-  return { ...calendarManifest(), services, settings: [], actions };
+  return { ...calendarManifest(), services, settings: [], ui: { entry: "index.html" }, actions };
 }
 
 function issues(raw: unknown): string {

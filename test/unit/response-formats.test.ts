@@ -105,7 +105,7 @@ node_cpu_seconds_total{cpu="0",mode="idle"} NaN
 
 describe("the manifest's document formats", () => {
   const issues = (actions: Record<string, unknown>[], services?: Record<string, unknown>): string => {
-    const parsed = widgetManifestSchema.safeParse({ ...calendarManifest(), settings: [], actions,
+    const parsed = widgetManifestSchema.safeParse({ ...calendarManifest(), settings: [], ui: { entry: "index.html" }, actions,
       services: services ?? { web: { label: "Web", url: "base", testPath: "/", secret: { type: "template" } }, feed: { label: "Private feed", secret: { type: "template" } } } });
     return parsed.success ? "" : parsed.error.issues.map((issue) => issue.message).join(" | ");
   };

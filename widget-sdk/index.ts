@@ -198,8 +198,14 @@ export interface WidgetStorage {
   keys(): Promise<StorageKeys>;
 }
 
+/**
+ * The private channel to Calomir's page: the port that came with init. Everything after "ready" goes over it, so
+ * nothing but this document can speak for the widget (a page the frame navigated to has no port).
+ */
+let channel: MessagePort | undefined;
+
 function post(message: WidgetMessage): void {
-  window.parent.postMessage(message, "*");
+  channel?.postMessage(message);
 }
 
 function applyTheme(init: WidgetInit): void {
@@ -243,32 +249,49 @@ export function connect(): Promise<WidgetHost> {
   /** Live streams watched, by stream and service: their listeners. */
   const watchers = new Map<string, Set<() => void>>();
   let counter = 0;
+  /** Messages from Calomir's page, over the private channel. */
+  const receive = (event: MessageEvent<unknown>): void => {
+    if (typeof event.data !== "object" || event.data === null || (event.data as { protocol?: unknown }).protocol !== PROTOCOL) {
+      return;
+    }
+    const message = event.data as HostMessage;
+    if (message.type === "init") {
+      return;
+    }
+    if (message.type === "changed") {
+      watchers.get(`${message.stream}\u0000${message.service}`)?.forEach((listener) => { listener(); });
+      return;
+    }
+    const waiting = pending.get(message.requestId);
+    pending.delete(message.requestId);
+    if (message.ok) {
+      waiting?.resolve(message.data);
+    } else {
+      const error: CallError = message.error;
+      waiting?.reject(new CallFailed(error.code, error.message));
+    }
+  };
+
   return new Promise<WidgetHost>((resolveHost) => {
-    window.addEventListener("message", (event: MessageEvent<unknown>) => {
-      if (event.source !== window.parent || typeof event.data !== "object" || event.data === null) {
+    // "ready" goes to the page around the frame; its answer, init, brings the port everything else uses.
+    const onInit = (event: MessageEvent<unknown>): void => {
+      const message: unknown = event.data;
+      const port = event.ports[0];
+      if (event.source !== window.parent || port === undefined || typeof message !== "object" || message === null) {
         return;
       }
-      if ((event.data as { protocol?: unknown }).protocol !== PROTOCOL) {
+      const init = message as Partial<HostMessage>;
+      if (init.protocol !== PROTOCOL || init.type !== "init") {
         return;
       }
-      const message = event.data as HostMessage;
-      if (message.type === "init") {
-        applyTheme(message);
-        resolveHost(createHost(message));
-      } else if (message.type === "changed") {
-        watchers.get(`${message.stream}\u0000${message.service}`)?.forEach((listener) => { listener(); });
-      } else {
-        const waiting = pending.get(message.requestId);
-        pending.delete(message.requestId);
-        if (message.ok) {
-          waiting?.resolve(message.data);
-        } else {
-          const error: CallError = message.error;
-          waiting?.reject(new CallFailed(error.code, error.message));
-        }
-      }
-    });
-    post({ protocol: PROTOCOL, type: "ready" });
+      window.removeEventListener("message", onInit);
+      channel = port;
+      port.onmessage = receive;
+      applyTheme(init as WidgetInit);
+      resolveHost(createHost(init as WidgetInit));
+    };
+    window.addEventListener("message", onInit);
+    window.parent.postMessage({ protocol: PROTOCOL, type: "ready" } satisfies WidgetMessage, "*");
   });
 
   function createHost(init: WidgetInit): WidgetHost {

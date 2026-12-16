@@ -79,7 +79,8 @@ The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title,
 
 1. **The widget runs in a sandbox.** Its interface loads in an `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, from `/api/widget-ui/…`, which is served with a CSP that also sandboxes it if it's opened directly:
    - The widget has an opaque origin, so it has **no cookies** and **no access to Calomir's page or API**.
-   - It has **no network access** at all (`connect-src 'none'`).
+   - It has **no network access** at all (`connect-src 'none'`), and no nested frames, workers or plugins. Calomir's own bootstrap script runs before any widget code and removes WebRTC, which `connect-src` doesn't cover and Chromium doesn't let the CSP block (`webrtc 'block'` covers the browsers that do). Widget pages send no referrer.
+   - It talks to Calomir over a **private channel**: it says `ready` once, and the page answers with a `MessagePort` that carries everything after. A frame that loads a second page or says `ready` again is stopped on the spot and recorded in the audit log, so a page a widget navigates to can't use the bridge.
 2. **Data only through Calomir.** The widget asks the page for one of its **declared actions** by name. Calomir then does, in order:
    1. checks that the package is enabled and approved, that the viewer may see the widget, and, for a `write` action, that the viewer isn't a guest and is in one of the widget's groups allowed to change data;
    2. checks the action and its parameters against the manifest;
@@ -93,7 +94,7 @@ The **Edit** dialog (it opens like menu items) has three tabs: **Setup** (title,
 3. **Live updates carry no data.** A widget can ask to hear when one of its declared streams says something changed. Calomir keeps that connection to the service itself, with the secret as for a call, and tells the widget only *that* something changed (after checking the viewer may see the widget); the widget then calls its actions again through the steps above.
 4. **Nothing secret reaches the browser.** The widget gets its title, plain settings (numbers, text, choices), its services as names only (no addresses, no secret ids), the language, the theme colours, and the filtered data.
 
-What this doesn't stop: a widget can show, or send elsewhere, data the viewer is allowed to see: by navigating its frame, or by WebRTC, which `connect-src` doesn't cover (the widget's CSP also says `webrtc 'block'`, which only some browsers enforce). Install only widgets you'd trust with that.
+What this doesn't stop: a widget can show data the viewer is allowed to see, and a malicious one could still put some of it in the address of a page it navigates its frame to. Browsers give no way to forbid that navigation (the CSP directive meant for it was dropped), so Calomir stops the widget the moment its frame loads another page and records it in the audit log, but the address has gone out by then. Install only widgets you'd trust with what they show, and watch the audit log for `widget.frameStopped`.
 
 ## Writing a widget
 
@@ -327,7 +328,7 @@ const episodes = await host.call("episodes", services[0].id, { query: { start: n
 - **Room:** `host.onSize(({ width, height, band }) => …)` reports the frame's size now and whenever it changes; `band` is `"narrow"` (one column, and always on a phone), `"medium"` (from 560px) or `"wide"` (from 960px). Switch layouts by it: a list when narrow, a grid when wide.
 - **Content Security Policy:** under the widget CSP, inline `<script>` doesn't run. With Vite, set `build.modulePreload.polyfill: false`, as in `vite.widgets.config.ts`.
 
-The protocol (`calomir-widget/1`, in `widget-sdk/protocol.ts`) is plain `postMessage`:
+The protocol (`calomir-widget/2`, in `widget-sdk/protocol.ts`, SDK 1.5.0) is `postMessage` and then a private channel: the widget says `ready` to the page around its frame once, and the page answers `init` with a `MessagePort` that carries everything after, both ways. Only the document that said `ready` holds the port, so a page the frame navigated to (still sandboxed, still origin `"null"`) can't use the bridge, and a second page load or `ready` stops the widget (recorded in the audit log). Over the channel:
 - The widget sends `ready`; Calomir answers with `init`.
 - The widget sends `call`; Calomir answers with `result`.
 - The widget sends `resize`.

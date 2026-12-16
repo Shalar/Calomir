@@ -24,7 +24,7 @@ const svg = (body: string): Uint8Array => new TextEncoder().encode(`<svg xmlns="
 function withActions(actions: unknown[]): Record<string, unknown> {
   // Only Sonarr (given a testPath): the calendar's other services would have no action left to test them with.
   const sonarr = (calendarManifest()["services"] as Record<string, Record<string, unknown>>)["sonarr"];
-  return { ...calendarManifest(), services: { sonarr: { ...sonarr, testPath: "/system/status" } }, settings: [], actions };
+  return { ...calendarManifest(), services: { sonarr: { ...sonarr, testPath: "/system/status" } }, settings: [], ui: { entry: "index.html" }, actions };
 }
 
 function issues(manifest: unknown): string {

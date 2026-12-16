@@ -85,7 +85,7 @@ describe("the manifest's checks for people", () => {
   const manifest = (actions: unknown[]): unknown => ({
     ...calendarManifest(),
     services: { sonarr: (calendarManifest()["services"] as Record<string, unknown>)["sonarr"] },
-    settings: [],
+    settings: [], ui: { entry: "index.html" },
     actions,
   });
   const messages = (value: unknown): string => widgetManifestSchema.safeParse(value).error?.issues.map((issue) => issue.message).join(" ") ?? "";

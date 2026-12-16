@@ -15,7 +15,7 @@ import { calendarManifest } from "../support/widget-packages.js";
 const TESTED = { token: "0.x", address: "http://sonarr.lan:8989" };
 
 function withServices(services: Record<string, unknown>): Record<string, unknown> {
-  return { ...calendarManifest(), services, settings: [], actions: [] };
+  return { ...calendarManifest(), services, settings: [], ui: { entry: "index.html" }, actions: [] };
 }
 
 function issues(manifest: unknown): string {
@@ -161,7 +161,7 @@ describe("a secret's base addresses", () => {
 
 describe("the address each service takes", () => {
   const action = (name: string, service: string, path: string): Record<string, unknown> => ({ name, service, method: "GET", path, fields: [] });
-  const manifest = (services: Record<string, unknown>, actions: Record<string, unknown>[]): Record<string, unknown> => ({ ...calendarManifest(), services, settings: [], actions });
+  const manifest = (services: Record<string, unknown>, actions: Record<string, unknown>[]): Record<string, unknown> => ({ ...calendarManifest(), services, settings: [], ui: { entry: "index.html" }, actions });
 
   it("is declared per service: a base address or a full one (a template's is full unless it says base)", () => {
     const parsed = widgetManifestSchema.parse(manifest({
