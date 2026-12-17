@@ -21,6 +21,7 @@ import { joinUrl, ServiceHttp, ServiceRejectedError } from "./service-http.js";
 import { serviceTarget } from "./service-target.js";
 import { requestTarget, ServiceSessions } from "./service-sessions.js";
 import { isRunnableAction, type WidgetAction, type WidgetManifest } from "./widget-manifest.js";
+import { checkWidgetImage, DEFAULT_IMAGE_TYPES, MAX_IMAGE_BYTES } from "./widget-images.js";
 
 /** How a kind is tested: its testPath, or one of its read actions. */
 export type TestPlan =
@@ -108,6 +109,11 @@ export class ServiceTester {
           return own;
         };
         if (plan.kind === "path") {
+          if (kind.testFormat === "image") {
+            // An image server: the answer must be an image, by its bytes (not a sign-in page that answered 200).
+            checkWidgetImage(await this.http.requestBytes({ service: label, baseUrl: target.baseUrl, path: target.path, query: sent(new URLSearchParams()), headers, accept: "image/*", maxBytes: MAX_IMAGE_BYTES, publicOnly }), DEFAULT_IMAGE_TYPES, label);
+            return;
+          }
           await this.http.requestJson({ service: label, method: "GET", baseUrl: target.baseUrl, path: target.path, query: sent(new URLSearchParams()), headers, publicOnly });
           return;
         }

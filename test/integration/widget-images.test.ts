@@ -46,6 +46,7 @@ describe(`widget images on ${testDialect}`, () => {
   let database: FreshDatabase;
   let instance: TestInstance;
   let service: Server;
+  let secret = { id: "" };
   let origin = "";
   let admin: supertest.Agent;
   let widget = "";
@@ -93,7 +94,7 @@ describe(`widget images on ${testDialect}`, () => {
     expect((await admin.put("/api/admin/widget-packages/art").send({ enabled: true })).status).toBe(204);
     // Nothing listens on port 9 (discard) on the test machine's loopback.
     const nowhere = "http://127.0.0.1:9";
-    const secret = { id: await testedSecret(admin, { name: "Media key", service: "media", credential: { type: "key", value: "media-key-1" }, allowedOrigins: [origin, nowhere] }) };
+    secret = { id: await testedSecret(admin, { name: "Media key", service: "media", credential: { type: "key", value: "media-key-1" }, allowedOrigins: [origin, nowhere] }) };
     const administrators = ((await admin.get("/api/admin/groups")).body as { id: string; key: string | null }[]).find((group) => group.key === "administrators")?.id ?? "";
     const created = await admin.post("/api/admin/widgets").send({ type: "art", title: "Art", allowGroups: [administrators], settings: { services: [{ id: ENTRY, name: "Media", kind: "media", url: origin, secretId: secret.id }, { id: NOWHERE, name: "Nowhere", kind: "media", url: nowhere, secretId: secret.id }] } });
     expect(created.status).toBe(201);
@@ -163,5 +164,21 @@ describe(`widget images on ${testDialect}`, () => {
     const response = await call("ping", { check: "ok" }, NOWHERE);
     expect(response.status).toBe(200);
     expect((response.body as { data: unknown }).data).toMatchObject({ up: false, status: null, error: "unreachable" });
+  });
+
+  it("tests a service that only serves images by an image at its testPath, and refuses anything else there", async () => {
+    const pictures = (id: string, testPath: string | undefined, testFormat: string): Record<string, unknown> => ({
+      ...artManifest(), id, title: id, actions: [{ name: "poster", service: "media", method: "GET", path: "/items/{itemId}/poster", pathParams: { itemId: { type: "id" } }, fields: [], format: "image" }],
+      services: { media: { label: "Media", url: "base", ...(testPath === undefined ? {} : { testPath }), testFormat, secret: { type: "key", header: "X-Api-Key" } } },
+    });
+    // Saying what the testPath answers with needs a testPath.
+    expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(pictures("nopath", undefined, "image")) })).status).toBe(400);
+    for (const [id, path] of [["pictures", "/items/good/poster"], ["fakepictures", "/items/html/poster"]] as const) {
+      expect((await admin.post("/api/admin/widget-packages").send({ data: packageBase64(pictures(id, path, "image")) })).status).toBe(201);
+      expect((await admin.put(`/api/admin/widget-packages/${id}`).send({ enabled: true })).status).toBe(204);
+    }
+    expect((await admin.post("/api/admin/widgets/service-test").send({ type: "pictures", kind: "media", url: origin, secretId: secret.id })).status).toBe(200);
+    // A page that says it's an image, but isn't one by its bytes, doesn't pass.
+    expect((await admin.post("/api/admin/widgets/service-test").send({ type: "fakepictures", kind: "media", url: origin, secretId: secret.id })).status).toBe(502);
   });
 });

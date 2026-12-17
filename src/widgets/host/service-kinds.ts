@@ -1,7 +1,7 @@
 /**
  * Purpose: The part of the widget manifest that says which services a widget talks to and what each needs to sign in.
  * Responsibilities: The zod schema for one service kind: its label, the service it is (`service`, a lowercase slug
- *                   any widget may share), its secret (`key`, `login` or `template`, with how Calomir sends it), the address it takes (`url`: "base" or "full") and its testPath. Helpers for the slug, the
+ *                   any widget may share), its secret (`key`, `login` or `template`, with how Calomir sends it), the address it takes (`url`: "base" or "full") and its testPath (answered with JSON, or an image). Helpers for the slug, the
  *                   address type and template tags.
  * Public APIs: serviceKindSchema, ServiceKind, secretSpecSchema, SecretSpec, SecretType, StoredSecretType, SECRET_TYPES,
  *              TemplateSpec, TEMPLATE_TAG, templateTags, serviceSlugOf, urlTypeOf, UrlType, SERVICE_SLUG, MAX_TEMPLATE_FIELDS,
@@ -128,6 +128,11 @@ export const serviceKindSchema = z.object({
   url: z.enum(["base", "full"]).optional(),
   /** A GET path that shows whether the secret works (only the outcome is shown). */
   testPath: fixedPath.refine((path) => path.startsWith("/") && !path.includes("{"), "Give a fixed path such as /api/v3/system/status.").optional(),
+  /**
+   * What the testPath answers with: "json" (the default) or "image", for a service that only serves images (an image
+   * server such as TMDB's): its answer must then be an image, by its bytes.
+   */
+  testFormat: z.enum(["json", "image"]).optional(),
   /**
    * Each person signs in themselves (their own login or key, through Calomir's Sign in dialog), and their calls go
    * out as them: the admin gives only the address, with no shared secret. For services that act as the person

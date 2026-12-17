@@ -111,6 +111,9 @@ export const widgetManifestSchema = z.object({
     if (kind.testPath === undefined && !manifest.actions.some((action) => action.service === name && isRunnableAction(action))) {
       issue(`Service "${name}" has nothing to test its secret with: give it a testPath, or a read action that needs no values.`);
     }
+    if (kind.testFormat !== undefined && kind.testPath === undefined) {
+      issue(`Service "${name}" says what its testPath answers with, but has no testPath.`);
+    }
     if (full && kind.testPath !== undefined) {
       issue(`Service "${name}" reads its full address as it is, so it can't have a testPath.`);
     }
