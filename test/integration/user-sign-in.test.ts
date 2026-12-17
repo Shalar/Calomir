@@ -2,14 +2,16 @@
  * Purpose: Integration tests for services each person signs in to themselves (`userSignIn`), on every database,
  *          against a Seerr-like fake: the admin sets up only the address; each person signs in through Calomir (tried
  *          before saving), and their calls go out as them, with their own session and cached answers; nothing falls
- *          back to a shared secret; visitors and people without a sign-in get "sign_in_needed"; signing out ends it.
+ *          back to a shared secret; visitors and people without a sign-in get "sign_in_needed"; signing out ends it;
+ *          and a sign-in goes only to the address it was made for.
  * Dependencies: vitest, node:http, ../support/test-instance, ../support/test-databases, ../support/widget-packages
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type supertest from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFreshDatabase, testDialect, type FreshDatabase } from "../support/test-databases.js";
+import { WidgetSignIn } from "../../src/db/entities/index.js";
+import { createFreshDatabase, testDialect, withAppDatabase, type FreshDatabase } from "../support/test-databases.js";
 import { TestInstance } from "../support/test-instance.js";
 import { packageBase64, requestsManifest } from "../support/widget-packages.js";
 
@@ -27,6 +29,7 @@ describe(`services people sign in to themselves on ${testDialect}`, () => {
   let ann: supertest.Agent;
   let bob: supertest.Agent;
   let widget = "";
+  let origin = "";
   const seen = { logins: [] as string[], requests: [] as string[], meCalls: 0 };
 
   beforeAll(async () => {
@@ -71,7 +74,7 @@ describe(`services people sign in to themselves on ${testDialect}`, () => {
       });
     });
     await new Promise<void>((resolve) => seerr.listen(0, "127.0.0.1", resolve));
-    const origin = `http://127.0.0.1:${String((seerr.address() as AddressInfo).port)}`;
+    origin = `http://127.0.0.1:${String((seerr.address() as AddressInfo).port)}`;
     database = await createFreshDatabase();
     instance = await TestInstance.start();
     await instance.completeSetup(database.url, ADMIN);
@@ -172,5 +175,35 @@ describe(`services people sign in to themselves on ${testDialect}`, () => {
     await ann.put(`/api/widgets/${widget}/sign-ins/${ENTRY}`).send({ credential: { type: "key", value: "x" } }).expect(400);
     await ann.put(`/api/widgets/${widget}/sign-ins/a9999999-9999-4999-8999-999999999999`).send({ credential: { type: "login", username: "a", password: "b" } }).expect(404);
     await instance.agent().put(`/api/widgets/${widget}/sign-ins/${ENTRY}`).send({ credential: { type: "login", username: "a", password: "b" } }).expect(403);
+  });
+
+  it("keeps each sign-in to its address: moving the service signs people out, and they're told why", async () => {
+    const view = async (): Promise<{ id: string; version: number; signIns: Record<string, number> }> =>
+      ((await admin.get("/api/admin/widgets")).body as { id: string; version: number; signIns: Record<string, number> }[]).find((one) => one.id === widget) ?? { id: "", version: 0, signIns: {} };
+    const moveTo = async (url: string): Promise<void> => {
+      await admin.put(`/api/admin/widgets/${widget}`).send({ version: (await view()).version, settings: { services: [{ id: ENTRY, name: "Seerr", kind: "seerr", url }] } }).expect(204);
+    };
+    // Bob is signed in (from above); the admin sees one sign-in on the entry.
+    expect((await view()).signIns).toEqual({ [ENTRY]: 1 });
+    // A sign-in saved before addresses were kept is tied to the address it's used at, and keeps working.
+    await withAppDatabase(database.url, async (handle) => { await handle.fork().nativeUpdate(WidgetSignIn, { widget }, { address: null }); });
+    expect((await me(bob)).body).toEqual({ data: { id: 2, email: "bob@x" } });
+    // The same address written another way (a trailing slash) is the same address.
+    await moveTo(`${origin}/`);
+    expect((await me(bob)).body).toEqual({ data: { id: 2, email: "bob@x" } });
+    // Another address (the same Seerr by another name): Bob's credential isn't sent there; he's asked to sign in again.
+    await moveTo(origin.replace("127.0.0.1", "localhost"));
+    expect((await me(bob)).body).toMatchObject({ error: { code: "sign_in_needed" } });
+    const services = ((await bob.get(`/api/widgets/${widget}/sign-ins`)).body as { services: { signedIn: boolean; moved?: boolean }[] }).services;
+    expect(services[0]).toMatchObject({ signedIn: false, moved: true });
+    expect((await view()).signIns).toEqual({});
+    // Moving back doesn't bring the old sign-in back: it was erased.
+    await moveTo(origin);
+    expect((await me(bob)).body).toMatchObject({ error: { code: "sign_in_needed" } });
+    // Signing in again works, at the address it's for now (the other one: tries at this one were used up above).
+    await moveTo(origin.replace("127.0.0.1", "localhost"));
+    expect((await signIn(bob, "bob@x", "bob-pw")).status).toBe(204);
+    expect((await me(bob)).body).toEqual({ data: { id: 2, email: "bob@x" } });
+    expect((await bob.get(`/api/widgets/${widget}/sign-ins`)).body).toMatchObject({ services: [{ signedIn: true }] });
   });
 });

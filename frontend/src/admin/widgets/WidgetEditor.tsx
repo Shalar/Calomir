@@ -68,6 +68,10 @@ export function WidgetEditor(props: Props): JSX.Element {
       (caught: unknown) => { setTests((current) => ({ ...current, [entry.id]: errorText(caught) })); },
     );
   };
+  // The saved services' addresses: people's own sign-ins stay with these, so changing one asks them to sign in again.
+  const savedServices = servicesField === undefined ? undefined : props.widget.settings[servicesField.key];
+  const savedUrls: Record<string, string> = Object.fromEntries((Array.isArray(savedServices) ? savedServices as { id?: unknown; url?: unknown }[] : [])
+    .flatMap((entry) => (typeof entry.id === "string" && typeof entry.url === "string" ? [[entry.id, entry.url]] : [])));
   const writes = canChangeData(pkg?.manifest);
   const filters = hasDataFilters(pkg?.manifest);
   const viewers = groupsThatSee(props.groups, draft.allowGroups);
@@ -153,7 +157,7 @@ export function WidgetEditor(props: Props): JSX.Element {
         <section {...panel("connect")}>
           <p className="muted">{t("settings.widgetEditor.connectHelp")}</p>
           <ServiceEntries field={servicesField} manifest={pkg.manifest} services={draft.services} secrets={secrets} canCreateSecrets={props.canCreateSecrets}
-            errors={errors} tests={tests} widgetId={props.widget.id} onTest={test}
+            errors={errors} tests={tests} widgetId={props.widget.id} onTest={test} saved={{ urls: savedUrls, signIns: props.widget.signIns }}
             onChange={(update) => { setDraft((current) => ({ ...current, services: update(current.services) })); }}
             onEntryChanged={(id) => { setTests((current) => withoutKey(current, id)); }}
             onSecretSaved={(choice) => { setCreated((current) => [...current, choice]); }} />

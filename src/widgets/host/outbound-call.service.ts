@@ -123,7 +123,7 @@ export class OutboundCallService {
     const signInKind = manifest.services[entry.kind];
     // An OAuth sign-in's token is refreshed first when it's about to run out.
     const ownCredential = signInUser === undefined ? undefined
-      : (signInKind?.oauth !== undefined ? await this.oauthTokens.credentialFor(signInKind.oauth, entry.name, widget.id, signInUser, entry.id) : await this.signIns.credentialFor(widget.id, signInUser, entry.id))
+      : (signInKind?.oauth !== undefined ? await this.oauthTokens.credentialFor(signInKind.oauth, entry.name, widget.id, signInUser, entry.id, entry.url) : await this.signIns.credentialFor(widget.id, signInUser, entry.id, entry.url))
         ?? OutboundCallService.signInNeeded(entry.name);
     if (entry.kind !== action.service) {
       throw new ForbiddenError(`"${action.name}" talks to ${manifest.services[action.service]?.label ?? action.service}, but that service entry is ${manifest.services[entry.kind]?.label ?? entry.kind}.`);

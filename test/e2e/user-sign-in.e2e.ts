@@ -182,3 +182,27 @@ for (const screen of SCREENS) {
     expect(await layoutProblems(page, screen.touch)).toEqual([]);
   });
 }
+
+test("moving a service warns the admin how many people sign in again, and tells them why", async ({ browser }) => {
+  // Ann is signed in to Seerr (above). The admin points it at another address: before saving, they're told.
+  const page = await signIn(browser, ADMIN, { viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
+  await page.getByRole("button", { name: "Edit Requests" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Requests" });
+  const warning = edit.getByText("1 person is signed in to Seerr here.", { exact: false });
+  await expect(warning).toHaveCount(0);
+  await edit.getByLabel("Seerr address").fill(origin.replace("127.0.0.1", "localhost"));
+  await expect(warning).toBeVisible();
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+
+  // Ann's sign-in didn't follow: she's asked to sign in again, and told why.
+  const ann = await signIn(browser, ANN, { viewport: { width: 1280, height: 1000 } });
+  await ann.getByRole("region", { name: "Requests" }).getByRole("button", { name: "Sign in" }).click();
+  const dialog = ann.getByRole("dialog", { name: "Sign in: Requests" });
+  await expect(dialog.getByText("Seerr's address changed, so you're signed out: sign in again")).toBeVisible();
+  await dialog.getByLabel("Username").fill("ann@x");
+  await dialog.getByLabel("Password", { exact: true }).fill("ann-pw");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog.getByText("Signed in", { exact: true })).toBeVisible();
+});

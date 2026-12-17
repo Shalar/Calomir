@@ -30,9 +30,12 @@ export class OAuthTokensService {
     @Inject(ServiceHttp) private readonly http: ServiceHttp,
   ) {}
 
-  /** The person's access token for the entry, refreshed first if it's about to run out; undefined if not signed in. */
-  public async credentialFor(spec: OAuthSpec, label: string, widgetId: string, userId: string, entryId: string): Promise<Credential | undefined> {
-    const tokens = await this.signIns.oauthTokensFor(widgetId, userId, entryId);
+  /**
+   * The person's access token for the entry at `url`, refreshed first if it's about to run out; undefined if not signed
+   * in, or signed in at another address.
+   */
+  public async credentialFor(spec: OAuthSpec, label: string, widgetId: string, userId: string, entryId: string, url: string): Promise<Credential | undefined> {
+    const tokens = await this.signIns.oauthTokensFor(widgetId, userId, entryId, url);
     if (tokens === undefined) {
       return undefined;
     }
@@ -52,8 +55,8 @@ export class OAuthTokensService {
   }
 
   /** Revokes the person's token at the provider, if it has a revoke endpoint (best effort). */
-  public async revoke(spec: OAuthSpec, label: string, widgetId: string, userId: string, entryId: string): Promise<void> {
-    const tokens = await this.signIns.oauthTokensFor(widgetId, userId, entryId);
+  public async revoke(spec: OAuthSpec, label: string, widgetId: string, userId: string, entryId: string, url: string): Promise<void> {
+    const tokens = await this.signIns.oauthTokensFor(widgetId, userId, entryId, url);
     const client = await this.clients.clientFor(widgetId, entryId);
     if (tokens !== undefined && client !== undefined) {
       await new OAuth(this.http, label).revoke(spec, client, tokens.refreshToken ?? tokens.accessToken);

@@ -35,10 +35,13 @@ import { personalMaxOf, serviceEntriesOf, serviceSlugOf, settingsSchemaFor, type
 import { safeDefaults, ServiceTester, testServicePlan } from "./service-tester.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import type { WidgetCreate, WidgetUpdate } from "./widget-schemas.js";
+import { UserSignInsService } from "./user-sign-ins.service.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
 
 export interface AdminWidgetView extends WidgetRecord {
   readonly scopeRules: readonly ScopeRuleView[];
+  /** How many people are signed in to each service entry they sign in to themselves, by entry id. */
+  readonly signIns: Readonly<Record<string, number>>;
 }
 
 export type ScopeOption = FilterOption;
@@ -85,11 +88,13 @@ export class WidgetAdminService {
     @Inject(OutboundCallService) private readonly outbound: OutboundCallService,
     @Inject(SecretStoreService) private readonly secrets: SecretStoreService,
     @Inject(ServiceTester) private readonly tester: ServiceTester,
+    @Inject(UserSignInsService) private readonly signIns: UserSignInsService,
   ) {}
 
   public async list(): Promise<AdminWidgetView[]> {
     const widgets = await this.store.all();
-    return Promise.all(widgets.map(async (widget) => ({ ...widget, scopeRules: await this.scopeRules.rulesFor(widget.id) })));
+    const signIns = await this.signIns.counts();
+    return Promise.all(widgets.map(async (widget) => ({ ...widget, scopeRules: await this.scopeRules.rulesFor(widget.id), signIns: signIns.get(widget.id) ?? {} })));
   }
 
   public async create(input: WidgetCreate): Promise<string> {
@@ -147,6 +152,15 @@ export class WidgetAdminService {
         await WidgetAdminService.replaceUsers(em, id, input.allowUsers ?? current.allowUsers, input.writeUsers ?? current.writeUsers, input.sourceUsers ?? current.sourceUsers);
       }
     });
+    if (settings !== undefined) {
+      // People's own sign-ins never follow an entry to a new address: those are erased (and removed entries' go).
+      const manifest = this.packages.manifest(before.type);
+      const addresses = (raw: unknown): Map<string, string> => {
+        const parsed = settingsSchemaFor(manifest).safeParse(raw);
+        return new Map(parsed.success ? serviceEntriesOf(manifest, parsed.data).map((entry) => [entry.id, entry.url]) : []);
+      };
+      await this.signIns.entriesChanged(id, addresses(before.settings), addresses(settings));
+    }
   }
 
   public async move(id: string, afterId: string | null): Promise<void> {

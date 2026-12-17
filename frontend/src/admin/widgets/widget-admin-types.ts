@@ -225,6 +225,8 @@ export interface AdminWidget {
   readonly allowUsers: readonly string[];
   readonly writeUsers: readonly string[];
   readonly scopeRules: readonly ScopeRuleTarget[];
+  /** How many people are signed in to each service entry they sign in to themselves, by entry id. */
+  readonly signIns: Readonly<Record<string, number>>;
   /** Storage limits in bytes: per user (null without storage) and in total (null: unlimited). */
   readonly storagePerUser: number | null;
   readonly storageTotal: number | null;

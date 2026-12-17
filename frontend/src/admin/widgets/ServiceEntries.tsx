@@ -24,6 +24,8 @@ interface Props {
   readonly tests: Readonly<Record<string, string>>;
   /** The saved widget (editing), for its OAuth apps. */
   readonly widgetId?: string | undefined;
+  /** Editing: each saved entry's address and how many people are signed in to it, by entry id. */
+  readonly saved?: { readonly urls: Readonly<Record<string, string>>; readonly signIns: Readonly<Record<string, number>> } | undefined;
   /** Tests one entry (editing); without it, there's no Test button. */
   readonly onTest?: ((entry: ServiceEntry) => void) | undefined;
   readonly onChange: (update: (services: readonly ServiceEntry[]) => ServiceEntry[]) => void;
@@ -47,6 +49,7 @@ export function ServiceEntries(props: Props): JSX.Element {
         <ServiceConnect key={entry.id} entry={entry} position={index + 1} kinds={field.kinds} manifest={props.manifest} secrets={props.secrets}
           canCreateSecrets={props.canCreateSecrets} errors={props.errors} path={(key) => `settings.${field.key}.${String(index)}.${key}`} testStatus={props.tests[entry.id]}
           removable={props.services.length > field.min} widgetId={props.widgetId}
+          savedUrl={props.saved?.urls[entry.id]} signedInCount={props.saved?.signIns[entry.id] ?? 0}
           onTest={props.onTest === undefined ? undefined : (): void => { props.onTest?.(entry); }}
           onChange={(change) => { props.onChange((current) => current.map((one) => (one.id === entry.id ? { ...one, ...change } : one))); props.onEntryChanged(entry.id); }}
           onSecretSaved={props.onSecretSaved}

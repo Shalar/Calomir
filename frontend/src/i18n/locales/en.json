@@ -111,7 +111,8 @@
       "openPlex": "Open Plex",
       "waiting": "Waiting for you to allow it…",
       "codeLabel": "Quick Connect code",
-      "openService": "Open {{service}}"
+      "openService": "Open {{service}}",
+      "moved": "{{service}}'s address changed, so you're signed out: sign in again"
     },
     "stopped": "This widget tried to leave its page, so it was stopped. Administrators can see this in the audit log."
   },
@@ -1179,7 +1180,9 @@
       "oauthChecking": "Checking with the provider…",
       "oauthSaved": "Saved: the provider knows this app.",
       "oauthSaveFirst": "Save the widget first, then register Calomir with {{service}} here.",
-      "connectHelp": "Where the widget gets its data: each service's saved secret (it brings its address), or a new one. Test checks a service without saving."
+      "connectHelp": "Where the widget gets its data: each service's saved secret (it brings its address), or a new one. Test checks a service without saving.",
+      "signInsMove_one": "{{count}} person is signed in to {{service}} here. Their sign-in won't go to a new address: saving this one signs them out, and they sign in again.",
+      "signInsMove_other": "{{count}} people are signed in to {{service}} here. Their sign-ins won't go to a new address: saving this one signs them out, and they sign in again."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

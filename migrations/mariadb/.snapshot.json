@@ -6383,6 +6383,23 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "address": {
+          "name": "address",
+          "type": "varchar(2048)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 2048,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "created_at": {
           "name": "created_at",
           "type": "datetime",
@@ -6433,6 +6450,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "moved": {
+          "name": "moved",
+          "type": "tinyint(1)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "secret_cipher": {
           "name": "secret_cipher",

@@ -19,7 +19,7 @@ import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
-import { secretsFor } from "./add-widget-steps.js";
+import { addressOf, secretsFor } from "./add-widget-steps.js";
 import { allowsAddress, exposureOf } from "./exposure.js";
 import { OAuthClientEditor } from "./OAuthClientEditor.js";
 import { SecretFormFields, useSecretForm, type SavedSecret } from "./SecretForm.js";
@@ -46,6 +46,9 @@ interface Props {
   readonly removable: boolean;
   /** The saved widget (editing), for its OAuth apps. */
   readonly widgetId?: string | undefined;
+  /** Editing: the entry's saved address, and how many people are signed in to it (a service they sign in to). */
+  readonly savedUrl?: string | undefined;
+  readonly signedInCount?: number;
   /** Tests this entry (editing); without it, there's no Test button. */
   readonly onTest?: (() => void) | undefined;
   readonly onChange: (change: Partial<ServiceEntry>) => void;
@@ -145,6 +148,10 @@ export function ServiceConnect(props: Props): JSX.Element {
             {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} placeholder="https://" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />}
           </Field>
           <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
+          {/* People's sign-ins don't follow a service to a new address: saying how many sign in again, before saving. */}
+          {props.savedUrl === undefined || (props.signedInCount ?? 0) === 0 || (addressOf(entry.url) ?? entry.url) === (addressOf(props.savedUrl) ?? props.savedUrl) ? null : (
+            <p className="warning" role="note">{t("settings.widgetEditor.signInsMove", { count: props.signedInCount ?? 0, service: kind.label })}</p>
+          )}
           {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={props.widgetId} entryId={entry.id} service={kind.label} /> : null}
         </>
       ) : (

@@ -111,7 +111,8 @@
       "openPlex": "Plex öffnen",
       "waiting": "Wartet auf deine Freigabe…",
       "codeLabel": "Quick-Connect-Code",
-      "openService": "{{service}} öffnen"
+      "openService": "{{service}} öffnen",
+      "moved": "Die Adresse von {{service}} hat sich geändert, daher bist du abgemeldet: melde dich erneut an"
     },
     "stopped": "Dieses Widget wollte seine Seite verlassen und wurde deshalb gestoppt. Administratoren sehen das im Prüfprotokoll."
   },
@@ -1179,7 +1180,9 @@
       "oauthChecking": "Wird beim Anbieter geprüft…",
       "oauthSaved": "Gespeichert: Der Anbieter kennt diese App.",
       "oauthSaveFirst": "Speichere zuerst das Widget und registriere Calomir dann hier bei {{service}}.",
-      "connectHelp": "Woher das Widget seine Daten bekommt: das gespeicherte Geheimnis jedes Dienstes (es bringt seine Adresse mit) oder ein neues. Testen prüft einen Dienst, ohne zu speichern."
+      "connectHelp": "Woher das Widget seine Daten bekommt: das gespeicherte Geheimnis jedes Dienstes (es bringt seine Adresse mit) oder ein neues. Testen prüft einen Dienst, ohne zu speichern.",
+      "signInsMove_one": "{{count}} Person ist hier bei {{service}} angemeldet. Ihre Anmeldung geht nicht an eine neue Adresse: Speichern meldet sie ab, und sie meldet sich erneut an.",
+      "signInsMove_other": "{{count}} Personen sind hier bei {{service}} angemeldet. Ihre Anmeldungen gehen nicht an eine neue Adresse: Speichern meldet sie ab, und sie melden sich erneut an."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

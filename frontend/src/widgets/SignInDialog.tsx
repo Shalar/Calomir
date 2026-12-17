@@ -28,6 +28,8 @@ interface SignInService {
   /** Signed in to at the service itself: approving Calomir on plex.tv, or Jellyfin's Quick Connect. */
   readonly flow?: "plex" | "jellyfin" | "oauth";
   readonly signedIn: boolean;
+  /** Signed in before the service's address changed: that sign-in was erased. */
+  readonly moved?: true;
 }
 
 /** A sign-in at the service, while the dialog waits for it. */
@@ -130,7 +132,7 @@ export function SignInDialog(props: { readonly widgetId: string; readonly title:
             <li key={candidate.entryId} className="row">
               <span>
                 <strong>{candidate.name}</strong> <span className="muted">{candidate.label}</span>
-                <span className="detail-line muted">{candidate.signedIn ? t("widgets.signIn.signedIn") : t("widgets.signIn.notSignedIn")}</span>
+                <span className="detail-line muted">{candidate.signedIn ? t("widgets.signIn.signedIn") : candidate.moved === true ? t("widgets.signIn.moved", { service: candidate.name }) : t("widgets.signIn.notSignedIn")}</span>
               </span>
               {candidate.signedIn ? (
                 <span className="row">

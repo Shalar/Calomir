@@ -25,7 +25,7 @@ import { MenuStore } from "../../menu/menu-store.js";
 import { OutboundCallService, type CallInput } from "./outbound-call.service.js";
 import { personalOf, serviceEntriesOf, type SecretSpec, type ServiceEntry, type WidgetManifest } from "./widget-manifest.js";
 import type { WidgetStream } from "./widget-streams.js";
-import { UserSignInsService } from "./user-sign-ins.service.js";
+import { UserSignInsService, type SignInState } from "./user-sign-ins.service.js";
 import { placementLayout, type WidgetWidth } from "./widget-layout.js";
 import { WidgetPackagesService } from "./widget-packages.service.js";
 import { WidgetStore, type WidgetRecord } from "./widget-store.js";
@@ -107,11 +107,13 @@ export class WidgetsService {
     const { widget, manifest } = await this.require(principal, id);
     const settings = OutboundCallService.settingsOf(manifest, widget);
     const plain: Record<string, string | number | boolean> = {};
-    const signedIn = principal.kind === "user" ? await this.signIns.signedIn(widget.id, principal.userId) : new Set<string>();
+    const entries = serviceEntriesOf(manifest, settings);
+    const signedIn = principal.kind === "user" ? await this.signIns.signedIn(widget.id, principal.userId, new Map(entries.map((entry) => [entry.id, entry.url]))) : new Map<string, SignInState>();
     const services: WidgetStart["services"] = [
       // A service each person signs in to says whether this viewer has, so the widget can say "Sign in" instead of failing.
-      ...serviceEntriesOf(manifest, settings).map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind,
-        ...(manifest.services[entry.kind]?.userSignIn === true ? { signIn: signedIn.has(entry.id) ? "done" as const : "needed" as const } : {}) })),
+      // One signed in at an address the entry no longer has must sign in again: "needed".
+      ...entries.map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind,
+        ...(manifest.services[entry.kind]?.userSignIn === true ? { signIn: signedIn.get(entry.id) === "done" ? "done" as const : "needed" as const } : {}) })),
       // The viewer's own sources, marked as theirs.
       ...(principal.kind === "user" ? (await this.personal.entries(widget, principal.userId)).map((entry) => ({ id: entry.id, name: entry.name, kind: entry.kind, personal: true })) : []),
     ];

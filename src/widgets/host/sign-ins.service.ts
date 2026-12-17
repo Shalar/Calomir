@@ -39,7 +39,9 @@ import { WidgetsService } from "./widgets.service.js";
 
 /** What the Sign in dialog shows: each service the viewer signs in to themselves, and whether they have. */
 export interface SignInsView {
-  readonly services: readonly { readonly entryId: string; readonly name: string; readonly label: string; readonly secret: SecretSpec; readonly flow?: SignInFlow; readonly signedIn: boolean }[];
+  readonly services: readonly { readonly entryId: string; readonly name: string; readonly label: string; readonly secret: SecretSpec; readonly flow?: SignInFlow; readonly signedIn: boolean;
+    /** Signed in before the service's address changed: that sign-in was erased, and they're asked again. */
+    readonly moved?: true }[];
 }
 
 /** A flow as the dialog follows it: where to approve, or the code to enter; then whether it's done. */
@@ -100,10 +102,13 @@ export class SignInsService {
 
   public async list(principal: Principal, id: string): Promise<SignInsView> {
     const { widget, manifest, user } = await this.viewer(principal, id);
-    const signedIn = await this.signIns.signedIn(widget.id, user.userId);
+    const entries = SignInsService.entries(manifest, widget);
+    const states = await this.signIns.signedIn(widget.id, user.userId, new Map(entries.map(({ entry }) => [entry.id, entry.url])));
     return {
-      services: SignInsService.entries(manifest, widget).map(({ entry, kind }) => ({
-        entryId: entry.id, name: entry.name, label: kind.label, secret: kind.secret, signedIn: signedIn.has(entry.id),
+      services: entries.map(({ entry, kind }) => ({
+        entryId: entry.id, name: entry.name, label: kind.label, secret: kind.secret, signedIn: states.get(entry.id) === "done",
+        // Signed in before its address changed: asked again, and told why.
+        ...(states.get(entry.id) === "moved" ? { moved: true } : {}),
         ...(kind.signInFlow === undefined ? {} : { flow: kind.signInFlow }),
       })),
     };
@@ -227,7 +232,7 @@ export class SignInsService {
     const found = await this.viewer(principal, id);
     const { entry, kind } = SignInsService.entry(found, entryId);
     if (kind.oauth !== undefined) {
-      await this.oauthTokens.revoke(kind.oauth, kind.label, found.widget.id, found.user.userId, entryId);
+      await this.oauthTokens.revoke(kind.oauth, kind.label, found.widget.id, found.user.userId, entryId, entry.url);
     }
     const account = await this.signIns.remove(found.widget.id, found.user.userId, entryId);
     this.forget(signInSource(entry.url, found.user.userId, entryId));
@@ -293,7 +298,7 @@ export class SignInsService {
     } finally {
       this.sessions.forget(testKey);
     }
-    await this.signIns.save(found.widget.id, found.user.userId, entry.id, credential, oauth === undefined ? undefined : { ...(oauth.refreshToken === undefined ? {} : { refreshToken: oauth.refreshToken }), ...(oauth.expiresAt === undefined ? {} : { expiresAt: oauth.expiresAt }) });
+    await this.signIns.save(found.widget.id, found.user.userId, entry.id, entry.url, credential, oauth === undefined ? undefined : { ...(oauth.refreshToken === undefined ? {} : { refreshToken: oauth.refreshToken }), ...(oauth.expiresAt === undefined ? {} : { expiresAt: oauth.expiresAt }) });
     this.forget(source);
     await this.linkWhoTheyAre(found, entry, flowAccount);
   }
