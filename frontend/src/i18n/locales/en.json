@@ -1020,12 +1020,6 @@
     "widgetEditor": {
       "editTitle": "Edit {{name}}",
       "sections": "Widget sections",
-      "tabs": {
-        "setup": "Setup",
-        "access": "Access",
-        "filters": "Data filters"
-      },
-      "setupHelp": "What the widget is called and where its data comes from.",
       "title": "Title",
       "shown": "Shown on Home",
       "service": "Service {{name}}",
@@ -1184,7 +1178,8 @@
       "oauthRemove": "Remove app",
       "oauthChecking": "Checking with the provider…",
       "oauthSaved": "Saved: the provider knows this app.",
-      "oauthSaveFirst": "Save the widget first, then register Calomir with {{service}} here."
+      "oauthSaveFirst": "Save the widget first, then register Calomir with {{service}} here.",
+      "connectHelp": "Where the widget gets its data: each service's saved secret (it brings its address), or a new one. Test checks a service without saving."
     },
     "menu": {
       "intro": "Drag entries to reorder them or to move items in and out of folders. Folders can't go inside folders.",

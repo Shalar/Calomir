@@ -93,11 +93,15 @@ export function groupsThatSee(groups: readonly GroupName[], allowed: readonly st
   return groups.filter((group) => seeing.has(group.id));
 }
 
-export type EditorTab = "setup" | "access" | "filters";
+/** The Edit dialog's tabs, as the steps of adding a widget: Connect, Options, Who sees it, What each sees. */
+export type EditorTab = "connect" | "options" | "access" | "filters";
 
-/** The tab that shows the field at `path` (a path in the save request). */
-export function tabOf(path: string): EditorTab {
- return /^(allow|write)(Groups|Users)/.test(path) ? "access" : path.startsWith("rules") ? "filters" : "setup";
+/** The tab that shows the field at `path` (a path in the save request), given the services setting's key. */
+export function tabOf(path: string, servicesKey: string | undefined): EditorTab {
+  if (servicesKey !== undefined && path.startsWith(`settings.${servicesKey}`)) {
+    return "connect";
+  }
+  return /^(allow|write|source)(Groups|Users)/.test(path) ? "access" : path.startsWith("rules") ? "filters" : "options";
 }
 
 /** Required fields left empty, as the server would report them (so both show the same way). */

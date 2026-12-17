@@ -112,7 +112,7 @@ test("the admin's service editor asks only for an address", async ({ browser }) 
   await page.getByRole("button", { name: "Edit Requests" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Requests" });
   await expect(edit.getByText("Each person signs in to Seerr themselves")).toBeVisible();
-  await expect(edit.getByLabel("Address", { exact: true })).toHaveValue(origin);
+  await expect(edit.getByLabel("Seerr address")).toHaveValue(origin);
   await edit.getByRole("button", { name: "Test" }).click();
   await expect(edit.getByText("It works.")).toBeVisible();
 });

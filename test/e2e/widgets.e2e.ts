@@ -154,12 +154,19 @@ test("an admin approves the calendar and adds it in steps, in Settings → Widge
   await wizard.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("listitem", { name: "Widget Calendar" })).toBeVisible();
 
-  // Editing keeps its tabs, and shows what was set.
+  // Editing has tabs named like the steps, and shows what was set: Connect first, with its key and a Test.
   await page.getByRole("button", { name: "Edit Calendar" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Calendar" });
-  await edit.getByRole("tab", { name: "Data filters" }).click();
+  await expect(edit.getByRole("tab", { name: "Connect" })).toHaveAttribute("aria-selected", "true");
+  await expect(edit.getByLabel("API key").locator("option:checked")).toHaveText("Sonarr key");
+  await expect(edit.getByText(`At ${sonarr.url}`)).toBeVisible();
+  await edit.getByRole("button", { name: "Test" }).click();
+  await expect(edit.getByText("It works.")).toBeVisible();
+  await edit.getByRole("tab", { name: "Options" }).click();
+  await expect(edit.getByLabel("Opens on (month, week, day or list)")).toHaveValue("list");
+  await edit.getByRole("tab", { name: "What each sees" }).click();
   await expect(edit.getByLabel("Family sees family (Sonarr)")).toBeChecked();
-  await edit.getByRole("tab", { name: "Access" }).click();
+  await edit.getByRole("tab", { name: "Who sees it" }).click();
   await expect(edit.getByLabel("Teens sees it")).not.toBeChecked();
   await edit.getByRole("button", { name: "Cancel" }).click();
 });
@@ -721,7 +728,7 @@ parent.postMessage({ protocol: P, type: "ready" }, "*");`;
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Edit Feeds" }).click();
   const editor = page.getByRole("dialog", { name: "Edit Feeds" });
-  await editor.getByRole("tab", { name: "Access" }).click();
+  await editor.getByRole("tab", { name: "Who sees it" }).click();
   await expect(editor.getByLabel("Guest can add own sources")).toBeDisabled();
   await editor.getByLabel("Family can add own sources").check();
   await editor.getByRole("button", { name: "Save" }).click();

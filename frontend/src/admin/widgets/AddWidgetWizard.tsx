@@ -7,8 +7,7 @@
  *                   them as a viewer); say where it is. Server refusals open the step and field they're about.
  * Public APIs: AddWidgetWizard
  * Dependencies: react, react-i18next, react-router, ../../api/http, ../use-resource, ../../ui (Dialog, form-errors),
- *               ./add-widget-steps, ./WidgetCatalogStep, ./ServiceConnect, ./SettingField, ./LayoutSettings,
- *               ./StorageSettings, ./SharedStorageSettings, ./OwnSourceSettings, ./WidgetAccessTable,
+ *               ./add-widget-steps, ./WidgetCatalogStep, ./ServiceEntries, ./WidgetOptions, ./WidgetAccessTable,
  *               ./ScopeRulesTable, ./widget-editor-draft, ./widget-admin-types
  * Notes: Editing a widget stays in WidgetEditor. Nothing is created before Who sees it; a secret saved on the way stays
  *        saved (any widget for that service can use it). Needs widgets.manage, like the page it opens from.
@@ -19,21 +18,16 @@ import { useNavigate } from "react-router";
 import { errorText, getJson, postJson, putJson } from "../../api/http.js";
 import type { GroupName, PersonName } from "../../app/types.js";
 import { Dialog } from "../../ui/Dialog.js";
-import { Field } from "../../ui/Field.js";
 import { formErrors, formErrorsFrom, NO_ERRORS, type FormErrors, type FormSpec } from "../../ui/form-errors.js";
 import type { AvailablePackage } from "../repositories/RepositoryPackages.js";
 import { useResource } from "../use-resource.js";
 import { addressOf, catalogOf, stepOfPath, stepsFor, type AddStep } from "./add-widget-steps.js";
-import { LayoutSettings } from "./LayoutSettings.js";
-import { OwnSourceSettings } from "./OwnSourceSettings.js";
 import { ScopeRulesTable, type ScopeRule } from "./ScopeRulesTable.js";
-import { ServiceConnect } from "./ServiceConnect.js";
-import { SettingField } from "./SettingField.js";
-import { SharedStorageSettings } from "./SharedStorageSettings.js";
-import { StorageSettings } from "./StorageSettings.js";
+import { newEntry, ServiceEntries } from "./ServiceEntries.js";
+import { WidgetOptions } from "./WidgetOptions.js";
 import { WidgetAccessTable } from "./WidgetAccessTable.js";
 import { WidgetCatalogStep } from "./WidgetCatalogStep.js";
-import { accessInput, canChangeData, draftFor, groupsThatSee, limitsInput, missingFields, perUserOf, type Draft } from "./widget-editor-draft.js";
+import { accessInput, canChangeData, draftFor, groupsThatSee, limitsInput, missingFields, type Draft } from "./widget-editor-draft.js";
 import type { AdminWidget, PackageView, SecretChoice, ServiceEntry } from "./widget-admin-types.js";
 
 interface Props {
@@ -90,14 +84,13 @@ export function AddWidgetWizard(props: Props): JSX.Element {
     const kind = field?.type === "services" ? field.kinds[0] : undefined;
     // The services the widget needs (at least one) are there to fill in, named after their kind.
     const count = field?.type === "services" ? Math.max(field.min, 1) : 0;
-    const services: ServiceEntry[] = kind === undefined ? [] : Array.from({ length: count }, () => ({ id: crypto.randomUUID(), name: pkg.manifest.services[kind]?.label ?? kind, kind, url: "", secretId: "" }));
+    const services: ServiceEntry[] = kind === undefined ? [] : Array.from({ length: count }, () => newEntry(pkg.manifest, kind));
     setDraft({ ...start, services });
     setStep(stepsFor(pkg.manifest)[1] ?? "options");
   }, [pkg, draft.type]);
   // Each step starts at its heading, for keyboards and screen readers.
   useEffect(() => { document.getElementById("add-widget-step")?.focus(); }, [step]);
 
-  const servicePath = (index: number, key: string): string => `settings.${servicesField?.key ?? ""}.${String(index)}.${key}`;
   const spec: FormSpec = {
     title: { required: t("settings.widgetEditor.titleRequired") },
     storagePerUser: { too_big: t("settings.widgetEditor.storageTooBig"), invalid: t("settings.widgetEditor.storageTooBig") },
@@ -249,45 +242,15 @@ export function AddWidgetWizard(props: Props): JSX.Element {
           {servicesField?.type !== "services" ? null : (
             <section hidden={step !== "connect"}>
               <p className="muted">{t("settings.addWidget.connectHelp")}</p>
-              <fieldset className="choice service-entries">
-                <legend>{servicesField.label}</legend>
-                {draft.services.map((entry, index) => (
-                  <ServiceConnect key={entry.id} entry={entry} position={index + 1} kinds={servicesField.kinds} manifest={setup} secrets={secrets}
-                    canCreateSecrets={props.canCreateSecrets} errors={errors} path={(key) => servicePath(index, key)} testStatus={tests[entry.id]}
-                    removable={draft.services.length > servicesField.min}
-                    onChange={(change) => { setDraft((current) => ({ ...current, services: current.services.map((one) => (one.id === entry.id ? { ...one, ...change } : one)) })); setTests((current) => withoutKey(current, entry.id)); }}
-                    onSecretSaved={(choice) => { setMadeSecrets((current) => [...current, choice]); }}
-                    onRemove={() => { setDraft((current) => ({ ...current, services: current.services.filter((one) => one.id !== entry.id) })); }} />
-                ))}
-                {draft.services.length < servicesField.max ? (
-                  <button type="button" className="secondary" onClick={() => {
-                    const kind = servicesField.kinds[0] ?? "";
-                    setDraft((current) => ({ ...current, services: [...current.services, { id: crypto.randomUUID(), name: setup.services[kind]?.label ?? kind, kind, url: "", secretId: "" }] }));
-                  }}>{t("settings.addWidget.addService")}</button>
-                ) : null}
-              </fieldset>
+              <ServiceEntries field={servicesField} manifest={setup} services={draft.services} secrets={secrets} canCreateSecrets={props.canCreateSecrets}
+                errors={errors} tests={tests}
+                onChange={(update) => { setDraft((current) => ({ ...current, services: update(current.services) })); }}
+                onEntryChanged={(id) => { setTests((current) => withoutKey(current, id)); }}
+                onSecretSaved={(choice) => { setMadeSecrets((current) => [...current, choice]); }} />
             </section>
           )}
           <section hidden={step !== "options"}>
-            <Field id="add-widget-title" label={t("settings.widgetEditor.title")} required error={errors.fields["title"]}>
-              {(control) => <input {...control} type="text" maxLength={128} value={draft.title} onChange={(event) => { setDraft({ ...draft, title: event.target.value }); }} />}
-            </Field>
-            {fields.map((field) => (field.type === "services" ? null : (
-              <SettingField key={field.key} field={field} value={draft.values[field.key]} error={errors.fields[`settings.${field.key}`]}
-                onChange={(value) => { setDraft({ ...draft, values: { ...draft.values, [field.key]: value } }); }} />
-            )))}
-            <details className="more-options">
-              <summary>{t("settings.addWidget.moreOptions")}</summary>
-              <LayoutSettings ui={setup.ui} values={draft.values} choice={draft.layout} errors={errors.fields} onChange={(layout) => { setDraft({ ...draft, layout }); }} />
-              {draft.storage === undefined || setup.storage === undefined ? null : (
-                <StorageSettings purpose={setup.storage.purpose} limits={draft.storage} widgetId={undefined} errors={errors.fields} onChange={(storage) => { setDraft({ ...draft, storage }); }} />
-              )}
-              {draft.ownSources === undefined ? null : (
-                <OwnSourceSettings kinds={(perUserOf(fields)?.kinds ?? []).map((kind) => setup.services[kind]?.label ?? kind).join(", ")} manifestMax={perUserOf(fields)?.max ?? 0}
-                  limits={draft.ownSources} errors={errors.fields} onChange={(ownSources) => { setDraft({ ...draft, ownSources }); }} />
-              )}
-              {setup.sharedStorage === undefined ? null : <SharedStorageSettings purpose={setup.sharedStorage.purpose} size={setup.sharedStorage.size} widgetId={undefined} />}
-            </details>
+            <WidgetOptions manifest={setup} draft={draft} errors={errors.fields} moreOpen={false} onChange={(change) => { setDraft((current) => ({ ...current, ...change })); }} />
           </section>
           <section hidden={step !== "access"}>
             <p className="muted">{t("settings.widgetEditor.accessHelp")}{writes ? ` ${t("settings.widgetEditor.accessWriteHelp")}` : ""}</p>

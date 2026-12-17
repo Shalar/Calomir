@@ -1020,12 +1020,6 @@
     "widgetEditor": {
       "editTitle": "{{name}} bearbeiten",
       "sections": "Widget-Bereiche",
-      "tabs": {
-        "setup": "Einrichtung",
-        "access": "Zugriff",
-        "filters": "Datenfilter"
-      },
-      "setupHelp": "Wie das Widget heißt und woher seine Daten kommen.",
       "title": "Titel",
       "shown": "Auf der Startseite anzeigen",
       "service": "Dienst {{name}}",
@@ -1184,7 +1178,8 @@
       "oauthRemove": "App entfernen",
       "oauthChecking": "Wird beim Anbieter geprüft…",
       "oauthSaved": "Gespeichert: Der Anbieter kennt diese App.",
-      "oauthSaveFirst": "Speichere zuerst das Widget und registriere Calomir dann hier bei {{service}}."
+      "oauthSaveFirst": "Speichere zuerst das Widget und registriere Calomir dann hier bei {{service}}.",
+      "connectHelp": "Woher das Widget seine Daten bekommt: das gespeicherte Geheimnis jedes Dienstes (es bringt seine Adresse mit) oder ein neues. Testen prüft einen Dienst, ohne zu speichern."
     },
     "menu": {
       "intro": "Einträge ziehen, um sie umzusortieren oder in Ordner hinein und heraus zu verschieben. Ordner können nicht in Ordner.",

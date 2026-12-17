@@ -7,22 +7,28 @@
  *                   address comes from its secret. A service each person signs in to needs only its address. Warn when
  *                   a secret would go unencrypted beyond the local network, or travels in the address; show its test's
  *                   result.
- * Public APIs: ServiceConnect
+ * Public APIs: ServiceConnect, secretLabel
  * Dependencies: react, react-i18next, ../../ui/Field, ../../ui/form-errors, ./add-widget-steps, ./exposure,
- *               ./OAuthClientEditor, ./SecretForm, ./ServiceEntryEditor (secretLabel), ./widget-admin-types
+ *               ./OAuthClientEditor, ./SecretForm, ./widget-admin-types
  * Notes: Values never reach the browser: a saved secret is chosen by name. Adding a secret needs Manage secrets; without
- *        it, only saved ones can be used. The widget isn't saved yet, so an OAuth app is registered after adding it.
+ *        it, only saved ones can be used. An OAuth app is registered for a saved widget (editing). An existing
+ *        service whose address its secret no longer lists says so, and offers the secret's addresses.
  */
+import type { TFunction } from "i18next";
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
 import { secretsFor } from "./add-widget-steps.js";
-import { exposureOf } from "./exposure.js";
+import { allowsAddress, exposureOf } from "./exposure.js";
 import { OAuthClientEditor } from "./OAuthClientEditor.js";
 import { SecretFormFields, useSecretForm, type SavedSecret } from "./SecretForm.js";
-import { secretLabel } from "./ServiceEntryEditor.js";
-import { secretKindOf, urlTypeOf, type Manifest, type SecretChoice, type ServiceEntry, type ServiceKind } from "./widget-admin-types.js";
+import { secretKindOf, urlTypeOf, type Manifest, type SecretChoice, type SecretSpec, type ServiceEntry, type ServiceKind } from "./widget-admin-types.js";
+
+/** What the service calls its secret: the manifest's own label, or the type's usual name. */
+export function secretLabel(spec: SecretSpec | undefined, t: TFunction): string {
+  return spec?.label ?? t(`settings.widgetEditor.secretTypes.${spec?.type ?? "key"}`);
+}
 
 interface Props {
   readonly entry: ServiceEntry;
@@ -38,6 +44,10 @@ interface Props {
   readonly testStatus: string | undefined;
   /** Whether it may be removed (more entries than the widget needs). */
   readonly removable: boolean;
+  /** The saved widget (editing), for its OAuth apps. */
+  readonly widgetId?: string | undefined;
+  /** Tests this entry (editing); without it, there's no Test button. */
+  readonly onTest?: (() => void) | undefined;
   readonly onChange: (change: Partial<ServiceEntry>) => void;
   readonly onSecretSaved: (choice: SecretChoice) => void;
   readonly onRemove: () => void;
@@ -84,7 +94,7 @@ export function ServiceConnect(props: Props): JSX.Element {
   const choose = (id: string): void => {
     const picked = fitting.find((candidate) => candidate.id === id);
     const bases = picked?.allowedOrigins ?? [];
-    const url = bases.includes(entry.url) ? entry.url : bases[0] ?? "";
+    const url = bases.find((base) => allowsAddress([base], entry.url)) ?? bases[0] ?? "";
     const list = picked?.choices ?? null;
     props.onChange({ secretId: id, url, choice: list === null ? undefined : list.includes(entry.choice ?? "") ? entry.choice : list[0] });
   };
@@ -109,6 +119,9 @@ export function ServiceConnect(props: Props): JSX.Element {
     setEntering(false);
   };
   const bases = chosen?.allowedOrigins ?? [];
+  // Whether the entry's address is one its secret lists (an existing widget's secret can have changed since).
+  const current = bases.find((base) => allowsAddress([base], entry.url));
+  const listed = current !== undefined;
 
   return (
     <div className="service-entry" aria-label={t("settings.widgetEditor.service", { name: entry.name === "" ? String(props.position) : entry.name })}>
@@ -132,7 +145,7 @@ export function ServiceConnect(props: Props): JSX.Element {
             {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} placeholder="https://" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />}
           </Field>
           <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
-          {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={undefined} entryId={entry.id} service={kind.label} /> : null}
+          {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={props.widgetId} entryId={entry.id} service={kind.label} /> : null}
         </>
       ) : (
         <>
@@ -161,14 +174,18 @@ export function ServiceConnect(props: Props): JSX.Element {
               <InlineSecret key={entry.kind} entryId={entry.id} kind={entry.kind} service={kind} manifest={props.manifest} name={entry.name} onSaved={saved} />
             </>
           ) : fitting.length === 0 ? <p className="error">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
-          {newForm || chosen === undefined || isTemplate ? null : bases.length > 1 ? (
-            <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")} help={urlTypeOf(kind) === "full" ? t("settings.widgetEditor.addressIsFull") : t("settings.widgetEditor.addressIsBase")}>
-              {(control) => (
-                <select {...control} value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
-                  {bases.map((base) => <option key={base} value={base}>{base}</option>)}
-                </select>
-              )}
-            </Field>
+          {newForm || chosen === undefined || isTemplate ? null : bases.length > 1 || !listed ? (
+            <>
+              {listed ? null : <p className="error">{t("settings.widgetEditor.mismatch", { name: chosen.name, origins: bases.join(", ") })}</p>}
+              <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")} help={urlTypeOf(kind) === "full" ? t("settings.widgetEditor.addressIsFull") : t("settings.widgetEditor.addressIsBase")}>
+                {(control) => (
+                  <select {...control} value={current ?? ""} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
+                    {listed ? null : <option value="">{t("settings.widgetEditor.chooseAddress")}</option>}
+                    {bases.map((base) => <option key={base} value={base}>{base}</option>)}
+                  </select>
+                )}
+              </Field>
+            </>
           ) : <p className="muted">{t("settings.addWidget.usesAddress", { address: entry.url })}</p>}
           {newForm || error("secretId") === undefined || fitting.length > 0 ? null : <p className="error">{error("secretId")}</p>}
         </>
@@ -186,6 +203,9 @@ export function ServiceConnect(props: Props): JSX.Element {
       {exposure.unencrypted && !newForm ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
       {exposure.inAddress && !newForm ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
       <div className="row">
+        {props.onTest === undefined ? null : (
+          <button type="button" className="secondary" disabled={kind === undefined || newForm || entry.url === "" || (chosen === undefined && !personal)} onClick={props.onTest}>{t("settings.widgetEditor.test")}</button>
+        )}
         {props.removable ? <button type="button" className="secondary" onClick={props.onRemove}>{t("common.remove")}</button> : null}
         {props.testStatus === undefined ? null : <span className="muted" role="status">{props.testStatus}</span>}
       </div>

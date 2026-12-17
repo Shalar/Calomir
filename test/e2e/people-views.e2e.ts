@@ -89,7 +89,7 @@ test("an admin gives a group Self and anonymous and links a person, who then see
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Edit Stats" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Stats" });
-  await edit.getByRole("tab", { name: "Data filters" }).click();
+  await edit.getByRole("tab", { name: "What each sees" }).click();
   await edit.getByLabel("Add a group to Tautulli").selectOption({ label: "Family" });
   // Nothing chosen reads as Anonymous.
   await expect(edit.getByLabel("Family: Anonymous (Tautulli)")).toBeChecked();
@@ -126,7 +126,7 @@ for (const screen of SCREENS) {
     await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
     await page.getByRole("button", { name: "Edit Stats" }).click();
     const edit = page.getByRole("dialog", { name: "Edit Stats" });
-    await edit.getByRole("tab", { name: "Data filters" }).click();
+    await edit.getByRole("tab", { name: "What each sees" }).click();
     await expect(edit.getByText("Ann (ann) is Ann Real")).toBeVisible();
     await page.waitForLoadState("networkidle");
     if (process.env["PEOPLE_SHOT"] !== undefined) {
