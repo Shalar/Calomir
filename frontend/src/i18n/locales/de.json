@@ -1583,7 +1583,8 @@
       "servicesFailed": "Ein Dienst hat nicht funktioniert: Sieh dir sein Ergebnis unten an.",
       "moreOptions": "Weitere Optionen",
       "done": "{{name}} ist auf der Startseite für {{who}}.",
-      "doneNobody": "{{name}} ist hinzugefügt, aber noch sieht es niemand: Wähle im Bearbeiten-Dialog, wer."
+      "doneNobody": "{{name}} ist hinzugefügt, aber noch sieht es niemand: Wähle im Bearbeiten-Dialog, wer.",
+      "stepFirst": "Schritt 1: {{name}}"
     }
   },
   "password": {

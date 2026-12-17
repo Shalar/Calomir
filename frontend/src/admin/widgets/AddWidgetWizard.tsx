@@ -237,7 +237,8 @@ export function AddWidgetWizard(props: Props): JSX.Element {
       <ol className="wizard-steps" aria-label={t("settings.addWidget.stepsLabel")}>
         {steps.map((key, index) => <li key={key} aria-current={key === step ? "step" : undefined} className={index < position ? "done" : undefined}>{stepName(key)}</li>)}
       </ol>
-      <h3 id="add-widget-step" tabIndex={-1}>{t("settings.addWidget.stepOf", { step: position + 1, count: steps.length, name: stepName(step) })}</h3>
+      {/* How many steps there are depends on the widget, so the count shows once one is chosen. */}
+      <h3 id="add-widget-step" tabIndex={-1}>{manifest === undefined ? t("settings.addWidget.stepFirst", { name: stepName(step) }) : t("settings.addWidget.stepOf", { step: position + 1, count: steps.length, name: stepName(step) })}</h3>
       <section hidden={step !== "choose"}>
         <WidgetCatalogStep entries={catalogOf(props.packages, offers.data ?? [], props.canInstall)} offersError={offers.error} canInstall={props.canInstall}
           onPackagesChanged={async () => { await props.onChanged(); await offers.reload(); }}

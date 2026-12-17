@@ -20,7 +20,7 @@ const offer = (id: string, state: AvailablePackage["state"], version = "2.0.0"):
 
 describe("stepsFor", () => {
   it("asks to connect only with services, and what each sees only with filters or people", () => {
-    expect(stepsFor(undefined)).toEqual(["choose"]);
+    expect(stepsFor(undefined)).toEqual(["choose", "connect", "options", "access", "done"]);
     expect(stepsFor(manifest("clock"))).toEqual(["choose", "options", "access", "done"]);
     const services = { type: "services" as const, key: "services", label: "Services", kinds: ["sonarr"], min: 1, max: 3 };
     const filtered = { name: "list", service: "sonarr", access: "read" as const, method: "GET", path: "/x", fields: [], filters: [{ name: "tags", label: "Tags" }] };

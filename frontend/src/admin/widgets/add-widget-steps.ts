@@ -18,10 +18,10 @@ import { fitsKind, type Manifest, type PackageView, type SecretChoice, type Serv
 
 export type AddStep = "choose" | "connect" | "options" | "access" | "filters" | "done";
 
-/** The steps adding this widget takes (before one is chosen: just the first). */
+/** The steps adding this widget takes (before one is chosen: the usual ones, as an outline). */
 export function stepsFor(manifest: Manifest | undefined): AddStep[] {
   if (manifest === undefined) {
-    return ["choose"];
+    return ["choose", "connect", "options", "access", "done"];
   }
   const services = manifest.settings.some((field) => field.type === "services");
   const filters = manifest.actions.some((action) => (action.filters?.length ?? 0) > 0 || action.people !== undefined);

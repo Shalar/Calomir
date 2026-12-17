@@ -152,6 +152,8 @@ test("adding a widget installs and approves one only when asked, after showing e
   await page.goto(`${server.baseUrl}/settings/widgets/configuration`);
   await page.getByRole("button", { name: "Add a widget" }).click();
   const wizard = page.getByRole("dialog", { name: "Add a widget" });
+  // Until a widget is chosen, its number of steps isn't known.
+  await expect(wizard.getByRole("heading", { name: "Step 1: Widget" })).toBeVisible();
   // Writer (installed by the test above, never approved) waits for approval; Cameras is offered.
   await expect(wizard.getByRole("button", { name: "Writer: Needs approval" })).toBeVisible();
   await wizard.getByRole("button", { name: "Cameras: Available to install" }).click();

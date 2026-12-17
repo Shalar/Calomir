@@ -1583,7 +1583,8 @@
       "servicesFailed": "A service didn't work: see its result below.",
       "moreOptions": "More options",
       "done": "{{name}} is on Home for {{who}}.",
-      "doneNobody": "{{name}} is added, but nobody sees it yet: choose who in its Edit dialog."
+      "doneNobody": "{{name}} is added, but nobody sees it yet: choose who in its Edit dialog.",
+      "stepFirst": "Step 1: {{name}}"
     }
   },
   "password": {
