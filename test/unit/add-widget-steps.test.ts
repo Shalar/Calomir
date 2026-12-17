@@ -6,7 +6,7 @@
  * Dependencies: vitest, frontend/src/admin/widgets/add-widget-steps
  */
 import { describe, expect, it } from "vitest";
-import { addressOf, catalogOf, savedAddresses, secretsFor, stepOfPath, stepsFor } from "../../frontend/src/admin/widgets/add-widget-steps.js";
+import { addressOf, catalogOf, secretsFor, stepOfPath, stepsFor } from "../../frontend/src/admin/widgets/add-widget-steps.js";
 import type { AvailablePackage } from "../../frontend/src/admin/repositories/RepositoryPackages.js";
 import type { Manifest, PackageView, SecretChoice, ServiceKind } from "../../frontend/src/admin/widgets/widget-admin-types.js";
 
@@ -80,9 +80,5 @@ describe("addresses and saved secrets", () => {
     expect(secretsFor(secrets, "sonarr", sonarr, "http://sonarr.lan:8989/anime").map((one) => one.id)).toEqual(["anime"]);
     expect(secretsFor(secrets, "sonarr", sonarr, "http://elsewhere.lan")).toEqual([]);
     expect(secretsFor(secrets, "sonarr", sonarr).map((one) => one.id)).toEqual(["home", "anime"]);
-  });
-
-  it("suggests the addresses the service's secrets allow", () => {
-    expect(savedAddresses(secrets, "sonarr", sonarr)).toEqual(["http://other.lan", "http://sonarr.lan:8989", "http://sonarr.lan:8989/anime"]);
   });
 });

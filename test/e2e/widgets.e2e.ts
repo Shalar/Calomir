@@ -113,12 +113,11 @@ test("an admin approves the calendar and adds it in steps, in Settings → Widge
   await wizard.getByLabel("Name").fill("");
   await wizard.getByRole("button", { name: "Next" }).click();
   await expect(wizard.getByText("Enter a name for this service.")).toBeVisible();
-  await expect(wizard.getByText("Enter the service's address.")).toBeVisible();
   await expect(wizard.getByLabel("Name")).toBeFocused();
   await wizard.getByLabel("Name").fill("Sonarr");
-  // The address first; the saved key for it is found by itself.
-  await wizard.getByLabel("Sonarr address").fill(`${sonarr.url}/`);
-  await expect(wizard.getByText("Uses your saved API key “Sonarr key”.")).toBeVisible();
+  // The saved Sonarr key is chosen to start with, and brings its address.
+  await expect(wizard.getByLabel("API key").locator("option:checked")).toHaveText("Sonarr key");
+  await expect(wizard.getByText(`At ${sonarr.url}`)).toBeVisible();
   // Next tests it, and moves on only when it works.
   await wizard.getByRole("button", { name: "Next" }).click();
 
@@ -128,7 +127,7 @@ test("an admin approves the calendar and adds it in steps, in Settings → Widge
   await wizard.getByLabel("Opens on (month, week, day or list)").selectOption("list");
   // Back keeps what was entered.
   await wizard.getByRole("button", { name: "Back" }).click();
-  await expect(wizard.getByLabel("Sonarr address")).toHaveValue(`${sonarr.url}/`);
+  await expect(wizard.getByLabel("API key").locator("option:checked")).toHaveText("Sonarr key");
   await wizard.getByRole("button", { name: "Next" }).click();
   await expect(wizard.getByLabel("Opens on (month, week, day or list)")).toHaveValue("list");
   await wizard.getByRole("button", { name: "Next" }).click();
@@ -223,8 +222,7 @@ test("widgets that can change data get a write column; visitors can't be given i
   await page.getByRole("button", { name: "Add a widget" }).click();
   const wizard = page.getByRole("dialog", { name: "Add a widget" });
   await wizard.getByRole("button", { name: "Writer: Ready" }).click();
-  await wizard.getByLabel("Sonarr address").fill(sonarr.url);
-  await expect(wizard.getByText("Uses your saved API key “Sonarr key”.")).toBeVisible();
+  await expect(wizard.getByLabel("API key").locator("option:checked")).toHaveText("Sonarr key");
   await wizard.getByRole("button", { name: "Next" }).click();
   await wizard.getByRole("button", { name: "Next" }).click();
   await expect(wizard.getByLabel("Guest can change data")).toBeDisabled();
@@ -307,23 +305,24 @@ test("a service's new API key is entered under it, tested before it's saved, and
   const wizard = page.getByRole("dialog", { name: "Add a widget" });
   await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
   await wizard.getByLabel("Name").fill("Second Sonarr");
-  // An address no saved key is for (the same Sonarr, by another name): its key is asked for right there.
+  // A new key, entered right there with its address (the same Sonarr, by another name).
+  await wizard.getByLabel("API key").selectOption({ label: "Enter a new one…" });
   const other = sonarr.url.replace("127.0.0.1", "localhost");
-  await wizard.getByLabel("Sonarr address").fill(other);
-  await expect(wizard.getByText("No saved API key is for this address.", { exact: false })).toBeVisible();
   const key = wizard.getByRole("group", { name: "New API key" });
   await expect(key.getByText("Sonarr — API key")).toBeVisible();
   await expect(key.getByLabel("Name")).toHaveValue("Second Sonarr API key");
+  await key.getByLabel("Sonarr's address").fill(other);
   // Saved only once a test passes: a wrong key is refused.
   await key.getByLabel("API key").fill("not-the-key");
   await key.getByRole("button", { name: "Test and save" }).click();
   await expect(key.getByText("refused this credential", { exact: false })).toBeVisible();
   // Next can't go on without a secret.
   await wizard.getByRole("button", { name: "Next" }).click();
-  await expect(wizard.getByText("Enter the address, then choose or save the secret for it.")).toBeVisible();
+  await expect(wizard.getByText("Choose a saved secret, or test and save a new one.")).toBeVisible();
   await key.getByLabel("API key").fill("e2e-sonarr-key");
   await key.getByRole("button", { name: "Test and save" }).click();
-  await expect(wizard.getByText("Uses your saved API key “Second Sonarr API key”.")).toBeVisible();
+  await expect(wizard.getByLabel("API key").locator("option:checked")).toHaveText("Second Sonarr API key");
+  await expect(wizard.getByText(`At ${new URL(other).origin}`)).toBeVisible();
   await wizard.getByRole("button", { name: "Next" }).click();
   await wizard.getByLabel("Title").fill("Typed key");
   await wizard.getByRole("button", { name: "Next" }).click();
@@ -436,11 +435,13 @@ test("adding a widget warns when a secret would go unencrypted beyond the networ
   const wizard = page.getByRole("dialog", { name: "Add a widget" });
   await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
   const warning = wizard.getByText("This connection isn't encrypted and goes beyond your local network", { exact: false });
-  await wizard.getByLabel("Sonarr address").fill("http://sonarr.example.com:8989");
+  await wizard.getByLabel("API key").selectOption({ label: "Enter a new one…" });
+  const address = wizard.getByRole("group", { name: "New API key" }).getByLabel("Sonarr's address");
+  await address.fill("http://sonarr.example.com:8989");
   await expect(warning).toBeVisible();
-  await wizard.getByLabel("Sonarr address").fill("https://sonarr.example.com");
+  await address.fill("https://sonarr.example.com");
   await expect(warning).toBeHidden();
-  await wizard.getByLabel("Sonarr address").fill("http://sonarr:8989");
+  await address.fill("http://sonarr:8989");
   await expect(warning).toBeHidden();
   // A calendar feed's secret is its address.
   await wizard.getByLabel("Kind").selectOption({ label: "Calendar feed (ICS)" });

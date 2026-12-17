@@ -1,11 +1,12 @@
 /**
- * Purpose: One service when adding a widget, asked in the order people think: where it is, then the key for it.
- * Responsibilities: Its kind (only when the widget takes several) and name; then, for a key or login, its address
- *                   (saved secrets' addresses suggested), and the saved secret that fits the service and allows that
- *                   address, chosen by itself (a choice only when several do); when none does, the new secret's fields
- *                   inline for that address (Test and save). A template's secret is chosen or entered first, and its
- *                   address comes from it. A service each person signs in to needs only its address. Warn when a secret
- *                   would go unencrypted beyond the local network, or travels in the address; show its test's result.
+ * Purpose: One service when adding a widget: its saved secret (or a new one), whose address it uses.
+ * Responsibilities: Its kind (only when the widget takes several) and name; then the saved secrets of its pair, the
+ *                   first chosen to start with, and "Enter a new one…": a chosen one's address is used (a choice when it
+ *                   lists several); a new one's fields, its address among them, show inline (Test and save), and it's
+ *                   chosen once saved. With nothing saved, the new one's fields show straight away. A template's
+ *                   address comes from its secret. A service each person signs in to needs only its address. Warn when
+ *                   a secret would go unencrypted beyond the local network, or travels in the address; show its test's
+ *                   result.
  * Public APIs: ServiceConnect
  * Dependencies: react, react-i18next, ../../ui/Field, ../../ui/form-errors, ./add-widget-steps, ./exposure,
  *               ./OAuthClientEditor, ./SecretForm, ./ServiceEntryEditor (secretLabel), ./widget-admin-types
@@ -16,7 +17,7 @@ import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../ui/Field.js";
 import type { FormErrors } from "../../ui/form-errors.js";
-import { addressOf, savedAddresses, secretsFor } from "./add-widget-steps.js";
+import { secretsFor } from "./add-widget-steps.js";
 import { exposureOf } from "./exposure.js";
 import { OAuthClientEditor } from "./OAuthClientEditor.js";
 import { SecretFormFields, useSecretForm, type SavedSecret } from "./SecretForm.js";
@@ -42,13 +43,14 @@ interface Props {
   readonly onRemove: () => void;
 }
 
-/** A new secret's fields, inline under its service, with one button to test and save it. */
-function InlineSecret(props: { readonly entryId: string; readonly kind: string; readonly service: ServiceKind; readonly manifest: Manifest; readonly name: string; readonly address?: string | undefined; readonly onSaved: (saved: SavedSecret) => void }): JSX.Element {
+const NEW = "new";
+
+/** A new secret's fields, inline under its service (its address among them), with one button to test and save it. */
+function InlineSecret(props: { readonly entryId: string; readonly kind: string; readonly service: ServiceKind; readonly manifest: Manifest; readonly name: string; readonly onSaved: (saved: SavedSecret) => void }): JSX.Element {
   const { t } = useTranslation();
   const label = secretLabel(props.service.secret, t);
   const form = useSecretForm({
     kinds: [secretKindOf(props.kind, props.service, props.manifest.title)], name: `${props.name.trim() === "" ? props.service.label : props.name.trim()} ${label}`,
-    address: props.address, fixedAddress: props.address !== undefined,
   });
   const [busy, setBusy] = useState(false);
   return (
@@ -72,33 +74,41 @@ export function ServiceConnect(props: Props): JSX.Element {
   const spec = kind?.secret;
   const label = secretLabel(spec, t);
   const isTemplate = spec?.type === "template";
-  const address = addressOf(entry.url);
-  // A key or login: the saved ones for this service that allow the address. A template: every saved one for it.
-  const fitting = kind === undefined ? [] : secretsFor(props.secrets, entry.kind, kind, isTemplate ? undefined : address ?? "");
+  const personal = kind?.userSignIn === true;
+  // The saved secrets of this service's pair: one of them, or a new one.
+  const fitting = kind === undefined ? [] : secretsFor(props.secrets, entry.kind, kind);
   const chosen = fitting.find((candidate) => candidate.id === entry.secretId);
   const [entering, setEntering] = useState(false);
-  // An address with one saved secret for it takes that one; one that no longer fits is let go.
+  const newForm = !personal && props.canCreateSecrets && (entering || fitting.length === 0);
+  /** A saved secret chosen: its address too (the one already chosen if it lists it, else its first). */
+  const choose = (id: string): void => {
+    const picked = fitting.find((candidate) => candidate.id === id);
+    const bases = picked?.allowedOrigins ?? [];
+    const url = bases.includes(entry.url) ? entry.url : bases[0] ?? "";
+    const list = picked?.choices ?? null;
+    props.onChange({ secretId: id, url, choice: list === null ? undefined : list.includes(entry.choice ?? "") ? entry.choice : list[0] });
+  };
+  // With saved secrets and none chosen, the first is chosen (and one that no longer fits is let go).
   useEffect(() => {
-    if (kind === undefined || kind.userSignIn === true || isTemplate) {
+    if (kind === undefined || personal || entering) {
       return;
     }
-    const next = chosen?.id ?? fitting[0]?.id ?? "";
-    if (next !== entry.secretId) {
-      props.onChange({ secretId: next });
+    const first = fitting[0];
+    if (chosen === undefined && first !== undefined) {
+      choose(first.id);
+    } else if (chosen === undefined && entry.secretId !== "") {
+      props.onChange({ secretId: "", url: "" });
     }
-  }, [address, fitting.map((candidate) => candidate.id).join(","), entry.kind]);
+  }, [fitting.map((candidate) => candidate.id).join(","), entry.kind, entering]);
   const fieldId = (key: string): string => `connect-${entry.id}-${key}`;
   const error = (key: string): string | undefined => props.errors.fields[props.path(key)];
   const exposure = exposureOf(spec, entry.url);
   const saved = (result: SavedSecret): void => {
     props.onSecretSaved(result.choice);
-    props.onChange({ secretId: result.choice.id, ...(isTemplate ? { url: result.address } : {}), choice: result.choice.choices?.[0] });
+    props.onChange({ secretId: result.choice.id, url: result.address, choice: result.choice.choices?.[0] });
     setEntering(false);
   };
-  const suggestions = kind === undefined ? [] : savedAddresses(props.secrets, entry.kind, kind);
-  // A template's new secret is its address: the inline form, when shown, says what goes out how.
-  const templateForm = isTemplate && (entering || (fitting.length === 0 && props.canCreateSecrets));
-  const listId = fieldId("saved-addresses");
+  const bases = chosen?.allowedOrigins ?? [];
 
   return (
     <div className="service-entry" aria-label={t("settings.widgetEditor.service", { name: entry.name === "" ? String(props.position) : entry.name })}>
@@ -116,63 +126,54 @@ export function ServiceConnect(props: Props): JSX.Element {
           </Field>
         )}
       </div>
-      {kind === undefined ? null : isTemplate ? (
+      {kind === undefined ? null : personal ? (
         <>
-          {templateForm
-            ? <InlineSecret entryId={entry.id} kind={entry.kind} service={kind} manifest={props.manifest} name={entry.name} onSaved={saved} />
-            : (
-              <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec.help === undefined ? {} : { help: spec.help })}>
-                {(control) => (
-                  <select {...control} value={chosen === undefined ? "" : entry.secretId} onChange={(event) => {
-                    if (event.target.value === "new") {
-                      setEntering(true);
-                      return;
-                    }
-                    const picked = fitting.find((candidate) => candidate.id === event.target.value);
-                    props.onChange({ secretId: event.target.value, url: picked?.allowedOrigins[0] ?? "", choice: picked?.choices?.[0] });
-                  }}>
-                    <option value="">{t("settings.widgetEditor.chooseSaved")}</option>
-                    {fitting.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-                    {props.canCreateSecrets ? <option value="new">{t("settings.widgetEditor.enterNew")}</option> : null}
-                  </select>
-                )}
-              </Field>
-            )}
+          <Field id={fieldId("url")} label={t("settings.addWidget.address", { service: kind.label })} required error={error("url")} help={t("settings.widgetEditor.addressIsBase")}>
+            {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} placeholder="https://" value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />}
+          </Field>
+          <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
+          {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={undefined} entryId={entry.id} service={kind.label} /> : null}
         </>
       ) : (
         <>
-          <Field id={fieldId("url")} label={t("settings.addWidget.address", { service: kind.label })} required error={error("url")}
-            help={kind.userSignIn === true ? t("settings.widgetEditor.addressIsBase") : urlTypeOf(kind) === "full" ? t("settings.addWidget.addressFullHelp") : t("settings.addWidget.addressBaseHelp")}>
-            {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} list={suggestions.length === 0 ? undefined : listId}
-              placeholder={urlTypeOf(kind) === "full" ? "https://ha.lan:8123/api/calendars/calendar.family" : "http://sonarr.lan:8989"}
-              value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }} />}
-          </Field>
-          {suggestions.length === 0 ? null : <datalist id={listId}>{suggestions.map((one) => <option key={one} value={one} />)}</datalist>}
-          {kind.userSignIn === true ? (
-            <>
-              <p className="muted">{t("settings.widgetEditor.userSignInNote", { service: kind.label })}</p>
-              {kind.signInFlow === "oauth" ? <OAuthClientEditor widgetId={undefined} entryId={entry.id} service={kind.label} /> : null}
-            </>
-          ) : address === undefined ? null : fitting.length === 1 && chosen !== undefined ? (
-            <p className="muted" role="status">{t("settings.addWidget.usesSaved", { label, name: chosen.name })}</p>
-          ) : fitting.length > 1 ? (
-            <Field id={fieldId("secret")} label={t("settings.addWidget.whichSaved", { label })} required error={error("secretId")}>
+          {fitting.length === 0 ? null : (
+            <Field id={fieldId("secret")} label={label} required error={error("secretId")} {...(spec?.help === undefined ? {} : { help: spec.help })}>
               {(control) => (
-                <select {...control} value={entry.secretId} onChange={(event) => { props.onChange({ secretId: event.target.value }); }}>
+                <select {...control} value={newForm ? NEW : entry.secretId} onChange={(event) => {
+                  if (event.target.value === NEW) {
+                    setEntering(true);
+                    props.onChange({ secretId: "", url: "", choice: undefined });
+                  } else {
+                    setEntering(false);
+                    choose(event.target.value);
+                  }
+                }}>
                   {fitting.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                  {props.canCreateSecrets ? <option value={NEW}>{t("settings.widgetEditor.enterNew")}</option> : null}
                 </select>
               )}
             </Field>
-          ) : props.canCreateSecrets ? (
+          )}
+          {newForm ? (
             <>
-              <p className="muted">{t("settings.addWidget.noSavedFor", { label })}</p>
-              <InlineSecret key={address} entryId={entry.id} kind={entry.kind} service={kind} manifest={props.manifest} name={entry.name} address={address} onSaved={saved} />
+              {fitting.length === 0 ? <p className="muted">{t("settings.addWidget.noSaved", { label })}</p> : null}
+              {/* Keyed by kind: another kind is another pair, with a form of its own. */}
+              <InlineSecret key={entry.kind} entryId={entry.id} kind={entry.kind} service={kind} manifest={props.manifest} name={entry.name} onSaved={saved} />
             </>
-          ) : <p className="error">{t("settings.addWidget.noSavedNoRight", { label })}</p>}
-          {error("secretId") === undefined || fitting.length > 1 ? null : <p className="error">{error("secretId")}</p>}
+          ) : fitting.length === 0 ? <p className="error">{t("settings.widgetEditor.noSecretsOfType", { label })}</p> : null}
+          {newForm || chosen === undefined || isTemplate ? null : bases.length > 1 ? (
+            <Field id={fieldId("url")} label={t("settings.widgetEditor.address")} required error={error("url")} help={urlTypeOf(kind) === "full" ? t("settings.widgetEditor.addressIsFull") : t("settings.widgetEditor.addressIsBase")}>
+              {(control) => (
+                <select {...control} value={entry.url} onChange={(event) => { props.onChange({ url: event.target.value }); }}>
+                  {bases.map((base) => <option key={base} value={base}>{base}</option>)}
+                </select>
+              )}
+            </Field>
+          ) : <p className="muted">{t("settings.addWidget.usesAddress", { address: entry.url })}</p>}
+          {newForm || error("secretId") === undefined || fitting.length > 0 ? null : <p className="error">{error("secretId")}</p>}
         </>
       )}
-      {chosen?.choices === null || chosen?.choices === undefined ? null : (
+      {chosen?.choices === null || chosen?.choices === undefined || newForm ? null : (
         <Field id={fieldId("choice")} label={(spec?.type === "template" ? spec.fields.find((field) => field.list === true)?.label : undefined) ?? t("settings.widgetEditor.choice")} required error={error("choice")}>
           {(control) => (
             <select {...control} value={entry.choice ?? ""} onChange={(event) => { props.onChange({ choice: event.target.value }); }}>
@@ -181,8 +182,9 @@ export function ServiceConnect(props: Props): JSX.Element {
           )}
         </Field>
       )}
-      {exposure.unencrypted && !templateForm ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
-      {exposure.inAddress && !templateForm ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
+      {/* A new secret's form says these about what's typed into it. */}
+      {exposure.unencrypted && !newForm ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
+      {exposure.inAddress && !newForm ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
       <div className="row">
         {props.removable ? <button type="button" className="secondary" onClick={props.onRemove}>{t("common.remove")}</button> : null}
         {props.testStatus === undefined ? null : <span className="muted" role="status">{props.testStatus}</span>}

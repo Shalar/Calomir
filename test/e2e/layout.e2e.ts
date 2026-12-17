@@ -192,8 +192,7 @@ for (const screen of SCREENS) {
       await settle(page);
       await check("Add a widget → Widget");
       await wizard.getByRole("button", { name: "Calendar: Ready" }).click();
-      await wizard.getByLabel("Sonarr address").fill(sonarr.url);
-      await expect(wizard.getByText("Uses your saved", { exact: false })).toBeVisible();
+      await expect(wizard.getByText(`At ${sonarr.url}`)).toBeVisible();
       await check("Add a widget → Connect");
       await wizard.getByRole("button", { name: "Next" }).click();
       await expect(wizard.getByLabel("Title")).toBeVisible();

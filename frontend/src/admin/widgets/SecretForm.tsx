@@ -4,7 +4,7 @@
  * Responsibilities: Choose what it's for (a pair of service and secret type; fixed when there's one), name it, enter
  *                   its credential (a key, a username and password, or a template: an address with {1}, {2}… tags and
  *                   a value for each field, a list field one value per line) and, for a key or login, the service's
- *                   address (or take it from the caller). Test it; save only after a test passes, any change asking for
+ *                   address. Test it; save only after a test passes, any change asking for
  *                   a new test. Hand the saved secret back.
  * Public APIs: useSecretForm, SecretForm, SecretFormFields, SavedSecret
  * Dependencies: react, react-i18next, ../../api/http, ../../ui (Field, PasswordInput, form-errors), ./exposure,
@@ -12,7 +12,7 @@
  * Notes: The server checks the test too (POST /api/admin/secrets/test gives a token for exactly what was tested), so
  *        this only spares a refused save. Values live in this form only until saved; nothing reads them back.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { postJson } from "../../api/http.js";
 import { Field } from "../../ui/Field.js";
@@ -43,9 +43,8 @@ interface Options {
   readonly kinds: readonly SecretKind[];
   /** A starting name. */
   readonly name?: string | undefined;
-  /** A starting address; with `fixedAddress`, the address it's for (the field isn't shown, and follows this). */
+  /** A starting address. */
   readonly address?: string | undefined;
-  readonly fixedAddress?: boolean;
 }
 
 export interface SecretForm {
@@ -56,7 +55,6 @@ export interface SecretForm {
   readonly token: string | undefined;
   readonly status: string | undefined;
   readonly errors: FormErrors;
-  readonly fixedAddress: boolean;
   readonly chooseKind: (key: string) => void;
   readonly rename: (name: string) => void;
   readonly set: (change: Partial<Values>) => void;
@@ -97,13 +95,6 @@ export function useSecretForm(options: Options): SecretForm {
     setToken(undefined);
     setStatus(undefined);
   };
-  const fixedAddress = options.fixedAddress === true;
-  // An address given by the caller is followed (the service's address, typed above the form).
-  useEffect(() => {
-    if (fixedAddress && options.address !== undefined && options.address !== values.address) {
-      set({ address: options.address });
-    }
-  }, [fixedAddress, options.address]);
   const template = kind?.secret.type === "template" ? kind.secret : undefined;
   const credential = (): Record<string, unknown> | undefined => {
     switch (kind?.type) {
@@ -182,7 +173,7 @@ export function useSecretForm(options: Options): SecretForm {
     }
   };
   return {
-    kinds: options.kinds, kind, kindKey, values, token, status, errors, fixedAddress,
+    kinds: options.kinds, kind, kindKey, values, token, status, errors,
     chooseKind: (key: string): void => {
       const next = options.kinds.find((candidate) => kindKeyOf(candidate) === key);
       setKindKey(key);
@@ -259,17 +250,14 @@ export function SecretFormFields(props: { readonly form: SecretForm; readonly id
               </Field>
             </>
           )}
-          {form.fixedAddress ? (fieldError("address") ?? fieldError("allowedOrigins")) === undefined ? null : <p className="error">{fieldError("address") ?? fieldError("allowedOrigins")}</p> : (
-            <Field id={`${idPrefix}-address`} label={t("settings.newSecret.serviceAddress", { service: kind.label })} required error={fieldError("address") ?? fieldError("allowedOrigins")}
+          <Field id={`${idPrefix}-address`} label={t("settings.newSecret.serviceAddress", { service: kind.label })} required error={fieldError("address") ?? fieldError("allowedOrigins")}
               help={fullAddress ? t("settings.newSecret.addressFullHelp", { service: kind.label }) : t("settings.newSecret.addressBaseHelp", { service: kind.label })}>
               {(control) => <input {...control} type="text" inputMode="url" spellCheck={false} placeholder={fullAddress ? "https://ha.lan:8123/api/calendars/calendar.family" : "http://sonarr.lan:8989"} value={values.address} onChange={(event) => { form.set({ address: event.target.value }); }} />}
             </Field>
-          )}
         </>
       )}
-      {/* With the address given, its service shows these. */}
-      {exposure.unencrypted && !form.fixedAddress ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
-      {exposure.inAddress && !form.fixedAddress ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
+      {exposure.unencrypted ? <p className="warning" role="note"><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {t("settings.widgetEditor.unencryptedWarning")}</p> : null}
+      {exposure.inAddress ? <p className="muted">{t("settings.widgetEditor.inAddressNote")}</p> : null}
       {form.status === undefined ? null : <p className="muted" role="status">{form.status}</p>}
     </>
   );

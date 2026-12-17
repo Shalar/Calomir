@@ -5,9 +5,8 @@
  *                   or people views); say which step a server error belongs to; merge installed packages and
  *                   repository offers into one catalog (ready, needs approval, install, update, incompatible), offering
  *                   anything but ready ones only to someone who may install and approve; read an address the way
- *                   secrets list theirs; find the saved secrets that fit a service and allow an address, and the
- *                   addresses saved secrets for it allow.
- * Public APIs: AddStep, stepsFor, stepOfPath, CatalogEntry, CatalogState, catalogOf, addressOf, secretsFor, savedAddresses
+ *                   secrets list theirs; find the saved secrets that fit a service (and allow an address).
+ * Public APIs: AddStep, stepsFor, stepOfPath, CatalogEntry, CatalogState, catalogOf, addressOf, secretsFor
  * Dependencies: ../repositories/RepositoryPackages (types), ./exposure, ./widget-admin-types
  * Notes: Unit tested. The server is the authority on all of it (install and approval need widgets.manage; a secret
  *        only goes to an address it allows); this decides what the steps show.
@@ -105,9 +104,4 @@ export function addressOf(text: string): string | undefined {
 /** The saved secrets that fit a service kind and, given an address, allow it. */
 export function secretsFor(secrets: readonly SecretChoice[], name: string, kind: ServiceKind, address?: string): SecretChoice[] {
   return secrets.filter((secret) => fitsKind(secret, name, kind) && (address === undefined || allowsAddress(secret.allowedOrigins, address)));
-}
-
-/** The addresses saved secrets for a service kind allow, to suggest. */
-export function savedAddresses(secrets: readonly SecretChoice[], name: string, kind: ServiceKind): string[] {
-  return [...new Set(secretsFor(secrets, name, kind).flatMap((secret) => secret.allowedOrigins))].sort();
 }
