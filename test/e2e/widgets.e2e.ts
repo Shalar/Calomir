@@ -311,7 +311,13 @@ test("a service's new API key is entered under it, tested before it's saved, and
   const key = wizard.getByRole("group", { name: "New API key" });
   await expect(key.getByText("Sonarr — API key")).toBeVisible();
   await expect(key.getByLabel("Name")).toHaveValue("Second Sonarr API key");
+  // A wrong address is refused; correcting it keeps the key typed in.
+  await key.getByLabel("Sonarr's address").fill("http://127.0.0.1:9");
+  await key.getByLabel("API key").fill("e2e-sonarr-key");
+  await key.getByRole("button", { name: "Test and save" }).click();
+  await expect(key.getByRole("alert").or(key.locator(".error")).first()).toBeVisible();
   await key.getByLabel("Sonarr's address").fill(other);
+  await expect(key.getByLabel("API key")).toHaveValue("e2e-sonarr-key");
   // Saved only once a test passes: a wrong key is refused.
   await key.getByLabel("API key").fill("not-the-key");
   await key.getByRole("button", { name: "Test and save" }).click();
